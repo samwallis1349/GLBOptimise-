@@ -17,7 +17,8 @@ function memoryKv() {
   };
 }
 
-const post = (tool) => new Request('https://x.test/api/usage', { method: 'POST', body: JSON.stringify({ tool }) });
+const UA = { 'User-Agent': 'Mozilla/5.0 (Windows NT 10.0) Chrome/130.0' };
+const post = (tool) => new Request('https://x.test/api/usage', { method: 'POST', headers: UA, body: JSON.stringify({ tool }) });
 
 test('usage endpoint counts opens per tool and rejects unknown ids', async () => {
   const env = { TRIALS: memoryKv() };
@@ -112,7 +113,7 @@ function memoryUsage(env) {
   const counter = new UsageCounter({ storage }, env);
   return { idFromName: (name) => name, get: () => ({ fetch: (url, init) => counter.fetch(new Request(url, init)) }) };
 }
-const hit = (tool, kind) => new Request('https://x.test/api/usage', { method: 'POST', body: JSON.stringify({ tool, kind }) });
+const hit = (tool, kind, headers = UA) => new Request('https://x.test/api/usage', { method: 'POST', headers, body: JSON.stringify({ tool, kind }) });
 
 test('the Durable Object counter keeps opens and runs, starting from the old KV opens', async () => {
   const env = { TRIALS: memoryKv() };
@@ -125,4 +126,19 @@ test('the Durable Object counter keeps opens and runs, starting from the old KV 
   assert.deepEqual(body.runs, { 'line-studio': 1, 'pack-pbr': 1 });
   assert.deepEqual(body.counts, body.opens, 'the grids still rank by opens');
   assert.ok(body.since);
+});
+
+test('bots are not counted, and one visitor counts once per open window', async () => {
+  const env = { TRIALS: memoryKv() };
+  env.USAGE = memoryUsage(env);
+  const as = (ip, ua = UA['User-Agent']) => ({ 'User-Agent': ua, 'CF-Connecting-IP': ip });
+  await worker.fetch(hit('pack-pbr', 'open', as('1.1.1.1', 'Mozilla/5.0 (compatible; Googlebot/2.1)')), env);
+  await worker.fetch(hit('pack-pbr', 'open', { 'CF-Connecting-IP': '1.1.1.1' }), env); // no user agent
+  await worker.fetch(hit('pack-pbr', 'open', as('2.2.2.2')), env);
+  await worker.fetch(hit('pack-pbr', 'open', as('2.2.2.2')), env); // same visitor, same visit
+  await worker.fetch(hit('pack-pbr', 'open', as('3.3.3.3')), env);
+  await worker.fetch(hit('pack-pbr', 'run', as('2.2.2.2')), env);
+  const body = await (await worker.fetch(new Request('https://x.test/api/usage'), env)).json();
+  assert.deepEqual(body.opens, { 'pack-pbr': 2 });
+  assert.deepEqual(body.runs, { 'pack-pbr': 1 });
 });

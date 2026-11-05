@@ -66,6 +66,12 @@ export function getToolLicenses() {
     .map(([toolId, license]) => ({ toolId, key: license.key }));
 }
 
+/** True when this browser is unlocked with the owner's admin passcode (not a paying customer). */
+export function isAdminLicense() {
+  const stored = readStored();
+  return Boolean(stored?.admin && stored?.valid);
+}
+
 export function hasStoredLicense() {
   const stored = readStored();
   return Boolean(stored?.key && stored?.valid);
@@ -134,6 +140,24 @@ async function syncToolBinding(key, toolId) {
   return toolId ?? null;
 }
 
+/** Owner passcodes start with this; they're checked by the Worker (/api/admin-unlock), not Lemon Squeezy. */
+const ADMIN_PREFIX = 'ab-admin-';
+
+/** Asks the Worker whether `code` is the owner passcode. Resolves { ok, error?, reachable }. */
+async function checkAdminCode(code) {
+  try {
+    const res = await fetch('/api/admin-unlock', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ code }),
+    });
+    const data = await res.json().catch(() => null);
+    return { ok: Boolean(data?.ok), error: data?.error, reachable: true };
+  } catch {
+    return { ok: false, reachable: false };
+  }
+}
+
 /** A name the buyer can recognise in Lemon Squeezy's order portal, e.g. "Chrome on Windows". */
 function instanceName() {
   const ua = navigator.userAgent;
@@ -165,6 +189,14 @@ export async function activateLicense(licenseKey, requestedToolId = null) {
   if (stored?.key === key && stored.valid) return { ok: true };
   const existingTool = getToolLicenses().find((license) => license.key === key);
   if (existingTool) return { ok: true, toolId: existingTool.toolId };
+
+  if (key.startsWith(ADMIN_PREFIX)) {
+    const admin = await checkAdminCode(key);
+    if (!admin.reachable) return { ok: false, error: 'Could not reach the license server. Check your connection and try again.' };
+    if (!admin.ok) return { ok: false, error: admin.error || 'That key is not an Asset Bench license.' };
+    writeStored({ key, instanceId: null, admin: true, valid: true, usage: null, limit: null, checkedAt: Date.now() });
+    return { ok: true };
+  }
 
   let result;
   try {
@@ -278,6 +310,13 @@ export async function revalidateStoredLicense() {
   await revalidateToolLicenses();
   const stored = readStored();
   if (!stored?.key) return;
+
+  if (stored.admin) {
+    // Re-ask the Worker, so changing the ADMIN_UNLOCK_KEY secret locks every browser that used the old passcode.
+    const admin = await checkAdminCode(stored.key);
+    if (admin.reachable && !admin.error) writeStored({ ...stored, valid: admin.ok, checkedAt: Date.now() });
+    return;
+  }
 
   try {
     const params = { license_key: stored.key };

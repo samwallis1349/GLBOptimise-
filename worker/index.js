@@ -38,6 +38,10 @@ const TOOL_IDS = new Set(TOOLS.map((tool) => tool.id));
 const USAGE_PREFIX = 'usage:';
 const USAGE_CACHE_SECONDS = 60;
 const USAGE_KINDS = new Set(['open', 'run']);
+// Same visitor + tool within this window counts once: an open is one visit (30 min), a run one file batch (10 s).
+const USAGE_DEDUPE_MS = { open: 30 * 60 * 1000, run: 10 * 1000 };
+// Crawlers, link previews and headless browsers render tool pages and would count as opens.
+const BOT_UA = /bot|crawl|spider|slurp|preview|fetch|headless|lighthouse|pagespeed|phantom|puppeteer|playwright|selenium|python|curl|wget|httpclient|axios|node-fetch|go-http|java\//i;
 const TRIAL_PREFIX = 'trial:';
 const SITE_SALE_PREFIX = 'site-sale:';
 const LICENSE_PRODUCT_ID = 1420844;
@@ -149,8 +153,12 @@ async function handleUsage(request, env, ctx) {
     const tool = body?.tool;
     const kind = body?.kind ?? 'open';
     if (!TOOL_IDS.has(tool) || !USAGE_KINDS.has(kind)) return json({ error: 'Unknown tool' }, 400);
+    const ua = request.headers.get('User-Agent') || '';
+    if (!ua || BOT_UA.test(ua)) return json({ ok: true }); // not counted
     if (env.USAGE) {
-      await usageStub(env).fetch('https://usage/hit', { method: 'POST', body: JSON.stringify({ tool, kind }) });
+      const ip = request.headers.get('CF-Connecting-IP');
+      const visitor = ip ? await hashKey(`${ip}|${ua}`, env.TRIAL_SALT || 'assetbench-usage') : null;
+      await usageStub(env).fetch('https://usage/hit', { method: 'POST', body: JSON.stringify({ tool, kind, visitor }) });
       return json({ ok: true });
     }
     if (!env.TRIALS || kind !== 'open') return json({ ok: true });
@@ -207,6 +215,21 @@ export class UsageCounter {
   constructor(state, env) {
     this.storage = state.storage;
     this.env = env;
+    this.recent = new Map(); // "kind|tool|visitor" -> last counted (ms); memory only, so it's lost on restart (rare)
+  }
+
+  /** True if this visitor already counted this kind + tool within its window. */
+  seenRecently(kind, tool, visitor) {
+    if (!visitor) return false;
+    const now = Date.now();
+    const key = `${kind}|${tool}|${visitor}`;
+    const last = this.recent.get(key);
+    if (last && now - last < USAGE_DEDUPE_MS[kind]) return true;
+    this.recent.set(key, now);
+    if (this.recent.size > 20000) {
+      for (const [k, t] of this.recent) if (now - t > USAGE_DEDUPE_MS.open) this.recent.delete(k);
+    }
+    return false;
   }
 
   async seed() {
@@ -228,8 +251,9 @@ export class UsageCounter {
     await this.seed();
     const { pathname } = new URL(request.url);
     if (pathname === '/hit' && request.method === 'POST') {
-      const { tool, kind } = await request.json();
+      const { tool, kind, visitor } = await request.json();
       if (!TOOL_IDS.has(tool) || !USAGE_KINDS.has(kind)) return json({ error: 'Unknown tool' }, 400);
+      if (this.seenRecently(kind, tool, visitor)) return json({ ok: true });
       const key = `${kind}:${tool}`;
       await this.storage.put(key, ((await this.storage.get(key)) ?? 0) + 1);
       return json({ ok: true });
@@ -364,6 +388,29 @@ async function handleToolBinding(request, env) {
     return json({ ok: true, toolId });
   }
   return json({ ok: true, toolId: null });
+}
+
+/**
+ * Owner unlock: the site owner types their admin passcode (prefix "ab-admin-") into the normal licence box and this
+ * checks it against the ADMIN_UNLOCK_KEY secret (set with `npx wrangler secret put ADMIN_UNLOCK_KEY`; never in the
+ * site code). Wrong guesses are capped at 10 per IP per hour. Lemon Squeezy won't let an owner buy from their own store.
+ */
+const ADMIN_FAIL_LIMIT = 10;
+async function handleAdminUnlock(request, env) {
+  if (request.method !== 'POST') return json({ error: 'Method not allowed' }, 405);
+  if (!env.ADMIN_UNLOCK_KEY) return json({ ok: false }, 403);
+  const body = await request.json().catch(() => ({}));
+  const code = String(body?.code ?? '').trim();
+  if (!code || code.length > 256) return json({ ok: false }, 400);
+
+  const ip = request.headers.get('CF-Connecting-IP') || 'local';
+  const failKey = `admin-fail:${await hashKey(ip, env.TRIAL_SALT || 'assetbench-admin')}`;
+  const fails = env.TRIALS ? Number(await env.TRIALS.get(failKey)) || 0 : 0;
+  if (fails >= ADMIN_FAIL_LIMIT) return json({ ok: false, error: 'Too many attempts. Try again in an hour.' }, 429);
+
+  if (await timingSafeEqual(code, env.ADMIN_UNLOCK_KEY)) return json({ ok: true });
+  if (env.TRIALS) await env.TRIALS.put(failKey, String(fails + 1), { expirationTtl: 3600 });
+  return json({ ok: false }, 403);
 }
 
 const BANNER_PREFIX = 'banner:';
@@ -736,6 +783,7 @@ async function route(request, env, ctx) {
   if (pathname === '/api/trial') return handleTrial(request, env);
   if (pathname === '/api/usage') return handleUsage(request, env, ctx);
   if (pathname === '/api/tool-binding') return handleToolBinding(request, env);
+  if (pathname === '/api/admin-unlock') return handleAdminUnlock(request, env);
   if (pathname === '/api/stats') return handleStats(request, env);
   if (pathname === '/api/sales-webhook') return handleSalesWebhook(request, env);
   if (pathname === '/api/illustration-enquiry') return handleIllustrationEnquiry(request, env);

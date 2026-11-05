@@ -16,6 +16,7 @@
  */
 
 import { hasConsent } from './ConsentService.js';
+import { isAdminLicense } from './LicenseService.js';
 
 const USAGE_API = '/api/usage';
 const LOCAL_KEY = 'assetbench_usage_v1';
@@ -44,6 +45,14 @@ function today() {
   return new Date().toISOString().slice(0, 10);
 }
 
+// Automated browsers (crawlers, audits, test runners) and the site owner's own use aren't counted.
+// The Worker also drops bot user agents and repeat hits from one visitor (worker/index.js USAGE_DEDUPE_MS).
+function shouldCount() {
+  if (!hasConsent('analytics') || isAdminLicense()) return false;
+  if (typeof navigator !== 'undefined' && (navigator.webdriver || /bot|crawl|spider|headless|lighthouse/i.test(navigator.userAgent))) return false;
+  return true;
+}
+
 const report = (tool, kind) => fetch(USAGE_API, {
   method: 'POST',
   headers: { 'Content-Type': 'application/json' },
@@ -57,7 +66,7 @@ let current = null; // { id, route } of the tool on screen, for counting its run
 export function recordToolOpen(toolId, route = location.pathname) {
   current = { id: toolId, route };
   installRunCounter();
-  if (!hasConsent('analytics')) return;
+  if (!shouldCount()) return;
   const local = read(LOCAL_KEY);
   local[toolId] = (local[toolId] ?? 0) + 1;
   write(LOCAL_KEY, local);
@@ -74,7 +83,7 @@ export function recordToolOpen(toolId, route = location.pathname) {
 let lastRun = 0;
 /** Records one run of a tool: a file was given to it. Fire-and-forget. */
 export function recordToolRun(toolId) {
-  if (!hasConsent('analytics') || Date.now() - lastRun < RUN_GAP_MS) return;
+  if (!shouldCount() || Date.now() - lastRun < RUN_GAP_MS) return;
   lastRun = Date.now();
   report(toolId, 'run').catch(() => {});
 }
@@ -92,6 +101,12 @@ function installRunCounter() {
   document.addEventListener('drop', (e) => {
     if (onTool() && e.dataTransfer?.files?.length) recordToolRun(current.id);
   }, true);
+  // Tools in a sandboxed frame (public/tools/*) report their own file picks and drops (public/tools/run-beacon.js).
+  window.addEventListener('message', (e) => {
+    if (e.data?.type !== 'assetbench:run' || !onTool()) return;
+    const fromOurFrame = [...document.querySelectorAll('iframe')].some((f) => f.contentWindow === e.source);
+    if (fromOurFrame) recordToolRun(current.id);
+  });
 }
 
 /** The last counts seen, available synchronously so grids render ranked at once. */
