@@ -139,6 +139,8 @@ export const TOOLS = [
     ],
     status: 'available',
     category: 'build',
+    // Sticker on the image corner of its homepage / tools card (BentoCard).
+    sticker: 'Sprite sheets',
     bento: { order: 5 },
   },
   {
@@ -760,9 +762,9 @@ export function getToolsByCategory(categoryId) {
  * first one gets the full-width headline card. Every other tool follows by usage.
  */
 export const PINNED_ORDER = [
+  'glb-builder',
   'mobile-ready-checker',
   'line-studio',
-  'glb-builder',
   'ktx2-texture-encoder',
   'convert-files',
   'thumbnail-maker',

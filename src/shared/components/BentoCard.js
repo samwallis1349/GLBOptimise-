@@ -54,6 +54,7 @@ export function BentoCard(tool) {
       ${dimensionTag(tool)}
       ${clip && canHover && !reduceMotion ? '<span class="bento-card__play" aria-hidden="true">▶ Preview</span>' : ''}
       ${tool.free ? '<span class="bento-card__free">Free tool</span>' : ''}
+      ${tool.sticker ? `<span class="bento-card__sticker">${escapeHtml(tool.sticker)}</span>` : ''}
     </div>
     <div class="bento-card__body">
       ${category ? `<div class="bento-card__category">${escapeHtml(category.label)}</div>` : ''}

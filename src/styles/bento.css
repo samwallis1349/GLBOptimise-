@@ -299,6 +299,26 @@
   opacity: 0;
 }
 
+.bento-card__sticker {
+  position: absolute;
+  top: 12px;
+  right: 10px;
+  z-index: 2;
+  padding: 4px 10px;
+  border: 2px solid #fff;
+  border-radius: 6px;
+  background: var(--accent);
+  color: #111;
+  font-size: 11px;
+  font-weight: 900;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  white-space: nowrap;
+  box-shadow: 0 4px 10px rgba(0, 0, 0, 0.45);
+  transform: rotate(4deg);
+  pointer-events: none;
+}
+
 .bento-card__free {
   right: 10px;
   background: #3ddc84;
