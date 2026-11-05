@@ -47,7 +47,7 @@ export function WinnerCard(tool, { badge = 'Most used tool' } = {}) {
       <div class="winner-card__actions">
         <a class="btn btn--primary winner-card__cta" href="${tool.route}">Open ${escapeHtml(tool.name)}<span aria-hidden="true">→</span></a>
         <div class="winner-card__widget-group">
-          <button type="button" class="btn btn--secondary winner-card__popout" title="Pop out ${escapeHtml(tool.name)} as a resizable desktop widget outside the browser (closes when webpage is left)" aria-pressed="${isToolWidgetOpen(tool.id)}">
+          <button type="button" class="btn btn--secondary winner-card__popout" title="Pop out ${escapeHtml(tool.name)} as a resizable desktop widget outside the browser (stays open while you browse Asset Bench, closes when you leave the site)" aria-pressed="${isToolWidgetOpen(tool.id)}">
             ${iconSvg('popout', { class: 'winner-card__popout-icon' })}
             <span class="winner-card__popout-label">${isToolWidgetOpen(tool.id) ? 'Widget active' : 'Pop out widget'}</span>
           </button>

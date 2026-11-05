@@ -103,7 +103,7 @@ export function ToolCard(tool, { index: displayIndex, featured = false, headline
     const popBtn = document.createElement('button');
     popBtn.type = 'button';
     popBtn.className = 'bento-card__popout tool-card__popout';
-    popBtn.title = `Pop out ${tool.name} as a resizable external desktop widget (closes when webpage is left)`;
+    popBtn.title = `Pop out ${tool.name} as a resizable external desktop widget (stays open while you browse Asset Bench, closes when you leave the site)`;
     popBtn.setAttribute('aria-pressed', String(isToolWidgetOpen(tool.id)));
     popBtn.innerHTML = `${iconSvg('popout', { class: 'bento-card__popout-icon' })}<span>${isToolWidgetOpen(tool.id) ? 'Active' : 'Pop out'}</span>`;
     popBtn.addEventListener('click', (e) => {

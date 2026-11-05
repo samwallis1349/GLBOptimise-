@@ -3,6 +3,9 @@ import { iconSvg } from '../utils/icons.js';
 import { navigate, onRouteChange } from '../../app/router.js';
 
 const CHANNEL_NAME = 'assetbench:widget';
+// A pop-out closes itself if the site's ping stops for this long (crash / killed tab). Background tabs ping as
+// rarely as once a minute (Chrome's intensive throttling), so this must be well over 60 s.
+const PING_TIMEOUT_MS = 150_000;
 
 export const WIDGET_SIZES = {
   s: { id: 's', label: 'S', title: 'Compact (360×520)', width: 360, height: 520 },
@@ -113,16 +116,11 @@ function bindHomepageLifecycle() {
   window.addEventListener('beforeunload', closeAllOnLeave);
   window.addEventListener('unload', closeAllOnLeave);
 
-  // Close widget when the webpage route is left
+  // The widget stays open while you move around the site (5 Nov, user: "open until the site's left"); it only closes
+  // on pagehide / beforeunload above, i.e. when the tab closes or goes to another website.
   onRouteChange((nextPath) => {
-    if (suppressNextRouteClose) {
-      suppressNextRouteClose = false;
-      openedOnPath = nextPath;
-      return;
-    }
-    if (openedOnPath && nextPath !== openedOnPath && isToolWidgetOpen()) {
-      closeToolWidget();
-    }
+    suppressNextRouteClose = false;
+    openedOnPath = nextPath;
   });
 
   window.addEventListener('message', (event) => {
@@ -232,10 +230,10 @@ export function resizeToolWidgetCustom(width, height, presetId = null) {
 /**
  * Opens a standalone OS-level desktop widget window outside the browser,
  * using the frameless Document Picture-in-Picture API (`documentPictureInPicture.requestWindow`)
- * when available (no URL bar, always-on-top, auto-closes when webpage is left),
+ * when available (no URL bar, always-on-top, auto-closes when the site is left),
  * with automatic fallback to `window.open(..., 'popup=yes')`.
  */
-export function popoutNativeWindow(tool = activeTool || getToolById('line-studio'), { size = currentSizeKey } = {}) {
+export function popoutNativeWindow(tool = activeTool || getToolById('line-studio'), { size = currentSizeKey, at = null } = {}) {
   if (!tool) return null;
   bindHomepageLifecycle();
   activeTool = tool;
@@ -246,8 +244,11 @@ export function popoutNativeWindow(tool = activeTool || getToolById('line-studio
   const url = widgetUrlForTool(tool, { popout: true, size: preset.id });
   const width = preset.width;
   const height = preset.height;
-  const left = Math.max(20, (window.screen?.availWidth || 1280) - width - 36);
-  const top = Math.max(40, ((window.screen?.availHeight || 800) - height) / 2);
+  // Dragged off the page (`at` = where it was let go, screen pixels): the window opens there, kept on screen.
+  const sw = window.screen?.availWidth || 1280;
+  const sh = window.screen?.availHeight || 800;
+  const left = at ? Math.min(sw - width, Math.max(0, at.x - width / 2)) : Math.max(20, sw - width - 36);
+  const top = at ? Math.min(sh - height, Math.max(0, at.y - 20)) : Math.max(40, (sh - height) / 2);
 
   // 1. Frameless Always-On-Top Document Picture-in-Picture API (Chrome / Edge 116+)
   if (
@@ -284,6 +285,12 @@ export function popoutNativeWindow(tool = activeTool || getToolById('line-studio
   }
 
   return openFallbackPopupWindow(tool, url, width, height, left, top);
+}
+
+/** True when a drag has reached the edge of the browser window (the pointer is captured, so it can go past it). */
+function atWindowEdge(e) {
+  const m = 6;
+  return e.clientX <= m || e.clientY <= m || e.clientX >= window.innerWidth - m || e.clientY >= window.innerHeight - m;
 }
 
 function openFallbackPopupWindow(tool, url, width, height, left, top) {
@@ -323,7 +330,7 @@ function openFallbackPopupWindow(tool, url, width, height, left, top) {
 /**
  * Pops out the tool into a resizable compact desktop widget.
  * By default (`detach = true`), attempts to launch as an OS-level desktop window outside the browser
- * (which closes automatically when the webpage is left), and also supports a resizable floating widget dock.
+ * (which closes automatically when the site is left), and also supports a resizable floating widget dock.
  */
 export function openToolWidget(toolOrId = 'line-studio', { detach = true, size = currentSizeKey, forceDock = false } = {}) {
   bindHomepageLifecycle();
@@ -370,14 +377,22 @@ export function openToolWidget(toolOrId = 'line-studio', { detach = true, size =
   dock.setAttribute('role', 'dialog');
   dock.setAttribute('aria-label', `${tool.name} compact desktop widget`);
 
+  // 5 Nov (user: "apart from a usual popup windows box ... circular ... a little application, some animations"):
+  // an app badge with a spinning ring, round controls, a circular bloom on open, and minimise = a draggable orb.
+  dock.classList.add('tw-app', 'is-opening');
+  dock.addEventListener('animationend', (e) => { if (e.animationName === 'tw-bloom') dock.classList.remove('is-opening'); });
   dock.innerHTML = `
+    <button type="button" class="tw-orb" title="Open ${tool.name} (drag to move)" aria-label="Open ${tool.name} widget">
+      <span class="tw-orb__ring" aria-hidden="true"></span>
+      <span class="tw-orb__icon" aria-hidden="true">${iconSvg(tool.icon || 'grid')}</span>
+    </button>
     <header class="tool-widget-dock__bar" title="Drag to move widget">
       <div class="tool-widget-dock__identity">
-        <img class="tool-widget-dock__logo" src="/branding/asset-bench-logo.png" width="18" height="18" alt="Asset Bench">
-        <span class="tool-widget-dock__brand">Asset Bench</span>
-        <span class="tool-widget-dock__sep" aria-hidden="true">·</span>
-        <strong class="tool-widget-dock__name">${tool.name}</strong>
-        <span class="tool-widget-dock__dims">${preset.width}×${preset.height}</span>
+        <span class="tw-badge" aria-hidden="true"><span class="tw-badge__ring"></span>${iconSvg(tool.icon || 'grid', { class: 'tw-badge__icon' })}</span>
+        <span class="tw-title">
+          <strong class="tool-widget-dock__name">${tool.name}</strong>
+          <span class="tw-sub"><span class="tw-live" aria-hidden="true"></span>Asset Bench · <span class="tool-widget-dock__dims">${preset.width}×${preset.height}</span></span>
+        </span>
       </div>
       <div class="tool-widget-dock__controls">
         <div class="tool-widget-dock__sizes" role="group" aria-label="Resize widget window">
@@ -388,12 +403,12 @@ export function openToolWidget(toolOrId = 'line-studio', { detach = true, size =
             )
             .join('')}
         </div>
-        <button type="button" class="tool-widget-dock__btn tool-widget-dock__detach" title="Pop out outside browser as standalone OS desktop window (closes when webpage is left)" aria-label="Pop out outside browser">
+        <button type="button" class="tool-widget-dock__btn tw-dot tw-dot--pop tool-widget-dock__detach" title="Pop out outside browser as standalone OS desktop window (stays open while you browse Asset Bench, closes when you leave the site)" aria-label="Pop out outside browser">
           ${iconSvg('popout')}
         </button>
-        <button type="button" class="tool-widget-dock__btn tool-widget-dock__min" title="Minimize widget" aria-label="Minimize widget">—</button>
-        <button type="button" class="tool-widget-dock__btn tool-widget-dock__full" title="Expand to full page" aria-label="Expand to full page">⤢</button>
-        <button type="button" class="tool-widget-dock__btn tool-widget-dock__close" title="Close widget" aria-label="Close widget">✕</button>
+        <button type="button" class="tool-widget-dock__btn tw-dot tw-dot--min tool-widget-dock__min" title="Shrink to an orb" aria-label="Minimize widget to an orb"><span aria-hidden="true">–</span></button>
+        <button type="button" class="tool-widget-dock__btn tw-dot tw-dot--full tool-widget-dock__full" title="Expand to full page" aria-label="Expand to full page"><span aria-hidden="true">⤢</span></button>
+        <button type="button" class="tool-widget-dock__btn tw-dot tw-dot--close tool-widget-dock__close" title="Close widget" aria-label="Close widget"><span aria-hidden="true">✕</span></button>
       </div>
     </header>
     <div class="tool-widget-dock__body">
@@ -439,15 +454,42 @@ export function openToolWidget(toolOrId = 'line-studio', { detach = true, size =
     dock.style.top = `${Math.round(nextTop)}px`;
     dock.style.right = 'auto';
     dock.style.bottom = 'auto';
+    dock.classList.toggle('is-tearing', atWindowEdge(e));
   });
 
-  const endDrag = () => {
+  const endDrag = (e) => {
     if (!dragState) return;
     dragState = null;
     dock.classList.remove('is-dragging');
+    if (e?.type === 'pointerup' && dock.classList.contains('is-tearing')) tearOff(e);
+    dock.classList.remove('is-tearing');
   };
   bar.addEventListener('pointerup', endDrag);
   bar.addEventListener('pointercancel', endDrag);
+
+  // Drag it off the edge of the page = pop it out as a real desktop window (5 Nov, user: "make the popout able to
+  // move out of the window"). A page can't draw outside the browser, so it becomes a pop-out window instead, opened
+  // near where it was let go when the browser allows placing it.
+  const tearHint = document.createElement('div');
+  tearHint.className = 'tw-tear-hint';
+  tearHint.setAttribute('aria-hidden', 'true');
+  tearHint.innerHTML = `${iconSvg('popout')}<span>Release to pop out of the browser</span>`;
+  dock.appendChild(tearHint);
+  function tearOff(e) {
+    dock.classList.add('is-torn');
+    const win = popoutNativeWindow(tool, { size: currentSizeKey, at: { x: e.screenX, y: e.screenY } });
+    // Gone for good once the window is really open; if the browser refused (pop-up blocked), it comes back.
+    setTimeout(() => {
+      if (popupWin && !popupWin.closed) {
+        if (activeDock === dock) activeDock = null;
+        dock.remove();
+        notifyStatus();
+      } else {
+        dock.classList.remove('is-torn');
+        if (!win) dock.classList.add('is-opening');
+      }
+    }, 700);
+  }
 
   // Corner drag-to-resize support
   const resizeGrip = dock.querySelector('.tool-widget-dock__resize');
@@ -496,8 +538,54 @@ export function openToolWidget(toolOrId = 'line-studio', { detach = true, size =
     }
   });
 
+  // Minimise = shrink into a round orb; the orb drags around the page and a click (no drag) blooms it open again.
+  const orb = dock.querySelector('.tw-orb');
   dock.querySelector('.tool-widget-dock__min').addEventListener('click', () => {
-    dock.classList.toggle('is-minimized');
+    dock.classList.add('is-minimized');
+    orb.focus({ preventScroll: true });
+  });
+  let orbDrag = null;
+  orb.addEventListener('pointerdown', (e) => {
+    const rect = dock.getBoundingClientRect();
+    orb.setPointerCapture(e.pointerId);
+    orbDrag = { x: e.clientX, y: e.clientY, left: rect.left, top: rect.top, moved: false };
+  });
+  orb.addEventListener('pointermove', (e) => {
+    if (!orbDrag) return;
+    const dx = e.clientX - orbDrag.x;
+    const dy = e.clientY - orbDrag.y;
+    if (!orbDrag.moved && Math.hypot(dx, dy) < 5) return;
+    orbDrag.moved = true;
+    dock.classList.add('is-dragging');
+    dock.style.left = `${Math.round(Math.min(window.innerWidth - 72, Math.max(8, orbDrag.left + dx)))}px`;
+    dock.style.top = `${Math.round(Math.min(window.innerHeight - 72, Math.max(8, orbDrag.top + dy)))}px`;
+    dock.style.right = 'auto';
+    dock.style.bottom = 'auto';
+    dock.classList.toggle('is-tearing', atWindowEdge(e));
+  });
+  const orbUp = (e) => {
+    if (!orbDrag) return;
+    const { moved } = orbDrag;
+    orbDrag = null;
+    dock.classList.remove('is-dragging');
+    if (moved && dock.classList.contains('is-tearing')) {
+      dock.classList.remove('is-tearing', 'is-minimized');
+      return tearOff(e);
+    }
+    dock.classList.remove('is-tearing');
+    if (moved) return;
+    // Open again, kept on screen: the full widget grows from where the orb sits.
+    const rect = dock.getBoundingClientRect();
+    dock.classList.remove('is-minimized');
+    const full = dock.getBoundingClientRect();
+    if (rect.left + full.width > window.innerWidth - 8) dock.style.left = `${Math.max(8, window.innerWidth - full.width - 8)}px`;
+    if (rect.top + full.height > window.innerHeight - 8) dock.style.top = `${Math.max(8, window.innerHeight - full.height - 8)}px`;
+    dock.classList.add('is-opening');
+  };
+  orb.addEventListener('pointerup', orbUp);
+  orb.addEventListener('pointercancel', () => { orbDrag = null; dock.classList.remove('is-dragging'); });
+  orb.addEventListener('keydown', (e) => {
+    if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); dock.classList.remove('is-minimized'); dock.classList.add('is-opening'); }
   });
 
   dock.querySelector('.tool-widget-dock__full').addEventListener('click', () => {
@@ -525,8 +613,15 @@ export function closeToolWidget() {
     /* ignore */
   }
   if (activeDock) {
-    activeDock.remove();
+    // Shrink away into a point (tw-app), then remove; straight away for reduced motion.
+    const leaving = activeDock;
     activeDock = null;
+    const calm = typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches;
+    if (calm || !leaving.classList.contains('tw-app')) leaving.remove();
+    else {
+      leaving.classList.add('is-closing');
+      setTimeout(() => leaving.remove(), 240);
+    }
   }
   if (popupWin && !popupWin.closed) {
     try {
@@ -549,7 +644,7 @@ export function ToolWidgetBar(tool) {
   bar.innerHTML = `
     <div class="tool-widget-bar__info">
       <span class="tool-widget-bar__dot" aria-hidden="true"></span>
-      <span class="tool-widget-bar__text">Need <strong>${tool.name}</strong> beside your editor or browser? Pop it out as a resizable desktop widget (closes when you leave this page).</span>
+      <span class="tool-widget-bar__text">Need <strong>${tool.name}</strong> beside your editor or browser? Pop it out as a resizable desktop widget (stays open while you browse Asset Bench, closes when you leave the site).</span>
     </div>
     <div class="tool-widget-bar__actions">
       <div class="winner-card__sizes" role="group" aria-label="Widget window size">
@@ -621,14 +716,14 @@ export function WidgetWindowChrome(tool) {
   document.body.dataset.wsize = preset.id;
 
   const chrome = document.createElement('header');
-  chrome.className = 'tool-widget-window-chrome';
+  chrome.className = 'tool-widget-window-chrome tw-app-chrome';
   chrome.innerHTML = `
     <div class="tool-widget-window-chrome__id">
-      <img class="tool-widget-dock__logo" src="/branding/asset-bench-logo.png" width="18" height="18" alt="Asset Bench">
-      <span class="tool-widget-dock__brand">Asset Bench</span>
-      <span class="tool-widget-dock__sep" aria-hidden="true">·</span>
-      <strong class="tool-widget-dock__name">${tool.name}</strong>
-      <span class="tool-widget-dock__dims" id="twWindowDims">${preset.width}×${preset.height}</span>
+      <span class="tw-badge" aria-hidden="true"><span class="tw-badge__ring"></span>${iconSvg(tool.icon || 'grid', { class: 'tw-badge__icon' })}</span>
+      <span class="tw-title">
+        <strong class="tool-widget-dock__name">${tool.name}</strong>
+        <span class="tw-sub"><span class="tw-live" aria-hidden="true"></span>Asset Bench · <span class="tool-widget-dock__dims" id="twWindowDims">${preset.width}×${preset.height}</span></span>
+      </span>
     </div>
     <div class="tool-widget-window-chrome__actions">
       <div class="tool-widget-dock__sizes" role="group" aria-label="Resize widget window">
@@ -639,10 +734,21 @@ export function WidgetWindowChrome(tool) {
           )
           .join('')}
       </div>
-      <button type="button" class="tool-widget-dock__btn" id="twWindowFull" title="Return to full tool view">⤢</button>
+      <button type="button" class="tool-widget-dock__btn tw-dot tw-dot--full" id="twWindowFull" title="Return to full tool view" aria-label="Return to full tool view"><span aria-hidden="true">⤢</span></button>
     </div>
     <div class="tool-widget-window-grip" id="twWindowGrip" title="Drag to resize window"></div>
   `;
+
+  // The pop-out window opens like an app: the tool's orb pulses in the middle, then blooms out to the tool.
+  if (isPopoutWin && !document.querySelector('.tw-splash')) {
+    const splash = document.createElement('div');
+    splash.className = 'tw-splash';
+    splash.setAttribute('aria-hidden', 'true');
+    splash.innerHTML = `<div class="tw-splash__orb"><span class="tw-orb__ring"></span><span class="tw-orb__icon">${iconSvg(tool.icon || 'grid')}</span></div><div class="tw-splash__name">${tool.name}</div>`;
+    document.body.appendChild(splash);
+    setTimeout(() => splash.classList.add('is-done'), 650);
+    setTimeout(() => splash.remove(), 1200);
+  }
 
   const dimsEl = chrome.querySelector('#twWindowDims');
   const applySize = (sizeKey, resizeOS = true) => {
@@ -747,7 +853,7 @@ export function WidgetWindowChrome(tool) {
     }
     if (!window.closed && isPopoutWin) {
       document.body.innerHTML =
-        '<div style="display:grid;place-items:center;height:100vh;text-align:center;padding:24px;color:#8c8a86;font:600 13px Inter,sans-serif"><div><strong style="color:#f3efe6;display:block;font-size:15px;margin-bottom:6px">Webpage left — Widget closed</strong>This external desktop widget automatically closes when the Asset Bench webpage is left.</div></div>';
+        '<div style="display:grid;place-items:center;height:100vh;text-align:center;padding:24px;color:#8c8a86;font:600 13px Inter,sans-serif"><div><strong style="color:#f3efe6;display:block;font-size:15px;margin-bottom:6px">You left Asset Bench — widget closed</strong>This desktop widget closes when you leave the Asset Bench site.</div></div>';
     }
   };
 
@@ -778,21 +884,22 @@ export function WidgetWindowChrome(tool) {
         closeNow();
         return;
       }
+      // Left the site: the opener now shows another website, so reading its location throws. Moving between
+      // Asset Bench pages keeps the widget open.
       if (!inPiPFrame && window.opener) {
         try {
-          if (openerStartPath && window.opener.location.pathname !== openerStartPath) {
-            closeNow();
-            return;
-          }
+          void window.opener.location.pathname;
         } catch {
           closeNow();
           return;
         }
       }
-      if (hadPing && Date.now() - lastPing > 1200) {
+      // Backstop only (the site's pagehide message is what closes it): browsers slow a hidden tab's timers to once
+      // a second, and to once a minute after a while, so a short ping timeout closed the widget on a tab switch.
+      if (hadPing && Date.now() - lastPing > PING_TIMEOUT_MS) {
         closeNow();
       }
-    }, 300);
+    }, 1000);
   }
 
   return chrome;
@@ -855,7 +962,7 @@ export function openPopoutPreviewModal(initialToolId = 'line-studio') {
         <div class="popout-preview-modal__identity">
           <span class="popout-preview-modal__badge">${iconSvg('popout')} NEW · DESKTOP WIDGET</span>
           <h2 class="popout-preview-modal__title" id="popout-preview-title">Pop Out Any Tool Into a Resizable Desktop Widget</h2>
-          <p class="popout-preview-modal__sub">Operates outside your browser as a compact floating OS window, resizes to <b>S · M · L · XL</b> or custom drag dimensions, and closes automatically when you leave the webpage.</p>
+          <p class="popout-preview-modal__sub">Operates outside your browser as a compact floating OS window, resizes to <b>S · M · L · XL</b> or custom drag dimensions, stays open while you browse Asset Bench, and closes automatically when you leave the site.</p>
         </div>
         <button type="button" class="popout-preview-modal__close" aria-label="Close preview">✕</button>
       </header>

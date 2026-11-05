@@ -69,7 +69,7 @@ export function BentoCard(tool) {
         ${cta}
         ${
           isAvailable
-            ? `<button type="button" class="bento-card__popout" title="Pop out ${escapeHtml(tool.name)} as a resizable external desktop widget (closes when webpage is left)" aria-pressed="${isToolWidgetOpen(tool.id)}">${iconSvg('popout', { class: 'bento-card__popout-icon' })}<span>${isToolWidgetOpen(tool.id) ? 'Active' : 'Pop out'}</span></button>`
+            ? `<button type="button" class="bento-card__popout" title="Pop out ${escapeHtml(tool.name)} as a resizable external desktop widget (stays open while you browse Asset Bench, closes when you leave the site)" aria-pressed="${isToolWidgetOpen(tool.id)}">${iconSvg('popout', { class: 'bento-card__popout-icon' })}<span>${isToolWidgetOpen(tool.id) ? 'Active' : 'Pop out'}</span></button>`
             : ''
         }
       </div>
