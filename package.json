@@ -20,6 +20,7 @@
     "store-art:extension:edge": "node extensions/model-optimiser/store/render-store-art.mjs --edition reduce-polys-edge"
   },
   "devDependencies": {
+    "playwright": "^1.65.0",
     "vite": "^8.3.0",
     "wrangler": "^4.140.0"
   },

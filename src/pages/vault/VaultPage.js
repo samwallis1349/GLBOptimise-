@@ -1,4 +1,4 @@
-import { ANGLES, ASSETS, MERCH, PACKS, angleLabel } from './vaultCatalog.js';
+import { ANGLES, ASSETS, CATEGORIES, MERCH, PACKS, angleLabel, typeLabel } from './vaultCatalog.js';
 import { mountAiCard } from './aiCard.js';
 import { TRIPO_GUIDE_PATH, TRIPO_LINK_ATTRS } from '../../shared/config/tripo.js';
 import { trackApiEvent } from '../../shared/components/ApiLaunchModal.js';
@@ -41,7 +41,7 @@ function assetCard(a) {
       <span class="vlt-card__stage"><img src="${img(a.id)}" alt="${esc(a.name)}" loading="lazy" /></span>
       <span class="vlt-card__angle">${angleLabel(a.angle)}</span>
       <span class="vlt-card__lock" title="Premium">${LOCK}</span>
-      <span class="vlt-card__info"><span class="vlt-card__name">${esc(a.name)}</span><span class="vlt-card__meta">${esc(p.name)} · ${esc(a.type)}</span></span>
+      <span class="vlt-card__info"><span class="vlt-card__name">${esc(a.name)}</span><span class="vlt-card__meta">${esc(p.name)} · ${esc(typeLabel(a))}</span></span>
     </button>`;
 }
 
@@ -118,6 +118,12 @@ export function render(container) {
     <section class="container vlt-section" id="vlt-gallery">
       <div class="vlt-section__head"><h2>Gallery</h2><p data-gallery-count></p></div>
       <div class="vlt-filters">
+        <div class="vlt-filters__row" role="group" aria-label="Filter by category">
+          <span class="vlt-angles__label">Category</span>
+          <button type="button" class="vlt-chip is-active" data-filter-cat="all" aria-pressed="true">All</button>
+          ${CATEGORIES.map((c) => `<button type="button" class="vlt-chip" data-filter-cat="${c.id}" aria-pressed="false" title="${esc(c.blurb)}">${esc(c.name)}</button>`).join('')}
+        </div>
+        <div class="vlt-filters__row" role="group" aria-label="Filter by type" data-subs hidden></div>
         <div class="vlt-filters__row" role="group" aria-label="Filter by library">
           <button type="button" class="vlt-chip is-active" data-filter-pack="all" aria-pressed="true">All libraries</button>
           ${PACKS.map((p) => `<button type="button" class="vlt-chip" data-filter-pack="${p.id}" aria-pressed="false" style="--tone:${p.tone}"><i></i>${esc(p.name)}</button>`).join('')}
@@ -188,13 +194,15 @@ export function render(container) {
   const qa = (s) => [...root.querySelectorAll(s)];
   let pack = 'all';
   let angle = 'all';
+  let cat = 'all';
+  let sub = 'all';
   let shown = [];
   let current = -1;
 
   function renderGrid() {
     const test = ANGLES.find((a) => a.id === angle).test;
-    shown = ASSETS.filter((a) => (pack === 'all' || a.pack === pack) && test(a.angle));
-    q('[data-grid]').innerHTML = shown.length ? shown.map(assetCard).join('') : '<p class="vlt-empty">No graphics at that angle in this library yet.</p>';
+    shown = ASSETS.filter((a) => (pack === 'all' || a.pack === pack) && (cat === 'all' || a.cat === cat) && (sub === 'all' || a.sub === sub) && test(a.angle));
+    q('[data-grid]').innerHTML = shown.length ? shown.map(assetCard).join('') : '<p class="vlt-empty">Nothing here yet with these filters. New packs are on the way.</p>';
     q('[data-gallery-count]').textContent = `${shown.length} of ${ASSETS.length} graphics. Click any one to preview it large.`;
   }
 
@@ -213,6 +221,17 @@ export function render(container) {
       q(`#${t.dataset.quick || 'vlt-gallery'}`).scrollIntoView({ behavior: 'smooth', block: 'start' });
       return;
     }
+    if (t.dataset.filterCat) {
+      const c = CATEGORIES.find((x) => x.id === t.dataset.filterCat);
+      if (c?.section) { q(`#${c.section}`).scrollIntoView({ behavior: 'smooth', block: 'start' }); return; }
+      cat = t.dataset.filterCat; sub = 'all'; setActive('[data-filter-cat]', t);
+      const subs = q('[data-subs]');
+      subs.hidden = !c;
+      subs.innerHTML = c ? `<button type="button" class="vlt-chip is-active" data-filter-sub="all" aria-pressed="true">All ${esc(c.name)}</button>${c.subs.map((x) => `<button type="button" class="vlt-chip" data-filter-sub="${x.id}" aria-pressed="false" title="${esc(x.blurb)}">${esc(x.name)} <small>${ASSETS.filter((a) => a.cat === c.id && a.sub === x.id).length}</small></button>`).join('')}` : '';
+      renderGrid();
+      return;
+    }
+    if (t.dataset.filterSub) { sub = t.dataset.filterSub; setActive('[data-filter-sub]', t); renderGrid(); return; }
     if (t.dataset.filterPack) { pack = t.dataset.filterPack; setActive('[data-filter-pack]', t); renderGrid(); }
     else if (t.dataset.filterAngle) { angle = t.dataset.filterAngle; setActive('[data-filter-angle]', t); renderGrid(); }
     else if (t.dataset.pack) {
@@ -241,7 +260,7 @@ export function render(container) {
     q('[data-modal-pack]').textContent = p.name;
     q('[data-modal-name]').textContent = a.name;
     q('[data-modal-angle]').textContent = angleLabel(a.angle);
-    q('[data-modal-type]').textContent = a.type;
+    q('[data-modal-type]').textContent = typeLabel(a);
     modal.style.setProperty('--tone', p.tone);
     if (!modal.open) modal.showModal();
   }

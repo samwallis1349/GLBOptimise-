@@ -91,6 +91,8 @@
 /* Filters */
 .vlt-filters { display: flex; flex-direction: column; gap: var(--space-3); margin-bottom: var(--space-5); }
 .vlt-filters__row { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.vlt-filters__row[hidden] { display: none; }
+.vlt-chip small { opacity: 0.6; font-size: 11px; }
 .vlt-angles__label { margin-right: 4px; font-size: 12px; font-weight: 700; letter-spacing: 0.1em; text-transform: uppercase; color: var(--text-muted); }
 
 /* Gallery */

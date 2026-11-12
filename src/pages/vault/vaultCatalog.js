@@ -31,23 +31,77 @@ export const PACKS = [
   },
 ];
 
+/**
+ * Vault categories. Every asset has a `cat` and a `sub` from here. Merch has its
+ * own section (MERCH below), so its category links there instead of filtering.
+ */
+export const CATEGORIES = [
+  {
+    id: 'graphics', name: 'Graphics', blurb: '2D sprites, at a set camera angle',
+    subs: [
+      { id: 'buildings', name: 'Buildings', blurb: 'hangars, shops, houses, towers' },
+      { id: 'props', name: 'Props', blurb: 'stalls, pots, crates, furniture' },
+      { id: 'vehicles', name: 'Vehicles', blurb: 'ships, drones, carts' },
+      { id: 'characters', name: 'Characters & creatures', blurb: 'NPCs, enemies, pets' },
+      { id: 'nature', name: 'Nature', blurb: 'trees, rocks, plants, crops' },
+      { id: 'scenes', name: 'Scenes', blurb: 'a finished vignette, such as a building with its surroundings' },
+    ],
+  },
+  {
+    id: 'maps', name: 'Maps & Tiles', blurb: 'things you build a level from',
+    subs: [
+      { id: 'maps', name: 'Maps', blurb: 'whole islands, towns, levels' },
+      { id: 'tilesets', name: 'Tilesets', blurb: 'ground, paths, water edges, walls' },
+      { id: 'plots', name: 'Build plots & layouts', blurb: 'empty plots and grids, ready to fill' },
+    ],
+  },
+  {
+    id: 'models', name: 'Models', blurb: '3D files, GLB/FBX',
+    subs: [
+      { id: 'game-ready', name: 'Game-ready models', blurb: 'low-poly, textured' },
+      { id: 'rigged', name: 'Rigged & animated', blurb: 'characters with skeletons and animations' },
+      { id: 'kitbash', name: 'Kitbash parts', blurb: 'modular pieces to combine' },
+    ],
+  },
+  {
+    id: 'ui', name: 'UI & Effects', blurb: 'things for the game screen and its moments',
+    subs: [
+      { id: 'icons', name: 'Icons', blurb: 'coins, items, resources, status' },
+      { id: 'sprites', name: 'Sprite sheets', blurb: 'frame-by-frame animations' },
+      { id: 'vfx', name: 'VFX & particles', blurb: 'bursts, dust, sparks, glows' },
+      { id: 'ui-kits', name: 'UI kits', blurb: 'buttons, frames, bars, badges' },
+    ],
+  },
+  {
+    id: 'merch', name: 'Merch', blurb: 'our art on physical products', section: 'vlt-merch',
+    subs: [
+      { id: 'tees', name: 'T-shirts' },
+      { id: 'prints', name: 'Art prints & posters' },
+      { id: 'stickers', name: 'Sticker sheets' },
+    ],
+  },
+];
+
+/** "Buildings", "VFX & particles"… for an asset. */
+export const typeLabel = (a) => CATEGORIES.find((c) => c.id === a.cat)?.subs.find((s) => s.id === a.sub)?.name ?? '';
+
 export const ASSETS = [
-  { id: 'drone-hangar', name: 'Drone Maintenance Hangar', pack: 'drone-port', type: 'Building', angle: 30 },
-  { id: 'cliff-hangar', name: 'Cliffside Hangar Scene', pack: 'drone-port', type: 'Scene', angle: 30 },
-  { id: 'cargo-ship', name: 'Cargo Ship with Drone Pad', pack: 'drone-port', type: 'Vehicle', angle: 26.6 },
-  { id: 'cargo-ship-sea', name: 'Cargo Drone Ship at Sea', pack: 'drone-port', type: 'Scene', angle: 26.6 },
-  { id: 'island-map', name: 'Island Base Map', pack: 'drone-port', type: 'Map', angle: 26.6 },
-  { id: 'island-plots', name: 'Island Build Plots', pack: 'drone-port', type: 'Map', angle: 30 },
-  { id: 'plant-stall', name: 'Plant Sales Stall', pack: 'greenfolk', type: 'Prop', angle: 25 },
-  { id: 'market-stall', name: 'Plants & Orders Market', pack: 'greenfolk', type: 'Building', angle: 25 },
-  { id: 'basil-pot', name: 'Potted Basil', pack: 'greenfolk', type: 'Prop', angle: 25 },
-  { id: 'seed-tray', name: 'Seedling Tray', pack: 'greenfolk', type: 'Prop', angle: 30 },
-  { id: 'garden-coin', name: 'Greenfolk Coin', pack: 'greenfolk', type: 'UI icon', angle: 0 },
-  { id: 'sprout-fx', name: 'Sprouting Seed FX', pack: 'greenfolk', type: 'VFX', angle: 0 },
-  { id: 'ready-indicator', name: 'Ready Indicator', pack: 'greenfolk', type: 'UI icon', angle: 0 },
-  { id: 'icon-sheet', name: 'Growth Icon Sheet', pack: 'greenfolk', type: 'Sprite sheet', angle: 0 },
-  { id: 'dust-burst', name: 'Dust Burst FX', pack: 'greenfolk', type: 'VFX', angle: 0 },
-  { id: 'stone-tiles', name: 'Cracked Stone Path Tiles', pack: 'terrain', type: 'Tiles', angle: 90 },
+  { id: 'drone-hangar', name: 'Drone Maintenance Hangar', pack: 'drone-port', cat: 'graphics', sub: 'buildings', angle: 30 },
+  { id: 'cliff-hangar', name: 'Cliffside Hangar Scene', pack: 'drone-port', cat: 'graphics', sub: 'scenes', angle: 30 },
+  { id: 'cargo-ship', name: 'Cargo Ship with Drone Pad', pack: 'drone-port', cat: 'graphics', sub: 'vehicles', angle: 26.6 },
+  { id: 'cargo-ship-sea', name: 'Cargo Drone Ship at Sea', pack: 'drone-port', cat: 'graphics', sub: 'scenes', angle: 26.6 },
+  { id: 'island-map', name: 'Island Base Map', pack: 'drone-port', cat: 'maps', sub: 'maps', angle: 26.6 },
+  { id: 'island-plots', name: 'Island Build Plots', pack: 'drone-port', cat: 'maps', sub: 'plots', angle: 30 },
+  { id: 'plant-stall', name: 'Plant Sales Stall', pack: 'greenfolk', cat: 'graphics', sub: 'props', angle: 25 },
+  { id: 'market-stall', name: 'Plants & Orders Market', pack: 'greenfolk', cat: 'graphics', sub: 'buildings', angle: 25 },
+  { id: 'basil-pot', name: 'Potted Basil', pack: 'greenfolk', cat: 'graphics', sub: 'props', angle: 25 },
+  { id: 'seed-tray', name: 'Seedling Tray', pack: 'greenfolk', cat: 'graphics', sub: 'props', angle: 30 },
+  { id: 'garden-coin', name: 'Greenfolk Coin', pack: 'greenfolk', cat: 'ui', sub: 'icons', angle: 0 },
+  { id: 'sprout-fx', name: 'Sprouting Seed FX', pack: 'greenfolk', cat: 'ui', sub: 'vfx', angle: 0 },
+  { id: 'ready-indicator', name: 'Ready Indicator', pack: 'greenfolk', cat: 'ui', sub: 'icons', angle: 0 },
+  { id: 'icon-sheet', name: 'Growth Icon Sheet', pack: 'greenfolk', cat: 'ui', sub: 'sprites', angle: 0 },
+  { id: 'dust-burst', name: 'Dust Burst FX', pack: 'greenfolk', cat: 'ui', sub: 'vfx', angle: 0 },
+  { id: 'stone-tiles', name: 'Cracked Stone Path Tiles', pack: 'terrain', cat: 'maps', sub: 'tilesets', angle: 90 },
 ];
 
 /** Angle filters. The 25-30° band is where most isometric game art sits. */
