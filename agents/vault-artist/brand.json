@@ -1,0 +1,41 @@
+{
+  "name": "Vault blue & gold",
+  "note": "The Vault's media palette. Navy carries most of every frame, royal blue gives depth, gold is the highlight. Keep gold to roughly 10-15% of any image so it still reads as premium.",
+  "colours": {
+    "navy-950": "#060a13",
+    "navy-900": "#0a1120",
+    "navy-800": "#111c31",
+    "royal-700": "#1d3b8b",
+    "royal-500": "#2f62e0",
+    "sky-300": "#7fb2ff",
+    "gold-700": "#a8740f",
+    "gold-500": "#e8a917",
+    "gold-300": "#ffd36b",
+    "gold-100": "#fff1c7",
+    "ink": "#e6edf7"
+  },
+  "gradients": {
+    "gold-metal": ["#fff1c7", "#ffd36b", "#e8a917", "#a8740f"],
+    "royal-glow": ["#7fb2ff", "#2f62e0", "#1d3b8b"]
+  },
+  "type": {
+    "display": "Inter, 'Segoe UI', system-ui, sans-serif",
+    "weight": 800,
+    "tracking": "0.14em uppercase for eyebrows and tee lettering"
+  },
+  "specs": {
+    "tee_print": { "width": 4500, "height": 5400, "dpi": 300, "inches": "15 x 18", "format": "PNG, transparent background, sRGB" },
+    "tee_mockup": { "width": 1400, "height": 1400, "format": "WebP" },
+    "vault_preview": { "width": 1400, "suffix": "", "format": "WebP" },
+    "vault_grid": { "width": 560, "suffix": "-sm", "format": "WebP" },
+    "particle_sheet": { "frame": 256, "frames": 16, "columns": 4, "format": "PNG, transparent background" },
+    "banner_video": { "width": 1280, "height": 720, "seconds": 6, "format": "WebM (VP9), under 24 MB" },
+    "banner_image": { "width": 1600, "height": 600, "format": "WebP or PNG, under 24 MB" }
+  },
+  "shirts": {
+    "navy": "#111c31",
+    "black": "#0b0b0d",
+    "royal": "#1d3b8b",
+    "sand": "#e9dcc3"
+  }
+}
