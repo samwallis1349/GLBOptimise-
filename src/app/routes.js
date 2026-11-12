@@ -130,6 +130,10 @@ export const routes = [
     handler: page('/media', () => import('../pages/media/MediaPage.js')),
   },
   {
+    path: '/vault',
+    handler: page('/vault', () => import('../pages/vault/VaultPage.js')),
+  },
+  {
     path: '/contact',
     handler: page('/contact', () => import('../pages/contact/ContactPage.js')),
   },

@@ -11,6 +11,7 @@ const NAV_LINKS = [
   { label: 'About', path: '/about' },
   { label: 'Pricing', path: '/pricing' },
   { label: 'Media', path: '/media' },
+  { label: 'Vault', path: '/vault' },
 ];
 
 /** Renders the single shared Asset Bench header, kept in sync with the router. */

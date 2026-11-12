@@ -78,6 +78,14 @@ export const STATIC_PAGES = [
     priority: '0.4',
   },
   {
+    path: '/vault',
+    name: 'Vault',
+    title: `Vault — Premium isometric game asset libraries | ${SITE_NAME}`,
+    description: 'Premium game asset libraries from Asset Bench: buildings, props, VFX, icons and tiles sorted by camera angle (25–30° isometric, front, top-down), plus merch.',
+    changefreq: 'monthly',
+    priority: '0.5',
+  },
+  {
     path: '/contact',
     name: 'Contact',
     title: `Contact | ${SITE_NAME}`,
