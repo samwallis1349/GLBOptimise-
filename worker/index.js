@@ -523,6 +523,11 @@ async function bannerSlots(env) {
   const groups = groupByCategory(getOrderedTools());
   for (const [k, p] of advertPlaces(groups.map((g) => g.tools.length)).entries()) home.push({ name: advertName(k), page: '/', where: `homepage, after ${p.afterTools} tools (${groups[p.group].category.label})` });
   const tools = TOOLS.filter((t) => t.route).map((t) => ({ name: `ad-${t.id}`, page: t.route, where: `bottom of ${t.name}` }));
+  // Other pages' slots ride in `tools` too, so Showrunner (which reads home + tools) books them with no change on its side.
+  tools.push(
+    { name: 'ad-vault', page: '/vault', where: 'Vault, between the gallery and merch' },
+    { name: 'ad-vault-2', page: '/vault', where: 'Vault, after the libraries' },
+  );
   const filled = async (slot) => ({ ...slot, filled: !!(env.TRIALS && (await env.TRIALS.get(`${BANNER_PREFIX}${slot.name}`))) });
   return {
     ok: true,

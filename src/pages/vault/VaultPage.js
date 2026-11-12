@@ -2,6 +2,7 @@ import { ANGLES, ASSETS, MERCH, PACKS, angleLabel } from './vaultCatalog.js';
 import { mountAiCard } from './aiCard.js';
 import { TRIPO_GUIDE_PATH, TRIPO_LINK_ATTRS } from '../../shared/config/tripo.js';
 import { trackApiEvent } from '../../shared/components/ApiLaunchModal.js';
+import { AdvertCard } from '../../shared/components/AdvertCard.js';
 import './vault.css';
 
 /**
@@ -103,6 +104,8 @@ export function render(container) {
       <div class="vlt-packs">${PACKS.map(packCard).join('')}</div>
     </section>
 
+    <section class="container vlt-ad" data-ad-slot="ad-vault-2"></section>
+
     <section class="container vlt-section vlt-gen" id="vlt-generate">
       <div class="vlt-gen__copy">
         <p class="vlt-eyebrow">✦ AI generator</p>
@@ -126,6 +129,8 @@ export function render(container) {
       </div>
       <div class="vlt-grid" data-grid></div>
     </section>
+
+    <section class="container vlt-ad" data-ad-slot="ad-vault"></section>
 
     <section class="container vlt-section" id="vlt-merch">
       <div class="vlt-section__head"><h2>Merch</h2><p>The same art on tees, prints and stickers.</p></div>
@@ -247,6 +252,8 @@ export function render(container) {
   });
 
   mountAiCard(q('[data-ai-slot]'));
+  // Banner network slots (Showrunner books them via /api/banner; listed at /api/banner/slots). Empty slots stay hidden.
+  qa('[data-ad-slot]').forEach((slot) => slot.append(AdvertCard(slot.dataset.adSlot)));
   q('[data-tripo-banner]').addEventListener('click', () => trackApiEvent('tripo_banner_click'));
 
   // Quick menu: highlight the section in view.

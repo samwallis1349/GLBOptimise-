@@ -176,6 +176,12 @@ export const routes = [
             },
           }),
         );
+        // The tool's banner-network card (ad-<tool id>) shows under the paywall too, so visitors whose trial has
+        // ended still see what Showrunner booked there (12 Nov, user: "re add my banner network").
+        const advert = document.createElement('section');
+        advert.className = 'tool-advert';
+        advert.append(AdvertCard(toolAdvertName(tool.id)));
+        container.append(advert);
         return;
       }
       return mountTool(tool, container, params);
