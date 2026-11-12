@@ -1,4 +1,4 @@
-import { APP_NAME, APP_TAGLINE } from '../config/app.js';
+import { APP_NAME } from '../config/app.js';
 import { getToolByRoute } from '../config/tools.js';
 import { getCurrentPath, onRouteChange } from '../../app/router.js';
 import { iconSvg } from '../utils/icons.js';
@@ -7,11 +7,11 @@ import { openApiPanel } from './ApiLaunchModal.js';
 
 const NAV_LINKS = [
   { label: 'Tools', path: '/tools' },
+  { label: 'Vault', path: '/vault' },
   { label: '2D & Iso', path: '/2d-games' },
   { label: 'About', path: '/about' },
   { label: 'Pricing', path: '/pricing' },
   { label: 'Media', path: '/media' },
-  { label: 'Vault', path: '/vault' },
 ];
 
 /** Renders the single shared Asset Bench header, kept in sync with the router. */
@@ -49,9 +49,6 @@ export function Header() {
   const right = document.createElement('div');
   right.className = 'ab-header__right';
 
-  const tagline = document.createElement('span');
-  tagline.className = 'ab-header__tagline';
-  tagline.textContent = APP_TAGLINE;
 
   const themeToggle = document.createElement('button');
   themeToggle.className = 'ab-header__menu-toggle';
@@ -66,7 +63,7 @@ export function Header() {
   tryApi.innerHTML = 'Try API <span class="ab-header__try-api-tag">New · Free</span>';
   tryApi.addEventListener('click', () => openApiPanel());
 
-  right.append(tryApi, tagline, themeToggle);
+  right.append(tryApi, themeToggle);
   inner.append(brand, nav, search.el, right);
   header.append(inner);
 

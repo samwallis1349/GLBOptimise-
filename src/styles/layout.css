@@ -137,8 +137,31 @@ main {
   }
 }
 
+/* Vault: a small pill so it stands out in the menu. */
+.ab-header__nav a[data-path='/vault'] {
+  padding: 4px 12px;
+  border-radius: 999px;
+  border: 1px solid rgba(239, 68, 68, 0.45);
+  background: var(--accent-muted);
+  color: var(--accent-strong);
+  font-weight: 600;
+}
+
+.ab-header__nav a[data-path='/vault']:hover,
+.ab-header__nav a[data-path='/vault'].is-active {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: var(--navy-950);
+}
+
 @media (max-width: 719px) {
+  /* Phones: the menu folds away except the Vault pill. */
   .ab-header__nav {
+    flex: 0 1 auto;
+    margin-left: auto;
+  }
+
+  .ab-header__nav a:not([data-path='/vault']) {
     display: none;
   }
 

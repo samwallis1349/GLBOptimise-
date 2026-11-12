@@ -14,6 +14,7 @@ import { AdvertCard } from '../../shared/components/AdvertCard.js';
 import { TOOL_PRICE_LABEL } from '../../shared/config/toolProducts.js';
 import { AdSenseAd } from '../../shared/components/AdSenseAd.js';
 import { VsCodeApi } from './vscode-api/VsCodeApi.js';
+import { VaultStrip } from './VaultStrip.js';
 import { openExtensionsModal, EXTENSION_ICON } from '../../shared/components/ExtensionsModal.js';
 import { openPopoutPreviewModal } from '../../shared/components/ToolWidget.js';
 
@@ -34,6 +35,7 @@ export function render(container) {
   // pricing strip. AdSenseAd() returns null when ads are off, so nothing renders.
   const ad = AdSenseAd({ placement: 'homepage' });
   container.append(
+    VaultStrip(),
     HeroSection(heroVisual.element),
     WorkbenchIntro(),
     ToolsBlock(),
