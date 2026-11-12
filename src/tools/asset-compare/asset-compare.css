@@ -1,6 +1,6 @@
 /* Asset Compare. Everything scoped under .ac-page. */
 .ac-page { --ac-a: #7484a0; --ac-b: var(--accent); --ac-good: var(--success); --ac-bad: var(--danger);
-  width: min(1180px, calc(100% - 40px)); margin: 0 auto; padding: 54px 0 72px; display: flex; flex-direction: column; gap: 18px; color: var(--text-secondary); font-size: 13px; line-height: 1.5; }
+  width: min(var(--content-width), calc(100% - 40px)); margin: 0 auto; padding: 54px 0 72px; display: flex; flex-direction: column; gap: 18px; color: var(--text-secondary); font-size: 13px; line-height: 1.5; }
 .ac-page [hidden] { display: none !important; }
 .ac-page button { font-family: inherit; }
 

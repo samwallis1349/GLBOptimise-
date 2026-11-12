@@ -1702,3 +1702,17 @@
 .home-bento .winner-card__category {
   color: #ffffff;
 }
+
+/* Wider screens (the content column grows past 1180px, variables.css): banner cards keep the shape their creatives
+   were made for (1180×200 homepage, 1132×126 tool pages, 1132×200 Vault) by growing taller as they grow wider. */
+.bento,
+.tool-advert,
+.vlt-ad {
+  container-type: inline-size;
+}
+
+@media (min-width: 1311px) {
+  .bento > .bento-post { --post-h: calc(100cqw * 200 / 1180); }
+  .tool-advert .bento-post { --post-h: calc(100cqw * 126 / 1132); }
+  .vlt-ad .bento-post { --post-h: calc(100cqw * 200 / 1132); }
+}

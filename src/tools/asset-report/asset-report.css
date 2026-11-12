@@ -1,6 +1,6 @@
 /* Asset Report — batch library audit. Everything scoped under .ar-page (+ body.ar-printing for print). */
 .ar-page { --ar-pass: var(--success); --ar-warn: var(--warning); --ar-fail: var(--danger);
-  width: min(1180px, calc(100% - 40px)); margin: 0 auto; padding: 54px 0 72px; display: flex; flex-direction: column; gap: 18px; color: var(--text-secondary); font-size: 13px; line-height: 1.5; }
+  width: min(var(--content-width), calc(100% - 40px)); margin: 0 auto; padding: 54px 0 72px; display: flex; flex-direction: column; gap: 18px; color: var(--text-secondary); font-size: 13px; line-height: 1.5; }
 .ar-page [hidden] { display: none !important; }
 .ar-print { display: none; }
 

@@ -72,7 +72,8 @@
   --space-8: 64px;
 
   /* Layout */
-  --content-width: 1180px;
+  /* 1180px up to ~1310px screens (laptops unchanged), then 90% of the screen, capped at 1440px. */
+  --content-width: clamp(1180px, 90vw, 1440px);
   --header-height: 64px;
   --footer-height: 72px;
 

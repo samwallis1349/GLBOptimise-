@@ -299,3 +299,34 @@
   letter-spacing: 0.01em;
   color: var(--color-text-secondary);
 }
+
+/* Phones: the title scales with the screen and the text block may shrink, so a long tool name
+   ("Reduce Polys", "Animation Optimiser") can't push the page wider than the screen. */
+.tool-identity {
+  min-width: 0;
+  max-width: 100%;
+}
+
+.tool-identity-text {
+  min-width: 0;
+}
+
+.tool-identity-title {
+  font-size: clamp(30px, 8.5vw, 54px);
+  overflow-wrap: anywhere;
+}
+
+@media (max-width: 560px) {
+  .tool-identity {
+    gap: var(--space-3);
+  }
+
+  .tool-mark {
+    width: 58px;
+    height: 58px;
+  }
+
+  .tool-identity-description {
+    font-size: 15px;
+  }
+}
