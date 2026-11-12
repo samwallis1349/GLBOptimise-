@@ -14,7 +14,7 @@
   border: 0;
   border-radius: 16px;
   /* Same look as the plan cards: dark card with an amber wash from the left. */
-  background: linear-gradient(90deg, rgba(255, 181, 71, 0.16) 0%, rgba(23, 24, 27, 0) 55%), #17181b;
+  background: linear-gradient(90deg, rgba(34, 211, 238, 0.16) 0%, rgba(17, 25, 42, 0) 55%), #11192a;
 }
 
 .tool-offer__text strong {
@@ -25,9 +25,9 @@
 .tool-offer .tool-offer__buy {
   border: 0;
   border-radius: 10px;
-  background: #ffb547;
-  box-shadow: 0 4px 0 #a8701c;
-  color: #1a1206;
+  background: #22d3ee;
+  box-shadow: 0 4px 0 #0e7490;
+  color: #04131c;
   font-weight: 650;
   transition: transform .12s ease, box-shadow .12s ease;
 }
@@ -35,7 +35,7 @@
 .tool-offer .tool-offer__buy:hover,
 .tool-offer .tool-offer__buy:focus-visible {
   transform: translateY(2px);
-  box-shadow: 0 2px 0 #a8701c;
+  box-shadow: 0 2px 0 #0e7490;
 }
 
 .tool-offer__text {
@@ -67,7 +67,7 @@
   max-width: 1200px;
   margin: var(--space-4) auto 0;
   padding: var(--space-2) var(--space-4);
-  border: 1px dashed rgba(255, 181, 71, 0.4);
+  border: 1px dashed rgba(34, 211, 238, 0.4);
   border-radius: 10px;
   font-size: 14px;
 }

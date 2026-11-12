@@ -4,7 +4,7 @@
   margin: 0;
   padding: 0;
   overflow: hidden;
-  background: #000;
+  background: #060a13;
 }
 
 .app-icon-generator-frame {
@@ -12,7 +12,7 @@
   width: 100%;
   height: max(960px, 100vh);
   border: 0;
-  background: #000;
+  background: #060a13;
 }
 
 @media (max-width: 650px) {

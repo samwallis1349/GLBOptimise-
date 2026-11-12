@@ -24,15 +24,15 @@ body.ab-editor-placing-text {
 .ab-editor-box {
   position: absolute;
   pointer-events: none;
-  border: 1.5px solid var(--accent, #ffb547);
-  background: rgba(255, 181, 71, 0.06);
+  border: 1.5px solid var(--accent, #22d3ee);
+  background: rgba(34, 211, 238, 0.06);
   box-sizing: border-box;
 }
 
 .ab-editor-combined-box {
   position: absolute;
   pointer-events: none;
-  border: 1.5px dashed var(--accent, #ffb547);
+  border: 1.5px dashed var(--accent, #22d3ee);
   box-sizing: border-box;
 }
 
@@ -41,8 +41,8 @@ body.ab-editor-placing-text {
   position: absolute;
   pointer-events: none;
   font: 500 11px/1.4 ui-monospace, "SF Mono", Consolas, monospace;
-  color: #10100e;
-  background: var(--accent, #ffb547);
+  color: #0c1220;
+  background: var(--accent, #22d3ee);
   padding: 2px 6px;
   border-radius: 4px;
   white-space: nowrap;
@@ -64,8 +64,8 @@ body.ab-editor-placing-text {
   position: absolute;
   width: 9px;
   height: 9px;
-  background: #10100e;
-  border: 2px solid var(--accent, #ffb547);
+  background: #0c1220;
+  border: 2px solid var(--accent, #22d3ee);
   border-radius: 2px;
   pointer-events: auto;
   display: none;
@@ -108,20 +108,20 @@ body.ab-editor-placing-text {
   display: none;
   flex-direction: column;
   gap: 8px;
-  background: var(--panel, #1b1b17);
+  background: var(--panel, #121a2b);
   border: 1px solid var(--border, rgba(255, 255, 255, 0.08));
   border-radius: 10px;
   box-shadow: 0 4px 16px rgba(0, 0, 0, 0.4);
   padding: 8px 10px;
   font: 500 12px/1.4 -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
-  color: var(--text-primary, #f4f1ea);
+  color: var(--text-primary, #dfecfa);
   max-width: calc(100vw - 32px);
 }
 
 .ab-editor-grip {
   align-self: center;
   cursor: grab;
-  color: var(--text-muted, #6f6c65);
+  color: var(--text-muted, #5b6881);
   font-size: 12px;
   user-select: none;
   touch-action: none;
@@ -134,14 +134,14 @@ body.ab-editor-placing-text {
   gap: 6px;
   font-size: 10px;
   letter-spacing: 0.08em;
-  color: var(--accent, #ffb547);
+  color: var(--accent, #22d3ee);
 }
 
 .ab-editor-badge__dot {
   width: 6px;
   height: 6px;
   border-radius: 50%;
-  background: var(--accent, #ffb547);
+  background: var(--accent, #22d3ee);
   animation: ab-editor-pulse 1.4s ease-in-out infinite;
 }
 
@@ -160,8 +160,8 @@ body.ab-editor-placing-text {
 .ab-editor-btn {
   appearance: none;
   border: 1px solid var(--border, rgba(255, 255, 255, 0.08));
-  background: var(--panel-elevated, #211f1a);
-  color: var(--text-primary, #f4f1ea);
+  background: var(--panel-elevated, #151d30);
+  color: var(--text-primary, #dfecfa);
   border-radius: 6px;
   padding: 5px 9px;
   font: inherit;
@@ -170,7 +170,7 @@ body.ab-editor-placing-text {
 }
 
 .ab-editor-btn:hover:not(:disabled) {
-  border-color: var(--border-hover, rgba(255, 181, 71, 0.45));
+  border-color: var(--border-hover, rgba(34, 211, 238, 0.45));
 }
 
 .ab-editor-btn:disabled {
@@ -179,14 +179,14 @@ body.ab-editor-placing-text {
 }
 
 .ab-editor-btn--active {
-  background: var(--accent, #ffb547);
-  color: #10100e;
-  border-color: var(--accent, #ffb547);
+  background: var(--accent, #22d3ee);
+  color: #0c1220;
+  border-color: var(--accent, #22d3ee);
 }
 
 .ab-editor-btn--flash {
   background: var(--success, #5fce8f);
-  color: #10100e;
+  color: #0c1220;
   border-color: var(--success, #5fce8f);
 }
 
@@ -218,7 +218,7 @@ body.ab-editor-placing-text {
 
 .ab-editor-selected-label {
   font-weight: 600;
-  color: var(--text-secondary, #a8a49b);
+  color: var(--text-secondary, #889ab8);
 }
 
 .ab-editor-row--xywh,
@@ -230,35 +230,35 @@ body.ab-editor-placing-text {
   display: flex;
   align-items: center;
   gap: 4px;
-  color: var(--text-muted, #6f6c65);
+  color: var(--text-muted, #5b6881);
   font-size: 10px;
 }
 
 .ab-editor-field input {
   width: 56px;
-  background: var(--bg-secondary, #16160f);
+  background: var(--bg-secondary, #0e1525);
   border: 1px solid var(--border, rgba(255, 255, 255, 0.08));
   border-radius: 4px;
-  color: var(--text-primary, #f4f1ea);
+  color: var(--text-primary, #dfecfa);
   padding: 3px 5px;
   font: inherit;
 }
 
 .ab-editor-row--text input[type="number"] {
   width: 52px;
-  background: var(--bg-secondary, #16160f);
+  background: var(--bg-secondary, #0e1525);
   border: 1px solid var(--border, rgba(255, 255, 255, 0.08));
   border-radius: 4px;
-  color: var(--text-primary, #f4f1ea);
+  color: var(--text-primary, #dfecfa);
   padding: 3px 5px;
   font: inherit;
 }
 
 .ab-editor-row--text select {
-  background: var(--bg-secondary, #16160f);
+  background: var(--bg-secondary, #0e1525);
   border: 1px solid var(--border, rgba(255, 255, 255, 0.08));
   border-radius: 4px;
-  color: var(--text-primary, #f4f1ea);
+  color: var(--text-primary, #dfecfa);
   padding: 3px 5px;
   font: inherit;
 }
@@ -285,6 +285,6 @@ body.ab-editor-placing-text {
 
 .ab-editor-text--editing {
   cursor: text;
-  outline: 1px dashed var(--accent, #ffb547);
+  outline: 1px dashed var(--accent, #22d3ee);
   user-select: text;
 }

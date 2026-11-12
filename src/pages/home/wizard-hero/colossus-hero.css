@@ -2,12 +2,12 @@
   width: min(100%, 620px);
   margin: 0 auto;
   padding: 10px 3% 18px;
-  color: #f5f1e7;
+  color: #deebf9;
 }
 
 .colossus-hero__eyebrow {
   margin: 0 0 8px;
-  color: #ffbd43;
+  color: #22d3ee;
   text-align: center;
   font-size: 11px;
   letter-spacing: 3px;
@@ -56,14 +56,14 @@
 
 .colossus-hero__caption {
   margin: 10px 0 0;
-  color: #d3c8ad;
+  color: #b5c1cd;
   text-align: center;
   font-size: 12px;
 }
 
 .colossus-hero__caption span {
   padding: 0 5px;
-  color: #ffbd43;
+  color: #22d3ee;
 }
 
 @media (max-width: 800px) {
@@ -82,10 +82,10 @@
   align-items: center;
   gap: 8px;
   padding: 9px 16px;
-  border: 1px solid #ffbd43;
+  border: 1px solid #22d3ee;
   border-radius: 999px;
-  background: rgba(16, 18, 15, .82);
-  color: #ffbd43;
+  background: rgba(12, 19, 33, .82);
+  color: #22d3ee;
   font: inherit;
   font-size: 13px;
   font-weight: 600;
@@ -94,8 +94,8 @@
 
 .colossus-hero__play:hover,
 .colossus-hero__play:focus-visible {
-  background: #ffbd43;
-  color: #10120f;
+  background: #22d3ee;
+  color: #0c1321;
 }
 
 .colossus-hero__play[hidden] {
@@ -113,7 +113,7 @@
 }
 
 .colossus-hero__download-note {
-  color: #a99f86;
+  color: #8193b0;
   font-size: 12px;
 }
 
@@ -128,27 +128,27 @@
 
 .colossus-hero__proof {
   margin: 8px 0 0;
-  color: #a99f86;
+  color: #8193b0;
   text-align: center;
   font-size: 12px;
 }
 
 .colossus-hero__proof b {
-  color: #f5f1e7;
+  color: #deebf9;
 }
 
 .colossus-hero__proof a {
-  color: #ffbd43;
+  color: #22d3ee;
 }
 
 .colossus-hero__download input {
   flex: 1 1 220px;
   max-width: 280px;
   padding: 9px 12px;
-  border: 1px solid #3a3326;
+  border: 1px solid #202c43;
   border-radius: 8px;
-  background: #12110e;
-  color: #f5f1e7;
+  background: #0c1321;
+  color: #deebf9;
   font: inherit;
   font-size: 13px;
 }
@@ -171,7 +171,7 @@
   padding: 4px 6px;
   border-radius: 999px;
   border: 1px solid rgba(255, 189, 67, 0.38);
-  background: rgba(12, 14, 18, 0.82);
+  background: rgba(11, 17, 31, 0.82);
   backdrop-filter: blur(8px);
   box-shadow: 0 8px 24px rgba(0, 0, 0, 0.55);
   max-width: calc(100% - 16px);
@@ -186,7 +186,7 @@
   border-radius: 999px;
   border: 1px solid transparent;
   background: transparent;
-  color: #d3c8ad;
+  color: #b5c1cd;
   font: inherit;
   font-size: 11px;
   font-weight: 700;
@@ -202,9 +202,9 @@
 }
 
 .colossus-hero__anim-btn[aria-pressed='true'] {
-  background: linear-gradient(180deg, #ffd58a, #ffb547);
-  color: #161106;
-  border-color: rgba(255, 213, 138, 0.85);
+  background: linear-gradient(180deg, #a5f3fc, #22d3ee);
+  color: #0b1220;
+  border-color: rgba(165, 243, 252, 0.85);
 }
 
 .colossus-hero__anim-btn--cycle {

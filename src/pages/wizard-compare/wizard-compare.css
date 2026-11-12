@@ -7,13 +7,13 @@
 .wizard-compare__title {
   margin: 6px 0;
   font-size: 28px;
-  color: #ffcc65;
+  color: #67e8f9;
 }
 
 .wizard-compare__intro,
 .wizard-compare__info {
   line-height: 1.5;
-  color: #aba79c;
+  color: #8a9cbb;
 }
 
 .wizard-compare__info {
@@ -35,8 +35,8 @@
   padding: 10px;
   border: 1px solid #624720;
   border-radius: 6px;
-  background: #171109;
-  color: #ffcd72;
+  background: #0c1321;
+  color: #67e8f9;
   font: inherit;
   text-decoration: none;
   cursor: pointer;
@@ -44,11 +44,11 @@
 
 .wizard-compare button:hover,
 .wizard-compare__links a:hover {
-  border-color: #ffcc65;
+  border-color: #67e8f9;
 }
 
 .wizard-compare button[aria-pressed='true'] {
-  border-color: #ffcd72;
+  border-color: #67e8f9;
   background: #51370e;
 }
 
@@ -74,12 +74,12 @@
   bottom: 8px;
   text-align: center;
   font-size: 13px;
-  color: #ffcc65;
+  color: #67e8f9;
   pointer-events: none;
 }
 
 .wizard-compare__small {
   display: block;
   margin: 12px 0;
-  color: #888;
+  color: #73829e;
 }

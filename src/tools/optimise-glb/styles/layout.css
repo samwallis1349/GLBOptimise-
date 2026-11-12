@@ -71,7 +71,7 @@
   width: 100%;
   aspect-ratio: 4 / 3;
   border-radius: var(--radius-md);
-  background: #000000;
+  background: #060a13;
   border: 1px solid var(--color-border);
   position: relative;
   overflow: hidden;

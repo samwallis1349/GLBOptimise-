@@ -82,7 +82,7 @@
 .dropzone {
   border: 2px dashed var(--color-accent-border);
   border-radius: var(--radius-lg);
-  background: rgba(255, 181, 71, 0.04);
+  background: rgba(34, 211, 238, 0.04);
   min-height: 280px;
   display: flex;
   flex-direction: column;
@@ -99,7 +99,7 @@
 
 .dropzone:hover,
 .dropzone.drag-active {
-  background: rgba(255, 181, 71, 0.08);
+  background: rgba(34, 211, 238, 0.08);
   border-color: var(--color-accent);
 }
 
@@ -160,7 +160,7 @@
 
 .og-btn-primary {
   background: var(--color-accent);
-  color: #1c1305;
+  color: #0d1422;
 }
 
 .og-btn-primary:hover:not(:disabled) {
@@ -637,7 +637,7 @@
   bottom: calc(100% + 6px);
   left: 50%;
   transform: translateX(-50%);
-  background: #000000;
+  background: #060a13;
   color: var(--color-text-primary);
   font-size: 11px;
   padding: 5px 8px;

@@ -95,7 +95,7 @@
   background: var(--panel-elevated);
   border: 1px solid var(--border-hover);
   border-radius: var(--radius-lg);
-  box-shadow: var(--shadow-md), 0 0 0 1px rgba(255, 181, 71, 0.08);
+  box-shadow: var(--shadow-md), 0 0 0 1px rgba(34, 211, 238, 0.08);
   opacity: 0;
   transform: translateY(-16px) scale(0.98);
   transition: opacity 200ms ease, transform 200ms ease;

@@ -28,7 +28,7 @@ export const VIEW_MODES = [
 
 // Order + colours for the "where are the bytes" bar.
 export const BYTE_CATEGORIES = [
-  { key: 'geometry', label: 'Geometry', color: '#ffb547' },
+  { key: 'geometry', label: 'Geometry', color: '#22d3ee' },
   { key: 'textures', label: 'Textures', color: '#4dd8e0' },
   { key: 'animation', label: 'Animation', color: '#b48aff' },
   { key: 'morphTargets', label: 'Morph targets', color: '#ff6b9d' },

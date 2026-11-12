@@ -4,46 +4,57 @@
  * referenced from here — never scatter raw values in components.
  */
 :root {
+  /* Palette: 65% deep navy / charcoal, 20% slate and neutral surfaces,
+     10% electric cyan, 5% violet and lime accents. */
+  --navy-950: #060a13;
+  --navy-900: #0a1120;
+  --navy-850: #0d1628;
+  --navy-800: #111c31;
+  --slate-700: #1e293b;
+  --slate-600: #334155;
+  --slate-400: #94a3b8;
+  --violet: #a78bfa;
+  --lime: #a3e635;
+
   /* Brand */
-  --bg: #000000;
-  --accent: #ffb547;
-  --accent-strong: #ffc973;
-  --accent-muted: rgba(255, 181, 71, 0.14);
+  --bg: var(--navy-950);
+  --accent: #22d3ee;
+  --accent-strong: #67e8f9;
+  --accent-muted: rgba(34, 211, 238, 0.14);
 
-  /* Backgrounds — black page, grey surfaces layered on top for depth. */
-  --bg-secondary: #0c0c0c;
-  --panel: #131313;
-  --panel-elevated: #1a1a1a;
+  /* Backgrounds — deep navy page, navy-charcoal surfaces layered on top for depth. */
+  --bg-secondary: var(--navy-900);
+  --panel: var(--navy-850);
+  --panel-elevated: var(--navy-800);
 
-  /* Grey scale, for anything that needs a neutral between black and white
-     without reaching for text-muted (which is warm-tinted, not neutral). */
-  --grey: #1a1a1a;
-  --grey-strong: #2a2a2a;
-  --grey-muted: #8a8a8a;
+  /* Slate scale, for neutrals between the navy page and white. */
+  --grey: var(--navy-800);
+  --grey-strong: var(--slate-700);
+  --grey-muted: var(--slate-400);
 
   /* Borders */
-  --border: rgba(255, 255, 255, 0.08);
-  --border-hover: rgba(255, 181, 71, 0.45);
+  --border: rgba(148, 163, 184, 0.13);
+  --border-hover: rgba(34, 211, 238, 0.45);
 
   /* Text */
-  --text-primary: #f4f1ea;
-  --text-secondary: #a8a49b;
-  --text-muted: #6f6c65;
+  --text-primary: #e6edf7;
+  --text-secondary: #a5b4c8;
+  --text-muted: #6b7c94;
 
   /* Status */
-  --success: #5fce8f;
-  --warning: #ffb547;
+  --success: var(--lime);
+  --warning: #fbbf24;
   --danger: #ff6b5e;
 
-  /* Category accents — used only for small icons/headings on the homepage
-     tool groups (see shared/config/tools.js CATEGORIES). The app stays
-     fundamentally black/amber; these are restrained, not a re-theme. */
+  /* Category accents — small icons/headings on the homepage tool groups
+     (see shared/config/tools.js CATEGORIES). Cyan leads; violet and lime are
+     the accent pair. */
   --cat-amber: var(--accent);
-  --cat-purple: #b48aff;
-  --cat-cyan: #4dd8e0;
+  --cat-purple: var(--violet);
+  --cat-cyan: #22d3ee;
   --cat-blue: #5b9dff;
   --cat-pink: #ff6b9d;
-  --cat-yellow: #e0c34a;
+  --cat-yellow: var(--lime);
 
   /* Radius */
   --radius-sm: 6px;
@@ -73,10 +84,10 @@
   --transition-fast: 120ms ease;
   --transition-medium: 200ms ease;
 
-  /* Amber glow variants — used by the homepage effects layer (cursor
+  /* Cyan glow variants — used by the homepage effects layer (cursor
      spotlight, command palette, success burst). Kept as tokens rather than
-     scattering rgba(255,181,71,...) through effects.css. */
-  --accent-glow-soft: rgba(255, 181, 71, 0.07);
-  --accent-glow-mid: rgba(255, 181, 71, 0.16);
-  --accent-glow-strong: rgba(255, 181, 71, 0.4);
+     scattering rgba(34, 211, 238, ...) through effects.css. */
+  --accent-glow-soft: rgba(34, 211, 238, 0.07);
+  --accent-glow-mid: rgba(34, 211, 238, 0.16);
+  --accent-glow-strong: rgba(34, 211, 238, 0.4);
 }

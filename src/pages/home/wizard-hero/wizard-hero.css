@@ -4,13 +4,13 @@
    the prototype's layered overrides into final values.
 --------------------------------------------------------------------- */
 .wizard-hero {
-  --wh-gold: #ffbd43;
+  --wh-gold: #22d3ee;
   --wh-gold-soft: #ffcc70;
   --wh-line: #44351b;
   max-width: 720px;
   margin: 0 auto;
   padding: 18px 4% 22px;
-  color: #f5f1e7;
+  color: #deebf9;
 }
 
 .sr-only {
@@ -50,7 +50,7 @@
   inset: 0;
   z-index: -1;
   pointer-events: none;
-  box-shadow: inset 0 0 35px 18px #000;
+  box-shadow: inset 0 0 35px 18px #060a13;
 }
 
 .wizard-hero__canvas {
@@ -114,7 +114,7 @@
   font-size: 10px;
   letter-spacing: 2px;
   text-transform: uppercase;
-  color: #a49b88;
+  color: #7f90ae;
 }
 
 .wizard-hero__reduction {
@@ -128,7 +128,7 @@
   display: block;
   margin-top: 3px;
   font-size: 9px;
-  color: #8e897f;
+  color: #72829d;
 }
 
 .wizard-hero__glb {
@@ -143,7 +143,7 @@
   height: 2px;
   margin-top: 8px;
   overflow: hidden;
-  background: #33291a;
+  background: #1a2539;
 }
 
 .wizard-hero__meter i {
@@ -174,7 +174,7 @@
   padding: 7px 11px;
   border: 1px solid #4f3b1b;
   border-radius: 7px;
-  background: #14120e;
+  background: #0d1422;
   color: var(--wh-gold-soft);
   font: inherit;
   font-size: 11px;
@@ -251,9 +251,9 @@
   min-height: 23px;
   margin: 10px 5% 0;
   padding-bottom: 8px;
-  border-bottom: 1px solid #262017;
+  border-bottom: 1px solid #151e31;
   font-size: 10px;
-  color: #aaa18f;
+  color: #8496b4;
 }
 
 .wizard-hero__strip span {
@@ -281,7 +281,7 @@
 }
 
 .wizard-hero__choice > span {
-  color: #8f897b;
+  color: #71819c;
 }
 
 .wizard-hero__choice label {
@@ -307,7 +307,7 @@
   margin: 7px auto;
   text-align: center;
   font-size: 10px;
-  color: #a8a08d;
+  color: #8395b2;
 }
 
 .wizard-hero__sample {
@@ -326,9 +326,9 @@
   overflow: hidden;
   border: 1px solid #e8a936;
   border-radius: 9px;
-  background: linear-gradient(105deg, #382004 0%, #100b05 35%, #171004 75%, #553207 100%);
+  background: linear-gradient(105deg, #382004 0%, #090e1b 35%, #0b111f 75%, #553207 100%);
   box-shadow: 0 0 0 1px #ffca4820, inset 0 1px 0 #ffe5a547, inset 0 -1px 0 #de93182b, 0 0 17px #ffae2429;
-  color: #f6f3ed;
+  color: #e1eefc;
   text-align: left;
   text-decoration: none;
   transition: box-shadow 0.2s, border-color 0.2s, transform 0.2s;
@@ -361,7 +361,7 @@
 .wizard-hero__download:hover {
   transform: translateY(-1px);
   border-color: #ffeab0;
-  background: linear-gradient(110deg, #332106, #0e0a04 60%, #62400a);
+  background: linear-gradient(110deg, #332106, #080d1a 60%, #62400a);
   box-shadow: 0 0 0 1px #ffc64c55, inset 0 0 20px #fba92320, 0 0 25px #ffaa2855;
 }
 
@@ -455,7 +455,7 @@
 .wizard-hero__note {
   margin-top: 6px;
   font-size: 9px;
-  color: #8f8a80;
+  color: #73839e;
 }
 
 .wizard-hero__compare {

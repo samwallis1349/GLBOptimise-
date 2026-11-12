@@ -3,7 +3,7 @@
   --vs-blue: #3b9eff;
   --vs-cyan: var(--cat-cyan);
   --vs-violet: var(--cat-purple);
-  --vs-editor: #0d1117;
+  --vs-editor: #0d1423;
   --vs-chrome: #161b22;
   margin-block: 56px;
 }
@@ -32,7 +32,7 @@
   padding: 1px;
   border-radius: inherit;
   background: conic-gradient(from var(--vsapi-angle, 0deg), var(--vs-blue), var(--vs-cyan), var(--vs-violet), var(--vs-blue));
-  -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+  -webkit-mask: linear-gradient(#060a13 0 0) content-box, linear-gradient(#060a13 0 0);
   -webkit-mask-composite: xor;
   mask-composite: exclude;
   animation: vsapi-spin 6s linear infinite;
@@ -57,7 +57,7 @@
     linear-gradient(rgba(255, 255, 255, 0.04) 1px, transparent 1px),
     linear-gradient(90deg, rgba(255, 255, 255, 0.04) 1px, transparent 1px);
   background-size: 28px 28px;
-  mask-image: radial-gradient(80% 70% at 30% 40%, #000, transparent);
+  mask-image: radial-gradient(80% 70% at 30% 40%, #060a13, transparent);
 }
 
 .vsapi__badge {

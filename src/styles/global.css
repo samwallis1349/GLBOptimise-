@@ -4,7 +4,7 @@ body {
      Kept subtle enough that it reads as depth, not a tint. */
   background:
     radial-gradient(ellipse 1100px 550px at 50% -8%, rgba(255, 255, 255, 0.05), transparent 60%),
-    radial-gradient(ellipse 900px 500px at 100% -5%, rgba(255, 181, 71, 0.05), transparent 55%),
+    radial-gradient(ellipse 900px 500px at 100% -5%, rgba(34, 211, 238, 0.05), transparent 55%),
     var(--bg);
   background-attachment: fixed;
   color: var(--text-primary);

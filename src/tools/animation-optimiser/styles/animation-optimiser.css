@@ -108,7 +108,7 @@
 .dropzone {
   border: 2px dashed var(--color-accent-border);
   border-radius: var(--radius-lg);
-  background: rgba(255, 181, 71, 0.04);
+  background: rgba(34, 211, 238, 0.04);
   min-height: 280px;
   display: flex;
   flex-direction: column;
@@ -125,7 +125,7 @@
 
 .dropzone:hover,
 .dropzone.drag-active {
-  background: rgba(255, 181, 71, 0.08);
+  background: rgba(34, 211, 238, 0.08);
   border-color: var(--color-accent);
 }
 
@@ -196,7 +196,7 @@
 
 .ao-btn-primary {
   background: var(--color-accent);
-  color: #1c1305;
+  color: #0d1422;
 }
 
 .ao-btn-primary:hover:not(:disabled) {
@@ -408,7 +408,7 @@
   grid-area: 1 / 1;
   position: relative;
   overflow: hidden;
-  background: #000000;
+  background: #060a13;
   border: 1px solid var(--color-border);
   border-radius: var(--radius-md);
 }
@@ -708,7 +708,7 @@
 }
 
 .ao-check.is-error .ao-check-mark {
-  color: #000000;
+  color: #060a13;
   background: var(--color-white);
   border-color: var(--color-white);
 }

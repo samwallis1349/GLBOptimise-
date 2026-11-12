@@ -95,7 +95,7 @@
 .dropzone {
   border: 2px dashed var(--color-accent-border);
   border-radius: var(--radius-lg);
-  background: rgba(255, 181, 71, 0.04);
+  background: rgba(34, 211, 238, 0.04);
   min-height: 280px;
   display: flex;
   flex-direction: column;
@@ -112,7 +112,7 @@
 
 .dropzone:hover,
 .dropzone.drag-active {
-  background: rgba(255, 181, 71, 0.08);
+  background: rgba(34, 211, 238, 0.08);
   border-color: var(--color-accent);
 }
 
@@ -171,7 +171,7 @@
 
 .ct-btn-primary {
   background: var(--color-accent);
-  color: #1c1305;
+  color: #0d1422;
 }
 
 .ct-btn-primary:hover:not(:disabled) {
@@ -480,7 +480,7 @@
   grid-area: 1 / 1;
   position: relative;
   overflow: hidden;
-  background: #000000;
+  background: #060a13;
   border: 1px solid var(--color-border);
   border-radius: var(--radius-md);
 }
@@ -568,7 +568,7 @@
   width: 2px;
   height: 100%;
   background: var(--color-accent);
-  box-shadow: 0 0 10px rgba(255, 181, 71, 0.45);
+  box-shadow: 0 0 10px rgba(34, 211, 238, 0.45);
   position: relative;
 }
 
@@ -582,7 +582,7 @@
   margin: -11px 0 0 -11px;
   border-radius: 50%;
   background: var(--color-accent);
-  border: 2px solid #000000;
+  border: 2px solid #060a13;
 }
 
 /* ---------- HUD ---------- */
@@ -758,7 +758,7 @@
   border-radius: var(--radius-md);
   border: 1px solid var(--color-border);
   /* A checkerboard so alpha is visible as transparency, not as black. */
-  background-color: #000;
+  background-color: #060a13;
   background-image:
     linear-gradient(45deg, rgba(255, 255, 255, 0.06) 25%, transparent 25%),
     linear-gradient(-45deg, rgba(255, 255, 255, 0.06) 25%, transparent 25%),
@@ -954,7 +954,7 @@
   height: 16px;
   border-radius: 50%;
   background: var(--color-accent);
-  border: 2px solid #000000;
+  border: 2px solid #060a13;
   cursor: pointer;
 }
 
@@ -963,7 +963,7 @@
   height: 14px;
   border-radius: 50%;
   background: var(--color-accent);
-  border: 2px solid #000000;
+  border: 2px solid #060a13;
   cursor: pointer;
 }
 
@@ -1173,7 +1173,7 @@
 }
 
 .ct-check.is-blocked .ct-check-mark {
-  color: #000000;
+  color: #060a13;
   background: var(--color-white);
   border-color: var(--color-white);
 }
@@ -1259,7 +1259,7 @@
 }
 
 .ct-validation-head.is-fail {
-  color: #000000;
+  color: #060a13;
   background: var(--color-white);
 }
 
@@ -1337,7 +1337,7 @@
 .ct-table th {
   position: sticky;
   top: 0;
-  background: #000000;
+  background: #060a13;
   text-align: left;
   font-size: 10px;
   font-weight: 700;
@@ -1429,7 +1429,7 @@
 }
 
 .ct-status.is-failed {
-  color: #000000;
+  color: #060a13;
   background: var(--color-white);
   border-color: var(--color-white);
 }

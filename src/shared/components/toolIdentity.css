@@ -93,7 +93,7 @@
 }
 
 .tex-fill-fine {
-  fill: rgba(255, 181, 71, 0.16);
+  fill: rgba(34, 211, 238, 0.16);
 }
 
 .tex-coarse {
@@ -103,7 +103,7 @@
 }
 
 .tex-fill-coarse {
-  fill: rgba(255, 181, 71, 0.3);
+  fill: rgba(34, 211, 238, 0.3);
 }
 
 .tex-seam {

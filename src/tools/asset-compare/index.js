@@ -411,7 +411,7 @@ async function saveImage() {
     g.fillRect(x, bar, w, h);
     g.drawImage(img, x, bar, w, h);
     const a = slot.analysis;
-    g.fillStyle = letter === 'A' ? '#8a8a8a' : '#ffb547';
+    g.fillStyle = letter === 'A' ? '#8a8a8a' : '#22d3ee';
     g.font = '700 26px Inter, system-ui, sans-serif';
     g.fillText(letter, x + 18, 40);
     g.fillStyle = '#f4f1ea';

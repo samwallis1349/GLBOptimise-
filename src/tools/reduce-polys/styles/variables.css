@@ -6,25 +6,25 @@
  * src/styles/variables.css.
  */
 :root {
-  --color-bg: #000000;
-  --color-bg-elevated: #0c0c0c;
-  --color-panel: #131313;
-  --color-panel-alt: #1a1a1a;
-  --color-border: #2b2a20;
-  --color-border-strong: #3a3826;
-  --color-grey: #1a1a1a;
-  --color-grey-strong: #2a2a2a;
+  --color-bg: #060a13;
+  --color-bg-elevated: #090f1d;
+  --color-panel: #0e1524;
+  --color-panel-alt: #121a2b;
+  --color-border: #1a2439;
+  --color-border-strong: #212e45;
+  --color-grey: #121a2b;
+  --color-grey-strong: #1c273c;
 
-  --color-accent: #ffb547;
+  --color-accent: #22d3ee;
   --color-accent-strong: #ffc670;
-  --color-accent-dim: rgba(255, 181, 71, 0.14);
-  --color-accent-border: rgba(255, 181, 71, 0.45);
-  --color-on-accent: #1c1305;
+  --color-accent-dim: rgba(34, 211, 238, 0.14);
+  --color-accent-border: rgba(34, 211, 238, 0.45);
+  --color-on-accent: #0d1422;
   --color-white: #ffffff;
 
-  --color-text-primary: #f4f1e8;
-  --color-text-secondary: #a8a596;
-  --color-text-muted: #6f6c5e;
+  --color-text-primary: #deebf9;
+  --color-text-secondary: #8799b7;
+  --color-text-muted: #59667e;
 
   --color-success: #3ec46d;
   --color-success-dim: rgba(62, 196, 109, 0.14);

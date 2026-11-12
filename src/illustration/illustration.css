@@ -4,29 +4,29 @@
    ========================================================================== */
 
 :root {
-  --il-bg-light: #F7F6F2;
+  --il-bg-light: #e4f1ff;
   --il-bg-surface: #FFFFFF;
-  --il-bg-muted: #EFECE6;
-  --il-bg-dark: #10100E;
-  --il-bg-dark-surface: #181815;
-  --il-bg-dark-card: #20201C;
+  --il-bg-muted: #dbe8f5;
+  --il-bg-dark: #0c1220;
+  --il-bg-dark-surface: #101828;
+  --il-bg-dark-card: #151e30;
 
-  --il-text-main: #141412;
-  --il-text-body: #3C3B37;
-  --il-text-muted: #6E6C65;
-  --il-text-light: #FAF9F6;
-  --il-text-light-body: #BDBBB5;
-  --il-text-light-muted: #828078;
+  --il-text-main: #0e1524;
+  --il-text-body: #26334d;
+  --il-text-muted: #5b6880;
+  --il-text-light: #e7f4ff;
+  --il-text-light-body: #adb8c4;
+  --il-text-light-muted: #6b7994;
 
-  --il-accent-amber: #D97706;
-  --il-accent-amber-light: #F59E0B;
-  --il-accent-amber-dark: #B45309;
-  --il-accent-orange: #EA580C;
-  --il-accent-terracotta: #C2410C;
+  --il-accent-amber: #0891b2;
+  --il-accent-amber-light: #22d3ee;
+  --il-accent-amber-dark: #0e7490;
+  --il-accent-orange: #8b5cf6;
+  --il-accent-terracotta: #6d28d9;
   --il-accent-earth: #78350F;
 
-  --il-border-subtle: rgba(16, 16, 14, 0.08);
-  --il-border-card: rgba(16, 16, 14, 0.06);
+  --il-border-subtle: rgba(12, 18, 32, 0.08);
+  --il-border-card: rgba(12, 18, 32, 0.06);
   --il-border-dark: rgba(255, 255, 255, 0.09);
 
   --il-radius-sm: 8px;
@@ -35,10 +35,10 @@
   --il-radius-xl: 32px;
   --il-radius-full: 9999px;
 
-  --il-shadow-sm: 0 2px 8px rgba(16, 16, 14, 0.04);
-  --il-shadow-md: 0 12px 32px rgba(16, 16, 14, 0.06);
-  --il-shadow-lg: 0 24px 56px rgba(16, 16, 14, 0.1);
-  --il-shadow-art: 0 28px 72px rgba(16, 16, 14, 0.14);
+  --il-shadow-sm: 0 2px 8px rgba(12, 18, 32, 0.04);
+  --il-shadow-md: 0 12px 32px rgba(12, 18, 32, 0.06);
+  --il-shadow-lg: 0 24px 56px rgba(12, 18, 32, 0.1);
+  --il-shadow-art: 0 28px 72px rgba(12, 18, 32, 0.14);
 
   --il-container: 1280px;
   --il-container-narrow: 960px;
@@ -171,24 +171,24 @@
 .il-btn-primary {
   background-color: var(--il-text-main);
   color: var(--il-bg-light);
-  box-shadow: 0 4px 16px rgba(16, 16, 14, 0.12);
+  box-shadow: 0 4px 16px rgba(12, 18, 32, 0.12);
 }
 
 .il-btn-primary:hover {
-  background-color: #262521;
+  background-color: #182236;
   transform: translateY(-2px);
-  box-shadow: 0 8px 24px rgba(16, 16, 14, 0.18);
+  box-shadow: 0 8px 24px rgba(12, 18, 32, 0.18);
   color: #FFFFFF;
 }
 
 .il-btn-secondary {
   background-color: transparent;
   color: var(--il-text-main);
-  border-color: rgba(16, 16, 14, 0.22);
+  border-color: rgba(12, 18, 32, 0.22);
 }
 
 .il-btn-secondary:hover {
-  background-color: rgba(16, 16, 14, 0.04);
+  background-color: rgba(12, 18, 32, 0.04);
   border-color: var(--il-text-main);
   transform: translateY(-2px);
 }
@@ -196,13 +196,13 @@
 .il-btn-amber {
   background-color: var(--il-accent-amber);
   color: #FFFFFF;
-  box-shadow: 0 4px 18px rgba(217, 119, 6, 0.28);
+  box-shadow: 0 4px 18px rgba(8, 145, 178, 0.28);
 }
 
 .il-btn-amber:hover {
   background-color: var(--il-accent-amber-dark);
   transform: translateY(-2px);
-  box-shadow: 0 8px 26px rgba(217, 119, 6, 0.38);
+  box-shadow: 0 8px 26px rgba(8, 145, 178, 0.38);
   color: #FFFFFF;
 }
 
@@ -225,7 +225,7 @@
   position: sticky;
   top: 0;
   z-index: 100;
-  background-color: rgba(247, 246, 242, 0.88);
+  background-color: rgba(228, 241, 255, 0.88);
   backdrop-filter: blur(20px);
   -webkit-backdrop-filter: blur(20px);
   border-bottom: 1px solid var(--il-border-subtle);
@@ -250,7 +250,7 @@
 .il-brand-symbol {
   width: 32px;
   height: 32px;
-  background: linear-gradient(135deg, var(--il-text-main) 0%, #2A2924 100%);
+  background: linear-gradient(135deg, var(--il-text-main) 0%, #1b253a 100%);
   color: #FFFFFF;
   border-radius: 8px;
   display: flex;
@@ -417,13 +417,13 @@
 
 .il-hero-artwork-frame:hover {
   transform: translateY(-4px) scale(1.008);
-  box-shadow: 0 36px 84px rgba(16, 16, 14, 0.18);
+  box-shadow: 0 36px 84px rgba(12, 18, 32, 0.18);
 }
 
 .il-hero-img-container {
   overflow: hidden;
   border-radius: var(--il-radius-lg);
-  background-color: #EAE8E1;
+  background-color: #d6e3f0;
   position: relative;
   aspect-ratio: 4 / 3;
 }
@@ -444,7 +444,7 @@
   position: absolute;
   bottom: 24px;
   left: 24px;
-  background: rgba(16, 16, 14, 0.85);
+  background: rgba(12, 18, 32, 0.85);
   backdrop-filter: blur(12px);
   -webkit-backdrop-filter: blur(12px);
   color: #FFFFFF;
@@ -494,14 +494,14 @@
 
 .il-badge-card:hover {
   transform: translateY(-2px);
-  border-color: rgba(217, 119, 6, 0.4);
+  border-color: rgba(8, 145, 178, 0.4);
 }
 
 .il-badge-icon {
   width: 40px;
   height: 40px;
   border-radius: 10px;
-  background-color: rgba(217, 119, 6, 0.1);
+  background-color: rgba(8, 145, 178, 0.1);
   color: var(--il-accent-amber);
   display: flex;
   align-items: center;
@@ -557,13 +557,13 @@
 .il-logo-card:hover {
   transform: translateY(-4px);
   box-shadow: var(--il-shadow-md);
-  border-color: rgba(16, 16, 14, 0.2);
+  border-color: rgba(12, 18, 32, 0.2);
   background: #FFFFFF;
 }
 
 .il-logo-card:focus-visible {
   border-color: var(--il-accent-terracotta);
-  box-shadow: 0 0 0 3px rgba(217, 119, 6, 0.25);
+  box-shadow: 0 0 0 3px rgba(8, 145, 178, 0.25);
 }
 
 .il-logo-preview {
@@ -599,7 +599,7 @@
   width: 32px;
   height: 32px;
   border-radius: 50%;
-  background: rgba(16, 16, 14, 0.75);
+  background: rgba(12, 18, 32, 0.75);
   color: #FFFFFF;
   display: flex;
   align-items: center;
@@ -680,7 +680,7 @@
 
 .il-filter-btn:hover {
   color: var(--il-text-main);
-  border-color: rgba(16, 16, 14, 0.25);
+  border-color: rgba(12, 18, 32, 0.25);
   transform: translateY(-1px);
 }
 
@@ -688,7 +688,7 @@
   background-color: var(--il-text-main);
   color: #FFFFFF;
   border-color: var(--il-text-main);
-  box-shadow: 0 4px 12px rgba(16, 16, 14, 0.15);
+  box-shadow: 0 4px 12px rgba(12, 18, 32, 0.15);
 }
 
 /* Editorial Asymmetric Grid */
@@ -714,7 +714,7 @@
 .il-card:hover {
   transform: translateY(-6px);
   box-shadow: var(--il-shadow-lg);
-  border-color: rgba(16, 16, 14, 0.15);
+  border-color: rgba(12, 18, 32, 0.15);
 }
 
 /* Span classes for asymmetric rhythm */
@@ -733,7 +733,7 @@
 .il-card-media {
   position: relative;
   overflow: hidden;
-  background-color: #EFECE6;
+  background-color: #dbe8f5;
   width: 100%;
 }
 
@@ -765,7 +765,7 @@
 .il-card-overlay {
   position: absolute;
   inset: 0;
-  background: linear-gradient(to top, rgba(16, 16, 14, 0.85) 0%, rgba(16, 16, 14, 0.2) 50%, transparent 100%);
+  background: linear-gradient(to top, rgba(12, 18, 32, 0.85) 0%, rgba(12, 18, 32, 0.2) 50%, transparent 100%);
   opacity: 0;
   display: flex;
   flex-direction: column;
@@ -946,7 +946,7 @@
 .il-service-card:hover {
   transform: translateY(-4px);
   box-shadow: var(--il-shadow-md);
-  border-color: rgba(16, 16, 14, 0.16);
+  border-color: rgba(12, 18, 32, 0.16);
 }
 
 .il-service-top {
@@ -1020,7 +1020,7 @@
   border-radius: var(--il-radius-xl);
   overflow: hidden;
   box-shadow: var(--il-shadow-art);
-  background-color: #EFECE6;
+  background-color: #dbe8f5;
   border: 1px solid var(--il-border-card);
 }
 
@@ -1089,7 +1089,7 @@
 }
 
 /* ==========================================================================
-   PROJECT ENQUIRY SECTION (Dark Background #10100E)
+   PROJECT ENQUIRY SECTION (Dark Background #0c1220)
    ========================================================================== */
 .il-enquiry-section {
   padding: clamp(100px, 12vw, 160px) 0;
@@ -1194,8 +1194,8 @@
 
 .il-input:focus, .il-select:focus, .il-textarea:focus {
   border-color: var(--il-accent-amber);
-  box-shadow: 0 0 0 3px rgba(217, 119, 6, 0.25);
-  background-color: #262622;
+  box-shadow: 0 0 0 3px rgba(8, 145, 178, 0.25);
+  background-color: #192336;
 }
 
 .il-select {
@@ -1257,7 +1257,7 @@
    FOOTER
    ========================================================================== */
 .il-footer {
-  background-color: #0B0B09;
+  background-color: #080e1b;
   border-top: 1px solid var(--il-border-dark);
   padding: 60px 0 40px;
   color: var(--il-text-light-muted);
@@ -1346,7 +1346,7 @@
 .il-modal-backdrop {
   position: fixed;
   inset: 0;
-  background-color: rgba(16, 16, 14, 0.75);
+  background-color: rgba(12, 18, 32, 0.75);
   backdrop-filter: blur(16px);
   -webkit-backdrop-filter: blur(16px);
   z-index: 1000;
@@ -1389,7 +1389,7 @@
   width: 40px;
   height: 40px;
   border-radius: 50%;
-  background-color: rgba(16, 16, 14, 0.08);
+  background-color: rgba(12, 18, 32, 0.08);
   border: none;
   cursor: pointer;
   display: flex;
@@ -1409,7 +1409,7 @@
 
 .il-modal-media-wrap {
   width: 100%;
-  background-color: #EFECE6;
+  background-color: #dbe8f5;
   border-top-left-radius: var(--il-radius-xl);
   border-top-right-radius: var(--il-radius-xl);
   overflow: hidden;

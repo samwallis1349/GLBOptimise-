@@ -521,7 +521,7 @@ function drawDensity(canvas, ratio) {
   const cellH = height / rows;
 
   const styles = getComputedStyle(document.documentElement);
-  ctx.strokeStyle = (styles.getPropertyValue('--color-accent') || '#ffb547').trim();
+  ctx.strokeStyle = (styles.getPropertyValue('--color-accent') || '#22d3ee').trim();
   ctx.globalAlpha = 0.75;
   ctx.lineWidth = 1;
 
