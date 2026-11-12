@@ -104,7 +104,7 @@ main {
 
 .share-banner__button {
   padding: 3px 9px;
-  border: 1px solid rgba(34, 211, 238, 0.35);
+  border: 1px solid rgba(239, 68, 68, 0.35);
   border-radius: 999px;
   background: var(--accent-muted);
   color: var(--accent);
@@ -400,7 +400,7 @@ main {
 .hero-finder__search:hover,
 .hero-finder__search:focus-visible {
   border-color: var(--accent);
-  box-shadow: 0 0 0 4px var(--accent-muted), 0 0 22px rgba(34, 211, 238, 0.18);
+  box-shadow: 0 0 0 4px var(--accent-muted), 0 0 22px rgba(239, 68, 68, 0.18);
   color: var(--text-primary);
   outline: none;
 }
@@ -559,7 +559,7 @@ main {
 
 .cta-panel--start {
   border-color: var(--border);
-  background: linear-gradient(105deg, rgba(34, 211, 238, 0.035), transparent 58%), #090f1c;
+  background: linear-gradient(105deg, rgba(239, 68, 68, 0.035), transparent 58%), #090f1c;
 }
 
 .cta-panel__intro {
@@ -657,7 +657,7 @@ main {
 
 .cta-panel--start .cta-panel__icon {
   color: var(--accent);
-  background: rgba(34, 211, 238, 0.09);
+  background: rgba(239, 68, 68, 0.09);
 }
 
 .cta-panel--start .cta-panel__action > .btn {

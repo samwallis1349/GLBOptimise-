@@ -5,7 +5,7 @@
  */
 :root {
   /* Palette: 65% deep navy / charcoal, 20% slate and neutral surfaces,
-     10% electric cyan, 5% violet and lime accents. */
+     10% red, 5% violet and lime accents. */
   --navy-950: #060a13;
   --navy-900: #0a1120;
   --navy-850: #0d1628;
@@ -18,9 +18,9 @@
 
   /* Brand */
   --bg: var(--navy-950);
-  --accent: #22d3ee;
-  --accent-strong: #67e8f9;
-  --accent-muted: rgba(34, 211, 238, 0.14);
+  --accent: #ef4444;
+  --accent-strong: #f87171;
+  --accent-muted: rgba(239, 68, 68, 0.14);
 
   /* Backgrounds — deep navy page, navy-charcoal surfaces layered on top for depth. */
   --bg-secondary: var(--navy-900);
@@ -34,7 +34,7 @@
 
   /* Borders */
   --border: rgba(148, 163, 184, 0.13);
-  --border-hover: rgba(34, 211, 238, 0.45);
+  --border-hover: rgba(239, 68, 68, 0.45);
 
   /* Text */
   --text-primary: #e6edf7;
@@ -47,11 +47,11 @@
   --danger: #ff6b5e;
 
   /* Category accents — small icons/headings on the homepage tool groups
-     (see shared/config/tools.js CATEGORIES). Cyan leads; violet and lime are
+     (see shared/config/tools.js CATEGORIES). Red leads; violet and lime are
      the accent pair. */
   --cat-amber: var(--accent);
   --cat-purple: var(--violet);
-  --cat-cyan: #22d3ee;
+  --cat-cyan: #ef4444;
   --cat-blue: #5b9dff;
   --cat-pink: #ff6b9d;
   --cat-yellow: var(--lime);
@@ -84,10 +84,10 @@
   --transition-fast: 120ms ease;
   --transition-medium: 200ms ease;
 
-  /* Cyan glow variants — used by the homepage effects layer (cursor
+  /* Red glow variants — used by the homepage effects layer (cursor
      spotlight, command palette, success burst). Kept as tokens rather than
-     scattering rgba(34, 211, 238, ...) through effects.css. */
-  --accent-glow-soft: rgba(34, 211, 238, 0.07);
-  --accent-glow-mid: rgba(34, 211, 238, 0.16);
-  --accent-glow-strong: rgba(34, 211, 238, 0.4);
+     scattering rgba(239, 68, 68, ...) through effects.css. */
+  --accent-glow-soft: rgba(239, 68, 68, 0.07);
+  --accent-glow-mid: rgba(239, 68, 68, 0.16);
+  --accent-glow-strong: rgba(239, 68, 68, 0.4);
 }

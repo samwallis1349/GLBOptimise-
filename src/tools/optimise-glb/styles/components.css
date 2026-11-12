@@ -82,7 +82,7 @@
 .dropzone {
   border: 2px dashed var(--color-accent-border);
   border-radius: var(--radius-lg);
-  background: rgba(34, 211, 238, 0.04);
+  background: rgba(239, 68, 68, 0.04);
   min-height: 280px;
   display: flex;
   flex-direction: column;
@@ -99,7 +99,7 @@
 
 .dropzone:hover,
 .dropzone.drag-active {
-  background: rgba(34, 211, 238, 0.08);
+  background: rgba(239, 68, 68, 0.08);
   border-color: var(--color-accent);
 }
 

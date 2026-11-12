@@ -78,10 +78,10 @@
 .ap-msg { margin: 6px 0; padding: 7px 9px; border-radius: 7px; font-size: 11.5px; }
 .ap-msg ul { margin: 4px 0 0; padding-left: 18px; }
 .ap-msg.is-error { border: 1px solid rgba(255, 107, 94, .35); background: rgba(255, 107, 94, .08); color: #ffb0a8; }
-.ap-msg.is-warn { border: 1px solid rgba(34, 211, 238, .3); background: var(--accent-muted); color: var(--accent-strong); }
+.ap-msg.is-warn { border: 1px solid rgba(239, 68, 68, .3); background: var(--accent-muted); color: var(--accent-strong); }
 
 /* Library */
-.ap-drop { margin: 10px 12px 0; display: flex; flex-direction: column; align-items: center; gap: 4px; padding: 18px 12px; border: 1px dashed rgba(34, 211, 238, .42); border-radius: 10px; background: radial-gradient(ellipse at 50% 40%, rgba(34, 211, 238, .07), transparent 70%), #090f1c; text-align: center; cursor: pointer; }
+.ap-drop { margin: 10px 12px 0; display: flex; flex-direction: column; align-items: center; gap: 4px; padding: 18px 12px; border: 1px dashed rgba(239, 68, 68, .42); border-radius: 10px; background: radial-gradient(ellipse at 50% 40%, rgba(239, 68, 68, .07), transparent 70%), #090f1c; text-align: center; cursor: pointer; }
 .ap-drop:hover, .ap-drop.is-dragging, .ap-drop:focus-visible { border-color: var(--accent); outline: none; }
 .ap-drop strong { color: var(--text-primary); font-size: 13px; }
 .ap-drop small { color: var(--text-muted); font-size: 11px; }
@@ -120,7 +120,7 @@
 .ap-badge.is-ready { color: #cfe3ff; background: rgba(91, 157, 255, .14); }
 .ap-badge.is-processing, .ap-badge.is-queued, .ap-badge.is-inspecting { color: var(--accent); background: var(--accent-muted); }
 .ap-badge.is-done { color: var(--ap-pass); background: rgba(95, 206, 143, .12); }
-.ap-badge.is-review { color: var(--ap-warn); background: rgba(34, 211, 238, .14); }
+.ap-badge.is-review { color: var(--ap-warn); background: rgba(239, 68, 68, .14); }
 .ap-badge.is-failed, .ap-badge.is-invalid { color: var(--ap-fail); background: rgba(255, 107, 94, .12); }
 .ap-dot { display: inline-grid; place-items: center; min-width: 15px; height: 15px; padding: 0 3px; border-radius: 99px; font-size: 9px; font-weight: 800; color: #0d1322; }
 .ap-dot.is-error { background: var(--ap-fail); }

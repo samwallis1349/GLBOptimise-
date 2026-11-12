@@ -18,9 +18,9 @@
   --il-text-light-body: #adb8c4;
   --il-text-light-muted: #6b7994;
 
-  --il-accent-amber: #0891b2;
-  --il-accent-amber-light: #22d3ee;
-  --il-accent-amber-dark: #0e7490;
+  --il-accent-amber: #b91c1c;
+  --il-accent-amber-light: #ef4444;
+  --il-accent-amber-dark: #991b1b;
   --il-accent-orange: #8b5cf6;
   --il-accent-terracotta: #6d28d9;
   --il-accent-earth: #78350F;
@@ -196,13 +196,13 @@
 .il-btn-amber {
   background-color: var(--il-accent-amber);
   color: #FFFFFF;
-  box-shadow: 0 4px 18px rgba(8, 145, 178, 0.28);
+  box-shadow: 0 4px 18px rgba(185, 28, 28, 0.28);
 }
 
 .il-btn-amber:hover {
   background-color: var(--il-accent-amber-dark);
   transform: translateY(-2px);
-  box-shadow: 0 8px 26px rgba(8, 145, 178, 0.38);
+  box-shadow: 0 8px 26px rgba(185, 28, 28, 0.38);
   color: #FFFFFF;
 }
 
@@ -494,14 +494,14 @@
 
 .il-badge-card:hover {
   transform: translateY(-2px);
-  border-color: rgba(8, 145, 178, 0.4);
+  border-color: rgba(185, 28, 28, 0.4);
 }
 
 .il-badge-icon {
   width: 40px;
   height: 40px;
   border-radius: 10px;
-  background-color: rgba(8, 145, 178, 0.1);
+  background-color: rgba(185, 28, 28, 0.1);
   color: var(--il-accent-amber);
   display: flex;
   align-items: center;
@@ -563,7 +563,7 @@
 
 .il-logo-card:focus-visible {
   border-color: var(--il-accent-terracotta);
-  box-shadow: 0 0 0 3px rgba(8, 145, 178, 0.25);
+  box-shadow: 0 0 0 3px rgba(185, 28, 28, 0.25);
 }
 
 .il-logo-preview {
@@ -1194,7 +1194,7 @@
 
 .il-input:focus, .il-select:focus, .il-textarea:focus {
   border-color: var(--il-accent-amber);
-  box-shadow: 0 0 0 3px rgba(8, 145, 178, 0.25);
+  box-shadow: 0 0 0 3px rgba(185, 28, 28, 0.25);
   background-color: #192336;
 }
 

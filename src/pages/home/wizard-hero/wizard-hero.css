@@ -4,7 +4,7 @@
    the prototype's layered overrides into final values.
 --------------------------------------------------------------------- */
 .wizard-hero {
-  --wh-gold: #22d3ee;
+  --wh-gold: #ef4444;
   --wh-gold-soft: #ffcc70;
   --wh-line: #44351b;
   max-width: 720px;

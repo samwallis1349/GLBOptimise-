@@ -33,7 +33,7 @@ export const METRICS = [
 
 /** On-disk byte categories from analysis.bytes, in stacking order. */
 export const BYTE_CATEGORIES = [
-  { key: 'geometry', label: 'Geometry', color: '#22d3ee' },
+  { key: 'geometry', label: 'Geometry', color: '#ef4444' },
   { key: 'textures', label: 'Textures', color: '#4dd8e0' },
   { key: 'animation', label: 'Animation', color: '#b48aff' },
   { key: 'morphTargets', label: 'Morph targets', color: '#ff6b9d' },

@@ -129,7 +129,7 @@ export class CurveEditor {
     const style = getComputedStyle(this.canvas);
     const gridColour = style.getPropertyValue('--color-border').trim() || 'rgba(255,255,255,0.1)';
     const textColour = style.getPropertyValue('--color-text-muted').trim() || 'rgba(255,255,255,0.45)';
-    const accent = style.getPropertyValue('--color-accent').trim() || '#22d3ee';
+    const accent = style.getPropertyValue('--color-accent').trim() || '#ef4444';
 
     ctx.clearRect(0, 0, width, height);
 

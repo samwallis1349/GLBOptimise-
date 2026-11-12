@@ -469,7 +469,7 @@ function drawTimelineDensity(clip) {
   if (clip.duration <= 0) return;
 
   const styles = getComputedStyle(document.documentElement);
-  ctx.strokeStyle = (styles.getPropertyValue('--color-accent') || '#22d3ee').trim();
+  ctx.strokeStyle = (styles.getPropertyValue('--color-accent') || '#ef4444').trim();
   ctx.globalAlpha = 0.8;
   ctx.lineWidth = 1;
   ctx.beginPath();

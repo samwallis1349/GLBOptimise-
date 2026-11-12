@@ -13,7 +13,7 @@ export const PACKS = [
     name: 'Sci-Fi Drone Port',
     blurb: 'Hangars, cargo ships and an island base for a sci-fi builder or port sim.',
     cover: ['drone-hangar', 'cargo-ship', 'island-map'],
-    tone: '#22d3ee',
+    tone: '#ef4444',
   },
   {
     id: 'greenfolk',
