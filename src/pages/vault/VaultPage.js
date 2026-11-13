@@ -1,5 +1,5 @@
 import { ANGLES, ASSETS, CATEGORIES, MERCH, PACKS, angleLabel, typeLabel } from './vaultCatalog.js';
-import { mountAiCard } from './aiCard.js';
+import { mountIsoTools } from './isoTools.js';
 import { TRIPO_GUIDE_PATH, TRIPO_LINK_ATTRS } from '../../shared/config/tripo.js';
 import { trackApiEvent } from '../../shared/components/ApiLaunchModal.js';
 import { AdvertCard } from '../../shared/components/AdvertCard.js';
@@ -9,11 +9,14 @@ import './vault.css';
  * Vault — the premium gallery: Asset Bench's own game asset libraries plus
  * merch. No user uploads (copyright), so everything shown is ours.
  * Browse by pack and camera angle, open any graphic for a large preview,
- * and try the AI generation card (its own module, aiCard.js).
+ * and use the free isometric tools (grid maker, map mock-up, prompt builder; isoTools.js).
  */
 
 const img = (id, small = true) => `/vault/${id}${small ? '-sm' : ''}.webp`;
 const packOf = (id) => PACKS.find((p) => p.id === id);
+// Libraries with nothing published yet stay hidden; covers fall back to the library's first graphics.
+const LIVE_PACKS = PACKS.filter((p) => ASSETS.some((a) => a.pack === p.id));
+const coverOf = (p) => { const ok = p.cover.filter((id) => ASSETS.some((a) => a.id === id)); return (ok.length ? ok : ASSETS.filter((a) => a.pack === p.id).map((a) => a.id)).slice(0, 3); };
 const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
 
 const LOCK = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 10V7a5 5 0 0 1 10 0v3h1a1 1 0 0 1 1 1v9a1 1 0 0 1-1 1H6a1 1 0 0 1-1-1v-9a1 1 0 0 1 1-1zm2 0h6V7a3 3 0 0 0-6 0z" fill="currentColor"/></svg>';
@@ -24,7 +27,7 @@ function packCard(p) {
   const angles = [...new Set(ASSETS.filter((a) => a.pack === p.id).map((a) => a.angle))].sort((a, b) => a - b);
   return `
     <button type="button" class="vlt-pack" style="--tone:${p.tone}" data-pack="${p.id}">
-      <span class="vlt-pack__art vlt-pack__art--${p.cover.length}">${p.cover.map((c) => `<img src="${img(c)}" alt="" loading="lazy" />`).join('')}</span>
+      <span class="vlt-pack__art vlt-pack__art--${coverOf(p).length}">${coverOf(p).map((c) => `<img src="${img(c)}" alt="" loading="lazy" />`).join('')}</span>
       <span class="vlt-pack__body">
         <span class="vlt-pack__name">${esc(p.name)}</span>
         <span class="vlt-pack__blurb">${esc(p.blurb)}</span>
@@ -47,7 +50,10 @@ function assetCard(a) {
 
 function merchCard(m) {
   const art = `<img class="vlt-merch__print" src="${img(m.art)}" alt="" loading="lazy" />`;
-  const mock = m.kind === 'T-shirt'
+  // A studio mockup made by the Vault Artist (public/vault/<mockup>-sm.webp) when there is one; otherwise drawn here.
+  const mock = m.mockup
+    ? `<span class="vlt-merch__mock vlt-merch__mock--photo"><img src="/vault/${m.mockup}-sm.webp" alt="${esc(m.name)}" loading="lazy" /></span>`
+    : m.kind === 'T-shirt'
     ? `<span class="vlt-merch__mock vlt-merch__mock--tee">${TEE(m.shirt)}${art}</span>`
     : m.kind === 'Art print'
       ? `<span class="vlt-merch__mock vlt-merch__mock--poster"><span class="vlt-merch__frame">${art}</span></span>`
@@ -71,7 +77,7 @@ export function render(container) {
           <h1>Game asset libraries, <span>drawn at the angle your game uses.</span></h1>
           <p class="vlt-hero__lead">Hand-picked packs of buildings, props, VFX, icons and tiles, sorted by camera angle, with most in the 25–30° isometric range. Everything here is made by Asset Bench. There are no user uploads, so we hold the rights to every graphic here.</p>
           <div class="vlt-hero__stats">
-            <span><strong>${PACKS.length}</strong> libraries</span>
+            <span><strong>${LIVE_PACKS.length}</strong> libraries</span>
             <span><strong>${ASSETS.length}</strong> graphics</span>
             <span><strong>${ASSETS.filter((a) => a.angle >= 25 && a.angle <= 30).length}</strong> at 25–30°</span>
           </div>
@@ -90,7 +96,7 @@ export function render(container) {
         <span class="vlt-quick__brand">${LOCK} Vault</span>
         <div class="vlt-quick__links">
           <a href="#vlt-libraries" data-quick="vlt-libraries">Libraries</a>
-          <a href="#vlt-generate" data-quick="vlt-generate">✦ Generate</a>
+          <a href="#vlt-tools" data-quick="vlt-tools">✦ Free tools</a>
           <a href="#vlt-gallery" data-quick="vlt-gallery">Gallery</a>
           <a href="#vlt-gallery" data-quick-angle="iso">25–30° iso</a>
           <a href="#vlt-merch" data-quick="vlt-merch">Merch</a>
@@ -101,18 +107,18 @@ export function render(container) {
 
     <section class="container vlt-section" id="vlt-libraries">
       <div class="vlt-section__head"><h2>Libraries</h2><p>Each library is one game's worth of art in a matching style.</p></div>
-      <div class="vlt-packs">${PACKS.map(packCard).join('')}</div>
+      <div class="vlt-packs">${LIVE_PACKS.map(packCard).join('')}</div>
     </section>
 
     <section class="container vlt-ad" data-ad-slot="ad-vault-2"></section>
 
-    <section class="container vlt-section vlt-gen" id="vlt-generate">
-      <div class="vlt-gen__copy">
-        <p class="vlt-eyebrow">✦ AI generator</p>
-        <h2>Need something that isn't in the Vault?</h2>
-        <p>Generate a matching asset at the angle you need. Start from a prompt below and pick a model: Flux and Dola are free, ChatGPT and Astra come with All Access.</p>
+    <section class="container vlt-section" id="vlt-tools">
+      <div class="vlt-section__head vlt-tools__head">
+        <p class="vlt-eyebrow vlt-eyebrow--free">✦ Free isometric tools</p>
+        <h2>Plan your iso game, free.</h2>
+        <p>Make a grid at your game's angle, sketch a level with Vault art, or write a prompt that matches the Vault's style. It all runs in your browser, with no sign-up.</p>
       </div>
-      <div data-ai-slot></div>
+      <div data-tools-slot></div>
     </section>
 
     <section class="container vlt-section" id="vlt-gallery">
@@ -126,7 +132,7 @@ export function render(container) {
         <div class="vlt-filters__row" role="group" aria-label="Filter by type" data-subs hidden></div>
         <div class="vlt-filters__row" role="group" aria-label="Filter by library">
           <button type="button" class="vlt-chip is-active" data-filter-pack="all" aria-pressed="true">All libraries</button>
-          ${PACKS.map((p) => `<button type="button" class="vlt-chip" data-filter-pack="${p.id}" aria-pressed="false" style="--tone:${p.tone}"><i></i>${esc(p.name)}</button>`).join('')}
+          ${LIVE_PACKS.map((p) => `<button type="button" class="vlt-chip" data-filter-pack="${p.id}" aria-pressed="false" style="--tone:${p.tone}"><i></i>${esc(p.name)}</button>`).join('')}
         </div>
         <div class="vlt-filters__row vlt-angles" role="group" aria-label="Filter by camera angle">
           <span class="vlt-angles__label">Angle</span>
@@ -270,7 +276,7 @@ export function render(container) {
     if (e.key === 'ArrowLeft') open((current - 1 + shown.length) % shown.length);
   });
 
-  mountAiCard(q('[data-ai-slot]'));
+  mountIsoTools(q('[data-tools-slot]'));
   // Banner network slots (Showrunner books them via /api/banner; listed at /api/banner/slots). Empty slots stay hidden.
   qa('[data-ad-slot]').forEach((slot) => slot.append(AdvertCard(slot.dataset.adSlot)));
   q('[data-tripo-banner]').addEventListener('click', () => trackApiEvent('tripo_banner_click'));
@@ -282,6 +288,6 @@ export function render(container) {
       if (en.isIntersecting) quickLinks.forEach((l) => l.classList.toggle('is-current', l.dataset.quick === en.target.id));
     });
   }, { rootMargin: '-45% 0px -50% 0px' });
-  ['vlt-libraries', 'vlt-generate', 'vlt-gallery', 'vlt-merch'].forEach((id) => spy.observe(q(`#${id}`)));
+  ['vlt-libraries', 'vlt-tools', 'vlt-gallery', 'vlt-merch'].forEach((id) => spy.observe(q(`#${id}`)));
   renderGrid();
 }

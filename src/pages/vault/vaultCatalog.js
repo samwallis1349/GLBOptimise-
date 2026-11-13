@@ -29,6 +29,20 @@ export const PACKS = [
     cover: ['stone-tiles'],
     tone: '#a78bfa',
   },
+  {
+    id: 'maps',
+    name: 'Maps & Worlds',
+    blurb: 'Whole islands, towns and levels, ready to build a game on.',
+    cover: ['map-a-small-tropical-island', 'island-map', 'island-plots'],
+    tone: '#38bdf8',
+  },
+  {
+    id: 'wasteland',
+    name: 'Wasteland Outpost',
+    blurb: 'Desert ruins, dead trees, scrap fences and survivors for a post-apocalyptic survival or strategy game.',
+    cover: [],
+    tone: '#f59e0b',
+  },
 ];
 
 /**
@@ -52,6 +66,7 @@ export const CATEGORIES = [
     subs: [
       { id: 'maps', name: 'Maps', blurb: 'whole islands, towns, levels' },
       { id: 'tilesets', name: 'Tilesets', blurb: 'ground, paths, water edges, walls' },
+      { id: 'decals', name: 'Decals', blurb: 'puddles, footprints, worn ground, scatter' },
       { id: 'plots', name: 'Build plots & layouts', blurb: 'empty plots and grids, ready to fill' },
     ],
   },
@@ -76,8 +91,13 @@ export const CATEGORIES = [
     id: 'merch', name: 'Merch', blurb: 'our art on physical products', section: 'vlt-merch',
     subs: [
       { id: 'tees', name: 'T-shirts' },
+      { id: 'hoodies', name: 'Hoodies' },
+      { id: 'mugs', name: 'Mugs' },
       { id: 'prints', name: 'Art prints & posters' },
       { id: 'stickers', name: 'Sticker sheets' },
+      { id: 'totes', name: 'Tote bags' },
+      { id: 'phone-cases', name: 'Phone cases' },
+      { id: 'caps', name: 'Caps' },
     ],
   },
 ];
@@ -86,6 +106,46 @@ export const CATEGORIES = [
 export const typeLabel = (a) => CATEGORIES.find((c) => c.id === a.cat)?.subs.find((s) => s.id === a.sub)?.name ?? '';
 
 export const ASSETS = [
+  { id: 'fx-gold-dust', name: 'Fx Gold Dust', pack: 'drone-port', cat: 'ui', sub: 'vfx', angle: 26.6, style: 'painted', genre: 'sci-fi' },
+  { id: 'coastal-sci-fi-settlement-with-new-hangar', name: 'Coastal Sci-Fi Settlement with New Hangar', pack: 'drone-port', cat: 'maps', sub: 'maps', angle: 30, style: 'painted', genre: 'sci-fi' },
+  { id: 'futuristic-drone-concept-collection', name: 'Futuristic Drone Concept Collection', pack: 'drone-port', cat: 'graphics', sub: 'vehicles', angle: 30, style: 'painted', genre: 'sci-fi' },
+  { id: 'futuristic-island-headquarters-campus', name: 'Futuristic Island Headquarters Campus', pack: 'drone-port', cat: 'maps', sub: 'maps', angle: 30, style: 'painted', genre: 'sci-fi' },
+  { id: 'futuristic-island-research-complex', name: 'Futuristic Island Research Complex', pack: 'drone-port', cat: 'maps', sub: 'maps', angle: 30, style: 'painted', genre: 'sci-fi' },
+  { id: 'futuristic-isometric-colony-plaza', name: 'Futuristic Isometric Colony Plaza', pack: 'drone-port', cat: 'maps', sub: 'maps', angle: 30, style: 'painted', genre: 'sci-fi' },
+  { id: 'futuristic-isometric-command-hub', name: 'Futuristic Isometric Command Hub', pack: 'drone-port', cat: 'graphics', sub: 'buildings', angle: 30, style: 'painted', genre: 'sci-fi' },
+  { id: 'futuristic-marketplace-drone-hub', name: 'Futuristic Marketplace Drone Hub', pack: 'drone-port', cat: 'graphics', sub: 'buildings', angle: 30, style: 'painted', genre: 'sci-fi' },
+  { id: 'isometric-cyberpunk-garden-plaza', name: 'Isometric Cyberpunk Garden Plaza', pack: 'drone-port', cat: 'maps', sub: 'maps', angle: 30, style: 'painted', genre: 'sci-fi' },
+  { id: 'isometric-cyberpunk-tech-campus-plaza', name: 'Isometric Cyberpunk Tech Campus Plaza', pack: 'drone-port', cat: 'maps', sub: 'maps', angle: 30, style: 'painted', genre: 'sci-fi' },
+  { id: 'isometric-futuristic-island-base', name: 'Isometric Futuristic Island Base', pack: 'drone-port', cat: 'maps', sub: 'maps', angle: 30, style: 'painted', genre: 'sci-fi' },
+  { id: 'isometric-industrial-entrance-sprite-sheet', name: 'Isometric Industrial Entrance Sprite Sheet', pack: 'drone-port', cat: 'graphics', sub: 'buildings', angle: 30, style: 'painted', genre: 'sci-fi' },
+  { id: 'isometric-sci-fi-lighting-asset-sheet', name: 'Isometric Sci-Fi Lighting Asset Sheet', pack: 'drone-port', cat: 'graphics', sub: 'props', angle: 30, style: 'painted', genre: 'sci-fi' },
+  { id: 'isometric-sci-fi-operations-headquarters', name: 'Isometric Sci-Fi Operations Headquarters', pack: 'drone-port', cat: 'graphics', sub: 'buildings', angle: 30, style: 'painted', genre: 'sci-fi' },
+  { id: 'isometric-seagull-sprite-sheet', name: 'Isometric Seagull Sprite Sheet', pack: 'drone-port', cat: 'ui', sub: 'sprites', angle: 30, style: 'painted', genre: 'sci-fi' },
+  { id: 'sci-fi-habitat-modular-asset-sheet', name: 'Sci‑Fi Habitat Modular Asset Sheet', pack: 'drone-port', cat: 'graphics', sub: 'buildings', angle: 30, style: 'painted', genre: 'sci-fi' },
+  { id: 'botanical-asset-reference-sheet', name: 'Botanical Asset Reference Sheet', pack: 'greenfolk', cat: 'graphics', sub: 'nature', angle: 0, style: 'painted', genre: 'farm' },
+  { id: 'emerald-leaf-energy-sprite-sheet', name: 'Emerald Leaf Energy Sprite Sheet', pack: 'greenfolk', cat: 'ui', sub: 'sprites', angle: 0, style: 'painted', genre: 'farm' },
+  { id: 'greenfolk-camp-scenery-asset-sheet', name: 'Greenfolk Camp Scenery Asset Sheet', pack: 'greenfolk', cat: 'graphics', sub: 'props', angle: 0, style: 'painted', genre: 'farm' },
+  { id: 'cracked-earth-garden-footpath', name: 'Cracked Earth Garden Footpath', pack: 'terrain', cat: 'maps', sub: 'tilesets', angle: 30, style: 'painted' },
+  { id: 'four-seasonal-isometric-terrain-tiles', name: 'Four Seasonal Isometric Terrain Tiles', pack: 'terrain', cat: 'maps', sub: 'tilesets', angle: 30, style: 'painted' },
+  { id: 'four-way-meadow-clearing-tile', name: 'Four-Way Meadow Clearing Tile', pack: 'terrain', cat: 'maps', sub: 'tilesets', angle: 30, style: 'painted' },
+  { id: 'garden-terrain-decal-sprite-sheet', name: 'Garden Terrain Decal Sprite Sheet', pack: 'terrain', cat: 'maps', sub: 'decals', angle: 90, style: 'painted' },
+  { id: 'grass-dirt-and-gravel-terrain-tile-atlas', name: 'Grass, Dirt and Gravel Terrain Tile Atlas', pack: 'terrain', cat: 'maps', sub: 'tilesets', angle: 90, style: 'painted' },
+  { id: 'hand-painted-grass-and-gravel-terrain-edges', name: 'Hand-Painted Grass and Gravel Terrain Edges', pack: 'terrain', cat: 'maps', sub: 'tilesets', angle: 90, style: 'painted' },
+  { id: 'hand-painted-terrain-decal-atlas', name: 'Hand-Painted Terrain Decal Atlas', pack: 'terrain', cat: 'maps', sub: 'decals', angle: 30, style: 'painted', genre: 'farm' },
+  { id: 'terrain-path-texture-sheet', name: 'Terrain Path Texture Sheet', pack: 'terrain', cat: 'maps', sub: 'tilesets', angle: 90, style: 'painted' },
+  { id: 'wet-ground-decals-sprite-sheet', name: 'Wet Ground Decals Sprite Sheet', pack: 'terrain', cat: 'maps', sub: 'decals', angle: 30, style: 'painted' },
+  { id: 'worn-paths-and-footprints-texture-sheet', name: 'Worn Paths and Footprints Texture Sheet', pack: 'terrain', cat: 'maps', sub: 'decals', angle: 30, style: 'painted' },
+  { id: 'desert-dead-tree-sprite-collection', name: 'Desert Dead Tree Sprite Collection', pack: 'wasteland', cat: 'graphics', sub: 'nature', angle: 0, style: 'painted', genre: 'post-apocalyptic' },
+  { id: 'desert-oasis-game-environment-concepts', name: 'Desert Oasis Game Environment Concepts', pack: 'wasteland', cat: 'graphics', sub: 'scenes', angle: 30, style: 'painted' },
+  { id: 'desert-ruins-asset-portfolio', name: 'Desert Ruins Asset Portfolio', pack: 'wasteland', cat: 'graphics', sub: 'props', angle: 0, style: 'painted', genre: 'post-apocalyptic' },
+  { id: 'isolated-desert-ruins-asset-set', name: 'Isolated Desert Ruins Asset Set', pack: 'wasteland', cat: 'graphics', sub: 'props', angle: 30, style: 'painted', genre: 'post-apocalyptic' },
+  { id: 'isometric-rocky-desert-path-tile', name: 'Isometric Rocky Desert Path Tile', pack: 'wasteland', cat: 'maps', sub: 'tilesets', angle: 30, style: 'painted', genre: 'post-apocalyptic' },
+  { id: 'post-apocalyptic-fence-asset-sheet', name: 'Post-Apocalyptic Fence Asset Sheet', pack: 'wasteland', cat: 'graphics', sub: 'props', angle: 0, style: 'painted', genre: 'post-apocalyptic' },
+  { id: 'post-apocalyptic-strategy-map-asset-sheet', name: 'Post-Apocalyptic Strategy Map Asset Sheet', pack: 'wasteland', cat: 'ui', sub: 'icons', angle: 0, style: 'painted', genre: 'post-apocalyptic' },
+  { id: 'post-apocalyptic-survivor-character-sheet', name: 'Post-Apocalyptic Survivor Character Sheet', pack: 'wasteland', cat: 'graphics', sub: 'characters', angle: 90, style: 'painted', genre: 'post-apocalyptic' },
+  { id: 'rustic-survival-settlement-props', name: 'Rustic Survival Settlement Props', pack: 'wasteland', cat: 'graphics', sub: 'props', angle: 0, style: 'painted', genre: 'post-apocalyptic' },
+  { id: 'building-small-stone-watchtower-with', name: 'small stone watchtower with a wooden roof and a lantern', pack: 'terrain', cat: 'graphics', sub: 'buildings', angle: 30, style: 'painted', genre: 'farm' },
+  { id: 'map-a-small-tropical-island', name: 'a small tropical island town with a harbour, a market square', pack: 'maps', cat: 'maps', sub: 'maps', angle: 30, style: 'painted', genre: 'farm' },
   { id: 'drone-hangar', name: 'Drone Maintenance Hangar', pack: 'drone-port', cat: 'graphics', sub: 'buildings', angle: 30 },
   { id: 'cliff-hangar', name: 'Cliffside Hangar Scene', pack: 'drone-port', cat: 'graphics', sub: 'scenes', angle: 30 },
   { id: 'cargo-ship', name: 'Cargo Ship with Drone Pad', pack: 'drone-port', cat: 'graphics', sub: 'vehicles', angle: 26.6 },
@@ -124,18 +184,3 @@ export const MERCH = [
   { id: 'stickers-growth', name: 'Growth Icon Stickers', kind: 'Sticker sheet', art: 'icon-sheet' },
 ];
 
-/** The AI card's models. Free ones first; paid ones need All Access. */
-export const AI_MODELS = [
-  { id: 'flux', label: 'Flux', tier: 'free' },
-  { id: 'dola', label: 'Dola', tier: 'free' },
-  { id: 'chatgpt', label: 'ChatGPT (GPT Image)', tier: 'paid' },
-  { id: 'astra', label: 'Astra', tier: 'paid' },
-];
-
-export const AI_PROMPTS = [
-  { label: 'Sci-fi hangar', text: 'Isometric sci-fi drone hangar, 30° camera, white and amber panels, transparent background, game-ready sprite' },
-  { label: 'Market stall', text: 'Cosy farm market stall with potted plants, 2:1 pixel isometric (26.6°), soft daylight, transparent background' },
-  { label: 'Coin icon', text: 'Gold game coin with an emerald leaf emblem, front view, glossy, UI icon, transparent background' },
-  { label: 'Stone tiles', text: 'Top-down cracked stone path tiles, 12 variations on a grid, even lighting, seamless edges' },
-  { label: 'Growth VFX', text: 'Glowing green sprouting seed effect, 6-frame sprite sheet, front view, transparent background' },
-];

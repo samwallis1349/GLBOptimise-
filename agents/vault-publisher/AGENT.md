@@ -15,14 +15,14 @@ The whole Vault page reads from one file: `src/pages/vault/vaultCatalog.js`. Ima
 | Category | Types (`sub`) | Catalogue list |
 |---|---|---|
 | **Graphics** | Buildings · Props · Vehicles · Characters & creatures · Nature · Scenes | `ASSETS` |
-| **Maps & Tiles** | Maps · Tilesets · Build plots & layouts | `ASSETS` |
+| **Maps & Tiles** | Maps · Tilesets · Decals · Build plots & layouts | `ASSETS` |
 | **Models** | Game-ready models · Rigged & animated · Kitbash parts | `ASSETS` (shown as a preview render) |
 | **UI & Effects** | Icons · Sprite sheets · VFX & particles · UI kits | `ASSETS` |
 | **Merch** | T-shirts · Art prints & posters · Sticker sheets | `MERCH` |
 
 An asset entry looks like this:
 `{ id, name, pack, category, sub, angle, style, genre }`
-- `pack`: the library it belongs to (`drone-port`, `greenfolk`, `terrain`, or a new one).
+- `pack`: the library it belongs to (`drone-port`, `greenfolk`, `terrain`, `maps`, `wasteland`, or a new one).
 - `angle`: 0 front/side · 25 · 26.6 (2:1) · 30 isometric · 90 top-down. **Never guess.** Ask if you can't tell.
 - `style`: pixel · painted · low-poly · cartoon.
 - `genre`: sci-fi · farm · fantasy · post-apocalyptic · modern.

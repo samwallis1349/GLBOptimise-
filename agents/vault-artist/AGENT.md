@@ -16,6 +16,8 @@ You work inside the AssetBench repo. All paths below are relative to it.
 |---|---|---|
 | Particle effect (sprite sheet, gallery stills, optional banner clip) | `node scripts/vault-artist/particles.mjs --preset <name> [--video --art <file> --title "<text>"]` | `public/vault/fx/<preset>/` |
 | T-shirt (print file and mockups) | `node scripts/vault-artist/tee.mjs --art <vault id> --title "<1-3 words>" --layout badge\|stack [--shirt navy\|black\|royal\|sand]` | `public/vault/merch/` |
+| Merch, any of 8 products (print file + studio mockups) | `node scripts/vault-artist/merch.mjs --product tee\|hoodie\|mug\|poster\|stickers\|tote\|phone\|cap --art <vault id> --title "<1-3 words>" [--layout … --colour …]`, or `--all` for every product | `vault-prints/<id>-print.png`, `public/vault/merch/<id>.webp` |
+| Finish an AI picture (cut out, trim, or slice a sprite sheet into frames) | `node scripts/vault-artist/ai-post.mjs --in <file> --dir <out> --id <id> --mode cutout\|sheet\|none [--cols 4]` | `<out>/<id>.png`, `.webp`, `-sm.webp`, `.json` |
 | Book a Vault banner slot | `node scripts/vault-artist/book.mjs --slot ad-vault\|ad-vault-2 --file <media> --title … --text … [--go]` | live site |
 | See the slots | `node scripts/vault-artist/book.mjs slots` | — |
 | Live effect on the page | `mountVaultParticles(el, { preset })` from `src/shared/effects/VaultParticles.js` | the page |
@@ -57,6 +59,16 @@ Rules:
 - Keep titles to three words at most. Check the print file at 100% before it goes anywhere: lettering on an arc can collide on long titles.
 - Only use art made in house, meaning anything in `public/vault/`. The Vault's promise is that "everything here is made by Asset Bench". Never use user uploads, other brands' logos or characters, or real people.
 - Paste the line `tee.mjs` prints into `MERCH` in `vaultCatalog.js`.
+
+## AI Studio and merch in Habitat (12 Nov)
+
+In Habitat (Website Office, his desk) the panel runs all of this with buttons: `server/vaultArtist.js` there.
+
+- **AI art** goes through the house prompt wrapper (`wrap()` in `server/vaultArtist.js`): 30° true isometric by default (or 26.6, 25, front, top-down), every doorway and window solid black, every sign blank, no text, soft light from the top left, and a plain white background that `ai-post.mjs` cuts away. Maps keep their full picture.
+- **Sprite sheets**: image models rarely keep to the grid they're asked for, so `ai-post.mjs --mode sheet` finds each figure on its own and packs them into even, bottom-aligned frames. The poses are similar, not a true walk cycle: treat them as a starting set.
+- **3D models**: Tripo (`secrets.tripo.apiKey` in Habitat), from words or from a picture he made. The GLB stays private; only its preview goes in the Vault.
+- **Products** are defined in `scripts/vault-artist/lib/products.mjs` (print size, method, layouts, colours), designs in `lib/design.mjs`, mockups in `lib/mockups.browser.js`.
+- **Send to Keeper** copies the file into `vault-inbox/` with a `<name>.vault.json` note (category, type, angle, the art a product prints), which the Vault Keeper uses to pre-fill his fields. Nothing is published without Sam's approval.
 
 ## Booking banners (the Showrunner contract)
 
