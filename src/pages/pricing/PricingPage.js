@@ -247,7 +247,7 @@ function buyPanel(onChange) {
 
   const note = document.createElement('p');
   note.className = 'plan-note';
-  note.innerHTML = `Note: every browser tool runs on your own device, so your files are never uploaded; only the Cloud API receives the files you send it. All Access and Team renew monthly until you cancel from <a href="${MY_ORDERS_URL}" target="_blank" rel="noopener">Lemon Squeezy My Orders</a>. Single-tool keys are a one-time payment. Checkout is handled by Lemon Squeezy.`;
+  note.innerHTML = `Note: every browser tool runs on your own device, so your files are never uploaded; only the Cloud API receives the files you send it. All Access and Team renew monthly until you cancel from <a href="${MY_ORDERS_URL}" target="_blank" rel="noopener">Lemon Squeezy My Orders</a>. Single-tool keys are a one-time payment. Checkout is handled by Lemon Squeezy: pay by card or PayPal.`;
 
   wrap.append(grid, note, extra, faq);
   return wrap;

@@ -5935,3 +5935,12 @@ body.is-tool-widget .mobile-ready-frame {
     transform: none;
   }
 }
+
+/* "Card or PayPal accepted" under every checkout button (billing.js payMethodsHtml) */
+.pay-methods { margin: 10px 0 0; color: rgba(223, 236, 250, 0.62); font-size: 12.5px; line-height: 1.4; }
+.pay-methods--card { text-align: center; }
+.pay-methods__card, .pay-methods__paypal { display: inline-block; padding: 1px 7px; border-radius: 5px; font-weight: 700; }
+.pay-methods__card { border: 1px solid rgba(223, 236, 250, 0.25); color: #dfecfa; }
+.pay-methods__paypal { background: #ffc439; font-style: italic; letter-spacing: -0.01em; }
+.pay-methods__paypal b { color: #003087; font-weight: 800; }
+.pay-methods__paypal i { color: #009cde; font-weight: 800; }

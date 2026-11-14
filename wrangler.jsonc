@@ -35,8 +35,8 @@
     "API_LS_PRODUCTS": { "1420844": "allaccess", "1430376": "all" },
     // Plan -> Lemon Squeezy checkout link, shown as buttons on /docs.
     "API_LS_CHECKOUTS": {
-      "allaccess": "https://workbenchlabs.lemonsqueezy.com/checkout/buy/3d09253a-bc8b-44a4-853f-5882dc964807",
-      "all": "https://workbenchlabs.lemonsqueezy.com/checkout/buy/c65fbf3e-dc6d-43a6-9280-1013e0c36a31"
+      "allaccess": "https://assetbench.lemonsqueezy.com/checkout/buy/3d09253a-bc8b-44a4-853f-5882dc964807",
+      "all": "https://assetbench.lemonsqueezy.com/checkout/buy/c65fbf3e-dc6d-43a6-9280-1013e0c36a31"
     }
   },
   // Trial start times keyed by a salted hash of the visitor's IP.

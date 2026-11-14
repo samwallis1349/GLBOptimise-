@@ -1,3 +1,5 @@
+import { payMethodsHtml } from '../config/billing.js';
+
 /**
  * One pricing plan card, shared by the Pricing page and the locked-tool
  * Paywall so every price on the site looks the same:
@@ -13,6 +15,7 @@
  *   ✓ included feature
  *   ✕ not included
  *
+ * Under every CTA: "Card or PayPal accepted" (billing.js payMethodsHtml) - all checkouts are Lemon Squeezy, which takes both.
  * tone: 'plain' (white CTA) | 'amber' (featured, amber wash + amber CTA) | 'copper'.
  * features: strings, or { text, off: true } for not-included, or { text, tag } for a pill.
  */
@@ -36,6 +39,7 @@ export function PlanCard({ title, badge, badgeStyle = 'tag', lede, head, lines =
     <p class="plan-card__price">${price}</p>
     <a class="plan-card__cta" href="${ctaHref}" target="_blank" rel="noopener">${cta}</a>
     ${renews ? `<p class="plan-card__renews">${renews}</p>` : ''}
+    ${payMethodsHtml('pay-methods pay-methods--card')}
     <ul class="plan-card__features">
       ${items.map((f) => `<li class="${f.off ? 'is-off' : ''}"><span>${f.text}</span>${f.tag ? `<em class="plan-card__tag">${f.tag}</em>` : ''}</li>`).join('')}
     </ul>

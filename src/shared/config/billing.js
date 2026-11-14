@@ -17,13 +17,19 @@ export { FREE_USES };
 export const ALL_TOOLS_FREE = false;
 
 /** PayPal donation page, offered in the free-tools popup and the footer. */
+/**
+ * The line under every checkout button (14 Nov, user: "i want it advertised we accept paypal"): Lemon Squeezy's checkout
+ * takes cards and PayPal, and the key is emailed either way.
+ */
+export const payMethodsHtml = (cls = 'pay-methods') => `<p class="${cls}"><span class="pay-methods__card">Card</span> or <span class="pay-methods__paypal"><b>Pay</b><i>Pal</i></span> accepted</p>`;
+
 export const DONATE_URL = 'https://www.paypal.com/ncp/payment/SUD2ZPA339KCY';
 
 /** All Access: monthly subscription to every tool + the Cloud API (1,000 operations/month). Keys stop validating once the subscription ends. */
 export const PRICE_LABEL = '£10/month';
 
 
-export const CHECKOUT_URL = 'https://workbenchlabs.lemonsqueezy.com/checkout/buy/3d09253a-bc8b-44a4-853f-5882dc964807';
+export const CHECKOUT_URL = 'https://assetbench.lemonsqueezy.com/checkout/buy/3d09253a-bc8b-44a4-853f-5882dc964807';
 
 export const DISCOUNT_CODE = 'G0MTE1NA';
 
@@ -36,7 +42,7 @@ export const DISCOUNT_CODE = 'G0MTE1NA';
 export const TEAM_PRODUCT_ID = 1430376;
 export const TEAM_PRICE_LABEL = '£50/month';
 export const TEAM_MACHINES = 25;
-export const TEAM_CHECKOUT_URL = 'https://workbenchlabs.lemonsqueezy.com/checkout/buy/c65fbf3e-dc6d-43a6-9280-1013e0c36a31';
+export const TEAM_CHECKOUT_URL = 'https://assetbench.lemonsqueezy.com/checkout/buy/c65fbf3e-dc6d-43a6-9280-1013e0c36a31';
 
 /**
  * Lemon Squeezy IDs for the All Access product (formerly the £9.99 lifetime

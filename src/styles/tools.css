@@ -632,3 +632,6 @@
   cursor: pointer;
 }
 .uses-paywall__close:hover { background: rgba(255, 255, 255, 0.12); }
+
+/* "Card or PayPal accepted" under the Unlock / See plans buttons (billing.js payMethodsHtml) */
+.pay-methods--bar { flex-basis: 100%; margin: 2px 0 0; color: var(--text-secondary, #8a96a8); }

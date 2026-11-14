@@ -1,7 +1,7 @@
 import { TOOL_DEVICE_LIMIT, TOOL_PRICE_LABEL, toolProduct } from '../config/toolProducts.js';
 import { refundNoticeShortHtml } from './RefundNotice.js';
 import { LicenseActivationForm } from './LicenseActivationForm.js';
-import { FREE_USES, PRICE_LABEL, isUnlocked } from '../config/billing.js';
+import { FREE_USES, PRICE_LABEL, isUnlocked, payMethodsHtml } from '../config/billing.js';
 import { usesLeft, onUsesChange } from '../../services/UsesService.js';
 import { TOOLS } from '../config/tools.js';
 
@@ -33,6 +33,7 @@ export function ToolOffer(tool) {
     <div class="tool-offer__actions">
       ${product ? `<a class="btn btn--primary tool-offer__buy" href="${product.checkoutUrl}" target="_blank" rel="noopener">Unlock for ${TOOL_PRICE_LABEL}</a>` : `<a class="btn btn--primary tool-offer__buy" href="/pricing">See plans</a>`}
       <button type="button" class="btn btn--secondary tool-offer__key-toggle">Enter key</button>
+      ${payMethodsHtml('pay-methods pay-methods--bar')}
     </div>
     <div class="tool-offer__form-wrap" style="display: none;"></div>
   `;

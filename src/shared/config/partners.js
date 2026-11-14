@@ -4,7 +4,7 @@
  * sits under the tools below, which show it instead of the Tripo card; the other 3D tools keep Tripo
  * (config/tripo.js TRIPO_TOOLS). A tool is in one set or the other, never both.
  */
-export const PARTNER_SIGNUP_URL = 'https://workbenchlabs.lemonsqueezy.com/affiliates';
+export const PARTNER_SIGNUP_URL = 'https://assetbench.lemonsqueezy.com/affiliates';
 // 26% on the three products that unlock tools (set in Lemon Squeezy, 27 Oct)
 export const PARTNER_COMMISSION = '26%';
 

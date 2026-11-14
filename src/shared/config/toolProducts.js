@@ -51,7 +51,7 @@ export const TOOL_PRODUCTS = {
 };
 
 export const SINGLE_TOOL_PRODUCT_ID = 1420925;
-export const SINGLE_TOOL_CHECKOUT_URL = 'https://workbenchlabs.lemonsqueezy.com/checkout/buy/228843fe-adb0-4124-bb41-7e572db5d9d5';
+export const SINGLE_TOOL_CHECKOUT_URL = 'https://assetbench.lemonsqueezy.com/checkout/buy/228843fe-adb0-4124-bb41-7e572db5d9d5';
 
 /** The tool's single-tool product, or the universal single-tool listing. */
 export function toolProduct(toolId) {
