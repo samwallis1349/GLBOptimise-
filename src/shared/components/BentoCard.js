@@ -93,8 +93,49 @@ export function BentoCard(tool) {
   }
 
   card.querySelector('.bento-card__badges').appendChild(StatusBadge(tool.status));
-  if (clip && canHover && !reduceMotion) playOnHover(card, clip.src);
+  if (tool.cardVideo && !reduceMotion) cycleVideo(card, tool.cardVideo);
+  else if (clip && canHover && !reduceMotion) playOnHover(card, clip.src);
   return card;
+}
+
+/**
+ * A tool's card video (tools.js `cardVideo: { src, after }`; 14 Nov, user: "put this .mp4 on the motionforge tool after
+ * 4 seconds of the current thumbnail image"): the thumbnail shows for `after` ms, the video plays once over it, then it
+ * fades back to the thumbnail and goes round again. Only while the card is on screen; the video isn't downloaded until
+ * the card first comes into view.
+ */
+function cycleVideo(card, { src, after = 4000 }) {
+  const art = card.querySelector('.bento-card__art');
+  let video = null;
+  let timer = 0;
+  let visible = false;
+  const wait = () => {
+    clearTimeout(timer);
+    if (visible) timer = setTimeout(play, after);
+  };
+  const play = () => {
+    if (!visible || !card.isConnected) return;
+    if (!video) {
+      video = document.createElement('video');
+      video.className = 'bento-card__clip';
+      video.src = src;
+      video.muted = true;
+      video.playsInline = true;
+      video.preload = 'auto';
+      video.setAttribute('aria-hidden', 'true');
+      video.addEventListener('playing', () => card.classList.add('is-playing'));
+      video.addEventListener('ended', () => { card.classList.remove('is-playing'); wait(); });
+      art.appendChild(video);
+    }
+    video.currentTime = 0;
+    video.play().catch(() => wait());
+  };
+  if (typeof IntersectionObserver !== 'function') { visible = true; wait(); return; }
+  new IntersectionObserver(([entry]) => {
+    visible = entry.isIntersecting;
+    if (visible) { if (!card.classList.contains('is-playing')) wait(); }
+    else { clearTimeout(timer); video?.pause(); card.classList.remove('is-playing'); }
+  }, { threshold: 0.4 }).observe(card);
 }
 
 /**

@@ -536,6 +536,7 @@ export const TOOLS = [
     description: 'Add simple bounce, spin, pulse and sway animations to any part of a GLB or FBX model, then export an animated GLB.',
     isNew: true, // its card pulses gold (bento.css .bento-card--new) under a "New tool" sticker
     sticker: 'New tool',
+    cardVideo: { src: '/media/cards/motion-forge.mp4', after: 4000 }, // 14 Nov: the spinning gold coin (Kling), after 4 s of the thumbnail
     keywords: ['animate', 'animation', 'animator', 'spin', 'bounce', 'pulse', 'sway', 'wobble', 'orbit', 'keyframes', 'idle animation', 'rotate', 'loop', 'animated glb', 'fbx', 'motion'],
     icon: 'play-circle',
     thumbnail: '/thumbnails/motion-forge.webp',
