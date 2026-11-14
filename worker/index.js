@@ -147,6 +147,32 @@ async function handleTrial(request, env) {
   return res;
 }
 
+/**
+ * Free downloads per tool (14 Nov, user: "10 uses each tool then the pricing block ... instead of 4 days"; a use is a
+ * download). The browser keeps its own counts (services/UsesService.js) and sends them with each call; this keeps the
+ * same counts against the visitor's network (hashed IP, like the trial record), so clearing the browser doesn't hand
+ * out another 10. Counts only ever go up: each tool's count is the highest of the stored one and the browser's, plus
+ * one for a download (`tool`). POST { counts?, tool? } -> { counts }.
+ */
+const USES_PREFIX = 'uses:';
+async function handleUses(request, env) {
+  if (request.method !== 'POST') return json({ error: 'Method not allowed' }, 405);
+  const body = await request.json().catch(() => ({}));
+  const clean = (o) => Object.fromEntries(Object.entries(o && typeof o === 'object' ? o : {})
+    .filter(([id, n]) => TOOL_IDS.has(id) && Number.isFinite(Number(n)))
+    .map(([id, n]) => [id, Math.max(0, Math.min(1e6, Math.floor(Number(n))))]));
+  const client = clean(body?.counts);
+  const tool = TOOL_IDS.has(body?.tool) ? body.tool : null;
+  const ip = request.headers.get('CF-Connecting-IP');
+  const key = ip && env.TRIALS ? `${USES_PREFIX}${await hashIp(ip, env.TRIAL_SALT || 'assetbench-trial')}` : null;
+  const stored = key ? clean(JSON.parse((await env.TRIALS.get(key)) || '{}')) : {};
+  const counts = { ...stored };
+  for (const [id, n] of Object.entries(client)) counts[id] = Math.max(counts[id] ?? 0, n);
+  if (tool) counts[tool] = (Math.max(stored[tool] ?? 0, client[tool] ?? 0)) + 1;
+  if (key && JSON.stringify(counts) !== JSON.stringify(stored)) await env.TRIALS.put(key, JSON.stringify(counts));
+  return json({ counts });
+}
+
 async function handleUsage(request, env, ctx) {
   if (request.method === 'POST') {
     const body = await request.json().catch(() => ({}));
@@ -786,6 +812,7 @@ async function route(request, env, ctx) {
   if (pathname === '/api/ai/fixplan' && request.method === 'POST') return fixPlan(request, env);
   if (pathname === '/api/ai/route' && request.method === 'POST') return routeQuery(request, env);
   if (pathname === '/api/trial') return handleTrial(request, env);
+  if (pathname === '/api/uses') return handleUses(request, env);
   if (pathname === '/api/usage') return handleUsage(request, env, ctx);
   if (pathname === '/api/tool-binding') return handleToolBinding(request, env);
   if (pathname === '/api/admin-unlock') return handleAdminUnlock(request, env);

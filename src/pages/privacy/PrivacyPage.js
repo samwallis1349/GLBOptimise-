@@ -1,6 +1,6 @@
 import { APP_NAME, OPERATOR_NAME, CONTACT_EMAIL } from '../../shared/config/app.js';
 import { ADSENSE_ENABLED } from '../../shared/config/ads.js';
-import { TRIAL_DAYS, MY_ORDERS_URL } from '../../shared/config/billing.js';
+import { FREE_USES, MY_ORDERS_URL } from '../../shared/config/billing.js';
 import { SESSION_EXPIRY_MS } from '../../shared/config/limits.js';
 import { openPrivacyChoices } from '../../shared/components/ConsentBanner.js';
 
@@ -34,7 +34,8 @@ const sessionHours = Math.round(SESSION_EXPIRY_MS / 3_600_000);
 
 /** Everything Asset Bench's own code keeps in your browser. [name, kind, purpose, how long] */
 const STORAGE = [
-  ['assetbench_trial_v2', 'Local storage', `When your ${TRIAL_DAYS}-day free trial started.`, 'Until you clear it'],
+  ['assetbench_uses_v1', 'Local storage', `How many of each tool's ${FREE_USES} free downloads you have used.`, 'Until you clear it'],
+  ['assetbench_trial_v2', 'Local storage', 'When you first visited, so we can count new visitors.', 'Until you clear it'],
   ['assetbench_license_v1', 'Local storage', 'Your All Access (or lifetime) licence key, its activation ID and whether it was valid when last checked. Only set if you activate a key.', 'Until you remove the key or clear it'],
   ['assetbench_tool_licenses_v1', 'Local storage', 'Single-tool licence keys, as above. Only set if you activate one.', 'Until you remove the key or clear it'],
   ['assetbench_consent_v1', 'Local storage', 'Your privacy choices (Analytics and Advertising on or off), the version of this notice and the date you chose.', 'Until you change it or clear it'],
@@ -151,7 +152,7 @@ export function render(container) {
         <h2 id="privacy-summary">In short</h2>
         <ul>
           <li>The files you open in our tools are processed in your browser and are not uploaded to us.</li>
-          <li>To run the free trial, our server keeps a one-way hashed form of your IP address and your trial start time.</li>
+          <li>To run the free downloads, our server keeps a one-way hashed form of your IP address with your download counts and first-visit time.</li>
           <li>While Analytics is on, we count how often each tool is opened, without storing who opened it.</li>
           <li>Payments go through Lemon Squeezy, and donations through PayPal.</li>
           <li>We use Cloudflare to host the site and provide privacy-focused visitor statistics, which you can switch off at any time.</li>
@@ -168,23 +169,23 @@ export function render(container) {
         <a href="#storage">Browser storage</a>).
       </p>
       <p>
-        Your browser still talks to servers to load the site itself, to run the free trial and licence checks, and,
+        Your browser still talks to servers to load the site itself, to run the free downloads and licence checks, and,
         for some tools, to download code libraries and fonts. Those are described below.
       </p>
 
       <h2 id="information">Information we handle</h2>
 
-      <h3>Free trial</h3>
+      <h3>Free downloads and first visit</h3>
       <p>
-        Every visitor gets a ${TRIAL_DAYS}-day free trial. When you open any page, your browser asks our server
-        when your trial started, sending the start time it has saved, if any. To recognise returning visitors fairly, the
-        server turns your IP address (for IPv6, its /64 network prefix) into a one-way cryptographic hash.
-        It stores that hash with your trial start time. Our code does not store your raw IP address. Your browser also keeps its own copy of the start time.
+        Every visitor gets ${FREE_USES} free downloads from each tool. Your browser counts the downloads you use and
+        sends those counts to our server, which also records the time of your first visit. To recognise returning visitors
+        fairly, the server turns your IP address (for IPv6, its /64 network prefix) into a one-way cryptographic hash.
+        It stores that hash with your download counts and first-visit time. Our code does not store your raw IP address. Your browser also keeps its own copy of both.
       </p>
       <p>
         A hashed IP address can still count as personal information, because it relates to your connection. We use
-        it solely to run the trial fairly, so that switching networks or clearing browser storage cannot unfairly restart it. We also count how many
-        trials start each day, without looking at any IP addresses or hashes.
+        it solely to run the free downloads fairly, so that switching networks or clearing browser storage cannot unfairly reset them. We also count how many
+        new visitors arrive each day, without looking at any IP addresses or hashes.
       </p>
 
       <h3>Tool usage counts</h3>
@@ -269,7 +270,7 @@ export function render(container) {
         usage entries are used for aggregate tool popularity counts while Analytics is on. The others remember your settings or make
         the site faster. None of them are used for advertising or to track you on other sites.
         You can delete all of them at any time by clearing this site’s data in your browser settings. If you do,
-        your trial is not reset, because our server still holds its record of when it started.
+        your free downloads are not reset, because our server still holds its count of them.
       </p>
 
       <h2 id="extension">Browser extension</h2>
@@ -309,7 +310,7 @@ export function render(container) {
       </p>
       <p><button type="button" class="btn btn--secondary" data-open-choices>Change privacy choices</button></p>
       <p>
-        You can also clear the site’s browser storage, or block it in your browser settings, although the free trial
+        You can also clear the site’s browser storage, or block it in your browser settings, although the free downloads
         and licence won’t work without it. If advertising is switched on, visitors in the UK, the European Economic
         Area and Switzerland will also be asked through Google’s consent message.
       </p>
@@ -329,7 +330,7 @@ export function render(container) {
 
       <h2 id="legal-bases">Why we’re allowed to use this information</h2>
       <p>
-        Under UK data protection law, we rely on our <strong>legitimate interests</strong> in running the free trial
+        Under UK data protection law, we rely on our <strong>legitimate interests</strong> in running the free downloads
         fairly and keeping the site secure and working. For UK visitors, we use the PECR statistical-purposes
         exception for analytics to produce aggregate statistics that help us improve the site; the notice explains
         this use and provides a simple opt-out. You can switch Analytics off at any time. We rely on

@@ -17,9 +17,8 @@ import { initUpdateNotice } from '../shared/components/UpdateNotice.js';
 import { initExtensionLaunchModal } from '../shared/components/ExtensionLaunchModal.js';
 import { initToolWidgetListener, isWidgetWindowMode } from '../shared/components/ToolWidget.js';
 import { initAnalytics } from '../services/AnalyticsService.js';
-import { hasAccess, trialEndsAt } from '../shared/config/billing.js';
-import { TOOLS } from '../shared/config/tools.js';
-import { navigate } from './router.js';
+import { initUses } from '../services/UsesService.js';
+import { installDownloadGate } from '../services/DownloadGate.js';
 
 /** Mounts the whole Asset Bench app (header, routed page content, footer) into rootEl. */
 export function App(rootEl) {
@@ -80,8 +79,7 @@ export function App(rootEl) {
   // Desktop widget popout controller — attaches compact tool widget to browser and closes popup when homepage closes.
   initToolWidgetListener();
 
-  // The banner and Bench Bot both quote days left, so they wait for the
-  // trial clock. initTrial() never rejects — it falls back to local time.
+  // The banner and Bench Bot quote the free downloads, so they wait for the counts. initUses() never rejects.
   if (SITE_NOTICE) {
     const notice = document.createElement('div');
     notice.className = 'trial-banner site-notice';
@@ -90,31 +88,16 @@ export function App(rootEl) {
     rootEl.prepend(notice);
   }
 
-  initTrial().then(() => {
+  // The visitor record /api/trial keeps is still what /api/stats counts new visitors by (no longer a time limit).
+  initTrial();
+  // 10 free downloads per tool (14 Nov 2026, replacing the 4-day trial): each download spends one, and a tool with
+  // none left shows the pricing block (services/UsesService.js, services/DownloadGate.js).
+  installDownloadGate();
+  initUses().then(() => {
     const notice = rootEl.querySelector('.site-notice');
     if (notice) notice.after(TrialBanner());
     else rootEl.prepend(TrialBanner());
     // Bench Bot tool-finder / promo helper — floating, same mount-once pattern.
     initPromoBot();
-
-    // An open tool must lock when the trial expires, not only on the next
-    // navigation. Recheck after tab suspension or a system-clock change too.
-    let hadAccess = hasAccess();
-    const lockExpiredTool = () => {
-      if (hasAccess()) {
-        hadAccess = true;
-        return;
-      }
-      if (!hadAccess) return;
-      hadAccess = false;
-      const open = TOOLS.find((tool) => tool.route === location.pathname && ['available', 'beta'].includes(tool.status));
-      // A single-tool key keeps its own tool open after the trial ends.
-      if (open && !hasAccess(open.id)) navigate(location.pathname);
-    };
-    setTimeout(lockExpiredTool, Math.max(0, trialEndsAt() - Date.now()) + 1);
-    window.addEventListener('focus', lockExpiredTool);
-    document.addEventListener('visibilitychange', () => {
-      if (!document.hidden) lockExpiredTool();
-    });
   });
 }

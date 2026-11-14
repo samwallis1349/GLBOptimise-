@@ -7,11 +7,9 @@ import {
   TEAM_CHECKOUT_URL,
   TEAM_MACHINES,
   TEAM_PRICE_LABEL,
-  TRIAL_DAYS,
-  isFreePeriodActive,
-  freeDaysRemaining,
+  FREE_USES,
 } from '../../shared/config/billing.js';
-import { initTrial } from '../../services/TrialService.js';
+import { initUses } from '../../services/UsesService.js';
 import { deactivateLicense, deactivateToolLicense, getStoredLicense, getToolLicenses } from '../../services/LicenseService.js';
 import { TOOLS } from '../../shared/config/tools.js';
 import { TOOL_DEVICE_LIMIT, TOOL_PRICE_LABEL, toolProduct } from '../../shared/config/toolProducts.js';
@@ -133,18 +131,16 @@ function singleToolCard() {
 
 /** All Access, the featured plan. */
 function allAccessCard() {
-  const free = isFreePeriodActive();
-  const days = freeDaysRemaining();
   const card = PlanCard({
-    title: free ? `${TRIAL_DAYS}-day free All Access` : 'All Access',
+    title: 'All Access',
     badge: 'API',
     lede: 'For anyone preparing 3D, image and app assets, in the browser or from code',
     head: 'Every tool + 1,000 API operations/month',
     lines: [`= ${TOOLS.length} browser tools, unrestricted`, '= one licence key for the tools and the API'],
-    price: free ? `<b class="is-free">£0</b>for ${days} more day${days === 1 ? '' : 's'}, then ${PRICE_LABEL}` : monthlyPriceHtml(PRICE_LABEL),
-    cta: free ? 'Get All Access' : 'Get All Access',
+    price: monthlyPriceHtml(PRICE_LABEL),
+    cta: 'Get All Access',
     ctaHref: CHECKOUT_URL,
-    renews: free ? `No card needed for the trial. Subscribe any time for ${PRICE_LABEL}.` : `${PRICE_LABEL}, cancel any time`,
+    renews: `${PRICE_LABEL}, cancel any time. Every tool's ${FREE_USES} free downloads first, no card needed.`,
     features: [
       `Every current and future browser tool (${TOOLS.length} today)`,
       '1,000 Cloud API operations/month, same key',
@@ -190,7 +186,7 @@ function teamCard() {
 const FAQ = [
   ['Can I cancel?', `Yes, any time: <a href="${MY_ORDERS_URL}" target="_blank" rel="noopener">cancel from Lemon Squeezy My Orders</a> using the email you bought with. If a payment fails, the subscription cancels itself, so you are never left owing.`],
   ['What happens to my files?', 'The browser tools run on your own device: your models and images are never uploaded. Only the Cloud API receives files, and only the ones you send it.'],
-  ['What happens when the free trial ends?', `Every tool is free for ${TRIAL_DAYS} days with no card. After that the tools lock until you subscribe or unlock a single tool. Thumbnail Maker stays free for everyone.`],
+  ['How do the free downloads work?', `Every tool gives you ${FREE_USES} free downloads, with no card and no time limit. Saving a file uses one (several files saved together count once). When a tool's ${FREE_USES} are used it asks you to subscribe or unlock that tool; the other tools keep their own ${FREE_USES}. Thumbnail Maker stays free for everyone.`],
   ['Single tool or All Access?', `If you only ever need one tool, ${TOOL_PRICE_LABEL} once is cheapest. If you use two or more, or want the API, All Access is better value.`],
   ['Do the browser extensions need a separate payment?', `No. All Access unlocks every Asset Bench extension with the same key, and extensions don't use up any of your key's devices. Without it, each extension gives 10 free uses, then ${TOOL_PRICE_LABEL} once unlocks everything in that extension.`],
   ['Can my team share a key?', `One All Access key works on ${LICENSE_MACHINE_LIMIT} machines. The Team plan covers up to ${TEAM_MACHINES} machines on one key.`],
@@ -199,7 +195,6 @@ const FAQ = [
 
 /** Plans + "already bought" + FAQ, for a visitor without a licence. */
 function buyPanel(onChange) {
-  const free = isFreePeriodActive();
   const wrap = document.createElement('div');
   wrap.className = 'pricing-buy';
 
@@ -230,7 +225,7 @@ function buyPanel(onChange) {
     <p class="pricing-manage-row">Already subscribed? <a class="pricing-manage" href="${MY_ORDERS_URL}" target="_blank" rel="noopener">Cancel or manage your subscription ↗</a></p>
     ${refundNoticeHtml()}
     <p class="text-secondary" style="margin-top: var(--space-5);">
-      ${free ? 'Already bought?' : 'Bought already?'} Paste the key from your receipt email:
+      Already bought? Paste the key from your receipt email:
     </p>
   `;
 
@@ -259,22 +254,20 @@ function buyPanel(onChange) {
 }
 
 export async function render(container) {
-  await initTrial();
+  await initUses();
   container.innerHTML = '';
 
   const section = document.createElement('section');
   section.className = 'section container';
 
   const license = getStoredLicense();
-  const free = isFreePeriodActive();
-  const days = freeDaysRemaining();
 
   section.classList.add('pricing-page');
   section.innerHTML = `
     <div class="pricing-page__header">
-      <h1 class="pricing-page__title">${license ? 'You have All Access' : free ? 'Start free, or unlock everything' : 'Pick a plan to keep going'}</h1>
+      <h1 class="pricing-page__title">${license ? 'You have All Access' : 'Start free, or unlock everything'}</h1>
       <p class="pricing-page__sub">
-        ${!license && free ? `Your free trial has ${days} day${days === 1 ? '' : 's'} left. Keep one tool, or get every tool and the Cloud API.` : !license ? `Your ${TRIAL_DAYS}-day free trial has ended. Subscribe to unlock all tools.` : 'One subscription. Every tool.'}
+        ${!license ? `Every tool gives you ${FREE_USES} free downloads. Then keep one tool, or get every tool and the Cloud API.` : 'One subscription. Every tool.'}
       </p>
     </div>
   `;

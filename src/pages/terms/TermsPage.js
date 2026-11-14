@@ -1,5 +1,5 @@
 import { APP_NAME, OPERATOR_NAME } from '../../shared/config/app.js';
-import { ALL_TOOLS_FREE, PRICE_LABEL, LICENSE_MACHINE_LIMIT, TRIAL_DAYS } from '../../shared/config/billing.js';
+import { ALL_TOOLS_FREE, PRICE_LABEL, LICENSE_MACHINE_LIMIT, FREE_USES } from '../../shared/config/billing.js';
 import { TOOL_DEVICE_LIMIT, TOOL_PRICE_LABEL, TOOL_PRODUCTS } from '../../shared/config/toolProducts.js';
 
 const UPDATED = '10 October 2026';
@@ -49,13 +49,14 @@ export function render(container) {
         <a href="/privacy">privacy page</a>.
       </p>
 
-      <h2>Trial and licences</h2>
+      <h2>Free downloads and licences</h2>
       <p>
-        Every tool is unlocked for ${TRIAL_DAYS} days from your first visit without
-        requiring a payment card, account, or registration. One trial is available per
-        visitor. After the ${TRIAL_DAYS}-day trial, the tools are locked until you purchase a
-        licence.
-        ${ALL_TOOLS_FREE ? 'At the moment, every tool is temporarily unlocked for everyone; this may end at any time, after which the trial and licence rules apply.' : ''}
+        Every tool gives each visitor ${FREE_USES} free downloads without requiring a
+        payment card, account, or registration. Saving a file from a tool uses one of that
+        tool's free downloads; files saved together count as one. Free downloads are counted
+        per visitor and are not reset by clearing your browser. When a tool's ${FREE_USES}
+        are used, it is locked until you purchase a licence that covers it.
+        ${ALL_TOOLS_FREE ? 'At the moment, every tool is temporarily unlocked for everyone; this may end at any time, after which the free download and licence rules apply.' : ''}
       </p>
       <p>
         All Access is a subscription of ${PRICE_LABEL}, billed monthly

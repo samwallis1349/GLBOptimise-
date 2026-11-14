@@ -14,7 +14,7 @@ import { ToolClip } from '../shared/components/ToolClip.js';
 import { AdSenseAd } from '../shared/components/AdSenseAd.js';
 import { AdvertCard, toolAdvertName } from '../shared/components/AdvertCard.js';
 import { isWidgetWindowMode, ToolWidgetBar, WidgetWindowChrome } from '../shared/components/ToolWidget.js';
-import { initTrial } from '../services/TrialService.js';
+import { initUses } from '../services/UsesService.js';
 import { recordToolOpen } from '../services/UsageService.js';
 import { pageSeo } from '../shared/config/seo.js';
 
@@ -164,7 +164,7 @@ export const routes = [
     path: tool.route,
     handler: async (params, container) => {
       applyHead(tool.route);
-      if (GATED_STATUSES.has(tool.status)) await initTrial();
+      if (GATED_STATUSES.has(tool.status)) await initUses(); // its free downloads left, from this browser and the Worker
       if (GATED_STATUSES.has(tool.status) && !hasAccess(tool.id)) {
         container.innerHTML = '';
         container.appendChild(
@@ -176,8 +176,8 @@ export const routes = [
             },
           }),
         );
-        // The tool's banner-network card (ad-<tool id>) shows under the paywall too, so visitors whose trial has
-        // ended still see what Showrunner booked there (12 Nov, user: "re add my banner network").
+        // The tool's banner-network card (ad-<tool id>) shows under the paywall too, so visitors who've used their
+        // free downloads still see what Showrunner booked there (12 Nov, user: "re add my banner network").
         const advert = document.createElement('section');
         advert.className = 'tool-advert';
         advert.append(AdvertCard(toolAdvertName(tool.id)));

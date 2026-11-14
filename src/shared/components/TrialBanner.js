@@ -1,4 +1,6 @@
-import { ALL_TOOLS_FREE, isFreePeriodActive, freeDaysRemaining, PRICE_LABEL } from '../config/billing.js';
+import { ALL_TOOLS_FREE, FREE_USES, PRICE_LABEL } from '../config/billing.js';
+import { TOOL_PRICE_LABEL, toolProduct } from '../config/toolProducts.js';
+import { TOOLS } from '../config/tools.js';
 import { hasStoredLicense } from '../../services/LicenseService.js';
 
 const DISMISS_KEY = 'assetbench_trial_banner_dismissed';
@@ -11,15 +13,14 @@ function isDismissed() {
   }
 }
 
-/** Slim top-of-page banner shown only while an unlicensed visitor's free trial is running. */
+/** Slim top-of-page banner for visitors without All Access: how the free downloads work. */
 export function TrialBanner() {
-  if (ALL_TOOLS_FREE || !isFreePeriodActive() || hasStoredLicense() || isDismissed()) return document.createDocumentFragment();
+  if (ALL_TOOLS_FREE || hasStoredLicense() || isDismissed()) return document.createDocumentFragment();
 
-  const days = freeDaysRemaining();
   const bar = document.createElement('div');
   bar.className = 'trial-banner';
   bar.innerHTML = `
-    <span>Free trial — ${days} day${days === 1 ? '' : 's'} left, then <a href="/pricing">All Access ${PRICE_LABEL}</a>.</span>
+    <span>${FREE_USES} free downloads from every tool, no card needed. Then <a href="/pricing">All Access ${PRICE_LABEL}</a>${TOOLS.some((t) => toolProduct(t.id)) ? ` or one tool for ${TOOL_PRICE_LABEL}` : ''}.</span>
     <button type="button" class="trial-banner__close" aria-label="Dismiss">&times;</button>
   `;
 

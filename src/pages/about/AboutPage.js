@@ -1,6 +1,6 @@
 import { APP_NAME, APP_TAGLINE } from '../../shared/config/app.js';
 import { CATEGORIES, TOOLS } from '../../shared/config/tools.js';
-import { ALL_TOOLS_FREE, PRICE_LABEL, LICENSE_MACHINE_LIMIT, TRIAL_DAYS } from '../../shared/config/billing.js';
+import { ALL_TOOLS_FREE, PRICE_LABEL, LICENSE_MACHINE_LIMIT, FREE_USES } from '../../shared/config/billing.js';
 
 const LIVE_STATUSES = new Set(['available', 'beta']);
 
@@ -55,7 +55,7 @@ export function render(container) {
         The tools run in your web browser. The files you open are processed
         on your own device and are not uploaded to ${APP_NAME}. The site does
         talk to servers for a few things that aren't your files: keeping
-        track of your free trial, checking licence keys, counting which tools
+        track of your free downloads, checking licence keys, counting which tools
         are used, and loading some tools' code libraries and fonts. The
         <a href="/privacy">privacy page</a> lists exactly what is sent.
       </p>
@@ -67,10 +67,10 @@ export function render(container) {
         the details.
       </p>
 
-      <h2>Trial and paid access</h2>
+      <h2>Free downloads and paid access</h2>
       <p>
-        Many ${APP_NAME} tools can be tried before purchasing access. Every
-        tool is unlocked for ${TRIAL_DAYS} days from your first visit. After
+        Every ${APP_NAME} tool can be tried before you pay: each one gives you
+        ${FREE_USES} free downloads, with no card and no time limit. After
         that, an All Access subscription at ${PRICE_LABEL} unlocks
         every current and future browser tool on up to ${LICENSE_MACHINE_LIMIT}
         machines plus the <a href="/docs/">Cloud API</a> (1,000 operations/month using the same licence key) — no account, cancel any time.

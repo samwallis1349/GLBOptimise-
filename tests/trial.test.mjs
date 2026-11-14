@@ -1,42 +1,49 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { ALL_TOOLS_FREE, TRIAL_DAYS, freeDaysRemaining, hasAccess, isFreePeriodActive, trialEndsAt } from '../src/shared/config/billing.js';
-import { initTrial } from '../src/services/TrialService.js';
+import { ALL_TOOLS_FREE, FREE_USES, hasAccess } from '../src/shared/config/billing.js';
+import { spendUse, usesLeft } from '../src/services/UsesService.js';
 import worker from '../worker/index.js';
 
-test('trial ends at exactly 96 hours and blocks unlicensed access', async () => {
-  const originalNow = Date.now;
+// 14 Nov 2026: the 4-day trial became 10 free downloads per tool (services/UsesService.js).
+test('each tool has its own 10 free downloads, then locks without a key', async () => {
   const originalFetch = globalThis.fetch;
-  const originalStorage = globalThis.localStorage;
-  const start = Date.UTC(2026, 8, 30, 12);
-  let now = start;
-  const values = new Map();
-  Date.now = () => now;
-  globalThis.localStorage = {
-    getItem: (key) => values.get(key) ?? null,
-    setItem: (key, value) => values.set(key, value),
-    removeItem: (key) => values.delete(key),
-  };
-  globalThis.fetch = async () => ({ ok: true, json: async () => ({ startedAt: start, now: start }) });
-
+  globalThis.fetch = async () => ({ ok: false, json: async () => ({}) }); // no Worker: this browser's counts stand
   try {
-    await initTrial();
-    assert.equal(TRIAL_DAYS, 4);
-    assert.equal(trialEndsAt(), start + 96 * 60 * 60 * 1000);
-    assert.equal(freeDaysRemaining(), 4);
-    now = trialEndsAt() - 1;
-    assert.equal(isFreePeriodActive(), true);
-    assert.equal(hasAccess(), true);
-    assert.equal(freeDaysRemaining(), 1);
-    now = trialEndsAt();
-    assert.equal(isFreePeriodActive(), false);
-    assert.equal(hasAccess(), ALL_TOOLS_FREE);
-    assert.equal(freeDaysRemaining(), 0);
+    assert.equal(FREE_USES, 10);
+    assert.equal(usesLeft('reduce-polys'), 10);
+    assert.equal(hasAccess('reduce-polys'), true);
+    for (let i = 0; i < 9; i++) spendUse('reduce-polys');
+    assert.equal(usesLeft('reduce-polys'), 1);
+    assert.equal(hasAccess('reduce-polys'), true);
+    spendUse('reduce-polys');
+    assert.equal(usesLeft('reduce-polys'), 0);
+    assert.equal(hasAccess('reduce-polys'), ALL_TOOLS_FREE);
+    assert.equal(hasAccess('optimise-glb'), true, 'another tool keeps its own 10');
+    assert.equal(hasAccess(), ALL_TOOLS_FREE, 'without a tool, only a key counts');
   } finally {
-    Date.now = originalNow;
     globalThis.fetch = originalFetch;
-    globalThis.localStorage = originalStorage;
   }
+});
+
+test('worker keeps free-download counts per network, only ever going up', async () => {
+  const records = new Map();
+  const env = {
+    TRIALS: { get: async (key) => records.get(key) ?? null, put: async (key, value) => records.set(key, value) },
+    ASSETS: { fetch: () => { throw Error('Unexpected asset request'); } },
+  };
+  const call = (body, ip = '198.51.100.7') => worker.fetch(new Request('https://example.test/api/uses', {
+    method: 'POST',
+    headers: { 'CF-Connecting-IP': ip, 'Content-Type': 'application/json' },
+    body: JSON.stringify(body),
+  }), env).then((r) => r.json());
+  assert.deepEqual((await call({ counts: {}, tool: 'reduce-polys' })).counts, { 'reduce-polys': 1 });
+  assert.deepEqual((await call({ counts: { 'reduce-polys': 1 }, tool: 'reduce-polys' })).counts, { 'reduce-polys': 2 });
+  // A cleared browser sends nothing, and still gets the network's count back.
+  assert.deepEqual((await call({ counts: {} })).counts, { 'reduce-polys': 2 });
+  // A browser can't lower a count, and unknown tools are ignored.
+  assert.deepEqual((await call({ counts: { 'reduce-polys': 0, 'not-a-tool': 5 } })).counts, { 'reduce-polys': 2 });
+  // Another network has its own counts.
+  assert.deepEqual((await call({ counts: {} }, '203.0.113.9')).counts, {});
 });
 
 test('worker preserves the earliest trial start for an IP', async () => {

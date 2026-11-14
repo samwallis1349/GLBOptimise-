@@ -1,5 +1,5 @@
 import { TOOLS } from '../config/tools.js';
-import { ALL_TOOLS_FREE, CHECKOUT_URL, PRICE_LABEL, freeDaysRemaining, hasAccess, isFreePeriodActive } from '../config/billing.js';
+import { ALL_TOOLS_FREE, CHECKOUT_URL, FREE_USES, PRICE_LABEL } from '../config/billing.js';
 import { hasStoredLicense } from '../../services/LicenseService.js';
 import { navigate } from '../../app/router.js';
 import { iconSvg } from '../utils/icons.js';
@@ -65,11 +65,7 @@ function isLive(tool) {
 function pricePitch() {
   if (hasStoredLicense()) return "You've got All Access — every tool and the Cloud API are unlocked. Thanks for backing Asset Bench!";
   if (ALL_TOOLS_FREE) return 'Every tool is free for everyone at the moment — no trial, no key needed.';
-  if (isFreePeriodActive()) {
-    const days = freeDaysRemaining();
-    return `Your free trial has ${days} day${days === 1 ? '' : 's'} left. After that, All Access is ${PRICE_LABEL} for every browser tool plus the Cloud API (1,000 ops/mo) — cancel any time.`;
-  }
-  return `All Access is ${PRICE_LABEL} for every Asset Bench tool plus the Cloud API (1,000 ops/mo) — cancel any time, and browser tools never upload your files.`;
+  return `Every tool gives you ${FREE_USES} free downloads, no card needed. After that, All Access is ${PRICE_LABEL} for every Asset Bench tool plus the Cloud API (1,000 ops/mo) — cancel any time, and browser tools never upload your files.`;
 }
 
 /** Scores tools against the message: goal hints first, then registry text overlap. */
@@ -118,7 +114,7 @@ function reply(raw) {
   if (tools.length) {
     const live = tools.filter(isLive);
     const lead = live.length
-      ? `Try ${live.length === 1 ? 'this' : 'these'} — ${hasAccess() ? 'free to use right now' : `unlocked with All Access at ${PRICE_LABEL}`}:`
+      ? `Try ${live.length === 1 ? 'this' : 'these'} — ${hasStoredLicense() || ALL_TOOLS_FREE ? 'unlocked for you' : `${FREE_USES} free downloads each`}:`
       : "That one's on the way — here's what's coming:";
     return { text: lead, tools };
   }
@@ -233,7 +229,7 @@ function build() {
   });
 
   addMessage('bot', {
-    text: `Hi, I'm Bench Bot. What are you trying to do with your model? ${!ALL_TOOLS_FREE && isFreePeriodActive() && !hasStoredLicense() ? `(Heads up: your free trial has ${freeDaysRemaining()} day${freeDaysRemaining() === 1 ? '' : 's'} left.)` : ''}`.trim(),
+    text: `Hi, I'm Bench Bot. What are you trying to do with your model? ${!ALL_TOOLS_FREE && !hasStoredLicense() ? `(Every tool has ${FREE_USES} free downloads.)` : ''}`.trim(),
     quick: true,
   });
 }
@@ -278,8 +274,8 @@ function scheduleNudge() {
     nudge.className = 'promo-bot__nudge';
     nudge.innerHTML = `
       <button type="button" class="promo-bot__nudge-text">${escapeHtml(
-        !ALL_TOOLS_FREE && isFreePeriodActive()
-          ? `Free for ${freeDaysRemaining()} more day${freeDaysRemaining() === 1 ? '' : 's'} — want help picking a tool?`
+        !ALL_TOOLS_FREE && !hasStoredLicense()
+          ? `${FREE_USES} free downloads from every tool — want help picking one?`
           : 'Not sure which tool you need? Ask me.',
       )}</button>
       <button type="button" class="promo-bot__nudge-close" aria-label="Dismiss">&times;</button>

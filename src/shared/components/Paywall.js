@@ -1,4 +1,4 @@
-import { CHECKOUT_URL, LICENSE_MACHINE_LIMIT, PRICE_LABEL, MY_ORDERS_URL, TRIAL_DAYS, hasAccess } from '../config/billing.js';
+import { CHECKOUT_URL, LICENSE_MACHINE_LIMIT, PRICE_LABEL, MY_ORDERS_URL, FREE_USES, isUnlocked } from '../config/billing.js';
 import { TOOL_DEVICE_LIMIT, TOOL_PRICE_LABEL, toolProduct } from '../config/toolProducts.js';
 import { TOOLS } from '../config/tools.js';
 import { LicenseActivationForm } from './LicenseActivationForm.js';
@@ -6,11 +6,10 @@ import { refundNoticeHtml } from './RefundNotice.js';
 import { PlanCard, monthlyPriceHtml } from './PlanCard.js';
 
 /**
- * Locked-tool screen rendered instead of a gated tool once the visitor's free
- * trial has ended and no valid license is stored. The tool's own module is never
- * imported while locked — see app/routes.js. Shows the same plan cards as the
- * Pricing page: All Access and, once the tool is on sale by itself
- * (shared/config/toolProducts.js), just this tool.
+ * The pricing block for a tool whose free downloads are used up (services/UsesService.js) and that has no key:
+ * rendered instead of the tool when it's opened (app/routes.js, which then never imports the tool's module), or over
+ * it when the last free download has gone (services/DownloadGate.js). Shows the same plan cards as the Pricing page:
+ * All Access and, once the tool is on sale by itself (shared/config/toolProducts.js), just this tool.
  * @param {{ tool: import('../config/tools.js').TOOLS[number], onUnlock: () => void }} options
  */
 export function Paywall({ tool, onUnlock }) {
@@ -21,8 +20,8 @@ export function Paywall({ tool, onUnlock }) {
   const head = document.createElement('div');
   head.className = 'pricing-page__header paywall__header';
   head.innerHTML = `
-    <h1 class="pricing-page__title">Your ${TRIAL_DAYS}-day free trial has ended</h1>
-    <p class="pricing-page__sub">${tool.name}, and every other Asset Bench tool, is locked until payment. <a href="/pricing">Compare all plans</a></p>
+    <h1 class="pricing-page__title">You've used your ${FREE_USES} free downloads from ${tool.name}</h1>
+    <p class="pricing-page__sub">Keep going with ${single ? `just ${tool.name}, or ` : ''}every tool on All Access. Other tools still have their own ${FREE_USES} free downloads. <a href="/pricing">Compare all plans</a></p>
   `;
 
   const grid = document.createElement('div');
@@ -68,7 +67,7 @@ export function Paywall({ tool, onUnlock }) {
   panel.appendChild(LicenseActivationForm({
     toolId: tool.id,
     onActivated: (result) => {
-      if (hasAccess(tool.id)) {
+      if (isUnlocked(tool.id)) {
         onUnlock();
         return null;
       }

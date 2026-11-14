@@ -253,7 +253,7 @@ function PricingStrip() {
   strip.dataset.layoutId = 'home-pricing-strip';
   strip.dataset.layoutName = 'Pricing Strip';
   strip.innerHTML = `
-    <a class="pricing-strip__item" href="/pricing"><span>Free trial</span><b>£0</b><small>every tool, no card</small></a>
+    <a class="pricing-strip__item" href="/pricing"><span>Free</span><b>£0</b><small>10 downloads per tool, no card</small></a>
     <a class="pricing-strip__item" href="/pricing"><span>Single tool</span><b>${TOOL_PRICE_LABEL}</b><small>pay once</small></a>
     <a class="pricing-strip__item pricing-strip__item--featured" href="/pricing"><span>All Access</span><b>${PRICE_LABEL}</b><small>every tool + the API</small></a>
     <a class="pricing-strip__item" href="/pricing"><span>Team</span><b>${TEAM_PRICE_LABEL}</b><small>25 machines + 5,000 API ops</small></a>

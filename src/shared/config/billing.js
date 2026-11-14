@@ -1,14 +1,13 @@
 import { hasStoredLicense, hasToolLicense } from '../../services/LicenseService.js';
-import { trialStartedAt } from '../../services/TrialService.js';
+import { FREE_USES, usesLeft } from '../../services/UsesService.js';
 import { getToolById } from './tools.js';
 
 /**
- * Every visitor gets TRIAL_DAYS of full access from their first visit without
- * needing to go onto Lemon Squeezy or enter card details. After 4 days, tools
- * are locked out until payment. The trial clock itself lives in
- * services/TrialService.js.
+ * Every visitor gets FREE_USES downloads from each tool, no card needed (14 Nov 2026; this replaced the 4-day
+ * trial). After that the tool shows the pricing block: All Access, or just that tool once it's on sale by itself.
+ * The counts live in services/UsesService.js and services/DownloadGate.js spends them.
  */
-export const TRIAL_DAYS = 4;
+export { FREE_USES };
 
 /**
  * Temporary: unlocks every tool for everyone and covers the welcome popup with
@@ -23,12 +22,6 @@ export const DONATE_URL = 'https://www.paypal.com/ncp/payment/SUD2ZPA339KCY';
 /** All Access: monthly subscription to every tool + the Cloud API (1,000 operations/month). Keys stop validating once the subscription ends. */
 export const PRICE_LABEL = '£10/month';
 
-/**
- * Free trial days on the Lemon Squeezy checkout itself. Set to 0 because the
- * 4-day free trial is handled entirely on-site without requiring Lemon Squeezy;
- * once the trial ends, customers are locked out until payment.
- */
-export const SUBSCRIPTION_TRIAL_DAYS = 0;
 
 export const CHECKOUT_URL = 'https://workbenchlabs.lemonsqueezy.com/checkout/buy/3d09253a-bc8b-44a4-853f-5882dc964807';
 
@@ -59,29 +52,16 @@ export const LICENSE_MACHINE_LIMIT = 2;
 /** Lemon Squeezy's buyer portal — where customers can look up a lost key. */
 export const MY_ORDERS_URL = 'https://app.lemonsqueezy.com/my-orders';
 
-const DAY_MS = 86_400_000;
-
-export function trialEndsAt() {
-  // Before the clock has loaded, treat the trial as just started so nothing
-  // flashes a paywall; routes.js waits for initTrial() before gating anyway.
-  return (trialStartedAt() ?? Date.now()) + TRIAL_DAYS * DAY_MS;
-}
-
-export function isFreePeriodActive() {
-  return Date.now() < trialEndsAt();
-}
-
-export function freeDaysRemaining() {
-  return Math.max(0, Math.ceil((trialEndsAt() - Date.now()) / DAY_MS));
+/** True if the visitor has paid for this tool: All Access, a single-tool key for it, or everything is free. */
+export function isUnlocked(toolId) {
+  if (toolId != null && getToolById(toolId)?.free) return true; // tools marked `free` in tools.js are never gated
+  return ALL_TOOLS_FREE || hasStoredLicense() || (toolId != null && hasToolLicense(toolId));
 }
 
 /**
- * True if the visitor can use gated tools right now — free period, trial
- * still running or a validated All Access license. Pass a tool ID to also
- * count a single-tool key for that tool.
+ * True if the visitor can use this tool now: it's unlocked, or it still has free downloads left. Without a tool
+ * ID it only asks about a paid key (All Access).
  */
 export function hasAccess(toolId) {
-  // Tools marked `free` in tools.js are never gated.
-  if (toolId != null && getToolById(toolId)?.free) return true;
-  return ALL_TOOLS_FREE || isFreePeriodActive() || hasStoredLicense() || (toolId != null && hasToolLicense(toolId));
+  return isUnlocked(toolId) || (toolId != null && usesLeft(toolId) > 0);
 }

@@ -1,5 +1,5 @@
 import { APP_NAME, CONTACT_EMAIL, OPERATOR_NAME } from '../../shared/config/app.js';
-import { TRIAL_DAYS } from '../../shared/config/billing.js';
+import { FREE_USES } from '../../shared/config/billing.js';
 
 const UPDATED = '10 October 2026';
 
@@ -19,8 +19,8 @@ export function render(container) {
       <h2>All sales are final</h2>
       <p>
         ${APP_NAME} licences are digital products, delivered instantly and
-        usable straight away. Because every tool can be tried for
-        ${TRIAL_DAYS} days before you buy, we don't offer refunds if you change
+        usable straight away. Because every tool gives you
+        ${FREE_USES} free downloads before you buy, we don't offer refunds if you change
         your mind, no longer need the tools, or bought without trying them
         first. This applies to All Access subscription payments, lifetime
         licences and single-tool licences. You can cancel All Access at any
@@ -30,7 +30,7 @@ export function render(container) {
 
       <h2>Try before you buy</h2>
       <p>
-        Please use the free trial to check that the tools work with your
+        Please use each tool's free downloads to check that the tools work with your
         files, browser and devices before purchasing.
       </p>
 
