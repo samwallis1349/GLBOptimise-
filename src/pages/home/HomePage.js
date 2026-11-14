@@ -34,9 +34,12 @@ export function render(container) {
   // The one homepage ad sits below the API section, clear of the hero and the
   // pricing strip. AdSenseAd() returns null when ads are off, so nothing renders.
   const ad = AdSenseAd({ placement: 'homepage' });
+  // Hero first, so a visitor sees what Asset Bench is before anything else; the Vault strip follows it
+  // (14 Nov, user: "un jumble the top of our homepage"). The share bar is hidden on this page (is-home).
+  document.body.classList.add('is-home');
   container.append(
-    VaultStrip(),
     HeroSection(heroVisual.element),
+    VaultStrip(),
     WorkbenchIntro(),
     ToolsBlock(),
     IsoAssetsBlock(),
@@ -51,6 +54,7 @@ export function render(container) {
   const disposeHero = heroVisual.mount();
 
   return () => {
+    document.body.classList.remove('is-home');
     disposeSpotlight();
     disposeHero();
   };
@@ -65,7 +69,7 @@ function HeroSection(wizardEl) {
   hero.setAttribute('data-layout-lock-children', '');
 
   const liveCount = TOOLS.filter((t) => LIVE_STATUSES.has(t.status)).length;
-  const quickTools = TOOLS.filter((t) => LIVE_STATUSES.has(t.status)).sort((a,b) => Number(b.id === 'thumbnail-maker') - Number(a.id === 'thumbnail-maker')).slice(0, 5);
+  const quickTools = TOOLS.filter((t) => LIVE_STATUSES.has(t.status)).sort((a,b) => Number(b.id === 'thumbnail-maker') - Number(a.id === 'thumbnail-maker')).slice(0, 4);
   const shortcut = navigator.platform?.includes('Mac') ? '⌘K' : 'Ctrl K';
 
   const content = document.createElement('div');
@@ -89,11 +93,15 @@ function HeroSection(wizardEl) {
       </div>
     </div>
     <div class="hero-split__actions">
-      <a class="btn btn--primary" href="/tools">Explore Tools →</a>
-      <button type="button" class="btn btn--secondary hero-split__popout-preview">${iconSvg('popout')} Popout Widget Preview <span class="hero-split__extensions-tag">New</span></button>
-      <button type="button" class="btn hero-split__extensions">${EXTENSION_ICON} Web extensions/Browser plugins</button>
-      <button type="button" class="hero-split__free">Free 3D model ↓</button>
+      <a class="btn btn--primary" href="/tools">Explore tools →</a>
+      <button type="button" class="btn btn--secondary hero-split__free">Free 3D model ↓</button>
     </div>
+    <p class="hero-split__more">
+      <span class="hero-split__extensions-tag">New</span>
+      <button type="button" class="hero-split__link" data-popout-preview>${iconSvg('popout')} Pop a tool out as a desktop widget</button>
+      <span aria-hidden="true">·</span>
+      <button type="button" class="hero-split__link" data-extensions>${EXTENSION_ICON} Browser extensions</button>
+    </p>
     <div class="hero-benefits">
       ${BENEFITS.map(
         (b) => `
@@ -108,8 +116,8 @@ function HeroSection(wizardEl) {
     </div>
   `;
   content.querySelector('.hero-finder__search').addEventListener('click', () => openCommandPalette());
-  content.querySelector('.hero-split__popout-preview').addEventListener('click', () => openPopoutPreviewModal());
-  content.querySelector('.hero-split__extensions').addEventListener('click', () => openExtensionsModal());
+  content.querySelector('[data-popout-preview]').addEventListener('click', () => openPopoutPreviewModal());
+  content.querySelector('[data-extensions]').addEventListener('click', () => openExtensionsModal());
   content.querySelector('.hero-split__free').addEventListener('click', () => {
     const form = document.getElementById('free-model');
     form?.scrollIntoView({ behavior: 'smooth', block: 'center' });

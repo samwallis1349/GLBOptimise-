@@ -923,7 +923,8 @@ export function initToolWidgetListener() {
       return;
     }
     // Automatically show the new Popout Feature launch popup once per session on desktop
-    if (!widgetParam && window.innerWidth >= 700 && !location.pathname.startsWith('/docs')) {
+    // Not on the homepage, where it covered the hero (14 Nov); the hero's "Pop a tool out" link opens it there.
+    if (!widgetParam && window.innerWidth >= 700 && !location.pathname.startsWith('/docs') && location.pathname !== '/') {
       let alreadySeen = false;
       try {
         alreadySeen = Boolean(sessionStorage.getItem(POPOUT_LAUNCH_STORAGE_KEY));
