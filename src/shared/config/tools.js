@@ -529,6 +529,32 @@ export const TOOLS = [
     bento: { order: 4 },
   },
   {
+    // 14 Nov (user: "add this new tool as 2nd tool on homepage"): src/tools/motion-forge frames the built app.
+    id: 'motion-forge',
+    name: 'MotionForge',
+    route: '/motion-forge',
+    description: 'Add simple bounce, spin, pulse and sway animations to any part of a GLB or FBX model, then export an animated GLB.',
+    isNew: true, // its card pulses gold (bento.css .bento-card--new) under a "New tool" sticker
+    sticker: 'New tool',
+    keywords: ['animate', 'animation', 'animator', 'spin', 'bounce', 'pulse', 'sway', 'wobble', 'orbit', 'keyframes', 'idle animation', 'rotate', 'loop', 'animated glb', 'fbx', 'motion'],
+    icon: 'play-circle',
+    thumbnail: '/thumbnails/motion-forge.webp',
+    banner: '/thumbnails/motion-forge-wide.webp',
+    seo: {
+      title: 'Animate GLB Models Online — Spin, Bounce & Keyframes | Asset Bench',
+      description:
+        'Pick any part of a GLB or FBX model and add spin, bounce, pulse, sway, orbit and more, or set your own keyframes, then export an animated GLB. Runs in your browser.',
+    },
+    features: [
+      { icon: 'refresh-cw', label: 'Presets' },
+      { icon: 'activity', label: 'Keyframes' },
+      { icon: 'play-circle', label: 'Animated GLB' },
+    ],
+    status: 'available',
+    category: 'build',
+    bento: { order: 5 },
+  },
+  {
     id: 'model-splitter',
     name: 'Model Splitter',
     route: '/model-splitter',
@@ -763,6 +789,7 @@ export function getToolsByCategory(categoryId) {
  */
 export const PINNED_ORDER = [
   'glb-builder',
+  'motion-forge', // 14 Nov: the 2nd tool on the homepage, beside the GLB Builder feature card
   'mobile-ready-checker',
   'line-studio',
   'ktx2-texture-encoder',

@@ -325,6 +325,40 @@
   color: #06210f;
 }
 
+/* A brand-new tool (tools.js isNew): a gold border that pulses, and a gold "New tool" sticker. */
+.bento-card.bento-card--new,
+.bento-card.bento-card--new[data-dim],
+.bento-card.bento-card--new[data-dim]:hover,
+.bento-card.bento-card--new[data-dim]:focus-visible {
+  border-color: #f5c542;
+  animation: bento-new-pulse 2.2s ease-in-out infinite;
+}
+
+.bento-card--new .bento-card__sticker {
+  border-color: #fff4cc;
+  background: linear-gradient(180deg, #ffe08a, #f5c542 55%, #d99a1e);
+  color: #2a1a00;
+  animation: bento-new-sticker 2.2s ease-in-out infinite;
+}
+
+@keyframes bento-new-pulse {
+  0%, 100% { box-shadow: 0 0 0 1px rgba(245, 197, 66, 0.55), 0 0 14px rgba(245, 197, 66, 0.25); }
+  50% { box-shadow: 0 0 0 2px rgba(255, 214, 102, 0.95), 0 0 34px rgba(245, 197, 66, 0.6); }
+}
+
+@keyframes bento-new-sticker {
+  0%, 100% { transform: rotate(4deg) scale(1); }
+  50% { transform: rotate(4deg) scale(1.08); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .bento-card.bento-card--new,
+  .bento-card--new .bento-card__sticker {
+    animation: none;
+    box-shadow: 0 0 0 2px rgba(245, 197, 66, 0.8), 0 0 24px rgba(245, 197, 66, 0.4);
+  }
+}
+
 .bento-card__body {
   display: flex;
   flex: 1;

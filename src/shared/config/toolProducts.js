@@ -37,6 +37,7 @@ export const TOOL_PRODUCTS = {
   'texture-resizer': { productId: null, checkoutUrl: null },
   'convert-files': { productId: null, checkoutUrl: null },
   'glb-builder': { productId: null, checkoutUrl: null },
+  'motion-forge': { productId: null, checkoutUrl: null },
   'model-splitter': { productId: null, checkoutUrl: null },
   'inspect-glb': { productId: null, checkoutUrl: null },
   'mobile-ready-checker': { productId: null, checkoutUrl: null },

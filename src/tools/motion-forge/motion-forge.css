@@ -1,0 +1,3 @@
+.motion-forge-page { width: 100%; max-width: none; margin: 0; padding: 0; overflow: hidden; background: #07070b; }
+.motion-forge-frame { display: block; width: 100%; height: max(760px, calc(100vh - 120px)); border: 0; background: #07070b; }
+@media (max-width: 650px) { .motion-forge-frame { height: max(900px, 120vh); } }

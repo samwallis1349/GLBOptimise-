@@ -33,7 +33,7 @@ export function BentoCard(tool) {
   const still = clip?.poster ?? tool.thumbnail;
 
   const card = document.createElement('a');
-  card.className = 'bento-card';
+  card.className = tool.isNew ? 'bento-card bento-card--new' : 'bento-card';
   card.href = tool.route;
   card.dataset.status = tool.status;
   card.dataset.dim = getToolDimension(tool).id;

@@ -4734,6 +4734,7 @@ body.is-tool-widget .app-icon-generator-frame,
 body.is-tool-widget .app-store-screenshot-generator-frame,
 body.is-tool-widget .xcassets-generator-frame,
 body.is-tool-widget .line-studio-frame,
+body.is-tool-widget .motion-forge-frame,
 body.is-tool-widget .mobile-ready-frame {
   min-height: calc(100vh - 50px) !important;
 }
