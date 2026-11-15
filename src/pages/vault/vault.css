@@ -312,3 +312,11 @@
   .vlt-tools__pane { padding: var(--space-3); gap: var(--space-4); }
   .vlt-tools__stage { min-height: 220px; padding: var(--space-3); }
 }
+
+/* Free CC0 libraries (Kenney, vaultKenney.js): credited, never locked. */
+.vlt-free__head { margin-top: var(--space-6, 48px); padding-top: var(--space-4); border-top: 1px solid var(--line); }
+.vlt-free__head h3 { font-size: 20px; letter-spacing: -0.01em; }
+.vlt-free__head a { color: var(--lime, #a3e635); }
+.vlt-premium--free { border-color: rgba(163, 230, 53, 0.45); color: var(--lime, #a3e635) !important; }
+.vlt-card__free { position: absolute; top: 10px; right: 10px; padding: 3px 9px; border-radius: 999px; background: rgba(10, 17, 32, 0.78); border: 1px solid rgba(163, 230, 53, 0.45); font-size: 11px; font-weight: 700; color: var(--lime, #a3e635); }
+.vlt-modal__facts dd a { color: var(--lime, #a3e635); }

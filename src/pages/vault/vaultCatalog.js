@@ -1,11 +1,14 @@
 /**
- * What the Vault shows. Everything here is made in-house: there are no user
- * uploads, so every asset's rights are ours to licence.
+ * What the Vault shows. The premium libraries are made in-house: there are no user
+ * uploads, so their rights are ours to licence. Libraries with a `source` are
+ * someone else's free art (Kenney's CC0 packs, vaultKenney.js), shown as Free and credited.
  *
  * Images live in public/vault/<id>.webp (1400px preview) and <id>-sm.webp (560px grid).
  * `angle` is the camera's elevation in degrees: 0 = front/side-on, 26.6 = 2:1
  * pixel isometric, 30 = true isometric, 90 = top-down.
  */
+
+import { KENNEY_ASSETS, KENNEY_PACKS } from './vaultKenney.js';
 
 export const PACKS = [
   {
@@ -43,6 +46,7 @@ export const PACKS = [
     cover: [],
     tone: '#f59e0b',
   },
+  ...KENNEY_PACKS, // free CC0 libraries by Kenney (vaultKenney.js)
 ];
 
 /**
@@ -106,6 +110,9 @@ export const CATEGORIES = [
 export const typeLabel = (a) => CATEGORIES.find((c) => c.id === a.cat)?.subs.find((s) => s.id === a.sub)?.name ?? '';
 
 export const ASSETS = [
+  { id: 'icon-gold-coin-with-emerald', name: 'gold coin with emerald leaf', pack: 'terrain', cat: 'ui', sub: 'icons', angle: 0, style: 'painted', genre: 'farm' },
+  { id: 'building-small-city-centre', name: 'small city centre', pack: 'drone-port', cat: 'graphics', sub: 'buildings', angle: 30, style: 'painted', genre: 'modern' },
+  { id: 'sheet-small-city-centre', name: 'small city centre', pack: 'terrain', cat: 'ui', sub: 'sprites', angle: 30, style: 'cartoon', genre: 'modern' },
   { id: 'fx-gold-dust', name: 'Fx Gold Dust', pack: 'drone-port', cat: 'ui', sub: 'vfx', angle: 26.6, style: 'painted', genre: 'sci-fi' },
   { id: 'coastal-sci-fi-settlement-with-new-hangar', name: 'Coastal Sci-Fi Settlement with New Hangar', pack: 'drone-port', cat: 'maps', sub: 'maps', angle: 30, style: 'painted', genre: 'sci-fi' },
   { id: 'futuristic-drone-concept-collection', name: 'Futuristic Drone Concept Collection', pack: 'drone-port', cat: 'graphics', sub: 'vehicles', angle: 30, style: 'painted', genre: 'sci-fi' },
@@ -162,6 +169,7 @@ export const ASSETS = [
   { id: 'icon-sheet', name: 'Growth Icon Sheet', pack: 'greenfolk', cat: 'ui', sub: 'sprites', angle: 0 },
   { id: 'dust-burst', name: 'Dust Burst FX', pack: 'greenfolk', cat: 'ui', sub: 'vfx', angle: 0 },
   { id: 'stone-tiles', name: 'Cracked Stone Path Tiles', pack: 'terrain', cat: 'maps', sub: 'tilesets', angle: 90 },
+  ...KENNEY_ASSETS,
 ];
 
 /** Angle filters. The 25-30° band is where most isometric game art sits. */

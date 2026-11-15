@@ -16,6 +16,11 @@ const img = (id, small = true) => `/vault/${id}${small ? '-sm' : ''}.webp`;
 const packOf = (id) => PACKS.find((p) => p.id === id);
 // Libraries with nothing published yet stay hidden; covers fall back to the library's first graphics.
 const LIVE_PACKS = PACKS.filter((p) => ASSETS.some((a) => a.pack === p.id));
+// Free libraries are other people's CC0 art (Kenney), credited; the premium ones are ours.
+const OWN_PACKS = LIVE_PACKS.filter((p) => !p.source);
+const FREE_PACKS = LIVE_PACKS.filter((p) => p.source);
+const isFree = (a) => Boolean(packOf(a.pack)?.source);
+const sprites = (list) => list.reduce((n, a) => n + (a.count ?? 0), 0);
 const coverOf = (p) => { const ok = p.cover.filter((id) => ASSETS.some((a) => a.id === id)); return (ok.length ? ok : ASSETS.filter((a) => a.pack === p.id).map((a) => a.id)).slice(0, 3); };
 const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
 
@@ -25,15 +30,16 @@ const TEE = (colour) => `<svg class="vlt-tee" viewBox="0 0 200 200" aria-hidden=
 function packCard(p) {
   const count = ASSETS.filter((a) => a.pack === p.id).length;
   const angles = [...new Set(ASSETS.filter((a) => a.pack === p.id).map((a) => a.angle))].sort((a, b) => a - b);
+  const n = sprites(ASSETS.filter((a) => a.pack === p.id));
   return `
     <button type="button" class="vlt-pack" style="--tone:${p.tone}" data-pack="${p.id}">
       <span class="vlt-pack__art vlt-pack__art--${coverOf(p).length}">${coverOf(p).map((c) => `<img src="${img(c)}" alt="" loading="lazy" />`).join('')}</span>
       <span class="vlt-pack__body">
         <span class="vlt-pack__name">${esc(p.name)}</span>
         <span class="vlt-pack__blurb">${esc(p.blurb)}</span>
-        <span class="vlt-pack__meta">${count} graphics · ${angles.map(angleLabel).join(' · ')}</span>
+        <span class="vlt-pack__meta">${p.source ? `${count} sheets · ${n.toLocaleString('en-GB')} sprites · by ${esc(p.source.by)}` : `${count} graphics`} · ${angles.map(angleLabel).join(' · ')}</span>
       </span>
-      <span class="vlt-premium">${LOCK} Premium</span>
+      ${p.source ? `<span class="vlt-premium vlt-premium--free">Free · CC0</span>` : `<span class="vlt-premium">${LOCK} Premium</span>`}
     </button>`;
 }
 
@@ -43,8 +49,8 @@ function assetCard(a) {
     <button type="button" class="vlt-card" style="--tone:${p.tone}" data-open="${a.id}" aria-label="Preview ${esc(a.name)}">
       <span class="vlt-card__stage"><img src="${img(a.id)}" alt="${esc(a.name)}" loading="lazy" /></span>
       <span class="vlt-card__angle">${angleLabel(a.angle)}</span>
-      <span class="vlt-card__lock" title="Premium">${LOCK}</span>
-      <span class="vlt-card__info"><span class="vlt-card__name">${esc(a.name)}</span><span class="vlt-card__meta">${esc(p.name)} · ${esc(typeLabel(a))}</span></span>
+      ${p.source ? '<span class="vlt-card__free" title="Free, CC0">Free</span>' : `<span class="vlt-card__lock" title="Premium">${LOCK}</span>`}
+      <span class="vlt-card__info"><span class="vlt-card__name">${esc(a.name)}</span><span class="vlt-card__meta">${esc(p.name)} · ${esc(typeLabel(a))}${a.count ? ` · ${a.count} sprites` : ''}${p.source ? ` · by ${esc(p.source.by)}` : ''}</span></span>
     </button>`;
 }
 
@@ -75,9 +81,10 @@ export function render(container) {
         <div class="vlt-hero__copy">
           <p class="vlt-eyebrow">${LOCK} The Vault · Premium</p>
           <h1>Game asset libraries, <span>drawn at the angle your game uses.</span></h1>
-          <p class="vlt-hero__lead">Hand-picked packs of buildings, props, VFX, icons and tiles, sorted by camera angle, with most in the 25–30° isometric range. Everything here is made by Asset Bench. There are no user uploads, so we hold the rights to every graphic here.</p>
+          <p class="vlt-hero__lead">Hand-picked packs of buildings, props, VFX, icons and tiles, sorted by camera angle, with most in the 25–30° isometric range. The premium libraries are made by Asset Bench, with no user uploads, so we hold the rights to every graphic in them. Free starter libraries of CC0 art from Kenney sit alongside, credited.</p>
           <div class="vlt-hero__stats">
             <span><strong>${LIVE_PACKS.length}</strong> libraries</span>
+            <span><strong>${FREE_PACKS.length}</strong> free</span>
             <span><strong>${ASSETS.length}</strong> graphics</span>
             <span><strong>${ASSETS.filter((a) => a.angle >= 25 && a.angle <= 30).length}</strong> at 25–30°</span>
           </div>
@@ -107,7 +114,13 @@ export function render(container) {
 
     <section class="container vlt-section" id="vlt-libraries">
       <div class="vlt-section__head"><h2>Libraries</h2><p>Each library is one game's worth of art in a matching style.</p></div>
-      <div class="vlt-packs">${LIVE_PACKS.map(packCard).join('')}</div>
+      <div class="vlt-packs">${OWN_PACKS.map(packCard).join('')}</div>
+      ${FREE_PACKS.length ? `
+      <div class="vlt-section__head vlt-free__head">
+        <h3>Free starter libraries</h3>
+        <p>${sprites(ASSETS.filter(isFree)).toLocaleString('en-GB')} isometric sprites by <a href="${FREE_PACKS[0].source.url}" target="_blank" rel="noopener">Kenney</a>, public domain (CC0). Free for any game, commercial included.</p>
+      </div>
+      <div class="vlt-packs vlt-packs--free">${FREE_PACKS.map(packCard).join('')}</div>` : ''}
     </section>
 
     <section class="container vlt-ad" data-ad-slot="ad-vault-2"></section>
@@ -181,7 +194,8 @@ export function render(container) {
           <div><dt>Camera angle</dt><dd data-modal-angle></dd></div>
           <div><dt>Type</dt><dd data-modal-type></dd></div>
           <div><dt>Preview</dt><dd data-modal-size>–</dd></div>
-          <div><dt>Source</dt><dd>Made by Asset Bench</dd></div>
+          <div><dt>Sprites</dt><dd data-modal-count>–</dd></div>
+          <div><dt>Source</dt><dd data-modal-source>Made by Asset Bench</dd></div>
         </dl>
         <div class="vlt-modal__bg" role="group" aria-label="Preview background">
           <span>Background</span>
@@ -189,7 +203,7 @@ export function render(container) {
           <button type="button" class="vlt-chip" data-bg="light">Light</button>
           <button type="button" class="vlt-chip" data-bg="check">Checker</button>
         </div>
-        <a class="vlt-btn vlt-btn--gold vlt-btn--block" href="/pricing">${LOCK} Unlock full resolution</a>
+        <a class="vlt-btn vlt-btn--gold vlt-btn--block" href="/pricing" data-modal-get>${LOCK} Unlock full resolution</a>
         <div class="vlt-modal__nav"><button type="button" class="vlt-btn vlt-btn--ghost" data-step="-1">← Previous</button><button type="button" class="vlt-btn vlt-btn--ghost" data-step="1">Next →</button></div>
       </div>
     </dialog>
@@ -267,6 +281,13 @@ export function render(container) {
     q('[data-modal-name]').textContent = a.name;
     q('[data-modal-angle]').textContent = angleLabel(a.angle);
     q('[data-modal-type]').textContent = typeLabel(a);
+    q('[data-modal-count]').textContent = a.count ? `${a.count} on this sheet` : 'One picture';
+    const src = p.source;
+    q('[data-modal-source]').innerHTML = src ? `<a href="${src.url}" target="_blank" rel="noopener">${esc(src.by)}</a> · ${esc(src.licence)}` : 'Made by Asset Bench';
+    const get = q('[data-modal-get]');
+    get.href = src ? src.url : '/pricing';
+    get.innerHTML = src ? `Get it free from ${esc(src.by)} <span aria-hidden="true">↗</span>` : `${LOCK} Unlock full resolution`;
+    if (src) { get.target = '_blank'; get.rel = 'noopener'; } else { get.removeAttribute('target'); get.removeAttribute('rel'); }
     modal.style.setProperty('--tone', p.tone);
     if (!modal.open) modal.showModal();
   }
