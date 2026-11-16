@@ -1,5 +1,4 @@
 import { APP_NAME, APP_TAGLINE, OPERATOR_NAME } from '../config/app.js';
-import { DONATE_URL } from '../config/billing.js';
 import { openPrivacyChoices } from './ConsentBanner.js';
 
 /** Site-wide links: browsing first, then the trust/legal pages. Plain links, so they work without the router. */
@@ -10,7 +9,6 @@ const FOOTER_LINKS = [
   { label: 'Pricing', href: '/pricing' },
   { label: 'API', href: '/docs/' },
   { label: 'Contact', href: '/contact' },
-  { label: 'Sam — Graphic Design', href: 'https://illustrator.assetbench.co.uk' },
   { label: 'Privacy', href: '/privacy' },
   { label: 'Terms', href: '/terms' },
   { label: 'Refunds', href: '/refunds' },
@@ -25,7 +23,6 @@ export function Footer() {
       <div class="ab-footer__meta">${APP_NAME} — ${APP_TAGLINE}</div>
       <nav class="ab-footer__links" aria-label="Footer">
         ${FOOTER_LINKS.map(({ label, href }) => `<a href="${href}">${label}</a>`).join('')}
-        <a href="${DONATE_URL}" target="_blank" rel="noopener">Donate</a>
         <button type="button" class="ab-footer__choices">Privacy choices</button>
       </nav>
     </div>

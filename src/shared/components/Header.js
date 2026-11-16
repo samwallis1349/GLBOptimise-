@@ -50,12 +50,7 @@ export function Header() {
   right.className = 'ab-header__right';
 
 
-  const themeToggle = document.createElement('button');
-  themeToggle.className = 'ab-header__menu-toggle';
-  themeToggle.type = 'button';
-  themeToggle.setAttribute('aria-label', 'Toggle theme');
-  themeToggle.textContent = '◐';
-  themeToggle.title = 'Theme switching is not implemented yet';
+  // The ◐ theme button was removed (16 Nov review): it did nothing yet. Add it back with the theme switcher.
 
   const tryApi = document.createElement('button');
   tryApi.type = 'button';
@@ -63,7 +58,7 @@ export function Header() {
   tryApi.innerHTML = 'Try API <span class="ab-header__try-api-tag">New · Free</span>';
   tryApi.addEventListener('click', () => openApiPanel());
 
-  right.append(tryApi, themeToggle);
+  right.append(tryApi);
   inner.append(brand, nav, search.el, right);
   header.append(inner);
 

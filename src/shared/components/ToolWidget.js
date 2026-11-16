@@ -924,7 +924,9 @@ export function initToolWidgetListener() {
     }
     // Automatically show the new Popout Feature launch popup once per session on desktop
     // Not on the homepage, where it covered the hero (14 Nov); the hero's "Pop a tool out" link opens it there.
-    if (!widgetParam && window.innerWidth >= 700 && !location.pathname.startsWith('/docs') && location.pathname !== '/') {
+    // Nor on pricing or the legal pages (16 Nov review): a promo shouldn't cover the page someone came to read.
+    const noPromo = ['/', '/pricing', '/terms', '/privacy', '/refunds', '/contact'];
+    if (!widgetParam && window.innerWidth >= 700 && !location.pathname.startsWith('/docs') && !noPromo.includes(location.pathname)) {
       let alreadySeen = false;
       try {
         alreadySeen = Boolean(sessionStorage.getItem(POPOUT_LAUNCH_STORAGE_KEY));

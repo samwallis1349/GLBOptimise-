@@ -17,7 +17,7 @@ import './colossus-hero.css';
 const MODEL_URL = '/hero/neon-cube-web.glb';
 const DOWNLOAD_URL = '/hero/downloads/neon-cube-companion.glb';
 const DOWNLOAD_NAME = 'assetbench-neon-cube-companion.glb';
-const DOWNLOAD_NOTE = '5.2 MB · 109k triangles · Rigged + 3 Mixamo animations · Free to use';
+const DOWNLOAD_NOTE = 'Download is the higher-detail version: 5.2 MB · 109k triangles · Rigged + 3 Mixamo animations · Free to use';
 /** Turntable speed, radians per second. */
 const SPIN_SPEED = 0.32;
 /** Seconds each animation plays before crossfading to the next in auto-cycle mode. */
@@ -48,6 +48,8 @@ function reasonToStayStill() {
   const connection = navigator.connection;
   if (connection?.saveData || /(^|-)2g$/.test(connection?.effectiveType || '')) return 'data saver';
   if (!webglAvailable()) return 'no WebGL';
+  // Phones get the still and a "View in 3D" button rather than 2.3 MB of model up front (16 Nov review).
+  if (window.matchMedia?.('(max-width: 700px)').matches) return 'small screen';
   return null;
 }
 
@@ -134,7 +136,10 @@ export function ColossusHero() {
       stage.dataset.mode = `still: ${still}`;
       if (still !== 'no WebGL') offerPlay('View in 3D');
     } else {
-      start();
+      // Let the page itself finish loading first, so the model never competes with the first paint.
+      const begin = () => (window.requestIdleCallback ? requestIdleCallback(() => !disposed && start(), { timeout: 2000 }) : setTimeout(() => !disposed && start(), 200));
+      if (document.readyState === 'complete') begin();
+      else window.addEventListener('load', begin, { once: true });
     }
 
     async function start() {

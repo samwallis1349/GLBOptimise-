@@ -37,7 +37,7 @@ function packCard(p) {
       <span class="vlt-pack__body">
         <span class="vlt-pack__name">${esc(p.name)}</span>
         <span class="vlt-pack__blurb">${esc(p.blurb)}</span>
-        <span class="vlt-pack__meta">${p.source ? `${count} sheets · ${n.toLocaleString('en-GB')} sprites · by ${esc(p.source.by)}` : `${count} graphics`} · ${angles.map(angleLabel).join(' · ')}</span>
+        <span class="vlt-pack__meta">${p.source ? `${count} sheets · ${n.toLocaleString('en-GB')} sprites · by ${esc(p.source.by)}` : `${count} graphic${count === 1 ? '' : 's'}`} · ${angles.map(angleLabel).join(' · ')}</span>
       </span>
       ${p.source ? `<span class="vlt-premium vlt-premium--free">Free · CC0</span>` : `<span class="vlt-premium">${LOCK} Premium</span>`}
     </button>`;
