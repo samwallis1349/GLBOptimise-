@@ -4,7 +4,7 @@ export function ShareBanner() {
   banner.className = 'share-banner';
   banner.setAttribute('aria-label', 'Share Asset Bench');
   banner.innerHTML = `
-    <span class="share-banner__message">Know someone making 3D assets? Send them Asset Bench.</span>
+    <span class="share-banner__message">Know someone making game assets? Send them Asset Bench.</span>
     <button class="share-banner__button" type="button">Share this page</button>
     <span class="share-banner__status" role="status" aria-live="polite"></span>
   `;

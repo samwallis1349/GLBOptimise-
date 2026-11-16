@@ -590,6 +590,16 @@
   aspect-ratio: auto;
 }
 
+/* 16 Nov review: the panel grows tall to match the cards beside it; filling it cropped the wide 16:9 clip to its
+   empty middle (a black box). Fit the whole frame instead, centred on a soft glow. */
+.bento-feature .winner-card__media {
+  background: radial-gradient(80% 60% at 50% 50%, rgba(239, 68, 68, 0.08), transparent 70%), #07090f;
+}
+.bento-feature .winner-card__still,
+.bento-feature .winner-card__video {
+  object-fit: contain;
+}
+
 .bento-feature .winner-card__body {
   padding: 2px 8px 8px;
 }

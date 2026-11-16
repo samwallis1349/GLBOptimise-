@@ -6,7 +6,8 @@
 export const APP_NAME = 'Asset Bench';
 export const APP_TAGLINE = 'Small tools. Bigger worlds.';
 export const APP_DESCRIPTION =
-  'Browser-based tools for preparing 3D assets for games and realtime applications.';
+  // 16 Nov review: matches the new share card (it undersold the 2D tools and the Vault).
+  '30 browser tools and isometric game art for game-ready assets. The tools run on your device.';
 
 /** Human-readable labels for tool registry statuses (see config/tools.js). */
 export const TOOL_STATUS_LABELS = {

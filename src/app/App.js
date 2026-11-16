@@ -19,6 +19,7 @@ import { initToolWidgetListener, isWidgetWindowMode } from '../shared/components
 import { initAnalytics } from '../services/AnalyticsService.js';
 import { initUses } from '../services/UsesService.js';
 import { installDownloadGate } from '../services/DownloadGate.js';
+import { installLowUsesNudge } from '../shared/components/LowUsesNudge.js';
 
 /** Mounts the whole Asset Bench app (header, routed page content, footer) into rootEl. */
 export function App(rootEl) {
@@ -26,7 +27,6 @@ export function App(rootEl) {
   const widgetWindow = isWidgetWindowMode();
   if (!widgetWindow) {
     rootEl.appendChild(Header());
-    rootEl.appendChild(ShareBanner());
   }
 
   const main = document.createElement('main');
@@ -34,6 +34,8 @@ export function App(rootEl) {
   rootEl.appendChild(main);
 
   if (!widgetWindow) {
+    // 16 Nov review: the share prompt sits just above the footer, not as a third bar under the menu.
+    rootEl.appendChild(ShareBanner());
     rootEl.appendChild(Footer());
   }
 
@@ -93,6 +95,7 @@ export function App(rootEl) {
   // 10 free downloads per tool (14 Nov 2026, replacing the 4-day trial): each download spends one, and a tool with
   // none left shows the pricing block (services/UsesService.js, services/DownloadGate.js).
   installDownloadGate();
+  installLowUsesNudge(); // "3 free downloads left" card after a download (16 Nov)
   initUses().then(() => {
     const notice = rootEl.querySelector('.site-notice');
     if (notice) notice.after(TrialBanner());

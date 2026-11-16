@@ -44,10 +44,16 @@ async function mountTool(tool, container, params) {
   const result = await mod.mount(container, params);
   // FBX in, GLB out: FBX files are converted before the tool sees them.
   const fbx = FbxBridge(tool, container);
-  if (fbx) container.prepend(fbx);
   // No model to hand? Load the free Colossus into the tool (3D tools only).
   const sample = SampleModel(tool, container);
-  if (sample) container.prepend(sample);
+  // 16 Nov review ("five stacked notices before the tool"): only these two helpers stay above it, side by side in
+  // one row; the widget, extension and unlock notices go straight under the tool.
+  if (fbx || sample) {
+    const prelude = document.createElement('div');
+    prelude.className = 'tool-prelude';
+    prelude.append(...[sample, fbx].filter(Boolean));
+    container.prepend(prelude);
+  }
   if (isWidgetWindowMode()) {
     const isEmbeddedFrame = new URLSearchParams(location.search).get('embedded') === '1';
     if (!isEmbeddedFrame) container.prepend(WidgetWindowChrome(tool));
@@ -57,12 +63,14 @@ async function mountTool(tool, container, params) {
     }
     return result;
   }
-  const offer = ToolOffer(tool);
-  if (offer) container.prepend(offer);
-  const extension = ExtensionBar(tool);
-  if (extension) container.prepend(extension);
-  const widgetBar = ToolWidgetBar(tool);
-  if (widgetBar) container.prepend(widgetBar);
+  // Under the tool, in one group: free downloads left / unlock, the Chrome extension, the pop-out widget.
+  const extras = [ToolOffer(tool), ExtensionBar(tool), ToolWidgetBar(tool)].filter(Boolean);
+  if (extras.length) {
+    const after = document.createElement('div');
+    after.className = 'tool-after';
+    after.append(...extras);
+    container.append(after);
+  }
   // Need a model? Tripo (affiliate) on the 3D tools, straight under the tool.
   const tripo = TripoCard(tool);
   if (tripo) container.append(tripo);

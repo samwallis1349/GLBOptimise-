@@ -1482,19 +1482,20 @@
   inset: 0 0 0 auto;
   width: 55%;
   overflow: hidden;
-  mask-image: linear-gradient(to right, transparent 30%, #060a13 70%);
+  mask-image: linear-gradient(to right, transparent 0%, #060a13 35%);
   pointer-events: none;
 }
 
+/* 16 Nov review: it was blown up to 185% and showed only "FF" - now the whole square (cube + "10% OFF") fits the box height. */
 .pricing-discount__art {
   position: absolute;
-  top: 50%;
-  right: 0;
-  width: 185%;
+  top: 0;
+  right: 2%;
+  width: auto;
   max-width: none;
-  height: auto;
-  transform: translateY(-50%);
-  opacity: 0.8;
+  height: 100%;
+  object-fit: contain;
+  opacity: 0.9;
 }
 
 .pricing-discount__content {
@@ -2333,6 +2334,22 @@
   border-radius: 999px;
   font-size: 12px;
   box-shadow: 0 6px 20px rgba(0, 0, 0, 0.25);
+}
+
+/* 16 Nov review: on phones the pill wrapped into two clumsy lines - a slim full-width bar instead. */
+@media (max-width: 600px) {
+  .consent[data-view="notice"] {
+    left: 8px;
+    right: 8px;
+    bottom: 8px;
+    max-width: none;
+    justify-content: space-between;
+    border-radius: 14px;
+    padding: 4px 4px 4px 12px;
+    font-size: 11.5px;
+  }
+  .consent[data-view="notice"] .consent__text { margin: 0; line-height: 1.35; }
+  .consent[data-view="notice"] .consent__link { white-space: nowrap; padding-inline: 6px; }
 }
 
 .consent[data-view="notice"] .consent__actions {
@@ -5944,3 +5961,39 @@ body.is-tool-widget .mobile-ready-frame {
 .pay-methods__paypal { background: #ffc439; font-style: italic; letter-spacing: -0.01em; }
 .pay-methods__paypal b { color: #003087; font-weight: 800; }
 .pay-methods__paypal i { color: #009cde; font-weight: 800; }
+
+/* "Running low" card after a download (shared/components/LowUsesNudge.js, 16 Nov 2026): bottom right, above the
+   Bench Bot launcher, never a full-screen overlay. */
+.uses-nudge {
+  position: fixed;
+  right: var(--space-5);
+  bottom: calc(var(--space-5) + 60px);
+  z-index: 940;
+  width: min(340px, calc(100vw - 2 * var(--space-4)));
+  padding: 16px 18px 14px;
+  border-radius: 16px;
+  border: 1px solid rgba(239, 68, 68, 0.4);
+  background: linear-gradient(135deg, rgba(239, 68, 68, 0.14), rgba(17, 25, 42, 0) 60%), var(--panel-elevated);
+  box-shadow: 0 18px 50px rgba(0, 0, 0, 0.5), 0 0 30px rgba(239, 68, 68, 0.12);
+  color: var(--text-secondary);
+  animation: uses-nudge-in 260ms ease-out both;
+}
+.uses-nudge.is-leaving { animation: uses-nudge-out 200ms ease-in both; }
+@keyframes uses-nudge-in { from { opacity: 0; transform: translateY(14px) scale(0.98); } }
+@keyframes uses-nudge-out { to { opacity: 0; transform: translateY(10px); } }
+.uses-nudge__x {
+  position: absolute; top: 8px; right: 10px;
+  border: 0; background: none; color: var(--text-muted); font-size: 18px; line-height: 1; cursor: pointer;
+}
+.uses-nudge__x:hover { color: var(--text-primary); }
+.uses-nudge__eyebrow { margin: 0 0 4px; font-size: 11px; font-weight: 700; letter-spacing: 0.12em; text-transform: uppercase; color: var(--label, #f3a39a); }
+.uses-nudge__eyebrow b { color: var(--accent); }
+.uses-nudge__title { margin: 0; font-size: 17px; font-weight: 700; color: var(--text-primary); }
+.uses-nudge__text { margin: 4px 0 12px; font-size: 13px; line-height: 1.45; }
+.uses-nudge__actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.uses-nudge__btn { min-height: 36px; padding: 0 14px; font-size: 13px; }
+.uses-nudge__later { margin-left: auto; border: 0; background: none; color: var(--text-muted); font: inherit; font-size: 12px; cursor: pointer; }
+.uses-nudge__later:hover { color: var(--text-primary); text-decoration: underline; }
+html.has-consent-notice .uses-nudge { bottom: calc(var(--space-5) + 60px + var(--consent-offset, 0px)); }
+@media (max-width: 480px) { .uses-nudge { right: var(--space-4); left: var(--space-4); width: auto; bottom: calc(var(--space-4) + 56px); } }
+@media (prefers-reduced-motion: reduce) { .uses-nudge, .uses-nudge.is-leaving { animation: none; } }

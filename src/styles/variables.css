@@ -21,6 +21,8 @@
   --accent: #ef4444;
   --accent-strong: #f87171;
   --accent-muted: rgba(239, 68, 68, 0.14);
+  /* 16 Nov review: small section labels in a soft coral, so the full red is kept for buttons and actions. */
+  --label: #f3a39a;
 
   /* Backgrounds — deep navy page, navy-charcoal surfaces layered on top for depth. */
   --bg-secondary: var(--navy-900);

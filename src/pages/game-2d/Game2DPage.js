@@ -124,7 +124,7 @@ function ToolHowTo(tool) {
       ${faqs}
     </div>
   `;
-  const badge = StatusBadge(tool.status);
+  const badge = tool.status === 'available' ? null : StatusBadge(tool.status);
   if (badge) article.querySelector('.game-2d__status').appendChild(badge);
   return article;
 }

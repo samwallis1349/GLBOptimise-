@@ -90,7 +90,7 @@ export function ToolCard(tool, { index: displayIndex, featured = false, headline
   `;
 
   const footer = card.querySelector('.tool-card__footer');
-  footer.appendChild(StatusBadge(tool.status));
+  if (tool.status !== 'available') footer.appendChild(StatusBadge(tool.status)); // 16 Nov: no 'Available' on every card
 
   const cta = document.createElement('span');
   cta.className = `tool-card__cta${isAvailable ? '' : ' tool-card__cta--soon'}`;

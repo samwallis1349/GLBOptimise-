@@ -23,7 +23,7 @@ export function ToolPageShell(tool, { extraNote } = {}) {
       <p class="tool-page__description">${tool.description}</p>
     </div>
   `;
-  header.appendChild(StatusBadge(tool.status));
+  if (tool.status !== 'available') header.appendChild(StatusBadge(tool.status));
   page.appendChild(header);
 
   const placeholder = document.createElement('div');

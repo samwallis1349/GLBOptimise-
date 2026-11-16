@@ -92,7 +92,8 @@ export function BentoCard(tool) {
     });
   }
 
-  card.querySelector('.bento-card__badges').appendChild(StatusBadge(tool.status));
+  // 16 Nov review: every live tool said 'Available' - only the meaningful statuses (Beta, Coming soon...) show.
+  if (tool.status !== 'available') card.querySelector('.bento-card__badges').appendChild(StatusBadge(tool.status));
   if (tool.cardVideo && !reduceMotion) cycleVideo(card, tool.cardVideo);
   else if (clip && canHover && !reduceMotion) playOnHover(card, clip.src);
   return card;

@@ -86,8 +86,10 @@ main {
   color: var(--text-primary);
 }
 
-/* Slim share prompt below the shared header on every route. */
+/* Slim share prompt just above the footer on every route (16 Nov review: it was a third bar under the menu). */
 .share-banner {
+  margin-top: var(--space-8, 64px);
+  border-top: 1px solid var(--border);
   min-height: 44px;
   display: flex;
   align-items: center;
@@ -349,10 +351,6 @@ main {
   text-decoration: underline;
 }
 
-/* The share bar under the menu is left off the homepage, so the hero is the first thing under the menu. */
-body.is-home .share-banner {
-  display: none;
-}
 
 /* With the hero now first under the menu, give it room on phones (narrow rules elsewhere zero its top padding). */
 @media (max-width: 980px) {
@@ -931,3 +929,17 @@ body.is-home .share-banner {
   color: var(--text-secondary);
 }
 
+
+/* 16 Nov review: one accent per job - full red for buttons and actions, a soft coral (--label) for the small
+   uppercase section labels, so the buttons stand out. */
+body .hero__eyebrow,
+body .hero-split__eyebrow,
+body .workbench-intro__eyebrow,
+body .cta-panel__eyebrow,
+body .home-iso__eyebrow,
+body .vstrip__eyebrow,
+body .tool-news__eyebrow,
+body .colossus-hero__eyebrow,
+body .vlt-eyebrow:not(.vlt-eyebrow--free) {
+  color: var(--label);
+}

@@ -906,6 +906,29 @@ export function WidgetWindowChrome(tool) {
 }
 
 const POPOUT_LAUNCH_STORAGE_KEY = 'assetbench_popout_launch_v1';
+const POPOUT_PROMO_KEY = 'assetbench_popout_promo_v2'; // { shownAt } - when it last opened by itself
+const VISITS_KEY = 'assetbench_visits_v1'; // how many separate visits (browser sessions) this browser has made
+const POPOUT_PROMO_GAP_MS = 30 * 24 * 60 * 60 * 1000;
+
+/** Counts this visit once per session; true when the announcement may open by itself (2nd+ visit, not seen in 30 days). */
+function popoutPromoDue() {
+  try {
+    let visits = Number(localStorage.getItem(VISITS_KEY)) || 0;
+    if (!sessionStorage.getItem(VISITS_KEY)) {
+      visits += 1;
+      localStorage.setItem(VISITS_KEY, String(visits));
+      sessionStorage.setItem(VISITS_KEY, '1');
+    }
+    if (visits < 2 || sessionStorage.getItem(POPOUT_LAUNCH_STORAGE_KEY)) return false;
+    const shownAt = Number(JSON.parse(localStorage.getItem(POPOUT_PROMO_KEY) || '{}').shownAt) || 0;
+    return Date.now() - shownAt > POPOUT_PROMO_GAP_MS;
+  } catch {
+    return false; // no storage (private mode): never open it by itself
+  }
+}
+function markPopoutPromoShown() {
+  try { localStorage.setItem(POPOUT_PROMO_KEY, JSON.stringify({ shownAt: Date.now() })); } catch { /* ignore */ }
+}
 
 export function initToolWidgetListener() {
   bindHomepageLifecycle();
@@ -922,23 +945,18 @@ export function initToolWidgetListener() {
       setTimeout(() => openPopoutPreviewModal(), 120);
       return;
     }
-    // Automatically show the new Popout Feature launch popup once per session on desktop
-    // Not on the homepage, where it covered the hero (14 Nov); the hero's "Pop a tool out" link opens it there.
-    // Nor on pricing or the legal pages (16 Nov review): a promo shouldn't cover the page someone came to read.
-    const noPromo = ['/', '/pricing', '/terms', '/privacy', '/refunds', '/contact'];
-    if (!widgetParam && window.innerWidth >= 700 && !location.pathname.startsWith('/docs') && !noPromo.includes(location.pathname)) {
-      let alreadySeen = false;
-      try {
-        alreadySeen = Boolean(sessionStorage.getItem(POPOUT_LAUNCH_STORAGE_KEY));
-      } catch {
-        /* ignore */
-      }
-      if (!alreadySeen) {
-        setTimeout(() => {
-          if (document.querySelector('.welcome-modal-overlay, .modal-overlay')) return;
-          openPopoutPreviewModal();
-        }, 1400);
-      }
+    // The pop-out widget announcement opens by itself far less (16 Nov, user: "sort popup for less appearances"):
+    // never on a first visit, only on a tool page (where a widget makes sense), and at most once every 30 days.
+    // It used to open once per browser session on any page but home, pricing and the legal pages.
+    // The hero's "Pop a tool out" link and the tool pages' Pop out buttons still open it any time.
+    const due = popoutPromoDue(); // first, so every visit is counted whichever page it starts on
+    const onToolPage = TOOLS.some((t) => t.route === location.pathname);
+    if (!widgetParam && window.innerWidth >= 700 && onToolPage && due) {
+      setTimeout(() => {
+        if (document.querySelector('.welcome-modal-overlay, .modal-overlay')) return;
+        markPopoutPromoShown();
+        openPopoutPreviewModal();
+      }, 2500);
     }
   }
 }

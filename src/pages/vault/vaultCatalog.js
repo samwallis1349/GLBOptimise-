@@ -29,7 +29,7 @@ export const PACKS = [
     id: 'terrain',
     name: 'Terrain & Tiles',
     blurb: 'Top-down ground pieces to path and dress a map.',
-    cover: ['stone-tiles'],
+    cover: ['four-way-meadow-clearing-tile', 'building-small-stone-watchtower-with', 'terrain-path-texture-sheet'], // 16 Nov review: livelier than the grey stones alone
     tone: '#a78bfa',
   },
   {
@@ -111,7 +111,6 @@ export const typeLabel = (a) => CATEGORIES.find((c) => c.id === a.cat)?.subs.fin
 
 export const ASSETS = [
   { id: 'prop-create-a-collection-of', name: 'Farm Asset Collection', pack: 'terrain', cat: 'graphics', sub: 'props', angle: 30, style: 'cartoon', genre: 'farm' },
-  { id: 'icon-gold-coin-with-emerald', name: 'Gold Coin with Emerald Leaf', pack: 'terrain', cat: 'ui', sub: 'icons', angle: 0, style: 'painted', genre: 'farm' },
   { id: 'building-small-city-centre', name: 'Small City Centre', pack: 'drone-port', cat: 'graphics', sub: 'buildings', angle: 30, style: 'painted', genre: 'modern' },
   { id: 'sheet-small-city-centre', name: 'Small City Centre Sprite Sheet', pack: 'terrain', cat: 'ui', sub: 'sprites', angle: 30, style: 'cartoon', genre: 'modern' },
   { id: 'fx-gold-dust', name: 'Gold Dust FX', pack: 'drone-port', cat: 'ui', sub: 'vfx', angle: 26.6, style: 'painted', genre: 'sci-fi' },

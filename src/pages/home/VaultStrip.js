@@ -5,6 +5,12 @@ import './vault-strip.css';
 // sheets took it from 63 to 113) doesn't speed it up. About 3 s per tile: slower than the old 70 s for 63 (1.1 s each).
 const SECONDS_PER_TILE = 3;
 
+// 16 Nov review: the strip is dark cards, so pictures drawn on a white sheet looked like white boxes and the effects
+// (a dark glow on its own) like empty squares. They stay in the Vault; the strip skips them. Measured from each
+// picture's edges (over half bright and opaque = a white sheet).
+const STRIP_SKIP = new Set(['futuristic-drone-concept-collection', 'sci-fi-habitat-modular-asset-sheet', 'botanical-asset-reference-sheet', 'four-seasonal-isometric-terrain-tiles', 'grass-dirt-and-gravel-terrain-tile-atlas', 'hand-painted-grass-and-gravel-terrain-edges', 'wet-ground-decals-sprite-sheet', 'desert-oasis-game-environment-concepts', 'desert-ruins-asset-portfolio', 'isometric-rocky-desert-path-tile', 'post-apocalyptic-fence-asset-sheet', 'rustic-survival-settlement-props', 'kenney-blocks-sample']);
+const STRIP = ASSETS.filter((a) => a.sub !== 'vfx' && !STRIP_SKIP.has(a.id));
+
 /**
  * Homepage hero band: the Vault's graphics scrolling past edge to edge, wider
  * than the content column. Two copies of the row make the loop seamless; it
@@ -32,7 +38,7 @@ export function VaultStrip() {
       <a class="vstrip__cta" href="/vault">Explore the Vault <span aria-hidden="true">→</span></a>
     </div>
     <div class="vstrip__viewport">
-      <div class="vstrip__track" style="animation-duration:${ASSETS.length * SECONDS_PER_TILE}s">${ASSETS.map((a) => tile(a, false)).join('')}${ASSETS.map((a) => tile(a, true)).join('')}</div>
+      <div class="vstrip__track" style="animation-duration:${STRIP.length * SECONDS_PER_TILE}s">${STRIP.map((a) => tile(a, false)).join('')}${STRIP.map((a) => tile(a, true)).join('')}</div>
     </div>`;
   return section;
 }

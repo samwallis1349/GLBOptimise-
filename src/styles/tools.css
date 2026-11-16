@@ -635,3 +635,36 @@
 
 /* "Card or PayPal accepted" under the Unlock / See plans buttons (billing.js payMethodsHtml) */
 .pay-methods--bar { flex-basis: 100%; margin: 2px 0 0; color: var(--text-secondary, #8a96a8); }
+
+/* 16 Nov review: above a tool only the sample-model and FBX helpers, side by side in one slim row (app/routes.js);
+   the unlock / extension / pop-out notices sit together under the tool. */
+.tool-prelude {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2) var(--space-3);
+  width: min(1200px, 100% - 2 * var(--space-4));
+  margin: var(--space-4) auto 0;
+}
+.tool-prelude > .sample-model,
+.tool-prelude > .fbx-bridge {
+  flex: 1 1 380px;
+  margin: 0;
+  max-width: none;
+  padding: 8px 12px;
+  font-size: 12.5px;
+}
+.tool-after {
+  display: grid;
+  gap: var(--space-3);
+  width: min(1200px, 100% - 2 * var(--space-4));
+  margin: var(--space-5, 24px) auto 0;
+}
+.tool-after > * {
+  margin: 0 !important;
+  max-width: none;
+  width: auto;
+}
+.tool-after > .tool-widget-bar.container { padding-inline: 14px; }
+
+/* The FBX note's "get it as FBX" button stays hidden until there is a GLB to convert (.btn would otherwise show it). */
+.fbx-bridge__out[hidden] { display: none !important; }
