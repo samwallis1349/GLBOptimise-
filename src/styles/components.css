@@ -876,7 +876,7 @@
 
 .welcome-offer__hero {
   position: relative;
-  aspect-ratio: 16 / 9;
+  aspect-ratio: 1200 / 630; /* 16 Nov: the new artwork (was 16 / 9 for the wizard) */
   overflow: hidden;
   background: #060a13;
 }
@@ -894,7 +894,7 @@
   content: '';
   position: absolute;
   inset: auto 0 0;
-  height: 6%; /* thin — the artwork's price line sits near the bottom edge */
+  height: 6%; /* thin, so the artwork's bottom line stays readable */
   background: linear-gradient(transparent, var(--panel-elevated));
   pointer-events: none;
 }

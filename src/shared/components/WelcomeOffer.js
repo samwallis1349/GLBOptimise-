@@ -15,7 +15,7 @@ export function splashHero(onMissing = () => {}) {
   const hero = document.createElement('div');
   hero.className = 'welcome-offer__hero';
   hero.innerHTML = `
-    <img class="welcome-offer__image" src="${OFFER_IMAGE}" alt="Asset Bench All Access — every tool for ${PRICE_LABEL}" width="1344" height="756" />
+    <img class="welcome-offer__image" src="${OFFER_IMAGE}" alt="Asset Bench: 30 browser tools and isometric game art for game-ready assets. All Access, every tool for ${PRICE_LABEL}" width="1200" height="630" />
     <div class="welcome-offer__sweep" aria-hidden="true"></div>
     <div class="welcome-offer__embers" aria-hidden="true"></div>
   `;
