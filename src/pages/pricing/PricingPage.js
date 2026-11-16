@@ -3,6 +3,7 @@ import {
   DISCOUNT_CODE,
   LICENSE_MACHINE_LIMIT,
   PRICE_LABEL,
+  PRICE_HTML,
   MY_ORDERS_URL,
   TEAM_CHECKOUT_URL,
   TEAM_MACHINES,
@@ -38,7 +39,7 @@ function licensedPanel(license, onChange) {
       Moving to a new computer? Remove this machine first to free up its slot.
     </p>
     <button type="button" class="btn btn--secondary" style="margin-top: var(--space-4);">Remove this machine</button>
-    <p class="pricing-manage-row"><a class="pricing-manage" href="${MY_ORDERS_URL}" target="_blank" rel="noopener">Cancel or manage your subscription ↗</a></p>
+    <p class="pricing-manage-row"><a class="pricing-manage" href="${MY_ORDERS_URL}" target="_blank" rel="noopener">Find your key or receipt ↗</a></p>
     <p class="license-form__status" role="status"></p>
   `;
 
@@ -104,7 +105,7 @@ function singleToolCard() {
     title: 'Single tool',
     lede: 'For when you only need one job done, again and again',
     head: 'One tool, unlocked for good',
-    lines: [`= pick any of ${tools.length} tools`, `= on your phone and computer (${TOOL_DEVICE_LIMIT} devices)`],
+    lines: ['= pick any tool', `= on your phone and computer (${TOOL_DEVICE_LIMIT} devices)`],
     price: `<b>${TOOL_PRICE_LABEL}</b> once, no subscription`,
     cta: 'Unlock this tool',
     ctaHref: toolProduct(tools[0].id).checkoutUrl,
@@ -137,16 +138,16 @@ function allAccessCard() {
     lede: 'For anyone preparing 3D, image and app assets, in the browser or from code',
     head: 'Every tool + 1,000 API operations/month',
     lines: [`= ${TOOLS.length} browser tools, unrestricted`, '= one licence key for the tools and the API'],
-    price: monthlyPriceHtml(PRICE_LABEL),
+    price: PRICE_HTML,
     cta: 'Get All Access',
     ctaHref: CHECKOUT_URL,
-    renews: `${PRICE_LABEL}, cancel any time. Every tool's ${FREE_USES} free downloads first, no card needed.`,
+    renews: `Pay once, no subscription. Every tool's ${FREE_USES} free downloads first, no card needed.`,
     features: [
       `Every current and future browser tool (${TOOLS.length} today)`,
       '1,000 Cloud API operations/month, same key',
       'Every browser extension unlocked, same key (extensions do not use up a machine)',
       `One key on up to ${LICENSE_MACHINE_LIMIT} machines`,
-      'Cancel any time; a failed payment cancels it, never owing',
+      'Pay once: no subscription, nothing to cancel',
       { text: `Team key for ${TEAM_MACHINES} machines`, off: true },
     ],
     tone: 'amber',
@@ -184,7 +185,7 @@ function teamCard() {
 }
 
 const FAQ = [
-  ['Can I cancel?', `Yes, any time: <a href="${MY_ORDERS_URL}" target="_blank" rel="noopener">cancel from Lemon Squeezy My Orders</a> using the email you bought with. If a payment fails, the subscription cancels itself, so you are never left owing.`],
+  ['Is All Access a subscription?', `No. All Access is ${PRICE_LABEL}: every tool stays unlocked for good, including tools added later, and its key keeps its 1,000 Cloud API operations every month. Only Team is billed monthly; cancel Team from <a href="${MY_ORDERS_URL}" target="_blank" rel="noopener">Lemon Squeezy My Orders</a> using the email you bought with.`],
   ['What happens to my files?', 'The browser tools run on your own device: your models and images are never uploaded. Only the Cloud API receives files, and only the ones you send it.'],
   ['How do the free downloads work?', `Every tool gives you ${FREE_USES} free downloads, with no card and no time limit. Saving a file uses one (several files saved together count once). When a tool's ${FREE_USES} are used it asks you to subscribe or unlock that tool; the other tools keep their own ${FREE_USES}. Thumbnail Maker stays free for everyone.`],
   ['Single tool or All Access?', `If you only ever need one tool, ${TOOL_PRICE_LABEL} once is cheapest. If you use two or more, or want the API, All Access is better value.`],
@@ -221,8 +222,8 @@ function buyPanel(onChange) {
         <span class="pricing-discount__status" role="status" aria-live="polite"></span>
       </div>
     </div>
-    <p class="pricing-cancel">✓ Cancel any time. No contract, and nothing owed if a payment fails.</p>
-    <p class="pricing-manage-row">Already subscribed? <a class="pricing-manage" href="${MY_ORDERS_URL}" target="_blank" rel="noopener">Cancel or manage your subscription ↗</a></p>
+    <p class="pricing-cancel">✓ All Access is a one-off payment: no subscription, nothing to cancel.</p>
+    <p class="pricing-manage-row">Lost your key, or on Team? <a class="pricing-manage" href="${MY_ORDERS_URL}" target="_blank" rel="noopener">Lemon Squeezy My Orders ↗</a></p>
     ${refundNoticeHtml()}
     <p class="text-secondary" style="margin-top: var(--space-5);">
       Already bought? Paste the key from your receipt email:
@@ -247,7 +248,7 @@ function buyPanel(onChange) {
 
   const note = document.createElement('p');
   note.className = 'plan-note';
-  note.innerHTML = `Note: every browser tool runs on your own device, so your files are never uploaded; only the Cloud API receives the files you send it. All Access and Team renew monthly until you cancel from <a href="${MY_ORDERS_URL}" target="_blank" rel="noopener">Lemon Squeezy My Orders</a>. Single-tool keys are a one-time payment. Checkout is handled by Lemon Squeezy: pay by card or PayPal.`;
+  note.innerHTML = `Note: every browser tool runs on your own device, so your files are never uploaded; only the Cloud API receives the files you send it. All Access and single-tool keys are one-time payments. Team renews monthly until you cancel from <a href="${MY_ORDERS_URL}" target="_blank" rel="noopener">Lemon Squeezy My Orders</a>. Checkout is handled by Lemon Squeezy: pay by card or PayPal.`;
 
   wrap.append(grid, note, extra, faq);
   return wrap;
@@ -267,7 +268,7 @@ export async function render(container) {
     <div class="pricing-page__header">
       <h1 class="pricing-page__title">${license ? 'You have All Access' : 'Start free, or unlock everything'}</h1>
       <p class="pricing-page__sub">
-        ${!license ? `Every tool gives you ${FREE_USES} free downloads. Then keep one tool, or get every tool and the Cloud API.` : 'One subscription. Every tool.'}
+        ${!license ? `Every tool gives you ${FREE_USES} free downloads. Then keep one tool, or get every tool and the Cloud API.` : 'One payment. Every tool, for good.'}
       </p>
     </div>
   `;

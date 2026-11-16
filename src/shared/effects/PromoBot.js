@@ -7,7 +7,7 @@ import { openCommandPalette } from './CommandPalette.js';
 
 /**
  * "Bench Bot" — a small floating helper that points visitors at the right
- * tool and nudges toward the All Access subscription. Entirely rule-based: it
+ * tool and nudges toward All Access (£10 once). Entirely rule-based: it
  * matches what the visitor types against the TOOLS registry plus a few
  * canned FAQ intents, so there's no API, no cost and nothing leaves the
  * browser. Mounted once from App.js, outside the router's DOM, like the
@@ -65,7 +65,7 @@ function isLive(tool) {
 function pricePitch() {
   if (hasStoredLicense()) return "You've got All Access — every tool and the Cloud API are unlocked. Thanks for backing Asset Bench!";
   if (ALL_TOOLS_FREE) return 'Every tool is free for everyone at the moment — no trial, no key needed.';
-  return `Every tool gives you ${FREE_USES} free downloads, no card needed. After that, All Access is ${PRICE_LABEL} for every Asset Bench tool plus the Cloud API (1,000 ops/mo) — cancel any time, and browser tools never upload your files.`;
+  return `Every tool gives you ${FREE_USES} free downloads, no card needed. After that, All Access is ${PRICE_LABEL} for every Asset Bench tool, forever, plus the Cloud API (1,000 ops/mo) — no subscriptione, and browser tools never upload your files.`;
 }
 
 /** Scores tools against the message: goal hints first, then registry text overlap. */

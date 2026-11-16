@@ -20,7 +20,7 @@ import { openPopoutPreviewModal } from '../../shared/components/ToolWidget.js';
 
 const BENEFITS = [
   { icon: 'zap', title: 'Works in browser', desc: 'Your files stay on your device' },
-  { icon: 'shield', title: 'One subscription', desc: `Every tool for ${PRICE_LABEL}` },
+  { icon: 'shield', title: 'One payment', desc: `Every tool for ${PRICE_LABEL}, forever` },
   { icon: 'gamepad', title: 'Game ready', desc: 'Perfect for Three.js, Unity, Unreal' },
   { icon: 'grid', title: `${TOOLS.length} focused tools`, desc: 'Everything you need in one place' },
 ];
@@ -76,7 +76,7 @@ function HeroSection(wizardEl) {
   content.className = 'hero-split__content';
   content.innerHTML = `
     <div class="hero-split__eyebrow">Prepare &bull; Optimise &bull; Convert &bull; Inspect</div>
-    <h1 class="hero-split__title">ASSET <span class="accent">BENCH</span></h1>
+    <h1 class="hero-split__title">ASSET <span class="accent">BENCH</span><span class="visually-hidden">: browser tools and isometric art for game-ready assets</span></h1>
     <p class="hero-split__tagline">Small tools. Bigger worlds.</p>
     <p class="hero-split__description">${APP_DESCRIPTION}</p>
     <div class="hero-finder">

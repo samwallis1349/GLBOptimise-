@@ -1,6 +1,6 @@
 /**
  * Unlocks, using the site's own Lemon Squeezy products (src/shared/config):
- *   - an All Access key (the £10/month subscription, or an old lifetime key)
+ *   - an All Access key (£10 once since 15 Nov 2026; older monthly or lifetime keys too)
  *     unlocks every tool;
  *   - a 99p single-tool key unlocks one site tool. Keys from the shared 99p
  *     product are bound to a tool on first use via /api/tool-binding, the

@@ -162,7 +162,7 @@ td code,p code{font:12px var(--mono);color:var(--accent-hi)}
       <p class="lede">Send a 3D model or an app icon, get back files ready for your game engine or the app stores. Lighter models for Unity, Unreal, Godot, Roblox and the web, and every app icon and screenshot size, in one request. Nothing to install.</p>
       <div class="cta">
         <a class="btn primary" href="#key-h">Try it free →</a>
-        <a class="btn" href="https://assetbench.lemonsqueezy.com/checkout/buy/3d09253a-bc8b-44a4-853f-5882dc964807" target="_blank" rel="noopener">Get All Access <small>£10/month</small></a>
+        <a class="btn" href="https://assetbench.lemonsqueezy.com/checkout/buy/3d09253a-bc8b-44a4-853f-5882dc964807" target="_blank" rel="noopener">Get All Access <small>£10 once</small></a>
       </div>
       <div class="trust"><span>Free key in one click</span><span>No card needed</span><span>Files never stored</span><span>Works in Claude, Cursor &amp; VS Code (<a href="#mcp-h">MCP</a>)</span></div>
     </div>
@@ -283,9 +283,9 @@ td code,p code{font:12px var(--mono);color:var(--accent-hi)}
 
   <section class="card" aria-labelledby="plans-h">
     <h2 id="plans-h">Pricing</h2>
-    <p class="sub">Start free. The API comes included with the £10/month All Access subscription (every website tool + 1,000 API operations/month), and studios that need 5,000 operations a month move to Studio. One operation = one processed file (a game-ready pack, icon pack or screenshot set counts once; a batch counts each file). Checks are always free.</p>
+    <p class="sub">Start free. The API comes included with All Access, £10 once (every website tool for good + 1,000 API operations/month), and studios that need 5,000 operations a month move to Studio. One operation = one processed file (a game-ready pack, icon pack or screenshot set counts once; a batch counts each file). Checks are always free.</p>
     <div class="grid" id="plans"><p class="sub">Loading…</p></div>
-    <p class="sub" id="paidNote" style="margin-top:14px" hidden>After subscribing, Lemon Squeezy emails you a licence key: use it as your API key. All Access subscribers use the same key for the website tools and the API. Manage or cancel any time from your Lemon Squeezy receipt.</p>
+    <p class="sub" id="paidNote" style="margin-top:14px" hidden>After you buy, Lemon Squeezy emails you a licence key: use it as your API key. All Access uses the same key for the website tools and the API. Studio is monthly: manage or cancel it any time from your Lemon Squeezy receipt.</p>
     <p class="sub" id="manualNote" style="margin-top:14px">Need more than 5,000 operations a month? Email <a href="mailto:sam@assetbench.co.uk">sam@assetbench.co.uk</a>, and tell us what you're building.</p>
   </section>
 
@@ -300,7 +300,7 @@ td code,p code{font:12px var(--mono);color:var(--accent-hi)}
       <button id="btnTrial" class="primary" type="button">Get a free API key</button>
     </div>
     <div class="status" id="keyStatus" role="status"></div>
-    <p class="sub"><b>All Access subscriber?</b> Your All Access licence key is already your API key: paste it above. Free keys: one per network. Lost one? Click <b>Get a free API key</b> again from the same network: you get a new key, the old one stops working, and this month’s usage carries over.</p>
+    <p class="sub"><b>Got All Access?</b> Your All Access licence key is already your API key: paste it above. Free keys: one per network. Lost one? Click <b>Get a free API key</b> again from the same network: you get a new key, the old one stops working, and this month’s usage carries over.</p>
   </section>
 
 
@@ -483,7 +483,7 @@ td code,p code{font:12px var(--mono);color:var(--accent-hi)}
     <p>Get a free key, send your first model and see the result. Checks are free forever. When you need more, the API comes with All Access.</p>
     <div class="cta">
       <a class="btn primary" href="#key-h">Get a free API key →</a>
-      <a class="btn" href="https://assetbench.lemonsqueezy.com/checkout/buy/3d09253a-bc8b-44a4-853f-5882dc964807" target="_blank" rel="noopener">Get All Access <small>£10/month</small></a>
+      <a class="btn" href="https://assetbench.lemonsqueezy.com/checkout/buy/3d09253a-bc8b-44a4-853f-5882dc964807" target="_blank" rel="noopener">Get All Access <small>£10 once</small></a>
     </div>
   </section>
 
@@ -604,7 +604,7 @@ fetch('/api/v1/pricing').then((r) => r.json()).then(({ plans, products, advanced
     if (p.bestValue) { const t = document.createElement('span'); t.className = 'tag'; t.textContent = '+ all website tools'; el.append(t); }
     const h = document.createElement('h3'); h.textContent = p.name;
     const price = document.createElement('div'); price.className = 'price'; price.textContent = p.price.amount ? `£${p.price.amount}` : 'Free';
-    const small = document.createElement('small'); small.textContent = p.price.interval ? ' / month' : ''; price.append(small);
+    const small = document.createElement('small'); small.textContent = p.price.interval === 'once' ? ' once' : p.price.interval ? ' / month' : ''; price.append(small);
     const q = document.createElement('p'); q.textContent = `${p.quota.toLocaleString('en-GB')} operations a month · checks free · ${p.maxUploadMB} MB files`;
     const s = document.createElement('p'); s.textContent = p.summary;
     el.append(h, price, q, s);

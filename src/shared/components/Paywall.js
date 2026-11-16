@@ -1,4 +1,4 @@
-import { CHECKOUT_URL, LICENSE_MACHINE_LIMIT, PRICE_LABEL, MY_ORDERS_URL, FREE_USES, isUnlocked } from '../config/billing.js';
+import { CHECKOUT_URL, LICENSE_MACHINE_LIMIT, PRICE_LABEL, PRICE_HTML, MY_ORDERS_URL, FREE_USES, isUnlocked } from '../config/billing.js';
 import { TOOL_DEVICE_LIMIT, TOOL_PRICE_LABEL, toolProduct } from '../config/toolProducts.js';
 import { TOOLS } from '../config/tools.js';
 import { LicenseActivationForm } from './LicenseActivationForm.js';
@@ -46,11 +46,11 @@ export function Paywall({ tool, onUnlock }) {
     lede: 'Every Asset Bench tool plus the Cloud API',
     head: 'Every tool + 1,000 API operations/month',
     lines: [`= ${TOOLS.length} browser tools, unrestricted`, `= one key on ${LICENSE_MACHINE_LIMIT} machines`],
-    price: monthlyPriceHtml(PRICE_LABEL),
-    cta: 'Subscribe to All Access',
+    price: PRICE_HTML,
+    cta: 'Get All Access',
     ctaHref: CHECKOUT_URL,
-    renews: `${PRICE_LABEL}, cancel any time`,
-    features: [`Unlocks ${tool.name} and every other tool`, '1,000 Cloud API operations/month', 'Cancel any time'],
+    renews: 'Pay once. Yours forever.',
+    features: [`Unlocks ${tool.name} and every other tool, for good`, '1,000 Cloud API operations/month', 'No subscription'],
     tone: 'amber',
   });
   all.querySelector('.plan-card__title').insertAdjacentHTML('beforeend', '<span class="plan-card__badge plan-card__badge--star">★ Recommended</span>');

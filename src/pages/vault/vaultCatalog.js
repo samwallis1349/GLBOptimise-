@@ -110,10 +110,11 @@ export const CATEGORIES = [
 export const typeLabel = (a) => CATEGORIES.find((c) => c.id === a.cat)?.subs.find((s) => s.id === a.sub)?.name ?? '';
 
 export const ASSETS = [
-  { id: 'icon-gold-coin-with-emerald', name: 'gold coin with emerald leaf', pack: 'terrain', cat: 'ui', sub: 'icons', angle: 0, style: 'painted', genre: 'farm' },
-  { id: 'building-small-city-centre', name: 'small city centre', pack: 'drone-port', cat: 'graphics', sub: 'buildings', angle: 30, style: 'painted', genre: 'modern' },
-  { id: 'sheet-small-city-centre', name: 'small city centre', pack: 'terrain', cat: 'ui', sub: 'sprites', angle: 30, style: 'cartoon', genre: 'modern' },
-  { id: 'fx-gold-dust', name: 'Fx Gold Dust', pack: 'drone-port', cat: 'ui', sub: 'vfx', angle: 26.6, style: 'painted', genre: 'sci-fi' },
+  { id: 'prop-create-a-collection-of', name: 'Farm Asset Collection', pack: 'terrain', cat: 'graphics', sub: 'props', angle: 30, style: 'cartoon', genre: 'farm' },
+  { id: 'icon-gold-coin-with-emerald', name: 'Gold Coin with Emerald Leaf', pack: 'terrain', cat: 'ui', sub: 'icons', angle: 0, style: 'painted', genre: 'farm' },
+  { id: 'building-small-city-centre', name: 'Small City Centre', pack: 'drone-port', cat: 'graphics', sub: 'buildings', angle: 30, style: 'painted', genre: 'modern' },
+  { id: 'sheet-small-city-centre', name: 'Small City Centre Sprite Sheet', pack: 'terrain', cat: 'ui', sub: 'sprites', angle: 30, style: 'cartoon', genre: 'modern' },
+  { id: 'fx-gold-dust', name: 'Gold Dust FX', pack: 'drone-port', cat: 'ui', sub: 'vfx', angle: 26.6, style: 'painted', genre: 'sci-fi' },
   { id: 'coastal-sci-fi-settlement-with-new-hangar', name: 'Coastal Sci-Fi Settlement with New Hangar', pack: 'drone-port', cat: 'maps', sub: 'maps', angle: 30, style: 'painted', genre: 'sci-fi' },
   { id: 'futuristic-drone-concept-collection', name: 'Futuristic Drone Concept Collection', pack: 'drone-port', cat: 'graphics', sub: 'vehicles', angle: 30, style: 'painted', genre: 'sci-fi' },
   { id: 'futuristic-island-headquarters-campus', name: 'Futuristic Island Headquarters Campus', pack: 'drone-port', cat: 'maps', sub: 'maps', angle: 30, style: 'painted', genre: 'sci-fi' },
@@ -151,8 +152,8 @@ export const ASSETS = [
   { id: 'post-apocalyptic-strategy-map-asset-sheet', name: 'Post-Apocalyptic Strategy Map Asset Sheet', pack: 'wasteland', cat: 'ui', sub: 'icons', angle: 0, style: 'painted', genre: 'post-apocalyptic' },
   { id: 'post-apocalyptic-survivor-character-sheet', name: 'Post-Apocalyptic Survivor Character Sheet', pack: 'wasteland', cat: 'graphics', sub: 'characters', angle: 90, style: 'painted', genre: 'post-apocalyptic' },
   { id: 'rustic-survival-settlement-props', name: 'Rustic Survival Settlement Props', pack: 'wasteland', cat: 'graphics', sub: 'props', angle: 0, style: 'painted', genre: 'post-apocalyptic' },
-  { id: 'building-small-stone-watchtower-with', name: 'small stone watchtower with a wooden roof and a lantern', pack: 'terrain', cat: 'graphics', sub: 'buildings', angle: 30, style: 'painted', genre: 'farm' },
-  { id: 'map-a-small-tropical-island', name: 'a small tropical island town with a harbour, a market square', pack: 'maps', cat: 'maps', sub: 'maps', angle: 30, style: 'painted', genre: 'farm' },
+  { id: 'building-small-stone-watchtower-with', name: 'Stone Watchtower with Lantern', pack: 'terrain', cat: 'graphics', sub: 'buildings', angle: 30, style: 'painted', genre: 'farm' },
+  { id: 'map-a-small-tropical-island', name: 'Tropical Island Harbour Town', pack: 'maps', cat: 'maps', sub: 'maps', angle: 30, style: 'painted', genre: 'farm' },
   { id: 'drone-hangar', name: 'Drone Maintenance Hangar', pack: 'drone-port', cat: 'graphics', sub: 'buildings', angle: 30 },
   { id: 'cliff-hangar', name: 'Cliffside Hangar Scene', pack: 'drone-port', cat: 'graphics', sub: 'scenes', angle: 30 },
   { id: 'cargo-ship', name: 'Cargo Ship with Drone Pad', pack: 'drone-port', cat: 'graphics', sub: 'vehicles', angle: 26.6 },

@@ -1,6 +1,6 @@
 import { APP_NAME, APP_TAGLINE } from '../../shared/config/app.js';
 import { CATEGORIES, TOOLS } from '../../shared/config/tools.js';
-import { ALL_TOOLS_FREE, PRICE_LABEL, LICENSE_MACHINE_LIMIT, FREE_USES } from '../../shared/config/billing.js';
+import { ALL_TOOLS_FREE, PRICE_LABEL, LICENSE_MACHINE_LIMIT, FREE_USES, DONATE_URL } from '../../shared/config/billing.js';
 
 const LIVE_STATUSES = new Set(['available', 'beta']);
 
@@ -71,9 +71,9 @@ export function render(container) {
       <p>
         Every ${APP_NAME} tool can be tried before you pay: each one gives you
         ${FREE_USES} free downloads, with no card and no time limit. After
-        that, an All Access subscription at ${PRICE_LABEL} unlocks
+        that, All Access (${PRICE_LABEL}, no subscription) unlocks
         every current and future browser tool on up to ${LICENSE_MACHINE_LIMIT}
-        machines plus the <a href="/docs/">Cloud API</a> (1,000 operations/month using the same licence key) — no account, cancel any time.
+        machines plus the <a href="/docs/">Cloud API</a> (1,000 operations/month using the same licence key) for good, with no account.
         ${ALL_TOOLS_FREE ? 'At the moment, every tool is temporarily unlocked for everyone.' : ''}
         See <a href="/pricing">pricing</a> for details.
       </p>
@@ -82,6 +82,15 @@ export function render(container) {
       <p>
         Questions, bug reports or feedback? See the
         <a href="/contact">contact page</a>.
+      </p>
+
+      <h2>Who makes it</h2>
+      <p>
+        ${APP_NAME} is made by Sam, who also takes on graphic design,
+        identity and game art work: see
+        <a href="https://illustrator.assetbench.co.uk" target="_blank" rel="noopener">Sam — Graphic Design</a>.
+        If the free tools have helped you, you can also
+        <a href="${DONATE_URL}" target="_blank" rel="noopener">support the project with a donation</a>.
       </p>
     </div>
   `;

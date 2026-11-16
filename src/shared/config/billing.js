@@ -25,8 +25,14 @@ export const payMethodsHtml = (cls = 'pay-methods') => `<p class="${cls}"><span 
 
 export const DONATE_URL = 'https://www.paypal.com/ncp/payment/SUD2ZPA339KCY';
 
-/** All Access: monthly subscription to every tool + the Cloud API (1,000 operations/month). Keys stop validating once the subscription ends. */
-export const PRICE_LABEL = '£10/month';
+/**
+ * All Access: £10 once, every tool unlocked forever, plus the Cloud API's 1,000 operations a month (15 Nov 2026, user:
+ * "change the main 10/m to £10 for ever"; it was a £10/month subscription). Team stays monthly.
+ */
+export const PRICE_LABEL = '£10 once';
+
+/** The price as the plan cards show it. */
+export const PRICE_HTML = '<b>£10</b> once, unlocked forever';
 
 
 export const CHECKOUT_URL = 'https://assetbench.lemonsqueezy.com/checkout/buy/3d09253a-bc8b-44a4-853f-5882dc964807';

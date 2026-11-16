@@ -12,14 +12,14 @@ import { TOOLS } from './tools.js';
 
 export const SITE_URL = 'https://www.assetbench.co.uk';
 export const SITE_NAME = 'Asset Bench';
-const DEFAULT_IMAGE = `${SITE_URL}/branding/asset-bench-logo-1024.png`;
+const DEFAULT_IMAGE = `${SITE_URL}/branding/assetbench-og-1200x630.png`;
 
 /** Must match the homepage tags in index.html. */
 export const HOME_SEO = {
   path: '/',
-  title: 'Asset Bench — Browser-based 3D asset optimisation tools',
+  title: 'Asset Bench — Browser tools and isometric art for game-ready assets',
   description:
-    'Browser-based tools to optimise, compress, inspect and convert 3D assets (GLB/glTF) for games and realtime apps. Reduce polys, compress textures, generate LODs and more — nothing ever leaves your device.',
+    '30 browser tools to optimise, convert and inspect GLB/glTF models and 2D sprites, plus isometric game art libraries. The tools run on your device. 10 free downloads per tool.',
 };
 
 /** Non-tool pages, in sitemap order. */
@@ -57,15 +57,15 @@ export const STATIC_PAGES = [
     name: 'About Asset Bench',
     title: `About — Browser-based 3D and game asset tools | ${SITE_NAME}`,
     description:
-      'What Asset Bench is, which tools it offers, how files are processed in your browser, and how the trial and All Access subscription work.',
+      'What Asset Bench is, which tools it offers, how files are processed in your browser, and how the free downloads and All Access work.',
     changefreq: 'yearly',
     priority: '0.5',
   },
   {
     path: '/pricing',
     name: 'Pricing',
-    title: `Pricing — All Access £10/month (Tools + Cloud API) | ${SITE_NAME}`,
-    description: 'All Access unlocks every current and future Asset Bench browser tool plus the Cloud API (1,000 operations/month) for £10 a month. Every tool gives you 10 free downloads first.',
+    title: `Pricing — All Access £10 once, every tool forever (+ Cloud API) | ${SITE_NAME}`,
+    description: 'All Access unlocks every current and future Asset Bench browser tool plus the Cloud API (1,000 operations/month) for £10 once, no subscription. Every tool gives you 10 free downloads first.',
     changefreq: 'monthly',
     priority: '0.6',
   },
@@ -81,7 +81,7 @@ export const STATIC_PAGES = [
     path: '/vault',
     name: 'Vault',
     title: `Vault — Premium isometric game asset libraries | ${SITE_NAME}`,
-    description: 'Premium game asset libraries from Asset Bench: buildings, props, VFX, icons and tiles sorted by camera angle (25–30° isometric, front, top-down), plus merch.',
+    description: 'Premium game asset libraries from Asset Bench: buildings, props, VFX, icons and tiles sorted by camera angle (25–30° isometric, front, top-down), plus free CC0 starter libraries by Kenney and merch.',
     changefreq: 'monthly',
     priority: '0.5',
   },
@@ -97,7 +97,7 @@ export const STATIC_PAGES = [
     path: '/terms',
     name: 'Terms of Use',
     title: `Terms of Use | ${SITE_NAME}`,
-    description: 'The terms for using Asset Bench: tools and results, your files, free downloads, All Access subscriptions, payments and acceptable use.',
+    description: 'The terms for using Asset Bench: tools and results, your files, free downloads, All Access, payments and acceptable use.',
     changefreq: 'yearly',
     priority: '0.3',
   },

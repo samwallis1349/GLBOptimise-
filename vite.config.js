@@ -22,5 +22,10 @@ export default defineConfig({
   },
   server: {
     port: 5173,
+    // 16 Nov (user: "our news and banners have gone"): `npm run dev` has no Worker, so /api/banner fell through to
+    // index.html and every advert card hid itself. Borrow the live site's banners (reading only needs no key).
+    proxy: {
+      '/api/banner': { target: 'https://www.assetbench.co.uk', changeOrigin: true },
+    },
   },
 });

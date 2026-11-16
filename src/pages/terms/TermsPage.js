@@ -59,18 +59,14 @@ export function render(container) {
         ${ALL_TOOLS_FREE ? 'At the moment, every tool is temporarily unlocked for everyone; this may end at any time, after which the free download and licence rules apply.' : ''}
       </p>
       <p>
-        All Access is a subscription of ${PRICE_LABEL}, billed monthly
-        through our payment provider until you cancel. Its licence key
-        unlocks every current and future ${APP_NAME} tool in the browser on
-        up to ${LICENSE_MACHINE_LIMIT} machines, plus the Cloud API (1,000
-        operations per month), with no account needed. You
-        can cancel at any time; access continues until the end of the period
-        you have paid for, then the key stops unlocking tools and the API. If a payment
-        fails, our payment provider retries it for a short period; if it
-        still fails, the subscription is cancelled automatically, the key
-        stops unlocking tools and nothing further is owed. Lifetime
-        licences bought before 10 October 2026 keep working for as long as
-        ${APP_NAME} is operated.
+        All Access is a one-time payment of ${PRICE_LABEL.replace(' once', '')}, not a subscription.
+        Its licence key unlocks every current and future ${APP_NAME} tool in
+        the browser on up to ${LICENSE_MACHINE_LIMIT} machines, plus the Cloud
+        API (1,000 operations per month), with no account needed, for as long
+        as ${APP_NAME} is operated. All Access subscriptions taken out before
+        15 November 2026 keep their keys while they remain active, and can be
+        cancelled at any time. Lifetime licences bought before 10 October 2026
+        keep working for as long as ${APP_NAME} is operated.
       </p>
       ${
         singleToolKeys
