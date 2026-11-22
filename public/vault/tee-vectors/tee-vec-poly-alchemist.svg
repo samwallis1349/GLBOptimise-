@@ -1,0 +1,81 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 900 1080" width="900" height="1080"><defs>
+  <linearGradient id="gold" x1="0" y1="0" x2="0" y2="1">
+    <stop offset="0%" stop-color="#fff3c4"/>
+    <stop offset="35%" stop-color="#ffd36b"/>
+    <stop offset="70%" stop-color="#e8a917"/>
+    <stop offset="100%" stop-color="#9e6b0b"/>
+  </linearGradient>
+  <linearGradient id="brass" x1="0" y1="0" x2="1" y2="1">
+    <stop offset="0%" stop-color="#ffe7a3"/>
+    <stop offset="50%" stop-color="#d4942a"/>
+    <stop offset="100%" stop-color="#7c4f0c"/>
+  </linearGradient>
+  <linearGradient id="teal" x1="0" y1="0" x2="0" y2="1">
+    <stop offset="0%" stop-color="#7ef7f0"/>
+    <stop offset="50%" stop-color="#14b8a6"/>
+    <stop offset="100%" stop-color="#0d5c63"/>
+  </linearGradient>
+  <linearGradient id="cyber" x1="0" y1="0" x2="1" y2="1">
+    <stop offset="0%" stop-color="#ff5e7e"/>
+    <stop offset="50%" stop-color="#e63946"/>
+    <stop offset="100%" stop-color="#7a1021"/>
+  </linearGradient>
+  <linearGradient id="emerald" x1="0" y1="0" x2="0" y2="1">
+    <stop offset="0%" stop-color="#d9f99d"/>
+    <stop offset="50%" stop-color="#84cc16"/>
+    <stop offset="100%" stop-color="#365314"/>
+  </linearGradient>
+  <linearGradient id="royal" x1="0" y1="0" x2="0" y2="1">
+    <stop offset="0%" stop-color="#93c5fd"/>
+    <stop offset="50%" stop-color="#2563eb"/>
+    <stop offset="100%" stop-color="#172554"/>
+  </linearGradient>
+  <linearGradient id="sunset" x1="0" y1="0" x2="0" y2="1">
+    <stop offset="0%" stop-color="#fde047"/>
+    <stop offset="45%" stop-color="#f97316"/>
+    <stop offset="100%" stop-color="#be123c"/>
+  </linearGradient>
+  <linearGradient id="chrome" x1="0" y1="0" x2="0" y2="1">
+    <stop offset="0%" stop-color="#ffffff"/>
+    <stop offset="48%" stop-color="#cbd5e1"/>
+    <stop offset="52%" stop-color="#475569"/>
+    <stop offset="100%" stop-color="#f1f5f9"/>
+  </linearGradient>
+</defs>
+      <circle cx="450" cy="450" r="320" fill="#090d18" stroke="url(#gold)" stroke-width="8"/>
+      <polygon points="450,85 805,685 95,685" fill="none" stroke="url(#teal)" stroke-width="10" stroke-linejoin="round"/>
+      <polygon points="450,765 805,215 95,215" fill="none" stroke="url(#cyber)" stroke-width="6" stroke-dasharray="16 10" stroke-linejoin="round"/>
+      <g stroke="#060a13" stroke-width="7" stroke-linejoin="round">
+        <polygon points="450,155 610,275 450,335" fill="#7ef7f0"/>
+        <polygon points="450,155 290,275 450,335" fill="#2dd4bf"/>
+        <polygon points="290,275 235,465 365,455 450,335" fill="#0d9488"/>
+        <polygon points="610,275 665,465 535,455 450,335" fill="#14b8a6"/>
+        <polygon points="450,335 535,455 450,565 365,455" fill="url(#gold)"/>
+        <polygon points="235,465 365,455 450,565 330,625" fill="#1d4ed8"/>
+        <polygon points="665,465 535,455 450,565 570,625" fill="#1e40af"/>
+        <polygon points="330,625 450,565 570,625 450,705" fill="#172554"/>
+      </g>
+      
+        <circle cx="450" cy="155" r="11" fill="#fff3c4" stroke="#060a13" stroke-width="4"/>
+      
+        <circle cx="610" cy="275" r="11" fill="#fff3c4" stroke="#060a13" stroke-width="4"/>
+      
+        <circle cx="290" cy="275" r="11" fill="#fff3c4" stroke="#060a13" stroke-width="4"/>
+      
+        <circle cx="450" cy="335" r="11" fill="#fff3c4" stroke="#060a13" stroke-width="4"/>
+      
+        <circle cx="235" cy="465" r="11" fill="#fff3c4" stroke="#060a13" stroke-width="4"/>
+      
+        <circle cx="665" cy="465" r="11" fill="#fff3c4" stroke="#060a13" stroke-width="4"/>
+      
+        <circle cx="365" cy="455" r="11" fill="#fff3c4" stroke="#060a13" stroke-width="4"/>
+      
+        <circle cx="535" cy="455" r="11" fill="#fff3c4" stroke="#060a13" stroke-width="4"/>
+      
+        <circle cx="450" cy="565" r="11" fill="#fff3c4" stroke="#060a13" stroke-width="4"/>
+      
+        <circle cx="450" cy="705" r="11" fill="#fff3c4" stroke="#060a13" stroke-width="4"/>
+      
+      <text x="450" y="885" text-anchor="middle" font-family="Inter, sans-serif" font-weight="900" font-size="62" letter-spacing="6" fill="url(#gold)" stroke="#060a13" stroke-width="10" paint-order="stroke">POLY ALCHEMIST</text>
+      <text x="450" y="948" text-anchor="middle" font-family="Inter, monospace" font-weight="800" font-size="28" letter-spacing="9" fill="#7ef7f0">1 DRAW CALL · CLEAN TOPOLOGY</text>
+    </svg>

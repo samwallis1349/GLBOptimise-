@@ -76,7 +76,7 @@ document.body.classList.add(shot);
 document.getElementById('h1').innerHTML = shot === 'tile' || shot === 'marquee' ? `${n1} <span>${n2}</span>` : `${a}<br><span>${b}</span>`;
 document.getElementById('sub').textContent = shot === 'tile' ? 'by AssetBench · runs in your browser' : sub;
 document.getElementById('ticks').innerHTML = shot === 'tile' ? '' : ticks.map((t) => `<li>${t}</li>`).join('');
-document.getElementById('deal').innerHTML = shot === 'tile' ? '' : '<b>Free check</b> · 10 free runs, then 99p once';
+document.getElementById('deal').innerHTML = shot === 'tile' ? '' : '<b>Free check</b> · 10 free runs, then £3 once';
 document.getElementById('deal').hidden = shot === 'tile';
 const panel = document.getElementById('panel');
 if (shot === 'tile') panel.remove(); else panel.src = `${q.get('edition')}-${shot === 'marquee' ? 1 : shot.slice(1)}.png`;

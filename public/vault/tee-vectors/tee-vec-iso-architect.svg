@@ -1,0 +1,85 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 900 1080" width="900" height="1080"><defs>
+  <linearGradient id="gold" x1="0" y1="0" x2="0" y2="1">
+    <stop offset="0%" stop-color="#fff3c4"/>
+    <stop offset="35%" stop-color="#ffd36b"/>
+    <stop offset="70%" stop-color="#e8a917"/>
+    <stop offset="100%" stop-color="#9e6b0b"/>
+  </linearGradient>
+  <linearGradient id="brass" x1="0" y1="0" x2="1" y2="1">
+    <stop offset="0%" stop-color="#ffe7a3"/>
+    <stop offset="50%" stop-color="#d4942a"/>
+    <stop offset="100%" stop-color="#7c4f0c"/>
+  </linearGradient>
+  <linearGradient id="teal" x1="0" y1="0" x2="0" y2="1">
+    <stop offset="0%" stop-color="#7ef7f0"/>
+    <stop offset="50%" stop-color="#14b8a6"/>
+    <stop offset="100%" stop-color="#0d5c63"/>
+  </linearGradient>
+  <linearGradient id="cyber" x1="0" y1="0" x2="1" y2="1">
+    <stop offset="0%" stop-color="#ff5e7e"/>
+    <stop offset="50%" stop-color="#e63946"/>
+    <stop offset="100%" stop-color="#7a1021"/>
+  </linearGradient>
+  <linearGradient id="emerald" x1="0" y1="0" x2="0" y2="1">
+    <stop offset="0%" stop-color="#d9f99d"/>
+    <stop offset="50%" stop-color="#84cc16"/>
+    <stop offset="100%" stop-color="#365314"/>
+  </linearGradient>
+  <linearGradient id="royal" x1="0" y1="0" x2="0" y2="1">
+    <stop offset="0%" stop-color="#93c5fd"/>
+    <stop offset="50%" stop-color="#2563eb"/>
+    <stop offset="100%" stop-color="#172554"/>
+  </linearGradient>
+  <linearGradient id="sunset" x1="0" y1="0" x2="0" y2="1">
+    <stop offset="0%" stop-color="#fde047"/>
+    <stop offset="45%" stop-color="#f97316"/>
+    <stop offset="100%" stop-color="#be123c"/>
+  </linearGradient>
+  <linearGradient id="chrome" x1="0" y1="0" x2="0" y2="1">
+    <stop offset="0%" stop-color="#ffffff"/>
+    <stop offset="48%" stop-color="#cbd5e1"/>
+    <stop offset="52%" stop-color="#475569"/>
+    <stop offset="100%" stop-color="#f1f5f9"/>
+  </linearGradient>
+</defs>
+      <circle cx="450" cy="430" r="330" fill="#070d19" stroke="url(#gold)" stroke-width="10"/>
+      <circle cx="450" cy="430" r="302" fill="none" stroke="#38bdf8" stroke-width="3" stroke-dasharray="6 12"/>
+      <g stroke="#1e3a8a" stroke-width="3" opacity="0.75">
+        
+          <line x1="170" y1="125" x2="730" y2="405"/>
+          <line x1="170" y1="405" x2="730" y2="125"/>
+        
+          <line x1="170" y1="180" x2="730" y2="460"/>
+          <line x1="170" y1="460" x2="730" y2="180"/>
+        
+          <line x1="170" y1="235" x2="730" y2="515"/>
+          <line x1="170" y1="515" x2="730" y2="235"/>
+        
+          <line x1="170" y1="290" x2="730" y2="570"/>
+          <line x1="170" y1="570" x2="730" y2="290"/>
+        
+          <line x1="170" y1="345" x2="730" y2="625"/>
+          <line x1="170" y1="625" x2="730" y2="345"/>
+        
+          <line x1="170" y1="400" x2="730" y2="680"/>
+          <line x1="170" y1="680" x2="730" y2="400"/>
+        
+          <line x1="170" y1="455" x2="730" y2="735"/>
+          <line x1="170" y1="735" x2="730" y2="455"/>
+        
+      </g>
+      <g stroke="#060a13" stroke-width="8" stroke-linejoin="round">
+        <polygon points="450,150 690,270 450,390 210,270" fill="url(#gold)"/>
+        <polygon points="210,270 450,390 450,670 210,550" fill="url(#royal)"/>
+        <polygon points="690,270 690,550 450,670 450,390" fill="#0f296b"/>
+        <polygon points="450,240 590,310 450,380 310,310" fill="#091224"/>
+        <polygon points="310,310 450,380 450,550 310,480" fill="url(#teal)"/>
+        <polygon points="590,310 590,480 450,550 450,380" fill="#0d9488"/>
+        <polygon points="450,190 505,365 450,395 395,365" fill="#fff3c4"/>
+        <polygon points="450,190 505,365 450,395" fill="url(#gold)"/>
+      </g>
+      <rect x="290" y="715" width="320" height="58" rx="29" fill="#091224" stroke="url(#teal)" stroke-width="6"/>
+      <text x="450" y="754" text-anchor="middle" font-family="Inter, monospace" font-weight="900" font-size="30" letter-spacing="4" fill="#7ef7f0">26.6° · 2:1 PIXEL ISO</text>
+      <text x="450" y="882" text-anchor="middle" font-family="Inter, sans-serif" font-weight="900" font-size="64" letter-spacing="7" fill="#ffffff" stroke="#060a13" stroke-width="10" paint-order="stroke">ISO ARCHITECT</text>
+      <text x="450" y="945" text-anchor="middle" font-family="Inter, sans-serif" font-weight="800" font-size="27" letter-spacing="11" fill="url(#gold)">DRAWN AT YOUR GAME'S ANGLE</text>
+    </svg>

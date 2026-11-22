@@ -41,7 +41,7 @@ chrome.storage.local.remove('quota')
 
 Keys are checked with Lemon Squeezy's License API (`src/licensing.js`):
 
-- **All Access** (product `LICENSE_PRODUCT_ID`, the £10/month subscription or an old lifetime key) unlocks every tab.
+- **All Access** (product `LICENSE_PRODUCT_ID`, £15 once since 22 Nov 2026 - earlier £10 once, £10/month or lifetime keys too) unlocks every tab.
 - **99p single-tool keys** (`SINGLE_TOOL_PRODUCT_ID`) unlock one tab. A new key is bound to the tab it's entered on through `/api/tool-binding`, the same binding the website uses, so a Reduce Polys key bought on the site also unlocks Reduce here.
 - A tool with its own product in `TOOL_PRODUCTS` (`src/shared/config/toolProducts.js`) gets its own checkout link automatically.
 

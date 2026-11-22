@@ -15,15 +15,23 @@
  */
 
 import { execFileSync } from 'node:child_process';
-import { readFile, writeFile } from 'node:fs/promises';
+import { existsSync } from 'node:fs';
+import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
-import { TOOLS, CATEGORIES } from '../src/shared/config/tools.js';
+import { parseHTML } from 'linkedom';
+import { TOOLS, CATEGORIES, getToolById } from '../src/shared/config/tools.js';
 import { SITE_URL, SITE_NAME, STATIC_PAGES, HOME_SEO, pageSeo } from '../src/shared/config/seo.js';
+import { GUIDES, getGuideBySlug, guideArticleMarkup } from '../src/shared/config/guides.js';
 import { getToolGuide } from '../src/shared/config/toolGuides.js';
 import { toolGuideMarkup } from '../src/shared/components/ToolGuide.js';
 import { engineNotesMarkup } from '../src/shared/config/game2d.js';
 import { TRIPO_GUIDE_PATH, tripoStepsMarkup } from '../src/shared/config/tripo.js';
 import { TOOL_PRICE_LABEL } from '../src/shared/config/toolProducts.js';
+import { setVaultModels } from '../src/shared/config/seo.js';
+import { ASSETS, PACKS, CATEGORIES as VAULT_CATEGORIES } from '../src/pages/vault/vaultCatalog.js';
+
+// /vault/models/<id> product sheets get real metadata (pageSeo reads these).
+setVaultModels(ASSETS.filter((a) => a.model));
 
 const LIVE = new Set(['available', 'beta']);
 
@@ -43,6 +51,27 @@ function setMeta(html, attr, key, value) {
  * pages get their own entry, keeping the site's offer and linking back to it.
  */
 const JSON_LD_RE = /(<script type="application\/ld\+json">)([\s\S]*?)(<\/script>)/;
+
+/** The homepage's JSON-LD, replaced wholesale: a site-level WebSite entry with the organisation's logo. */
+function setHomeJsonLd(html) {
+  const home = {
+    '@context': 'https://schema.org',
+    '@type': 'WebSite',
+    name: SITE_NAME,
+    url: `${SITE_URL}/`,
+    description: HOME_SEO.description,
+    publisher: {
+      '@type': 'Organization',
+      name: SITE_NAME,
+      url: `${SITE_URL}/`,
+      logo: { '@type': 'ImageObject', url: `${SITE_URL}/branding/asset-bench-logo-1024.png` },
+    },
+  };
+  // "<" escaped so a description can never close the script tag.
+  const json = JSON.stringify(home, null, 2).replace(/</g, '\\u003c');
+  return html.replace(JSON_LD_RE, () => `<script type="application/ld+json">\n${json}\n    </script>`);
+}
+
 function setToolJsonLd(html, tool, seo) {
   const match = html.match(JSON_LD_RE);
   if (!match) throw new Error('seo-pages: application/ld+json not found in index.html');
@@ -65,8 +94,302 @@ function setToolJsonLd(html, tool, seo) {
   return html.replace(JSON_LD_RE, () => `${match[1]}\n${json}\n    ${match[3]}`);
 }
 
-/** Returns index.html rewritten for one route (a tool or a STATIC_PAGES entry). */
-export function renderPage(indexHtml, path) {
+/**
+ * FAQPage JSON-LD from a tool's guide FAQs. Google can show these questions
+ * and answers directly in search results for the tool's page.
+ */
+function faqJsonLd(tool) {
+  const guide = getToolGuide(tool.id);
+  const faqs = guide?.faqs?.filter((f) => f.q && f.a) ?? [];
+  if (!faqs.length) return null;
+  return {
+    '@context': 'https://schema.org',
+    '@type': 'FAQPage',
+    mainEntity: faqs.map((f) => ({
+      '@type': 'Question',
+      name: f.q,
+      acceptedAnswer: { '@type': 'Answer', text: f.a },
+    })),
+  };
+}
+
+/** Static page modules that export `render(container)` without CSS side-effect imports. */
+const STATIC_RENDERERS = {
+  '/about': () => import('../src/pages/about/AboutPage.js'),
+  '/privacy': () => import('../src/pages/privacy/PrivacyPage.js'),
+  '/terms': () => import('../src/pages/terms/TermsPage.js'),
+  '/contact': () => import('../src/pages/contact/ContactPage.js'),
+  '/refunds': () => import('../src/pages/refunds/RefundsPage.js'),
+  '/pricing': () => import('../src/pages/pricing/PricingPage.js'),
+  '/media': () => import('../src/pages/media/MediaPage.js'),
+  '/2d-games': () => import('../src/pages/game-2d/Game2DPage.js'),
+  '/tripo-to-game-ready': () => import('../src/pages/tripo/TripoPage.js'),
+  '/tools': () => import('../src/pages/tools/ToolsPage.js'),
+};
+
+/** Clean HTML captured from a DOM-rendered page: strip scripts and interactive-only form/button noise. */
+function sanitizePrerenderedHtml(rawHtml) {
+  return rawHtml
+    .replace(/<script[\s\S]*?<\/script>/gi, '')
+    .replace(/<input[^>]*>/gi, '')
+    .replace(/<select[\s\S]*?<\/select>/gi, '')
+    .replace(/<button[^>]*>[\s\S]*?<\/button>/gi, '')
+    .replace(/\s+data-[a-z0-9-]+="[^"]*"/gi, '')
+    .trim();
+}
+
+/** Fallback HTML for /tools if ToolsPage throws in the lightweight DOM. */
+function renderToolsDirectoryHtml() {
+  const sections = CATEGORIES.map((cat) => {
+    const list = TOOLS.filter((t) => t.category === cat.id && LIVE.has(t.status));
+    if (!list.length) return '';
+    return `<section><h2>${esc(cat.label)}</h2><p>${esc(cat.blurb || '')}</p><ul>${list
+      .map((t) => `<li><a href="${t.route}">${esc(t.name)}</a> — ${esc(t.description)}</li>`)
+      .join('')}</ul></section>`;
+  }).join('');
+  return `<section><h1>All Asset Bench Tools</h1><p>Every browser-based 3D, texture and 2D game asset tool in one place. Every tool runs locally on your device — your models and textures are never uploaded.</p>${sections}</section>`;
+}
+
+/** Rich static HTML for /vault (libraries, categories, featured 3D characters). */
+function renderVaultIndexHtml() {
+  const models = ASSETS.filter((a) => a.model);
+  const packList = PACKS.map(
+    (p) => `<li><strong>${esc(p.name)}</strong> — ${esc(p.blurb || '')}</li>`,
+  ).join('');
+  const catList = VAULT_CATEGORIES.map(
+    (c) => `<li><strong>${esc(c.name)}</strong>: ${esc(c.blurb || '')} (${(c.subs ?? []).map((s) => esc(s.name)).join(', ')})</li>`,
+  ).join('');
+  const modelList = models
+    .map(
+      (m) =>
+        `<li><a href="/vault/models/${esc(m.id)}">${esc(m.name)}</a> — ${esc(m.tagline || m.description || '')} (${(m.clips ?? []).length} animation clips: ${(m.clips ?? []).join(', ')})</li>`,
+    )
+    .join('');
+  return `<section>
+    <h1>Asset Bench Vault — Game-Ready 3D Characters &amp; Isometric Asset Libraries</h1>
+    <p>Curated in-house isometric game art libraries, rigged 3D characters with embedded animation clips, PBR texture sets and free CC0 starter packs by Kenney. Every Asset Bench library is built to consistent camera angles (25–30° isometric, 2:1 pixel isometric, front and top-down) and metric scale so assets drop straight into Unity, Unreal Engine, Godot and Three.js.</p>
+    <h2>3D Rigged &amp; Animated Characters</h2>
+    <ul>${modelList}</ul>
+    <h2>Asset Libraries</h2>
+    <ul>${packList}</ul>
+    <h2>Categories</h2>
+    <ul>${catList}</ul>
+    <p>Need to optimise, convert or turn your own 3D models into isometric sprites? Explore <a href="/tools">all browser tools</a> or read our <a href="/guides">3D &amp; game asset guides</a>.</p>
+  </section>`;
+}
+
+/** Rich static HTML for /vault/models/<id> (real H1 + 250+ word factual breakdown). */
+/** 🧊 An un-rigged model's crawlable page text: what it is, its numbers, and how to use it - no rig or clip talk. */
+function renderStaticModelHtml(model) {
+  const s = model.specs ?? {};
+  const tris = Number(s.triangles || 0).toLocaleString('en-GB');
+  return `<article>
+    <h1>${esc(model.name)}</h1>
+    <p>${esc(model.tagline || '')} ${esc(model.name)} is a free, game-ready static 3D model in GLB format from the Asset Bench Vault: ${tris} triangles, ${esc(s.textures || 'PBR textures')}, Meshopt-compressed geometry and no rig or animations, so it drops straight into a scene as a prop.</p>
+    <h2>Specifications</h2>
+    <ul><li>Triangles: ${tris}</li><li>Textures: ${esc(s.textures || 'PBR')}</li><li>Format: ${esc(s.formats || 'GLB')}</li><li>Rig: none (static model)</li><li>Licence: commercial use, royalty-free</li></ul>
+    <h2>Using it in your engine</h2>
+    <p>Import the GLB into Unity (with glTFast), Unreal Engine 5 (glTF importer), Godot 4, Blender or three.js. Need FBX? <a href="/convert-files">Convert Files</a> turns the GLB into one in your browser, and <a href="/reduce-polys">Reduce Polys</a> lowers the triangle count further for mobile.</p>
+    ${model.tags?.length ? `<p>Tags: ${model.tags.map(esc).join(', ')}</p>` : ''}
+    <p><a href="/vault">Browse the Asset Bench Vault</a></p>
+  </article>`;
+}
+
+function renderVaultModelHtml(model) {
+  if (!(model.clips?.length) && model.sub !== 'rigged') return renderStaticModelHtml(model); // 🧊 un-rigged (21 Nov)
+  const clips = model.clips ?? [];
+  const specs = model.specs ?? {};
+  const features = model.features ?? [];
+  const includes = model.includes ?? [];
+  const desc = model.description || model.hook || model.tagline || '';
+
+  return `<article>
+    <h1>${esc(model.name)}</h1>
+    <p>${esc(model.tagline || '')}</p>
+    <p>${esc(desc)}</p>
+    ${model.hook && model.hook !== desc ? `<p>${esc(model.hook)}</p>` : ''}
+    <h2>What the ${esc(model.name)} pack contains</h2>
+    <ul>
+      ${
+        includes.length
+          ? includes.map((inc) => `<li><strong>${esc(inc.name)}:</strong> ${esc(inc.note)}</li>`).join('')
+          : `<li>Rigged and animated <strong>GLB</strong> and <strong>FBX</strong> character models ready for realtime engines</li>
+             <li>Embedded PBR textures (Base Colour, Normal, Metallic, Roughness) with clean non-overlapping UVs</li>
+             <li>${clips.length} skeletal animation clips (${esc(clips.join(', ') || 'standard humanoid animations')})</li>
+             <li>Preview renders and integration notes for major game engines</li>`
+      }
+    </ul>
+    ${features.length ? `<h2>Key highlights</h2><ul>${features.map((f) => `<li>${esc(f)}</li>`).join('')}</ul>` : ''}
+    <h2>Technical specifications &amp; formats</h2>
+    <ul>
+      <li><strong>Formats:</strong> ${esc(specs.formats || 'GLB (glTF 2.0 binary), FBX, PNG PBR textures')}</li>
+      ${specs.triangles ? `<li><strong>Geometry:</strong> ${esc(specs.polygons || `${specs.triangles.toLocaleString('en-GB')} triangles`)}</li>` : ''}
+      ${specs.bones ? `<li><strong>Skeleton:</strong> ${esc(specs.rigDetails || `${specs.bones}-bone rigged humanoid skeleton`)}</li>` : ''}
+      ${specs.height ? `<li><strong>Scale &amp; orientation:</strong> ${esc(specs.height)}</li>` : ''}
+      ${specs.textures ? `<li><strong>Textures:</strong> ${esc(specs.textures)}</li>` : ''}
+      <li><strong>Animation clips (${clips.length}):</strong> ${esc(clips.join(', ') || 'Included in GLB/FBX')}</li>
+    </ul>
+    <h2>How to use ${esc(model.name)} in Unity, Unreal Engine, Godot &amp; Three.js</h2>
+    <p>In <strong>Unity</strong>, drag the FBX (or GLB with glTFast) into your Assets folder, set the Rig tab to Humanoid (or Generic), and tick Loop Time on looping locomotion clips such as Idle, Walk and Run. In <strong>Unreal Engine 5</strong>, import the FBX as a Skeletal Mesh with Import Animations enabled and assign the linear Roughness, Metallic and Normal maps in your material instance. In <strong>Godot 4</strong>, drop the GLB straight into your project to import the scene, skeleton and AnimationPlayer clips automatically. In <strong>Three.js</strong> or WebGL, load the GLB via GLTFLoader and drive the embedded clips with THREE.AnimationMixer.</p>
+    <p>Before shipping to mobile or standalone VR, you can inspect the skeleton in <a href="/rig-inspector">Rig Inspector</a>, preview or trim animation curves in <a href="/animation-inspector">Animation Inspector</a>, attach custom hand weapons in <a href="/palm-bake">Weapon Bake</a>, or compress textures for phones in <a href="/compress-textures">Compress Textures</a>.</p>
+    <h2>Licence</h2>
+    <p>${esc(specs.licenceTerms || 'Commercial and non-commercial use in unlimited games, apps, films and renders — royalty-free with no attribution required. You may modify the character for your projects, but you may not resell or redistribute the raw asset files on their own.')}</p>
+    <p><a href="/vault">Back to Asset Bench Vault</a> · <a href="/tools">Explore 3D optimisation tools</a></p>
+  </article>`;
+}
+
+/** Rich static HTML for /guides index and /guides/<slug> articles. */
+function renderGuidesHtml(path) {
+  if (path === '/guides') {
+    return `<section>
+      <h1>3D &amp; Game Asset Guides</h1>
+      <p>Practical, factual guides from Asset Bench on shrinking GLB files under 10 MB, optimising rigged characters without breaking animations, choosing between Draco, Meshopt and KTX2 compression, setting polygon budgets for mobile and Quest VR, preparing AI-generated Tripo and Meshy models, and rendering 2:1 isometric sprite sheets.</p>
+      <ul>
+        ${GUIDES.map(
+          (g) =>
+            `<li><h2><a href="/guides/${esc(g.slug)}">${esc(g.title)}</a></h2><p>${esc(g.description)}</p><p>${esc(g.summary)}</p></li>`,
+        ).join('')}
+      </ul>
+      <p><a href="/tools">Browse all Asset Bench browser tools</a> · <a href="/pricing">Pricing &amp; All Access</a></p>
+    </section>`;
+  }
+  const guide = getGuideBySlug(path.slice('/guides/'.length));
+  if (!guide) return '';
+  const tools = (guide.tools ?? []).map(getToolById).filter(Boolean);
+  return `<article>
+    <p><a href="/guides">Guides</a> / ${esc(guide.category)} · ${esc(guide.readTime)} · Updated ${esc(guide.updated)}</p>
+    <h1>${esc(guide.title)}</h1>
+    <p>${esc(guide.summary)}</p>
+    ${guideArticleMarkup(guide, esc)}
+    ${
+      tools.length
+        ? `<h2>Tools used in this guide</h2><ul>${tools
+            .map((t) => `<li><a href="${t.route}">${esc(t.name)}</a> — ${esc(t.description)}</li>`)
+            .join('')}</ul>`
+        : ''
+    }
+    <p><a href="/guides">All Asset Bench guides</a> · <a href="/tools">All browser tools</a></p>
+  </article>`;
+}
+
+/**
+ * Pre-renders every static page module into a lightweight linkedom DOM at build time.
+ * Falls back cleanly if a page module throws during SSR.
+ */
+export async function preRenderStaticPages() {
+  const rendered = new Map();
+  const { window: win } = parseHTML('<!doctype html><html><body><div id="ssr-root"></div></body></html>');
+
+  const makeStorage = () => {
+    const store = new Map();
+    return {
+      getItem: (k) => (store.has(k) ? store.get(k) : null),
+      setItem: (k, v) => store.set(k, String(v)),
+      removeItem: (k) => store.delete(k),
+      clear: () => store.clear(),
+    };
+  };
+
+  const prevGlobals = {
+    window: globalThis.window,
+    document: globalThis.document,
+    localStorage: globalThis.localStorage,
+    sessionStorage: globalThis.sessionStorage,
+    location: globalThis.location,
+    matchMedia: globalThis.matchMedia,
+    fetch: globalThis.fetch,
+    HTMLElement: globalThis.HTMLElement,
+    Node: globalThis.Node,
+    CustomEvent: globalThis.CustomEvent,
+    IntersectionObserver: globalThis.IntersectionObserver,
+    ResizeObserver: globalThis.ResizeObserver,
+    requestAnimationFrame: globalThis.requestAnimationFrame,
+  };
+
+  const noopObserver = class {
+    observe() {}
+    unobserve() {}
+    disconnect() {}
+  };
+
+  const localStorageStub = makeStorage();
+  const sessionStorageStub = makeStorage();
+  const matchMediaStub = () => ({ matches: false, addEventListener() {}, removeEventListener() {}, addListener() {}, removeListener() {} });
+  const fetchStub = () => Promise.resolve({ ok: false, status: 503, json: async () => ({}), text: async () => '' });
+
+  Object.assign(globalThis, {
+    window: win,
+    document: win.document,
+    localStorage: localStorageStub,
+    sessionStorage: sessionStorageStub,
+    location: { pathname: '/', search: '', hash: '', href: `${SITE_URL}/`, origin: SITE_URL },
+    matchMedia: matchMediaStub,
+    fetch: fetchStub,
+    HTMLElement: win.HTMLElement,
+    Node: win.Node,
+    CustomEvent: win.CustomEvent ?? class CustomEvent extends Event { constructor(t, o) { super(t); this.detail = o?.detail; } },
+    IntersectionObserver: noopObserver,
+    ResizeObserver: noopObserver,
+    requestAnimationFrame: () => 0,
+  });
+  Object.assign(win, {
+    localStorage: localStorageStub,
+    sessionStorage: sessionStorageStub,
+    location: globalThis.location,
+    matchMedia: matchMediaStub,
+    fetch: fetchStub,
+    IntersectionObserver: noopObserver,
+    ResizeObserver: noopObserver,
+    requestAnimationFrame: () => 0,
+  });
+
+  try {
+    for (const [routePath, loadMod] of Object.entries(STATIC_RENDERERS)) {
+      try {
+        globalThis.location.pathname = routePath;
+        globalThis.location.href = `${SITE_URL}${routePath}`;
+        const container = win.document.createElement('div');
+        const mod = await loadMod();
+        await mod.render(container);
+        const clean = sanitizePrerenderedHtml(container.innerHTML);
+        if (clean.length > 80) {
+          rendered.set(routePath, clean);
+        }
+      } catch (err) {
+        if (routePath === '/tools') {
+          rendered.set('/tools', renderToolsDirectoryHtml());
+        } else {
+          console.warn(`seo-pages: SSR fallback for ${routePath}: ${err?.message ?? err}`);
+        }
+      }
+    }
+  } finally {
+    for (const [k, v] of Object.entries(prevGlobals)) {
+      if (v === undefined) delete globalThis[k];
+      else globalThis[k] = v;
+    }
+  }
+
+  // Ensure /tools always has rich tool listing even if ToolsPage returned minimal HTML
+  if (!rendered.has('/tools') || rendered.get('/tools').length < 600) {
+    rendered.set('/tools', renderToolsDirectoryHtml());
+  }
+
+  // Vault index, Vault 3D model sheets, and Guides (which import CSS in the browser bundle)
+  rendered.set('/vault', renderVaultIndexHtml());
+  for (const model of ASSETS.filter((a) => a.model)) {
+    rendered.set(`/vault/models/${model.id}`, renderVaultModelHtml(model));
+  }
+  rendered.set('/guides', renderGuidesHtml('/guides'));
+  for (const guide of GUIDES) {
+    rendered.set(`/guides/${guide.slug}`, renderGuidesHtml(`/guides/${guide.slug}`));
+  }
+
+  return rendered;
+}
+
+/** Returns index.html rewritten for one route (a tool, a STATIC_PAGES entry, a guide, or a Vault model). */
+export function renderPage(indexHtml, path, preRendered = null) {
   const seo = pageSeo(path);
   const tool = TOOLS.find((t) => t.route === path);
   let html = indexHtml.replace(/<title>[^<]*<\/title>/, `<title>${esc(seo.title)}</title>`);
@@ -80,27 +403,56 @@ export function renderPage(indexHtml, path) {
   html = setMeta(html, 'name', 'twitter:description', seo.description);
   html = setMeta(html, 'name', 'twitter:image', seo.image);
   if (tool?.thumbnail) html = setMeta(html, 'name', 'twitter:card', 'summary_large_image');
-  if (tool) html = setToolJsonLd(html, tool, seo);
+  if (tool) {
+    html = setToolJsonLd(html, tool, seo);
+    const faq = faqJsonLd(tool);
+    if (faq) {
+      // "<" escaped so a description can never close the script tag.
+      const json = JSON.stringify(faq, null, 2).replace(/</g, '\\u003c');
+      html = html.replace('</head>', () => `    <script type="application/ld+json">\n${json}\n    </script>\n  </head>`);
+    }
+  }
 
   // Tool pages link their category neighbours; the rest link every live tool.
   const links = TOOLS.filter((t) => t !== tool && LIVE.has(t.status) && (!tool || t.category === tool.category))
     .map((t) => `<li><a href="${t.route}">${esc(t.name)}</a></li>`)
     .join('');
-  const summary = (path === '/illustration' || path === '/illustrator')
-    ? `<div id="app">
+
+  const ssrHtml = preRendered instanceof Map ? preRendered.get(path) : null;
+  const modelAsset = path.startsWith('/vault/models/')
+    ? ASSETS.find((a) => a.model && `/vault/models/${a.id}` === path)
+    : null;
+
+  const summary = ssrHtml
+    ? `<div id="app"><main>${ssrHtml}</main></div>`
+    : path === '/guides' || path.startsWith('/guides/')
+      ? `<div id="app"><main>${renderGuidesHtml(path)}</main></div>`
+    : path === '/vault'
+      ? `<div id="app"><main>${renderVaultIndexHtml()}</main></div>`
+    : modelAsset
+      ? `<div id="app"><main>${renderVaultModelHtml(modelAsset)}</main></div>`
+    : path === '/'
+      ? `<div id="app">
         <main>
-          <h1>Sam — Graphic Design &amp; Illustration</h1>
-          <p>Original graphic design, logo design, vector identity and visual storytelling for businesses, games and ambitious creative projects.</p>
+          <h1>Asset Bench — browser tools for game-ready 2D and 3D assets</h1>
+          <p>${esc(seo.description)}</p>
+          <p>Optimise, convert, inspect and create: compress GLB and FBX models, reduce polygons, generate LODs, convert between 24 3D formats, pack PBR textures, animate models, render isometric sprite sheets and more. Every tool runs in your browser — your files are processed on your device and are never uploaded.</p>
+          <h2>The tools</h2>
+          <ul>${TOOLS.filter((t) => LIVE.has(t.status)).map((t) => `<li><a href="${t.route}">${esc(t.name)}</a>: ${esc(t.description)}</li>`).join('')}</ul>
+          <h2>Why Asset Bench</h2>
           <ul>
-            <li>Brand &amp; Logo Identity Systems</li>
-            <li>Character Illustration</li>
-            <li>Isometric Worlds</li>
-            <li>Brand Illustration</li>
-            <li>Game Art and Assets</li>
-            <li>Editorial Illustration</li>
-            <li>Mascots and Characters</li>
+            <li>Nothing is uploaded — every tool processes files on your device, so unreleased work stays private.</li>
+            <li>No account or install — open a tool and drop a file in.</li>
+            <li>3 free downloads per tool, then All Access unlocks every current and future tool for £15 once.</li>
+            <li>A free Cloud API for checks, plus paid API operations for pipeline automation.</li>
           </ul>
-          <p><a href="https://illustrator.assetbench.co.uk">Visit Sam — Graphic Design Portfolio</a></p>
+          <h2>Start here</h2>
+          <ul>
+            <li><a href="/tools">All ${TOOLS.filter((t) => LIVE.has(t.status)).length} tools</a></li>
+            <li><a href="/guides">3D &amp; game asset guides</a></li>
+            <li><a href="/pricing">Pricing — All Access</a></li>
+            <li><a href="/2d-games">2D &amp; isometric game tools</a></li>
+          </ul>
         </main>
       </div>`
     : `<div id="app">
@@ -117,7 +469,8 @@ export function renderPage(indexHtml, path) {
         </main>
       </div>`;
   if (!html.includes('<div id="app"></div>')) throw new Error('seo-pages: <div id="app"></div> not found');
-  return html.replace('<div id="app"></div>', summary);
+  html = html.replace('<div id="app"></div>', summary);
+  return path === '/' ? setHomeJsonLd(html) : html;
 }
 
 /**
@@ -140,11 +493,14 @@ const PAGE_SOURCES = {
   '/': ['src/pages/home'],
   '/pricing': ['src/pages/pricing', 'src/shared/config/billing.js'],
   '/docs/': ['public/docs', 'worker/api/plans.js'],
+  '/guides': ['src/pages/guides', 'src/shared/config/guides.js'],
 };
 const sourcesFor = (path, tool) =>
   tool
     ? [`src/tools/${tool.id}`, `public/tools/${tool.id}`, `public/thumbnails/${tool.id}.webp`, `public/thumbnails/${tool.id}-wide.webp`]
-    : PAGE_SOURCES[path] ?? [`src/pages${path}`];
+    : path.startsWith('/guides/')
+      ? ['src/shared/config/guides.js', 'src/pages/guides']
+      : PAGE_SOURCES[path] ?? [`src/pages${path}`];
 
 /**
  * The page served with a real 404 status for unknown URLs (wrangler.jsonc:
@@ -161,7 +517,7 @@ export function renderNoindexPage(indexHtml, title) {
 }
 
 /** App routes that aren't in the sitemap but must still load on a direct visit. */
-const UNLISTED_ROUTES = ['/wizard-compare'];
+const UNLISTED_ROUTES = ['/wizard-compare', '/thanks', '/vault/thanks', '/keys', '/illustration']; // /illustration: off-topic portfolio, noindexed (21 Nov 2026)
 
 export function renderSitemap({ lastmod = lastModified } = {}) {
   const url = (path, changefreq, priority, tool) => {
@@ -172,7 +528,11 @@ export function renderSitemap({ lastmod = lastModified } = {}) {
     ...STATIC_PAGES.map((p) => url(p.path, p.changefreq, p.priority)),
     // The API docs are a standalone page (public/docs/), not an SPA route, so they're listed here rather than in STATIC_PAGES.
     url('/docs/', 'weekly', '0.8'),
+    // Technical guides (/guides/<slug>).
+    ...GUIDES.map((g) => url(`/guides/${g.slug}`, 'monthly', '0.8')),
     ...TOOLS.filter((t) => LIVE.has(t.status)).map((t) => url(t.route, 'monthly', t.id === 'optimise-glb' ? '0.9' : '0.8', t)),
+    // Vault model product sheets: a buyable page per character.
+    ...ASSETS.filter((a) => a.model).map((a) => url(`/vault/models/${a.id}`, 'monthly', '0.7')),
   ];
   return `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${entries.join('\n')}\n</urlset>\n`;
 }
@@ -265,15 +625,37 @@ export function seoPages() {
     configResolved(config) {
       outDir = config.build.outDir;
     },
-    async closeBundle() {
-      const indexHtml = await readFile(join(outDir, 'index.html'), 'utf8');
-      const paths = [...STATIC_PAGES.map((p) => p.path).filter((p) => p !== '/'), ...TOOLS.map((t) => t.route)];
+    async closeBundle(error) {
+      if (error) return;
+      const indexPath = join(outDir, 'index.html');
+      if (!existsSync(indexPath)) return;
+      const indexHtml = await readFile(indexPath, 'utf8');
+      const preRendered = await preRenderStaticPages();
+      const modelPaths = ASSETS.filter((a) => a.model).map((a) => `/vault/models/${a.id}`);
+      const guidePaths = GUIDES.map((g) => `/guides/${g.slug}`);
+      const paths = [
+        ...STATIC_PAGES.map((p) => p.path).filter((p) => p !== '/'),
+        ...guidePaths,
+        ...TOOLS.map((t) => t.route),
+        ...modelPaths,
+      ];
+      await mkdir(join(outDir, 'guides'), { recursive: true });
+      await mkdir(join(outDir, 'vault', 'models'), { recursive: true });
       for (const path of paths) {
-        await writeFile(join(outDir, `${path.slice(1)}.html`), renderPage(indexHtml, path));
+        // /vault/models/brass-knight → vault/models/brass-knight.html; /guides/<slug> → guides/<slug>.html
+        const file = path.startsWith('/vault/models/')
+          ? join(outDir, 'vault', 'models', `${path.slice('/vault/models/'.length)}.html`)
+          : path.startsWith('/guides/')
+            ? join(outDir, 'guides', `${path.slice('/guides/'.length)}.html`)
+            : join(outDir, `${path.slice(1)}.html`);
+        await writeFile(file, renderPage(indexHtml, path, preRendered));
       }
       for (const path of UNLISTED_ROUTES) {
         await writeFile(join(outDir, `${path.slice(1)}.html`), renderNoindexPage(indexHtml, `${SITE_NAME}`));
       }
+      // The homepage itself: same tags, its own WebSite JSON-LD and the crawler summary in #app
+      // (App.js clears #app on start, so real visitors never see it).
+      await writeFile(join(outDir, 'index.html'), renderPage(indexHtml, '/', preRendered));
       await writeFile(join(outDir, '404.html'), renderNoindexPage(indexHtml, `Page not found | ${SITE_NAME}`));
       await writeFile(join(outDir, 'sitemap.xml'), renderSitemap());
       await writeFile(join(outDir, 'llms.txt'), renderLlmsTxt());

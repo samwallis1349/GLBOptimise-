@@ -14,10 +14,10 @@ import './colossus-hero.css';
  * public/hero/neon-cube-web.glb (~2.3 MB) and the download are both built by
  * scripts/hero/build-neon-cube-web.mjs.
  */
-const MODEL_URL = '/hero/neon-cube-web.glb';
-const DOWNLOAD_URL = '/hero/downloads/neon-cube-companion.glb';
-const DOWNLOAD_NAME = 'assetbench-neon-cube-companion.glb';
-const DOWNLOAD_NOTE = 'Download is the higher-detail version: 5.2 MB · 109k triangles · Rigged + 3 Mixamo animations · Free to use';
+const MODEL_URL = '/hero/director-walker.glb';
+const DOWNLOAD_URL = '/hero/director-walker.glb';
+const DOWNLOAD_NAME = 'assetbench-director.glb';
+const DOWNLOAD_NOTE = 'Download is the full rigged character: 7.3 MB · 102k triangles · Rigged + 10 Mixamo animations · Free to use';
 /** Turntable speed, radians per second. */
 const SPIN_SPEED = 0.32;
 /** Seconds each animation plays before crossfading to the next in auto-cycle mode. */
@@ -26,8 +26,59 @@ const CYCLE_INTERVAL_SEC = 4.2;
 const ANIM_LABELS = {
   Walking: 'Walk',
   Running: 'Run',
-  Agree_Gesture: 'Agree Gesture',
+  RunFast: 'Sprint',
+  Run_02: 'Dash',
+  Roundhouse_Kick: 'Kick',
+  Walk_Turn_Left: 'Turn L',
+  Walk_Turn_Right: 'Turn R',
+  Sit_and_Drink: 'Drink',
+  Sit_Cross_Legged: 'Sit',
+  Walk_to_Sit: 'Sit Down',
 };
+
+function applyGoldCoat(THREE, model, { coat = [0.88, 0.66, 0.24], neck = 0.855 } = {}) {
+  model.traverse((obj) => {
+    if (!obj.isMesh) return;
+    obj.geometry.computeBoundingBox();
+    const { min, max } = obj.geometry.boundingBox;
+    const neckY = min.y + (max.y - min.y) * neck;
+    const mats = Array.isArray(obj.material) ? obj.material : [obj.material];
+    const coated = mats.map((m) => {
+      const mat = m.clone();
+      mat.onBeforeCompile = (sh) => {
+        sh.uniforms.coatColour = { value: new THREE.Color(...coat) };
+        sh.uniforms.neckY = { value: neckY };
+        sh.vertexShader = sh.vertexShader
+          .replace('#include <common>', '#include <common>\nvarying float vBindY;')
+          .replace('#include <begin_vertex>', '#include <begin_vertex>\nvBindY = position.y;');
+        sh.fragmentShader = sh.fragmentShader
+          .replace('#include <common>', '#include <common>\nuniform vec3 coatColour;\nuniform float neckY;\nvarying float vBindY;')
+          .replace(
+            '#include <map_fragment>',
+            `#include <map_fragment>
+            float coatLum = dot(diffuseColor.rgb, vec3(0.299, 0.587, 0.114));
+            float coatSat = max(diffuseColor.r, max(diffuseColor.g, diffuseColor.b)) - min(diffuseColor.r, min(diffuseColor.g, diffuseColor.b));
+            float coatK = (1.0 - smoothstep(0.16, 0.30, coatLum)) * (1.0 - smoothstep(0.10, 0.22, coatSat)) * (1.0 - smoothstep(neckY - 0.02, neckY + 0.02, vBindY));
+            diffuseColor.rgb = mix(diffuseColor.rgb, coatColour * (0.45 + coatLum * 3.2), coatK);`,
+          );
+      };
+      mat.customProgramCacheKey = () => 'gold-coat';
+      mat.roughness = Math.min(mat.roughness ?? 1, 0.55);
+      mat.needsUpdate = true;
+      return mat;
+    });
+    obj.material = Array.isArray(obj.material) ? coated : coated[0];
+  });
+}
+
+function pinHips(clip) {
+  const t = clip.tracks.find((k) => /Hips\.position$/.test(k.name));
+  if (!t) return;
+  for (let i = 0; i < t.values.length; i += 3) {
+    t.values[i] = 0;
+    t.values[i + 2] = 0;
+  }
+}
 
 function formatClipLabel(name) {
   return ANIM_LABELS[name] || String(name || 'Clip').replace(/_/g, ' ');
@@ -36,7 +87,8 @@ function formatClipLabel(name) {
 function webglAvailable() {
   try {
     const canvas = document.createElement('canvas');
-    return Boolean(canvas.getContext('webgl2') || canvas.getContext('webgl'));
+    const opts = { failIfMajorPerformanceCaveat: false };
+    return Boolean(canvas.getContext('webgl2', opts) || canvas.getContext('webgl', opts) || canvas.getContext('experimental-webgl', opts));
   } catch {
     return false;
   }
@@ -69,8 +121,8 @@ export function ColossusHero() {
       <div class="colossus-hero__anims" data-el="anims" hidden aria-label="Character animations"></div>
       <button type="button" class="colossus-hero__play" data-el="play" hidden><span aria-hidden="true">▶</span> View in 3D</button>
     </div>
-    <p class="colossus-hero__caption">Neon Cube Companion <span>·</span> cycling animations (<b data-el="clip-name">Walking</b>) <span>·</span> drag to turn</p>
-    <p class="colossus-hero__proof">Shrunk for this page with our own tools: <b>53.8 MB → 2.3 MB</b>, <b>198k → 59k triangles</b>, <b>3 animations</b> kept. <a href="/optimise-glb">Try it on yours →</a></p>
+    <p class="colossus-hero__caption">The Director <span>·</span> cycling animations (<b data-el="clip-name">Walk</b>) <span>·</span> drag to turn</p>
+    <p class="colossus-hero__proof">Shrunk for the web with our own tools: <b>36.5 MB → 7.3 MB</b>, <b>309k → 102k triangles</b>, <b>10 animations</b> kept. <a href="/optimise-glb">Try it on yours →</a></p>
     <form class="colossus-hero__download" id="free-model" data-el="download">
       <input type="email" name="email" placeholder="Email for more free models (optional)" autocomplete="email" aria-label="Email address, optional">
       <button type="submit" class="btn btn--secondary">Download free GLB ↓</button>
@@ -136,10 +188,9 @@ export function ColossusHero() {
       stage.dataset.mode = `still: ${still}`;
       if (still !== 'no WebGL') offerPlay('View in 3D');
     } else {
-      // Let the page itself finish loading first, so the model never competes with the first paint.
-      const begin = () => (window.requestIdleCallback ? requestIdleCallback(() => !disposed && start(), { timeout: 2000 }) : setTimeout(() => !disposed && start(), 200));
-      if (document.readyState === 'complete') begin();
-      else window.addEventListener('load', begin, { once: true });
+      const begin = () => setTimeout(() => !disposed && start(), 40);
+      if (document.readyState === 'loading') window.addEventListener('DOMContentLoaded', begin, { once: true });
+      else begin();
     }
 
     async function start() {
@@ -155,20 +206,20 @@ export function ColossusHero() {
         const camera = new THREE.PerspectiveCamera(34, 1, 0.01, 100);
         camera.position.set(0, 0.12, 4.9);
         camera.lookAt(0, 0, 0);
-        scene.add(new THREE.HemisphereLight(0xfff1dc, 0x3a4866, 2.5));
-        const key = new THREE.DirectionalLight(0xffe0aa, 3.2);
+        scene.add(new THREE.HemisphereLight(0xf3eadc, 0x283246, 1.35));
+        const key = new THREE.DirectionalLight(0xffe0aa, 2.0);
         key.position.set(-3, 4, 5);
         scene.add(key);
-        const rim = new THREE.DirectionalLight(0x66b8ff, 2.3);
+        const rim = new THREE.DirectionalLight(0x66b8ff, 1.5);
         rim.position.set(3, 2, -3);
         scene.add(rim);
 
-        renderer = new THREE.WebGLRenderer({ alpha: true, antialias: true, powerPreference: 'low-power' });
+        renderer = new THREE.WebGLRenderer({ alpha: true, antialias: true, powerPreference: 'default', failIfMajorPerformanceCaveat: false });
         renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
         renderer.setClearColor(0x000000, 0);
         renderer.outputColorSpace = THREE.SRGBColorSpace;
         renderer.toneMapping = THREE.ACESFilmicToneMapping;
-        renderer.toneMappingExposure = 1.15;
+        renderer.toneMappingExposure = 0.98;
         renderer.domElement.className = 'colossus-hero__canvas';
         renderer.domElement.setAttribute('aria-hidden', 'true');
         // A lost GPU context (driver reset, too many tabs) falls back to the still.
@@ -190,7 +241,8 @@ export function ColossusHero() {
           return;
         }
 
-        // Keep metallic surfaces readable without an HDR environment map.
+        // Apply The Director's signature gold coat shader and keep metallics readable.
+        applyGoldCoat(THREE, gltf.scene);
         gltf.scene.traverse((node) => {
           if (node.material) node.material.metalness = Math.min(node.material.metalness, 0.3);
           if (node.isSkinnedMesh) node.frustumCulled = false;
@@ -200,17 +252,17 @@ export function ColossusHero() {
         const bounds = new THREE.Box3().setFromObject(model);
         const size = bounds.getSize(new THREE.Vector3());
         const center = bounds.getCenter(new THREE.Vector3());
-        const scale = 2.65 / Math.max(size.x, size.y, size.z);
+        const scale = 2.25 / Math.max(size.x, size.y, size.z);
         model.scale.setScalar(scale);
-        model.position.set(-center.x * scale, -center.y * scale, -center.z * scale);
+        model.position.set(-center.x * scale, -center.y * scale + 0.28, -center.z * scale);
         const turntable = new THREE.Group();
         turntable.add(model);
         scene.add(turntable);
 
         // Set up AnimationMixer to cycle through all clips in the GLB.
         const clips = Array.isArray(gltf.animations) ? [...gltf.animations] : [];
-        // Order nicely: Walking first, then Running, then Agree_Gesture (or whatever is present).
-        const preferredOrder = ['Walking', 'Running', 'Agree_Gesture'];
+        clips.forEach(pinHips);
+        const preferredOrder = ['Walking', 'Running', 'Roundhouse_Kick', 'Walk_Turn_Left', 'Walk_Turn_Right', 'RunFast', 'Run_02', 'Sit_and_Drink', 'Sit_Cross_Legged', 'Walk_to_Sit'];
         clips.sort((a, b) => {
           const ia = preferredOrder.indexOf(a.name);
           const ib = preferredOrder.indexOf(b.name);
@@ -282,6 +334,7 @@ export function ColossusHero() {
         // Drag to turn; the turntable resumes on release.
         let dragX = null;
         const canvas = renderer.domElement;
+        canvas.style.touchAction = 'none';
         canvas.addEventListener('pointerdown', (event) => {
           dragX = event.clientX;
           canvas.setPointerCapture(event.pointerId);

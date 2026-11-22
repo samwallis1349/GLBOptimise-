@@ -9,7 +9,7 @@
   margin: 0 0 8px;
   color: #ef4444;
   text-align: center;
-  font-size: 11px;
+  font-size: 13.67px;
   letter-spacing: 3px;
   text-transform: uppercase;
 }
@@ -58,7 +58,7 @@
   margin: 10px 0 0;
   color: #b5c1cd;
   text-align: center;
-  font-size: 12px;
+  font-size: 14.67px;
 }
 
 .colossus-hero__caption span {
@@ -87,7 +87,7 @@
   background: rgba(12, 19, 33, .82);
   color: #ef4444;
   font: inherit;
-  font-size: 13px;
+  font-size: 15.67px;
   font-weight: 600;
   cursor: pointer;
 }
@@ -114,7 +114,7 @@
 
 .colossus-hero__download-note {
   color: #8193b0;
-  font-size: 12px;
+  font-size: 14.67px;
 }
 
 .colossus-hero__canvas {
@@ -130,7 +130,7 @@
   margin: 8px 0 0;
   color: #8193b0;
   text-align: center;
-  font-size: 12px;
+  font-size: 14.67px;
 }
 
 .colossus-hero__proof b {
@@ -150,7 +150,7 @@
   background: #0c1321;
   color: #deebf9;
   font: inherit;
-  font-size: 13px;
+  font-size: 15.67px;
 }
 
 .colossus-hero__download .colossus-hero__download-note {
@@ -161,19 +161,20 @@
   position: absolute;
   z-index: 3;
   left: 50%;
-  bottom: 12px;
+  bottom: 8px;
   transform: translateX(-50%);
   display: inline-flex;
-  flex-wrap: nowrap;
+  flex-wrap: wrap;
   align-items: center;
   justify-content: center;
-  gap: 4px;
+  gap: 3px;
   padding: 4px 6px;
-  border-radius: 999px;
+  border-radius: 14px;
   border: 1px solid rgba(255, 189, 67, 0.38);
   background: rgba(11, 17, 31, 0.82);
   backdrop-filter: blur(8px);
   box-shadow: 0 8px 24px rgba(0, 0, 0, 0.55);
+  width: max-content;
   max-width: calc(100% - 16px);
 }
 
@@ -182,13 +183,13 @@
 }
 
 .colossus-hero__anim-btn {
-  padding: 4px 10px;
+  padding: 3px 8px;
   border-radius: 999px;
   border: 1px solid transparent;
   background: transparent;
   color: #b5c1cd;
   font: inherit;
-  font-size: 11px;
+  font-size: 13.17px;
   font-weight: 700;
   letter-spacing: 0.03em;
   cursor: pointer;
@@ -216,4 +217,8 @@
   background: rgba(74, 148, 255, 0.22);
   border-color: #4a94ff;
   color: #e6f1ff;
+}
+
+@media (max-width: 400px) {
+  .colossus-hero__download input { min-width: 0; flex-basis: 100%; max-width: none; }
 }

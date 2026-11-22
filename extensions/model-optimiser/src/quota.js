@@ -1,6 +1,6 @@
 /**
  * Free runs of the paid tools (editions.js `freeRuns`), counted in this
- * browser. They don't come back: after the last one the tool needs the 99p
+ * browser. They don't come back: after the last one the tool needs the £3
  * unlock. One count is shared by every paid tool, and only successful runs
  * use it up.
  *

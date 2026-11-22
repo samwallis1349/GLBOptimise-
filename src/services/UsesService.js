@@ -9,7 +9,7 @@
  * them.
  */
 
-export const FREE_USES = 10;
+export const FREE_USES = 3; // 20 Nov 2026: was 10 (sales review: "most people finish their job and leave without ever seeing the offer")
 const STORAGE_KEY = 'assetbench_uses_v1';
 const USES_API = '/api/uses';
 const EVENT = 'assetbench:uses';

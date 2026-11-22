@@ -1,0 +1,62 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 900 1080" width="900" height="1080"><defs>
+  <linearGradient id="gold" x1="0" y1="0" x2="0" y2="1">
+    <stop offset="0%" stop-color="#fff3c4"/>
+    <stop offset="35%" stop-color="#ffd36b"/>
+    <stop offset="70%" stop-color="#e8a917"/>
+    <stop offset="100%" stop-color="#9e6b0b"/>
+  </linearGradient>
+  <linearGradient id="brass" x1="0" y1="0" x2="1" y2="1">
+    <stop offset="0%" stop-color="#ffe7a3"/>
+    <stop offset="50%" stop-color="#d4942a"/>
+    <stop offset="100%" stop-color="#7c4f0c"/>
+  </linearGradient>
+  <linearGradient id="teal" x1="0" y1="0" x2="0" y2="1">
+    <stop offset="0%" stop-color="#7ef7f0"/>
+    <stop offset="50%" stop-color="#14b8a6"/>
+    <stop offset="100%" stop-color="#0d5c63"/>
+  </linearGradient>
+  <linearGradient id="cyber" x1="0" y1="0" x2="1" y2="1">
+    <stop offset="0%" stop-color="#ff5e7e"/>
+    <stop offset="50%" stop-color="#e63946"/>
+    <stop offset="100%" stop-color="#7a1021"/>
+  </linearGradient>
+  <linearGradient id="emerald" x1="0" y1="0" x2="0" y2="1">
+    <stop offset="0%" stop-color="#d9f99d"/>
+    <stop offset="50%" stop-color="#84cc16"/>
+    <stop offset="100%" stop-color="#365314"/>
+  </linearGradient>
+  <linearGradient id="royal" x1="0" y1="0" x2="0" y2="1">
+    <stop offset="0%" stop-color="#93c5fd"/>
+    <stop offset="50%" stop-color="#2563eb"/>
+    <stop offset="100%" stop-color="#172554"/>
+  </linearGradient>
+  <linearGradient id="sunset" x1="0" y1="0" x2="0" y2="1">
+    <stop offset="0%" stop-color="#fde047"/>
+    <stop offset="45%" stop-color="#f97316"/>
+    <stop offset="100%" stop-color="#be123c"/>
+  </linearGradient>
+  <linearGradient id="chrome" x1="0" y1="0" x2="0" y2="1">
+    <stop offset="0%" stop-color="#ffffff"/>
+    <stop offset="48%" stop-color="#cbd5e1"/>
+    <stop offset="52%" stop-color="#475569"/>
+    <stop offset="100%" stop-color="#f1f5f9"/>
+  </linearGradient>
+</defs>
+      <circle cx="450" cy="435" r="325" fill="#061024" stroke="url(#gold)" stroke-width="14"/>
+      <circle cx="450" cy="435" r="292" fill="none" stroke="url(#gold)" stroke-width="4" stroke-dasharray="10 10"/>
+      <polygon transform="rotate(0 450 435)" points="450,385 432,150 468,150" fill="#1e3a8a" opacity="0.5"/><polygon transform="rotate(22.5 450 435)" points="450,385 432,150 468,150" fill="#1e3a8a" opacity="0.5"/><polygon transform="rotate(45 450 435)" points="450,385 432,150 468,150" fill="#1e3a8a" opacity="0.5"/><polygon transform="rotate(67.5 450 435)" points="450,385 432,150 468,150" fill="#1e3a8a" opacity="0.5"/><polygon transform="rotate(90 450 435)" points="450,385 432,150 468,150" fill="#1e3a8a" opacity="0.5"/><polygon transform="rotate(112.5 450 435)" points="450,385 432,150 468,150" fill="#1e3a8a" opacity="0.5"/><polygon transform="rotate(135 450 435)" points="450,385 432,150 468,150" fill="#1e3a8a" opacity="0.5"/><polygon transform="rotate(157.5 450 435)" points="450,385 432,150 468,150" fill="#1e3a8a" opacity="0.5"/><polygon transform="rotate(180 450 435)" points="450,385 432,150 468,150" fill="#1e3a8a" opacity="0.5"/><polygon transform="rotate(202.5 450 435)" points="450,385 432,150 468,150" fill="#1e3a8a" opacity="0.5"/><polygon transform="rotate(225 450 435)" points="450,385 432,150 468,150" fill="#1e3a8a" opacity="0.5"/><polygon transform="rotate(247.5 450 435)" points="450,385 432,150 468,150" fill="#1e3a8a" opacity="0.5"/><polygon transform="rotate(270 450 435)" points="450,385 432,150 468,150" fill="#1e3a8a" opacity="0.5"/><polygon transform="rotate(292.5 450 435)" points="450,385 432,150 468,150" fill="#1e3a8a" opacity="0.5"/><polygon transform="rotate(315 450 435)" points="450,385 432,150 468,150" fill="#1e3a8a" opacity="0.5"/><polygon transform="rotate(337.5 450 435)" points="450,385 432,150 468,150" fill="#1e3a8a" opacity="0.5"/>
+      <g stroke="#060a13" stroke-width="6">
+        <polygon points="450,115 495,390 770,435 495,480 450,755 405,480 130,435 405,390" fill="url(#gold)"/>
+        <polygon points="235,220 420,405 665,220 480,405 665,650 480,465 235,650 420,465" fill="url(#teal)"/>
+      </g>
+      <g fill="url(#cyber)" stroke="#060a13" stroke-width="9" stroke-linejoin="round">
+        <path d="M350,690 C190,640 155,440 255,310 C295,260 355,280 335,340 C295,420 335,540 425,585 Z"/>
+        <path d="M550,690 C710,640 745,440 645,310 C605,260 545,280 565,340 C605,420 565,540 475,585 Z"/>
+        <path d="M400,720 C290,710 230,590 295,490 C325,445 375,480 355,530 C335,580 385,640 450,645 Z"/>
+        <path d="M500,720 C610,710 670,590 605,490 C575,445 525,480 545,530 C565,580 515,640 450,645 Z"/>
+      </g>
+      <circle cx="450" cy="435" r="95" fill="#091224" stroke="url(#gold)" stroke-width="10"/>
+      <path d="M450,365 L450,495 M410,395 L490,395 M390,465 Q450,525 510,465" fill="none" stroke="url(#gold)" stroke-width="14" stroke-linecap="round"/>
+      <text x="450" y="875" text-anchor="middle" font-family="Inter, sans-serif" font-weight="900" font-size="64" letter-spacing="7" fill="#061024" stroke="url(#gold)" stroke-width="8" paint-order="stroke">SEA OF SHARDS</text>
+      <text x="450" y="940" text-anchor="middle" font-family="Inter, sans-serif" font-weight="900" font-size="28" letter-spacing="11" fill="#0d5c63">ABYSSAL CARTOGRAPHY · EXPEDITION</text>
+    </svg>

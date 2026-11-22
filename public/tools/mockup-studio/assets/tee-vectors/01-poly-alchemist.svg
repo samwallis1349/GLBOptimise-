@@ -1,0 +1,56 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1000 1000" width="1000" height="1000" fill="none">
+  <defs>
+    <linearGradient id="gold1" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#FFF1C7"/>
+      <stop offset="45%" stop-color="#F5C542"/>
+      <stop offset="100%" stop-color="#B87A14"/>
+    </linearGradient>
+    <linearGradient id="slate1" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#E2E8F0"/>
+      <stop offset="100%" stop-color="#64748B"/>
+    </linearGradient>
+  </defs>
+
+  <!-- Outer precision ring -->
+  <circle cx="500" cy="460" r="340" stroke="url(#gold1)" stroke-width="5" stroke-dasharray="14 10" opacity="0.85"/>
+  <circle cx="500" cy="460" r="305" stroke="#94A3B8" stroke-width="2" opacity="0.5"/>
+
+  <!-- Cardinal tick marks -->
+  <path d="M500 95 V140 M500 780 V825 M135 460 H180 M820 460 H865" stroke="url(#gold1)" stroke-width="6" stroke-linecap="round"/>
+
+  <!-- Left half: High-poly wireframe hemisphere -->
+  <g stroke="#94A3B8" stroke-width="3" stroke-linejoin="round">
+    <polygon points="500,200 350,275 415,380"/>
+    <polygon points="350,275 260,415 415,380"/>
+    <polygon points="260,415 280,575 415,530"/>
+    <polygon points="260,415 415,380 415,530"/>
+    <polygon points="280,575 385,685 415,530"/>
+    <polygon points="385,685 500,720 415,530"/>
+    <polygon points="500,200 415,380 500,460"/>
+    <polygon points="415,380 415,530 500,460"/>
+    <polygon points="415,530 500,720 500,460"/>
+  </g>
+
+  <!-- Right half: Clean shaded gold facets -->
+  <g stroke="#0B0E14" stroke-width="4" stroke-linejoin="round">
+    <polygon points="500,200 650,275 585,380" fill="#FFE08A"/>
+    <polygon points="650,275 740,415 585,380" fill="#F5C542"/>
+    <polygon points="740,415 720,575 585,530" fill="#D99A1E"/>
+    <polygon points="740,415 585,380 585,530" fill="#E8A917"/>
+    <polygon points="720,575 615,685 585,530" fill="#B87A14"/>
+    <polygon points="615,685 500,720 585,530" fill="#9A620C"/>
+    <polygon points="500,200 585,380 500,460" fill="#FFF1C7"/>
+    <polygon points="585,380 585,530 500,460" fill="#F5C542"/>
+    <polygon points="585,530 500,720 500,460" fill="#C98816"/>
+  </g>
+
+  <!-- Center split axis & vertex nodes -->
+  <line x1="500" y1="185" x2="500" y2="735" stroke="url(#gold1)" stroke-width="6" stroke-linecap="round"/>
+  <circle cx="500" cy="200" r="8" fill="#FFF1C7" stroke="#0B0E14" stroke-width="3"/>
+  <circle cx="500" cy="460" r="10" fill="#FFF1C7" stroke="#0B0E14" stroke-width="3"/>
+  <circle cx="500" cy="720" r="8" fill="#FFF1C7" stroke="#0B0E14" stroke-width="3"/>
+
+  <!-- Typography banner -->
+  <text x="500" y="885" text-anchor="middle" font-family="Outfit, 'Segoe UI', Arial, sans-serif" font-weight="800" font-size="54" letter-spacing="8" fill="url(#gold1)">POLY ALCHEMIST</text>
+  <text x="500" y="930" text-anchor="middle" font-family="JetBrains Mono, Consolas, monospace" font-weight="600" font-size="22" letter-spacing="6" fill="url(#slate1)">309K → 102K · CLEAN TOPOLOGY</text>
+</svg>

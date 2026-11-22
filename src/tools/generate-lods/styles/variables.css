@@ -18,7 +18,7 @@
   --color-accent-strong: #ffc670;
   --color-accent-dim: rgba(239, 68, 68, 0.14);
   --color-accent-border: rgba(239, 68, 68, 0.45);
-  --color-on-accent: #0d1422;
+  --color-on-accent: #ffffff; /* 22 Nov: white on red, like Retarget Baker */
   --color-white: #ffffff;
 
   --color-text-primary: #deebf9;

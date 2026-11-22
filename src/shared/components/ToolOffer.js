@@ -7,7 +7,7 @@ import { TOOLS } from '../config/tools.js';
 
 /**
  * Slim bar above a tool: how many of its free downloads are left (services/UsesService.js; counts down live as files
- * are saved) and, once the tool is on sale by itself (shared/config/toolProducts.js), just that tool for 99p - the
+ * are saved) and, once the tool is on sale by itself (shared/config/toolProducts.js), just that tool for £3 - the
  * key from the receipt email unlocks it in the browser on the buyer's phone and computer. Renders nothing when the
  * visitor already has a key for it, or All Access.
  */

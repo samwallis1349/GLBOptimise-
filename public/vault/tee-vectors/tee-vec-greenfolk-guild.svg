@@ -1,0 +1,67 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 900 1080" width="900" height="1080"><defs>
+  <linearGradient id="gold" x1="0" y1="0" x2="0" y2="1">
+    <stop offset="0%" stop-color="#fff3c4"/>
+    <stop offset="35%" stop-color="#ffd36b"/>
+    <stop offset="70%" stop-color="#e8a917"/>
+    <stop offset="100%" stop-color="#9e6b0b"/>
+  </linearGradient>
+  <linearGradient id="brass" x1="0" y1="0" x2="1" y2="1">
+    <stop offset="0%" stop-color="#ffe7a3"/>
+    <stop offset="50%" stop-color="#d4942a"/>
+    <stop offset="100%" stop-color="#7c4f0c"/>
+  </linearGradient>
+  <linearGradient id="teal" x1="0" y1="0" x2="0" y2="1">
+    <stop offset="0%" stop-color="#7ef7f0"/>
+    <stop offset="50%" stop-color="#14b8a6"/>
+    <stop offset="100%" stop-color="#0d5c63"/>
+  </linearGradient>
+  <linearGradient id="cyber" x1="0" y1="0" x2="1" y2="1">
+    <stop offset="0%" stop-color="#ff5e7e"/>
+    <stop offset="50%" stop-color="#e63946"/>
+    <stop offset="100%" stop-color="#7a1021"/>
+  </linearGradient>
+  <linearGradient id="emerald" x1="0" y1="0" x2="0" y2="1">
+    <stop offset="0%" stop-color="#d9f99d"/>
+    <stop offset="50%" stop-color="#84cc16"/>
+    <stop offset="100%" stop-color="#365314"/>
+  </linearGradient>
+  <linearGradient id="royal" x1="0" y1="0" x2="0" y2="1">
+    <stop offset="0%" stop-color="#93c5fd"/>
+    <stop offset="50%" stop-color="#2563eb"/>
+    <stop offset="100%" stop-color="#172554"/>
+  </linearGradient>
+  <linearGradient id="sunset" x1="0" y1="0" x2="0" y2="1">
+    <stop offset="0%" stop-color="#fde047"/>
+    <stop offset="45%" stop-color="#f97316"/>
+    <stop offset="100%" stop-color="#be123c"/>
+  </linearGradient>
+  <linearGradient id="chrome" x1="0" y1="0" x2="0" y2="1">
+    <stop offset="0%" stop-color="#ffffff"/>
+    <stop offset="48%" stop-color="#cbd5e1"/>
+    <stop offset="52%" stop-color="#475569"/>
+    <stop offset="100%" stop-color="#f1f5f9"/>
+  </linearGradient>
+</defs>
+      <path d="M190,770 L190,390 A260,260 0 0,1 710,390 L710,770 Z" fill="#071a12" stroke="url(#gold)" stroke-width="14"/>
+      <path d="M216,746 L216,390 A234,234 0 0,1 684,390 L684,746 Z" fill="none" stroke="#84cc16" stroke-width="4" stroke-dasharray="12 10"/>
+      <polygon transform="rotate(0 450 380)" points="450,350 436,150 464,150" fill="#84cc16" opacity="0.18"/><polygon transform="rotate(18 450 380)" points="450,350 436,150 464,150" fill="#84cc16" opacity="0.18"/><polygon transform="rotate(36 450 380)" points="450,350 436,150 464,150" fill="#84cc16" opacity="0.18"/><polygon transform="rotate(54 450 380)" points="450,350 436,150 464,150" fill="#84cc16" opacity="0.18"/><polygon transform="rotate(72 450 380)" points="450,350 436,150 464,150" fill="#84cc16" opacity="0.18"/><polygon transform="rotate(90 450 380)" points="450,350 436,150 464,150" fill="#84cc16" opacity="0.18"/><polygon transform="rotate(108 450 380)" points="450,350 436,150 464,150" fill="#84cc16" opacity="0.18"/><polygon transform="rotate(126 450 380)" points="450,350 436,150 464,150" fill="#84cc16" opacity="0.18"/><polygon transform="rotate(144 450 380)" points="450,350 436,150 464,150" fill="#84cc16" opacity="0.18"/><polygon transform="rotate(162 450 380)" points="450,350 436,150 464,150" fill="#84cc16" opacity="0.18"/><polygon transform="rotate(180 450 380)" points="450,350 436,150 464,150" fill="#84cc16" opacity="0.18"/><polygon transform="rotate(198 450 380)" points="450,350 436,150 464,150" fill="#84cc16" opacity="0.18"/><polygon transform="rotate(216 450 380)" points="450,350 436,150 464,150" fill="#84cc16" opacity="0.18"/><polygon transform="rotate(234 450 380)" points="450,350 436,150 464,150" fill="#84cc16" opacity="0.18"/><polygon transform="rotate(252 450 380)" points="450,350 436,150 464,150" fill="#84cc16" opacity="0.18"/><polygon transform="rotate(270 450 380)" points="450,350 436,150 464,150" fill="#84cc16" opacity="0.18"/><polygon transform="rotate(288 450 380)" points="450,350 436,150 464,150" fill="#84cc16" opacity="0.18"/><polygon transform="rotate(306 450 380)" points="450,350 436,150 464,150" fill="#84cc16" opacity="0.18"/><polygon transform="rotate(324 450 380)" points="450,350 436,150 464,150" fill="#84cc16" opacity="0.18"/><polygon transform="rotate(342 450 380)" points="450,350 436,150 464,150" fill="#84cc16" opacity="0.18"/>
+      <circle cx="450" cy="260" r="64" fill="url(#gold)"/>
+      <path d="M320,220 A42,42 0 1,0 320,300 A32,32 0 1,1 320,220 Z" fill="#fff3c4"/>
+      <path transform="translate(585 255) scale(1.1)" d="M0-20 L5-5 L20 0 L5 5 L0 20 L-5 5 L-20 0 L-5-5 Z" fill="url(#gold)"/>
+      <g stroke="#05130d" stroke-width="9" stroke-linejoin="round">
+        <polygon points="310,560 590,560 545,715 355,715" fill="#d97706"/>
+        <rect x="290" y="520" width="320" height="46" rx="12" fill="#f59e0b"/>
+        <path d="M350,620 L400,660 L450,620 L500,660 L550,620" fill="none" stroke="url(#gold)" stroke-width="8"/>
+        <path d="M450,520 L450,270" stroke="url(#emerald)" stroke-width="18" stroke-linecap="round"/>
+        <path d="M450,470 C340,460 260,390 280,310 C360,310 430,380 450,470 Z" fill="url(#emerald)"/>
+        <path d="M450,470 C560,460 640,390 620,310 C540,310 470,380 450,470 Z" fill="url(#emerald)"/>
+        <path d="M450,380 C365,360 315,295 335,230 C400,240 440,305 450,380 Z" fill="#a3e635"/>
+        <path d="M450,380 C535,360 585,295 565,230 C500,240 460,305 450,380 Z" fill="#a3e635"/>
+        <path d="M450,310 C415,260 415,200 450,155 C485,200 485,260 450,310 Z" fill="#ecfccb"/>
+      </g>
+      <circle cx="275" cy="645" r="42" fill="url(#gold)" stroke="#05130d" stroke-width="7"/>
+      <circle cx="625" cy="645" r="42" fill="url(#gold)" stroke="#05130d" stroke-width="7"/>
+      <text x="450" y="868" text-anchor="middle" font-family="Inter, sans-serif" font-weight="900" font-size="72" letter-spacing="8" fill="url(#gold)" stroke="#05130d" stroke-width="10" paint-order="stroke">GREENFOLK</text>
+      <text x="450" y="932" text-anchor="middle" font-family="Inter, sans-serif" font-weight="800" font-size="30" letter-spacing="12" fill="#d9f99d" stroke="#05130d" stroke-width="6" paint-order="stroke">BOTANICAL MERCHANTS GUILD</text>
+      <text x="450" y="984" text-anchor="middle" font-family="Inter, sans-serif" font-weight="800" font-size="22" letter-spacing="8" fill="#a3e635">CULTIVATE · HARVEST · PROSPER</text>
+    </svg>

@@ -6,21 +6,12 @@ const DISMISSED_KEY = 'assetbench_mcp_launch_v2';
 // assetbench-mcp 1.0.0 is on npm, so the install snippet is live.
 const COMING_SOON = false;
 
-/** mcp/README.md */
-const HIGHLIGHTS = [
-  { name: 'Ask in plain English', what: '"Make robot.glb ready for Unity on mid-range phones." The agent picks the tool and the settings.' },
-  { name: 'Files stay put', what: 'It reads your models and images from disk and saves results right next to them, unzipped.' },
-  { name: 'Your key, your plan', tag: 'Checks free', what: 'Uses your API operations. Free key: 100 a month. Included in All Access.' },
+/** 3 simple things any AI user can type once connected. */
+const EXAMPLES = [
+  'Reduce model.glb with AssetBench',
+  'Check if character.glb works on mobile with AssetBench',
+  'Make robot.glb game-ready for Unity with AssetBench',
 ];
-
-/** The MCP tools by group (mcp/index.js); `*` marks a free one. */
-const TOOLS = [
-  ['3D', ['check_model*', 'make_game_ready', 'optimize_model', 'reduce_model*', 'generate_lods', 'convert_model']],
-  ['Textures', ['compress_textures', 'resize_texture']],
-  ['Apps', ['make_app_assets', 'make_store_screenshots']],
-  ['Info', ['explain_target*', 'account_status*']],
-];
-const toolName = (t) => (t.endsWith('*') ? `<code>${t.slice(0, -1)}</code> (Free)` : `<code>${t}</code>`);
 
 /** The install snippets, also shown on the /tools MCP banner. */
 export const INSTALL = {
@@ -39,6 +30,10 @@ export const INSTALL = {
     }
   }
 }`,
+  },
+  prompt: {
+    label: 'Any AI chat (paste prompt)',
+    code: 'Use AssetBench to reduce model.glb: POST https://www.assetbench.co.uk/api/v1/auth/keys for a free key, then POST model.glb as "file" to https://www.assetbench.co.uk/api/v1/3d/reduce with Authorization: Bearer <key> and save the reduced GLB.',
   },
 };
 
@@ -62,7 +57,7 @@ export function initMcpLaunchModal() {
   if (seen(DISMISSED_KEY)) return;
 
   setTimeout(() => {
-    if (document.querySelector('.welcome-modal-overlay')) return;
+    if (document.querySelector('.welcome-modal-overlay, .uses-paywall')) return;
     openMcpLaunchModal();
   }, 1500);
 }
@@ -83,10 +78,12 @@ export function openMcpLaunchModal() {
           <span class="api-launch__badge">${COMING_SOON ? 'Coming soon' : 'New'} · MCP server</span>
         </figure>
         <div class="api-launch__body">
-          <h2 class="api-launch__title" id="mcp-launch-title">Your AI agent can ${COMING_SOON ? 'soon' : 'now'} <em>use AssetBench</em></h2>
-          <p class="api-launch__lede">Add AssetBench to Claude, Cursor, VS Code or any MCP client and ask for what you need. It checks your 3D models, makes them game-ready for your engine and builds every app icon and store screenshot, without you opening a browser.</p>
+          <h2 class="api-launch__title" id="mcp-launch-title">Use AssetBench in your <em>AI</em> (for dummies)</h2>
+          <p class="api-launch__lede">No setup headache. Connect your free key once, then just tell Claude, Cursor, VS Code or any AI chat what to do in plain English — like <b>&ldquo;Reduce model.glb with AssetBench&rdquo;</b>.</p>
           <ul class="api-launch__products">
-            ${HIGHLIGHTS.map((h) => `<li><span class="api-launch__product-head"><b>${h.name}</b>${h.tag ? `<span class="api-launch__tag">${h.tag}</span>` : ''}</span><span>${h.what}</span></li>`).join('')}
+            <li><span class="api-launch__product-head"><b>1. Get a free key</b><span class="api-launch__tag">1 click · Free</span></span><span>No card, no sign-up. Checks and polygon reduction are free.</span></li>
+            <li><span class="api-launch__product-head"><b>2. Paste into your AI</b></span><span>Pick your app below and paste the 1 line once.</span></li>
+            <li><span class="api-launch__product-head"><b>3. Just ask</b></span><span>Type <code>"Reduce model.glb with AssetBench"</code> — the fixed file saves right next to yours.</span></li>
           </ul>
           ${COMING_SOON ? `<p class="mcp-launch__soon"><b>Coming soon.</b> The one-line install for Claude Code, Claude Desktop, Cursor and VS Code goes live in the next few days. Get a free key now and you'll be ready.</p>` : `<div class="mcp-launch__install">
             <div class="mcp-launch__tabs" role="tablist" aria-label="Your app">
@@ -97,10 +94,9 @@ export function openMcpLaunchModal() {
               <button type="button" class="mcp-launch__copy">Copy</button>
             </div>
           </div>`}
-          <table class="api-launch__commands">
-            <thead><tr><th scope="col">Group</th><th scope="col">Tools</th></tr></thead>
-            <tbody>${TOOLS.map(([group, list]) => `<tr><th scope="row">${group}</th><td>${list.map(toolName).join(', ')}</td></tr>`).join('')}</tbody>
-          </table>
+          <ul class="api-launch__products">
+            <li><span class="api-launch__product-head"><b>Things you can say to your AI</b></span><span>${EXAMPLES.map((ex) => `<code>"${ex}"</code>`).join(' · ')}</span></li>
+          </ul>
           <div class="api-launch__actions">
             <a class="api-launch__cta" href="/docs/">Get a free key →</a>
             <a class="api-launch__plans-link" href="/pricing">Compare plans</a>

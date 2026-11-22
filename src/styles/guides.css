@@ -6,7 +6,7 @@
   border: 1px solid var(--border);
   border-radius: 999px;
   color: var(--text-muted);
-  font-size: 10px;
+  font-size: 12.67px;
   font-weight: 700;
   letter-spacing: 0.06em;
   text-transform: uppercase;
@@ -32,7 +32,7 @@
   max-width: 720px;
   margin: var(--space-3) 0 0;
   color: var(--text-muted);
-  font-size: 13px;
+  font-size: 15.67px;
 }
 
 .tripo-guide__steps {
@@ -65,20 +65,20 @@
   height: 32px;
   border-radius: 50%;
   background: var(--accent);
-  color: #04131c;
+  color:#fff;
   font-weight: 800;
   box-shadow: 0 0 14px rgba(239, 68, 68, 0.35);
 }
 
 .tripo-guide__step h2 {
   margin: 4px 0 6px;
-  font-size: 18px;
+  font-size: 20.67px;
 }
 
 .tripo-guide__step p {
   margin: 0 0 var(--space-2);
   color: var(--text-secondary);
-  font-size: 14.5px;
+  font-size: 17.17px;
   line-height: 1.55;
 }
 
@@ -103,7 +103,7 @@
   border-radius: 999px;
   background: var(--accent-muted);
   color: var(--accent);
-  font-size: 13px;
+  font-size: 15.67px;
   font-weight: 600;
   text-decoration: none;
 }
@@ -147,7 +147,7 @@
   border-radius: 6px;
   background: #0f1625;
   font-family: var(--font-mono);
-  font-size: 11px;
+  font-size: 13.67px;
   color: var(--text-secondary);
 }
 
@@ -280,18 +280,18 @@
   flex: 1 1 280px;
   gap: 2px;
   min-width: 0;
-  font-size: 14px;
+  font-size: 16.67px;
   color: var(--text-secondary);
 }
 
 .tripo-card__text strong {
   color: var(--text-primary);
-  font-size: 15px;
+  font-size: 17.67px;
 }
 
 .tripo-card__guide {
   color: var(--text-muted);
-  font-size: 13px;
+  font-size: 15.67px;
 }
 
 .tripo-card__action {
@@ -331,7 +331,7 @@
   border-radius: 6px;
   background: #0f1625;
   font-family: var(--font-mono);
-  font-size: 11px;
+  font-size: 13.67px;
   color: var(--text-secondary);
 }
 
@@ -342,7 +342,7 @@
   height: 40px;
   border-radius: 50%;
   font-family: var(--font-mono);
-  font-size: 12px;
+  font-size: 14.67px;
   font-weight: 700;
   color: #090e1b;
   background: radial-gradient(circle at 35% 30%, #d1fae5, #6ee7b7 60%, #34d399);

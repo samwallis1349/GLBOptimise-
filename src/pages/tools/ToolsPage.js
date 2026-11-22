@@ -3,6 +3,7 @@ import { BentoCard, layoutSpans } from '../../shared/components/BentoCard.js';
 import { WinnerCard } from '../../shared/components/WinnerCard.js';
 import { INSTALL, bindMcpCopy } from '../../shared/components/McpLaunchModal.js';
 import { openApiPanel, trackApiEvent } from '../../shared/components/ApiLaunchModal.js';
+import { ApiKeyCard } from '../../shared/components/ToolApiModal.js';
 import { dimensionLegend, escapeHtml } from '../../shared/components/ToolCard.js';
 import { iconSvg } from '../../shared/utils/icons.js';
 import { cachedUsageCounts, fetchUsageCounts, rankByUsage } from '../../services/UsageService.js';
@@ -10,7 +11,7 @@ import { cachedUsageCounts, fetchUsageCounts, rankByUsage } from '../../services
 /** The filter pills, in order. `cat` is the ?cat= value; `match` decides which tools stay. */
 const FILTERS = [
   { cat: '', label: 'All', match: () => true },
-  ...['inspect', 'build', 'optimise'].map((id) => ({ cat: id, label: CATEGORIES.find((c) => c.id === id).label, match: (tool) => tool.category === id })),
+  ...CATEGORIES.map((c) => ({ cat: c.id, label: c.label, match: (tool) => tool.category === c.id })),
   // A 3D → 2D tool (model in, sprites out) shows under both.
   { cat: '3d', label: '3D', match: (tool) => getToolDimension(tool).id !== '2d' },
   { cat: '2d', label: '2D', match: (tool) => getToolDimension(tool).id !== '3d' },
@@ -74,6 +75,7 @@ export function render(container) {
   `;
 
   // One bento section per category, all in the same pattern (see layoutSpans).
+  section.appendChild(ApiKeyCard());
   const cards = [];
   const groups = CATEGORIES.map((category) => {
     const group = document.createElement('section');

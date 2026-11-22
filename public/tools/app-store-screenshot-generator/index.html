@@ -17,24 +17,24 @@
 <style>
 :root {
   color-scheme: dark;
-  --bg: #000000;
-  --panel: #111114;
-  --tile: #17171c;
-  --field: #0d0d10;
-  --border: #24242c;
-  --border-focus: #3d3d4a;
-  --ink: #f5f5f7;
-  --text: #d2d2d8;
-  --muted: #868692;
-  --dim: #545462;
-  --accent: #4a94ff;
-  --accent-glow: rgba(74, 148, 255, 0.25);
-  --accent-deep: #102642;
+  --bg: #060a13;
+  --panel: #0d1628;
+  --tile: #0a1120;
+  --field: #080e1a;
+  --border: rgba(148, 163, 184, 0.14);
+  --border-focus: rgba(148, 163, 184, 0.3);
+  --ink: #e6edf7;
+  --text: #c5d0df;
+  --muted: #8799b7;
+  --dim: #6b7c94;
+  --accent: #ef4444;
+  --accent-glow: rgba(239, 68, 68, 0.25);
+  --accent-deep: #2a1012;
   --gold: #ffb800;
   --gold-glow: rgba(255, 184, 0, 0.25);
   --ok: #3ddc84;
   --err: #ff5c5c;
-  --purple: #a855f7;
+  --purple: #ef4444;
   --display: "Outfit", "SF Pro Display", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
   --body: "Inter", "SF Pro Text", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
   --mono: "JetBrains Mono", ui-monospace, Consolas, monospace;
@@ -85,7 +85,7 @@ h1 {
 }
 h1 em {
   font-style: normal;
-  background: linear-gradient(135deg, #60a5fa, #a855f7);
+  background: linear-gradient(135deg, #ef4444, #ef4444);
   -webkit-background-clip: text;
   -webkit-text-fill-color: transparent;
 }
@@ -161,7 +161,7 @@ h1 em {
   height: 24px;
   border-radius: 6px;
   background: var(--accent-deep);
-  border: 1px solid rgba(74, 148, 255, 0.4);
+  border: 1px solid rgba(239, 68, 68, 0.4);
   color: var(--accent);
   display: grid;
   place-items: center;
@@ -223,21 +223,21 @@ h1 em {
   align-items: center;
   justify-content: center;
   gap: 6px;
-  background: radial-gradient(circle at 50% 20%, rgba(74, 148, 255, 0.05), transparent 70%), var(--tile);
+  background: radial-gradient(circle at 50% 20%, rgba(239, 68, 68, 0.05), transparent 70%), var(--tile);
   cursor: pointer;
   text-align: center;
   transition: all 0.15s;
 }
 .dropzone:hover, .dropzone.dragover {
   border-color: var(--accent);
-  background-color: rgba(74, 148, 255, 0.08);
+  background-color: rgba(239, 68, 68, 0.08);
 }
 .drop-icon {
   width: 40px;
   height: 40px;
   border-radius: 10px;
   background: var(--accent-deep);
-  border: 1px solid rgba(74, 148, 255, 0.4);
+  border: 1px solid rgba(239, 68, 68, 0.4);
   display: grid;
   place-items: center;
   color: var(--accent);
@@ -318,7 +318,7 @@ h1 em {
   border-radius: 50%;
   background: var(--accent);
   cursor: pointer;
-  box-shadow: 0 0 8px rgba(74, 148, 255, 0.6);
+  box-shadow: 0 0 8px rgba(239, 68, 68, 0.6);
   border: 2px solid #fff;
 }
 
@@ -477,7 +477,7 @@ input[type="color"] {
 }
 .btn-export-sub:hover {
   border-color: var(--accent);
-  background: rgba(74, 148, 255, 0.08);
+  background: rgba(239, 68, 68, 0.08);
 }
 .btn-export-sub:disabled {
   opacity: 0.5;

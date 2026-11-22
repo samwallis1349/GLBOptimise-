@@ -134,6 +134,23 @@ td code,p code{font:12px var(--mono);color:var(--accent-hi)}
 .banner h2{font:800 clamp(24px,4vw,34px) var(--display);margin:0 0 8px}
 .banner p{color:var(--muted);margin:0 auto;max-width:56ch}
 .banner .cta{justify-content:center}
+.sandbox-bar{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;background:var(--tile);border:1px solid var(--line2);border-radius:12px;padding:10px 14px;margin:0 0 14px;font-size:13px}
+.sandbox-bar b{color:var(--ink)}
+.sandbox-bar.is-low{border-color:var(--warn)}
+.sandbox-bar.is-empty{border-color:var(--bad)}
+.sandbox-limit{margin-top:12px;padding:14px 16px;border-radius:12px;border:1px solid var(--bad);background:rgba(255,107,94,.08);display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:10px;font-size:13px;color:var(--ink)}
+.dummy-steps{display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:12px;margin:14px 0}
+.dummy-step{background:var(--tile);border:1px solid var(--line);border-radius:12px;padding:14px}
+.dummy-step .n{display:inline-flex;align-items:center;justify-content:center;width:24px;height:24px;border-radius:999px;background:var(--silver);color:var(--accent-ink);font:800 12px var(--display);margin-bottom:8px}
+.dummy-step > b{display:block;color:var(--ink);font:700 14px var(--display);margin-bottom:4px}
+.dummy-step span{font-size:12.5px;color:var(--muted)}
+.prompt-pills{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}
+.prompt-pill{background:var(--tile);border:1px solid var(--line2);border-radius:999px;padding:7px 13px;font:600 12.5px var(--body);color:var(--accent-hi);cursor:pointer}
+.prompt-pill:hover{border-color:var(--accent)}
+details.dev-ref summary{cursor:pointer;list-style:none;display:flex;align-items:center;justify-content:space-between;gap:12px;font:700 15px var(--display);color:var(--ink)}
+details.dev-ref summary::after{content:"+ Show";font:600 12px var(--body);color:var(--muted)}
+details.dev-ref[open] summary::after{content:"− Hide"}
+details.dev-ref[open] summary{margin-bottom:16px}
 @media (max-width:860px){
   .hero{grid-template-columns:1fr}
   .hero-art{width:100%}
@@ -157,99 +174,29 @@ td code,p code{font:12px var(--mono);color:var(--accent-hi)}
 
   <header class="hero">
     <div>
-      <p class="eyebrow">AssetBench Cloud API · Checks are free</p>
-      <h1>Game and app assets, <em>ready for mobile.</em></h1>
-      <p class="lede">Send a 3D model or an app icon, get back files ready for your game engine or the app stores. Lighter models for Unity, Unreal, Godot, Roblox and the web, and every app icon and screenshot size, in one request. Nothing to install.</p>
+      <p class="eyebrow">AssetBench · Sandbox &amp; AI</p>
+      <h1>Shrink 3D models, <em>even from your AI.</em></h1>
+      <p class="lede">Drop a 3D model or app icon into the sandbox (10 free downloads), or connect Claude, Cursor or VS Code and just type <b>&ldquo;Reduce model.glb with AssetBench&rdquo;</b>.</p>
       <div class="cta">
-        <a class="btn primary" href="#key-h">Try it free →</a>
-        <a class="btn" href="https://assetbench.lemonsqueezy.com/checkout/buy/3d09253a-bc8b-44a4-853f-5882dc964807" target="_blank" rel="noopener">Get All Access <small>£10 once</small></a>
+        <a class="btn primary" href="#key-h">Try in sandbox ↓</a>
+        <a class="btn" href="#mcp-h">Use with AI (Claude / Cursor) ↓</a>
       </div>
-      <div class="trust"><span>Free key in one click</span><span>No card needed</span><span>Files never stored</span><span>Works in Claude, Cursor &amp; VS Code (<a href="#mcp-h">MCP</a>)</span></div>
+      <div class="trust"><span>10 free sandbox downloads</span><span>Works with &ldquo;Reduce with AssetBench&rdquo; in AI</span><span>No card needed</span></div>
     </div>
-    <figure class="hero-art">
-      <img src="/images/api-poster.svg" width="1200" height="640" alt="One API request turns a heavy 3D model into a low-poly, game-ready version with LODs, for phones, Quest and the web, plus every app icon size" fetchpriority="high">
-    </figure>
   </header>
 
-  <section class="card" aria-labelledby="how-h">
-    <h2 id="how-h">How it works</h2>
-    <p class="sub">An API is a way for one program to ask another to do a job. You send a file, AssetBench does the work in the cloud, and you get the finished files back, usually in a few seconds.</p>
-    <div class="flow">
-      <div class="step"><span class="n">1</span>
-        <svg viewBox="0 0 72 72" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linejoin="round" aria-hidden="true"><path d="M18 8h26l12 12v44H18z"/><path d="M44 8v12h12"/><path d="M28 50l8-14 8 14z"/><path d="M28 50l8 6 8-6"/></svg>
-        <b>Your file</b><span>A model (.glb, .fbx, .obj) or an icon (.png).</span></div>
-      <div class="step"><span class="n">2</span>
-        <svg viewBox="0 0 72 72" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M22 50h-2a12 12 0 0 1-1-24 16 16 0 0 1 31-4 11 11 0 0 1 3 22"/><path d="M36 60V36"/><path d="M27 44l9-9 9 9"/></svg>
-        <b>Send it</b><span>From this page, one terminal command, or your own script.</span></div>
-      <div class="step"><span class="n">3</span>
-        <svg viewBox="0 0 72 72" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linejoin="round" aria-hidden="true"><path d="M36 10l22 12v28L36 62 14 50V22z"/><path d="M14 22l22 12 22-12M36 34v28"/><path class="ok" d="M46 46l4 4 8-9" stroke-linecap="round"/></svg>
-        <b>We fix it</b><span>Fewer triangles, smaller textures, LODs, every icon size.</span></div>
-      <div class="step"><span class="n">4</span>
-        <svg viewBox="0 0 72 72" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="16" y="10" width="40" height="52" rx="5"/><path d="M36 10v6M36 20v4M36 28v4"/><rect x="31" y="34" width="10" height="10" rx="2"/><path d="M26 54h20"/></svg>
-        <b>Use it</b><span>A ZIP ready to drag into your engine or upload to the store.</span></div>
-    </div>
-  </section>
-
-  <section class="card" aria-labelledby="real-h">
-    <h2 id="real-h">What a check tells you</h2>
-    <p class="sub">A rigged cartoon character (sunny-gecko.glb, 14.2 MB) sent to <code>/api/v1/check</code> as a character for a mid-range phone in Unity. This is the real response, trimmed, with what each value means. Checks are free.</p>
-    <img class="check-shot" src="/docs/img/check-response.webp" width="1720" height="1230" loading="lazy" alt="The JSON response from /api/v1/check for sunny-gecko.glb: stats (14.9 MB file, 83,701 triangles, 1 draw call, 64 MB texture memory, largest texture 2048 px), an evaluation scoring 53 out of 100 and not ready for a mid-range phone, with triangles and texture memory failing their budgets and draw calls passing, and scores for low-end, mid-range and high-end phones and standalone VR.">
-    <pre>curl -X POST https://www.assetbench.co.uk/api/v1/check   -H "Authorization: Bearer YOUR_KEY"   -F "file=@sunny-gecko.glb" -F "role=character"   -F "device=mid" -F "engine=unity"</pre>
-  </section>
-
-  <section class="card" aria-labelledby="pkg-h">
-    <h2 id="pkg-h">What it does</h2>
-    <p class="sub">Every plan includes all three. Click a card to try it below.</p>
-    <div class="products" id="products"><p class="sub">Loading…</p></div>
-    <p class="sub" id="advanced" style="margin-top:14px"></p>
-  </section>
-
-  <section class="card" aria-labelledby="works-h">
-    <h2 id="works-h">Works with</h2>
-    <p class="sub">The API sends back standard files, so they open in the programs you already use. Game-ready packs include step-by-step import notes for the engine you pick.</p>
-    <p class="group-label">Game engines and 3D</p>
-    <div class="works">
-      <div class="app"><span class="mono">U</span><div><b>Unity</b><span>Drag the folder into Assets (glTFast package). Each GLB becomes a prefab.</span></div></div>
-      <div class="app"><span class="mono">UE</span><div><b>Unreal Engine 5</b><span>Content Browser › Import. Static or skeletal meshes.</span></div></div>
-      <div class="app"><span class="mono">G</span><div><b>Godot 4</b><span>Copy the folder in. Godot opens GLB natively.</span></div></div>
-      <div class="app"><span class="mono">R</span><div><b>Roblox Studio</b><span>File › Import 3D. Already inside Roblox’s 20k triangle and 1024px limits.</span></div></div>
-      <div class="app"><span class="mono">W</span><div><b>Web: three.js, Babylon.js, model-viewer</b><span>Small GLBs with Meshopt and KTX2 for fast loading.</span></div></div>
-      <div class="app"><span class="mono">B</span><div><b>Blender</b><span>File › Import › glTF 2.0, to keep editing.</span></div></div>
-    </div>
-    <p class="group-label">Apps and stores</p>
-    <div class="works">
-      <div class="app"><span class="mono">X</span><div><b>Xcode</b><span>Drop AppIcon.appiconset into Assets.xcassets.</span></div></div>
-      <div class="app"><span class="mono">A</span><div><b>Android Studio</b><span>Copy the res/ folder: launcher and adaptive icons.</span></div></div>
-      <div class="app"><span class="mono">S</span><div><b>App Store &amp; Google Play</b><span>Screenshots at every size the stores require.</span></div></div>
-    </div>
-  </section>
-
-  <section class="card" aria-labelledby="ways-h">
-    <h2 id="ways-h">Do I need to install anything?</h2>
-    <p class="sub">No. The API runs on our servers. Pick whichever way suits you; all four use the same free key.</p>
-    <div class="ways">
-      <div class="way"><span class="who">NO CODE</span><h3>Use this page</h3>
-        <p>Get a free key below, drop your file into the playground, press Run and download the result. Good for trying it out.</p>
-        <a class="go" href="#key-h">Get a free key ↓</a></div>
-      <div class="way"><span class="who">ONE COMMAND</span><h3>From a terminal</h3>
-        <p>Windows, Mac and Linux already have <code>curl</code>. Paste one line, get the file back:</p>
-        <pre>curl -X POST https://www.assetbench.co.uk/api/v1/game-ready -H "Authorization: Bearer YOUR_KEY" -F "file=@model.glb" -o pack.zip</pre></div>
-      <div class="way"><span class="who">AUTOMATE</span><h3>From your code or build</h3>
-        <p>Call it from a Unity editor script (C#), Python, Node.js or your CI, so every model is checked and optimised automatically. Copy-paste samples are below.</p>
-        <a class="go" href="#code-h">See the code ↓</a></div>
-      <div class="way"><span class="who">AI AGENT</span><h3>From Claude, Cursor or VS Code</h3>
-        <p>Add the AssetBench MCP server and just ask: <i>"make robot.glb ready for Unity on mid-range phones"</i>. Results are saved next to your files.</p>
-        <a class="go" href="#mcp-h">Set up the MCP server ↓</a></div>
-    </div>
-    <p class="sub" style="margin:14px 0 0">Prefer clicking to coding? The same tools are on <a href="/">assetbench.co.uk</a> as normal web pages, included with All Access.</p>
-  </section>
-
   <section class="card" aria-labelledby="mcp-h">
-    <h2 id="mcp-h">Use it from your AI agent (MCP)</h2>
-    <p class="sub"><a href="https://www.npmjs.com/package/assetbench-mcp" target="_blank" rel="noopener"><code>assetbench-mcp</code></a> is a free MCP server that lets Claude, Cursor, VS Code and any other MCP client use this API on the files on your computer. Ask in plain English, for example <i>"make robot.glb ready for Unity on mid-range phones"</i> or <i>"under 5k tris, 512px textures"</i>; the agent picks the tool and the settings, and the results are saved next to your files (ZIPs unzipped, nothing overwritten). It uses your API key and your plan's operations, so checks stay free.</p>
+    <h2 id="mcp-h">Use AssetBench in your AI (the simple way)</h2>
+    <p class="sub">Works in Claude Code, Claude Desktop, Cursor, VS Code, or any AI chat. Pick up where you left off in 3 steps:</p>
+    <div class="dummy-steps">
+      <div class="dummy-step"><span class="n">1</span><b>Get a free key</b><span>Click <b>Get a free API key</b> right below — no email or credit card needed.</span></div>
+      <div class="dummy-step"><span class="n">2</span><b>Paste once</b><span>Pick your AI app below and copy-paste the single setup line.</span></div>
+      <div class="dummy-step"><span class="n">3</span><b>Ask in plain English</b><span>Type <code>&ldquo;Reduce model.glb with AssetBench&rdquo;</code> and your AI handles the rest.</span></div>
+    </div>
     <div class="tabs" role="tablist" id="mcpTabs">
       <button role="tab" aria-selected="true" data-mcp="cli" type="button">Claude Code</button>
       <button role="tab" aria-selected="false" data-mcp="json" type="button">Claude Desktop · Cursor · VS Code</button>
+      <button role="tab" aria-selected="false" data-mcp="prompt" type="button">Any AI chat (copy prompt)</button>
     </div>
     <pre id="mcpCode" data-mcp="cli">claude mcp add assetbench -e ASSETBENCH_API_KEY=YOUR_KEY -- npx -y assetbench-mcp</pre>
     <pre id="mcpJson" data-mcp="json" hidden>{
@@ -261,32 +208,19 @@ td code,p code{font:12px var(--mono);color:var(--accent-hi)}
     }
   }
 }</pre>
-    <div class="row" style="margin-top:10px"><button id="copyMcp" type="button">Copy</button><a class="go" href="#key-h" style="margin-left:auto;font:600 13px var(--body);color:var(--ink)">Need a key? Get one free ↓</a></div>
-    <p class="sub" style="margin:10px 0 0">The JSON goes in the app's MCP settings file. Needs Node.js 18 or newer. Your key from step 1 below is filled in for you once you have one.</p>
-    <p class="group-label">12 tools your agent can call</p>
-    <div class="mcp-tools">
-      <div class="mcp-tool"><code>check_model</code><span class="cost free">Free</span><span>Score a GLB for every device class and list what to fix first</span></div>
-      <div class="mcp-tool"><code>make_game_ready</code><span class="cost">1 op</span><span>Merge, reduce, fit textures, fix the pivot, plus LODs, collision and KTX2, with import notes for Unity, Unreal, Godot, Roblox or the web</span></div>
-      <div class="mcp-tool"><code>make_app_assets</code><span class="cost">1 op</span><span>One image becomes every iOS, Android and watchOS app icon</span></div>
-      <div class="mcp-tool"><code>make_store_screenshots</code><span class="cost">1 op</span><span>Screenshots resized for every App Store and Google Play size</span></div>
-      <div class="mcp-tool"><code>optimize_model</code><span class="cost">1 op</span><span>Reduce, downscale textures and compress towards a target</span></div>
-      <div class="mcp-tool"><code>reduce_model</code><span class="cost free">Free</span><span>Polygon reduction only</span></div>
-      <div class="mcp-tool"><code>generate_lods</code><span class="cost">1 op</span><span>A chain of lower-detail GLBs</span></div>
-      <div class="mcp-tool"><code>convert_model</code><span class="cost">1 op</span><span>FBX, OBJ or glTF to GLB; GLB to glTF or OBJ</span></div>
-      <div class="mcp-tool"><code>compress_textures</code><span class="cost">1 op</span><span>KTX2 for an image or every texture in a GLB</span></div>
-      <div class="mcp-tool"><code>resize_texture</code><span class="cost">1 op</span><span>Resize to a power of two as PNG, JPEG or WebP</span></div>
-      <div class="mcp-tool"><code>explain_target</code><span class="cost free">Free</span><span>What "Roblox on a low-end phone" means in triangles and texture sizes</span></div>
-      <div class="mcp-tool"><code>account_status</code><span class="cost free">Free</span><span>Your plan and operations left this month</span></div>
+    <pre id="mcpPrompt" data-mcp="prompt" style="white-space:pre-wrap;word-break:break-word" hidden>Use AssetBench (key: YOUR_KEY) when I say "reduce with AssetBench" or ask to check/optimise a model:
+- Reduce polygons (free): POST model file as field "file" to https://www.assetbench.co.uk/api/v1/3d/reduce?ratio=0.35 with header "Authorization: Bearer YOUR_KEY" and save the output GLB.
+- Mobile check (free): POST model file to https://www.assetbench.co.uk/api/v1/check.
+- Game-ready pack: POST to https://www.assetbench.co.uk/api/v1/game-ready.</pre>
+    <div class="row" style="margin-top:10px"><button id="copyMcp" type="button">Copy setup</button><a class="go" href="#key-h" style="margin-left:auto;font:600 13px var(--body);color:var(--ink)">Need a key? Get one below ↓</a></div>
+    <p class="group-label" style="margin-top:14px">Click any prompt to copy &amp; paste into your AI</p>
+    <div class="prompt-pills" id="dummyPrompts">
+      <button type="button" class="prompt-pill" data-copy="Reduce model.glb with AssetBench">Reduce model.glb with AssetBench</button>
+      <button type="button" class="prompt-pill" data-copy="Check if character.glb works on phones with AssetBench">Check if character.glb works on phones with AssetBench</button>
+      <button type="button" class="prompt-pill" data-copy="Make robot.glb game-ready for Unity with AssetBench">Make robot.glb game-ready for Unity with AssetBench</button>
+      <button type="button" class="prompt-pill" data-copy="Make app icons from icon.png with AssetBench">Make app icons from icon.png with AssetBench</button>
     </div>
-    <p class="sub" style="margin:12px 0 0">Files go to the AssetBench API to be processed and are never stored. Set <code>ASSETBENCH_API_URL</code> to point it at another host. Source and full instructions: <a href="https://www.npmjs.com/package/assetbench-mcp" target="_blank" rel="noopener">npm</a>.</p>
-  </section>
-
-  <section class="card" aria-labelledby="plans-h">
-    <h2 id="plans-h">Pricing</h2>
-    <p class="sub">Start free. The API comes included with All Access, £10 once (every website tool for good + 1,000 API operations/month), and studios that need 5,000 operations a month move to Studio. One operation = one processed file (a game-ready pack, icon pack or screenshot set counts once; a batch counts each file). Checks are always free.</p>
-    <div class="grid" id="plans"><p class="sub">Loading…</p></div>
-    <p class="sub" id="paidNote" style="margin-top:14px" hidden>After you buy, Lemon Squeezy emails you a licence key: use it as your API key. All Access uses the same key for the website tools and the API. Studio is monthly: manage or cancel it any time from your Lemon Squeezy receipt.</p>
-    <p class="sub" id="manualNote" style="margin-top:14px">Need more than 5,000 operations a month? Email <a href="mailto:sam@assetbench.co.uk">sam@assetbench.co.uk</a>, and tell us what you're building.</p>
+    <div class="status" id="promptCopyStatus" role="status"></div>
   </section>
 
   <section class="card" aria-labelledby="key-h">
@@ -305,8 +239,16 @@ td code,p code{font:12px var(--mono);color:var(--accent-hi)}
 
 
   <section class="card" aria-labelledby="play-h">
-    <h2 id="play-h">Try it · 2. Send a file</h2>
-    <p class="sub">Runs real requests with your key, so they count against your quota (checks are free).</p>
+    <h2 id="play-h">Try it · 2. Sandbox (10 free downloads)</h2>
+    <p class="sub">Drop a model or icon to test right here. Free sandbox includes 10 downloads; All Access unlocks unlimited downloads.</p>
+    <div class="sandbox-bar" id="sandboxBar">
+      <span><b id="sandboxLeftLabel">10 of 10 free sandbox downloads left</b></span>
+      <a class="go" href="/pricing" target="_top" style="font:600 13px var(--body);color:var(--accent-hi);text-decoration:none">Unlock unlimited (£15 once) →</a>
+    </div>
+    <div class="sandbox-limit" id="sandboxLimit" hidden>
+      <span><b>10 free sandbox downloads used.</b> Get All Access (£15 once) for unlimited sandbox downloads and all website tools.</span>
+      <a class="btn primary" href="/pricing" target="_top" style="padding:8px 14px;font-size:13px">Get All Access →</a>
+    </div>
     <div class="tabs" role="tablist">
       <button role="tab" id="tab3d" aria-selected="true" aria-controls="panel3d" type="button">🧊 3D models</button>
       <button role="tab" id="tab2d" aria-selected="false" aria-controls="panel2d" type="button">📱 iOS assets &amp; textures</button>
@@ -454,70 +396,67 @@ td code,p code{font:12px var(--mono);color:var(--accent-hi)}
     </div>
   </section>
 
-  <section class="card" aria-labelledby="code-h">
-    <h2 id="code-h">Try it · 3. Copy the code</h2>
-    <p class="sub">Follows the playground settings above.</p>
-    <div class="tabs" role="tablist" id="codeTabs">
-      <button role="tab" aria-selected="true" data-lang="curl" type="button">cURL</button>
-      <button role="tab" aria-selected="false" data-lang="node" type="button">Node.js</button>
-      <button role="tab" aria-selected="false" data-lang="python" type="button">Python</button>
-      <button role="tab" aria-selected="false" data-lang="csharp" type="button">C# / Unity</button>
-    </div>
-    <pre id="code"></pre>
-    <div class="row" style="margin-top:10px"><button id="copyCode" type="button">Copy</button></div>
+  <section class="card" aria-labelledby="plans-h">
+    <h2 id="plans-h">Pricing</h2>
+    <p class="sub">Start free (10 sandbox downloads + 100 API operations/month). All Access is £15 once (unlimited website/sandbox downloads + 1,000 API ops/month).</p>
+    <div class="grid" id="plans"><p class="sub">Loading…</p></div>
+    <p class="sub" id="paidNote" style="margin-top:14px" hidden>Your All Access licence key also works as your API key. Studio is monthly: manage or cancel it any time from your receipt.</p>
+    <p class="sub" id="manualNote" style="margin-top:14px">Need more than 5,000 operations a month? Email <a href="mailto:sam@assetbench.co.uk">sam@assetbench.co.uk</a>.</p>
   </section>
 
-  <section class="card faq" aria-labelledby="faq-h">
-    <h2 id="faq-h">Questions</h2>
-    <details><summary>What is an API, in plain English?</summary><p>A way for programs to talk to each other. Instead of opening a website and clicking, your script (or this page) sends a file to an address like <code>/api/v1/game-ready</code> and gets the finished files back. The key is like a password that says the request is yours.</p></details>
-    <details><summary>Do you keep my files?</summary><p>No. Each file is processed in memory and sent straight back; nothing is saved on our side. We only count how many operations each key has used.</p></details>
-    <details><summary>Which files can I send?</summary><p>3D: GLB, glTF, OBJ and FBX (FBX and OBJ are converted to GLB first), including Draco- and Meshopt-compressed GLBs and models with WebP textures. Images: PNG, JPEG and WebP. Up to 25 MB per file on Free, 50 MB on All Access and 100 MB on Studio. You can upload files directly or pass a public <code>url</code>.</p></details>
-    <details><summary>What counts as an operation?</summary><p>One processed file. A game-ready pack, an icon set or a set of screenshots each count once, however many files come back. Checks are free and never count.</p></details>
-    <details><summary>I already pay for All Access. Do I need anything else?</summary><p>No. Your All Access licence key is also your API key, with 1,000 operations a month. Paste it into the key box below.</p></details>
-    <details><summary>Can Claude or another AI agent use it?</summary><p>Yes. Add the free <code>assetbench-mcp</code> server (<a href="#mcp-h">one line to set up</a>) and Claude, Cursor, VS Code or any MCP client can check models, make them game-ready and build app icons and screenshots from your files. It uses the same key and operations as the API. AI tools can also read the <a href="/api/v1/openapi.json">OpenAPI spec</a> directly.</p></details>
-    <details><summary>What happens if I run out?</summary><p>Requests return a clear "quota used up" message until the month resets. Nothing is charged automatically; you can move to Studio for 5,000 a month.</p></details>
-  </section>
+  <details class="card dev-ref" id="dev-ref">
+    <summary>For developers · Code snippets, API endpoints &amp; full reference</summary>
 
-  <section class="banner" aria-labelledby="start-h">
-    <h2 id="start-h">Start free in under a minute</h2>
-    <p>Get a free key, send your first model and see the result. Checks are free forever. When you need more, the API comes with All Access.</p>
-    <div class="cta">
-      <a class="btn primary" href="#key-h">Get a free API key →</a>
-      <a class="btn" href="https://assetbench.lemonsqueezy.com/checkout/buy/3d09253a-bc8b-44a4-853f-5882dc964807" target="_blank" rel="noopener">Get All Access <small>£10 once</small></a>
-    </div>
-  </section>
+    <section class="card" aria-labelledby="pkg-h">
+      <h2 id="pkg-h">API endpoints overview</h2>
+      <p class="sub">Click a card to select it in the sandbox above.</p>
+      <div class="products" id="products"><p class="sub">Loading…</p></div>
+      <p class="sub" id="advanced" style="margin-top:14px"></p>
+    </section>
 
-  <section class="card" aria-labelledby="ref-h">
-    <h2 id="ref-h">Reference</h2>
-    <p class="sub">Send files as <code>multipart/form-data</code> (field <code>file</code>, options as fields), as the raw body with options in the query string, or pass a remote file URL via <code>?url=https://…</code> or JSON <code>{"url":"https://…"}</code>. Responses are the file itself, with a JSON summary in <code>X-AssetBench-Summary</code> and your quota in <code>X-Quota-Remaining</code>, <code>X-Quota-Limit</code> and <code>X-Quota-Reset</code>. Add <code>?output=json</code> to get the full report with the file base64-encoded.</p>
-    <div class="tbl"><table>
-      <thead><tr><th>Endpoint</th><th>Options</th><th>Returns</th></tr></thead>
-      <tbody>
-        <tr><td colspan="3"><b>1 · Check a model</b> (free)</td></tr>
-        <tr><td><span class="m">POST</span> <code>/api/v1/check</code></td><td><code>role</code> prop|vehicle|character|hero|environment · <code>device</code> low|mid|high|quest · <code>engine</code> unity|unreal|godot|roblox|web</td><td>JSON: size, triangles, draw calls, materials, texture memory, animation data, scored checks, and a score per device class. <code>resolved</code> and <code>notes</code> show the settings used. Scores 90+ are mobile-ready, 60–89 need work, under 60 are not ready. Free.</td></tr>
-        <tr><td colspan="3"><b>2 · Make it game-ready</b></td></tr>
-        <tr><td><span class="m">POST</span> <code>/api/v1/game-ready</code></td><td><code>device</code> low|mid|high|quest · <code>role</code> prop|vehicle|character|hero|environment · <code>engine</code> unity|unreal|godot|roblox|web · <code>pivot</code> bottom|center|keep · <code>lods</code> · <code>collision</code> · <code>keepAnimations</code> · <code>ktx2</code></td><td>ZIP: <code>name_LOD0/1/2.glb</code>, <code>name_collision.glb</code>, <code>REPORT.txt</code>, <code>IMPORT-ENGINE.md</code>, <code>report.json</code>.</td></tr>
-        <tr><td colspan="3"><b>3 · App store assets</b></td></tr>
-        <tr><td><span class="m">POST</span> <code>/api/v1/app-assets</code></td><td><code>platforms</code> ios,android,watchos (default: all three) · <code>background</code> · <code>adaptiveScale</code></td><td>ZIP: <code>AppIcon.appiconset</code> + <code>Contents.json</code>, Android mipmaps + adaptive icons, Play Store 512.</td></tr>
-        <tr><td><span class="m">POST</span> <code>/api/v1/app-assets/screenshots</code></td><td>1–10 images (or a ZIP) · <code>devices</code> iphone-6.9,iphone-6.5,iphone-5.5,ipad-13,ipad-12.9,android-phone,android-tablet · <code>fit</code> cover|contain · <code>background</code> · <code>format</code> jpeg|png</td><td>ZIP: one folder per device, sized exactly, opaque.</td></tr>
-        <tr><td colspan="3"><b>Many files at once</b></td></tr>
-        <tr><td><span class="m">POST</span> <code>/api/v1/batch</code></td><td><code>operation</code> (<code>check</code>, <code>game-ready</code>, <code>app-assets</code> or any advanced step) + that operation's options · files as several <code>files</code> fields, one ZIP, or JSON <code>{"urls":[…]}</code></td><td>ZIP: <code>results/&lt;file&gt;/…</code> + <code>manifest.json</code> (JSON for audit). Up to 50 files per request.</td></tr>
-        <tr><td colspan="3"><b>Advanced: single steps</b></td></tr>
-        <tr><td><span class="m">POST</span> <code>/api/v1/3d/optimize</code></td><td><code>target</code> (plain English ok) · <code>ratio</code> 0–1 · <code>maxTextureSize</code> · <code>compress</code> · <code>lockBorder</code> · <code>ktx2</code></td><td>Optimised <code>.glb</code>; with <code>output=json</code>, a before/after report.</td></tr>
-        <tr><td><span class="m">POST</span> <code>/api/v1/3d/reduce</code></td><td><code>ratio</code> 0–1 (default 0.5) or <code>triangles</code> (target count, wins over ratio) · <code>lockBorder</code> · <code>error</code> 0–1 (quality cap; default loosens up to 0.1 as needed to hit the target) · <code>acrossSeams</code> auto|true|false (collapse across UV seams when a model won't reduce otherwise; auto = untextured models only, since it stretches textures)</td><td>Reduced <code>.glb</code>, geometry only (textures and compression untouched); with <code>output=json</code>, triangle counts before/after. Free.</td></tr>
-        <tr><td><span class="m">POST</span> <code>/api/v1/3d/lods</code></td><td><code>preset</code> standard|aggressive|minimal or <code>levels</code> "1,0.5,0.25" · <code>compress</code></td><td>ZIP: <code>lod0.glb</code>… + <code>report.json</code>.</td></tr>
-        <tr><td><span class="m">POST</span> <code>/api/v1/3d/convert</code></td><td><code>to</code> glb|gltf|obj · <code>scale</code></td><td>FBX / OBJ / glTF → GLB; GLB → glTF or OBJ (ZIPs). Send a ZIP when textures sit next to the model. FBX output is not offered.</td></tr>
-        <tr><td><span class="m">POST</span> <code>/api/v1/textures/ktx2</code></td><td>PNG/JPEG/WebP: <code>mode</code> etc1s|uastc · <code>normalMap</code> · <code>linear</code> · <code>mipmaps</code> · <code>maxSize</code>. GLB: <code>mode</code> auto (ETC1S colour, UASTC normals)</td><td><code>.ktx2</code>, or a GLB with <code>KHR_texture_basisu</code> textures.</td></tr>
-        <tr><td><span class="m">POST</span> <code>/api/v1/ios/xcassets</code></td><td>as app-icons, iOS by default</td><td>ZIP with the Xcode asset catalog.</td></tr>
-        <tr><td colspan="3"><b>Also</b></td></tr>
-        <tr><td><span class="m">POST</span> <code>/api/v1/textures/resize</code></td><td><code>maxSize</code> · <code>powerOfTwo</code> · <code>format</code> png|jpeg|webp · <code>quality</code> · <code>lossless</code></td><td>Resized image.</td></tr>
-        <tr><td><span class="m">GET</span> <code>/api/v1/auth/me</code> · <code>/openapi.json</code> · <code>/pricing</code> · <code>/devices</code> · <code>/formats</code> · <code>/intent?target=…</code></td><td></td><td>Quota; OpenAPI 3.1 spec; plans and products; device budgets; formats and sizes; how a plain-English target compiles.</td></tr>
-              <tr><td colspan="3" class="sub">Older paths still work: <code>/3d/audit</code>, <code>/3d/inspect</code>, <code>/3d/game-ready</code>, <code>/ios/app-icons</code>, <code>/ios/screenshots</code>, <code>/2d/…</code>.</td></tr>
-</tbody>
-    </table></div>
-    <h3 style="margin-top:18px">Errors</h3>
-    <p class="sub" style="margin:0">Errors are JSON: <code>{"error":{"code":"quota_exhausted","message":"…"}}</code>. Status codes: 400 bad option · 401 missing/invalid key · 403 engine not in plan · 413 file too large · 415 wrong file type · 422 unreadable file · 429 quota used up (includes <code>Retry-After</code> and quota headers).</p>
-  </section>
+    <section class="card" aria-labelledby="code-h">
+      <h2 id="code-h">Copy code snippet</h2>
+      <p class="sub">Follows the playground settings above.</p>
+      <div class="tabs" role="tablist" id="codeTabs">
+        <button role="tab" aria-selected="true" data-lang="curl" type="button">cURL</button>
+        <button role="tab" aria-selected="false" data-lang="node" type="button">Node.js</button>
+        <button role="tab" aria-selected="false" data-lang="python" type="button">Python</button>
+        <button role="tab" aria-selected="false" data-lang="csharp" type="button">C# / Unity</button>
+      </div>
+      <pre id="code"></pre>
+      <div class="row" style="margin-top:10px"><button id="copyCode" type="button">Copy</button></div>
+    </section>
+
+    <section class="card" aria-labelledby="ref-h">
+      <h2 id="ref-h">Reference</h2>
+      <p class="sub">Send files as <code>multipart/form-data</code> (field <code>file</code>, options as fields), as the raw body with options in the query string, or pass a remote file URL via <code>?url=https://…</code> or JSON <code>{"url":"https://…"}</code>. Responses are the file itself, with a JSON summary in <code>X-AssetBench-Summary</code> and your quota in <code>X-Quota-Remaining</code>, <code>X-Quota-Limit</code> and <code>X-Quota-Reset</code>. Add <code>?output=json</code> to get the full report with the file base64-encoded.</p>
+      <div class="tbl"><table>
+        <thead><tr><th>Endpoint</th><th>Options</th><th>Returns</th></tr></thead>
+        <tbody>
+          <tr><td colspan="3"><b>1 · Check a model</b> (free)</td></tr>
+          <tr><td><span class="m">POST</span> <code>/api/v1/check</code></td><td><code>role</code> prop|vehicle|character|hero|environment · <code>device</code> low|mid|high|quest · <code>engine</code> unity|unreal|godot|roblox|web</td><td>JSON: size, triangles, draw calls, materials, texture memory, animation data, scored checks, and a score per device class. Free.</td></tr>
+          <tr><td colspan="3"><b>2 · Make it game-ready</b></td></tr>
+          <tr><td><span class="m">POST</span> <code>/api/v1/game-ready</code></td><td><code>device</code> low|mid|high|quest · <code>role</code> · <code>engine</code> · <code>pivot</code> · <code>lods</code> · <code>collision</code> · <code>keepAnimations</code> · <code>ktx2</code></td><td>ZIP: <code>name_LOD0/1/2.glb</code>, <code>name_collision.glb</code>, <code>REPORT.txt</code>, <code>IMPORT-ENGINE.md</code>, <code>report.json</code>.</td></tr>
+          <tr><td colspan="3"><b>3 · App store assets</b></td></tr>
+          <tr><td><span class="m">POST</span> <code>/api/v1/app-assets</code></td><td><code>platforms</code> ios,android,watchos · <code>background</code> · <code>adaptiveScale</code></td><td>ZIP: <code>AppIcon.appiconset</code>, Android mipmaps, Play Store 512.</td></tr>
+          <tr><td><span class="m">POST</span> <code>/api/v1/app-assets/screenshots</code></td><td>1–10 images (or ZIP) · <code>devices</code> · <code>fit</code> · <code>background</code> · <code>format</code></td><td>ZIP: one folder per device, sized exactly, opaque.</td></tr>
+          <tr><td colspan="3"><b>Many files at once</b></td></tr>
+          <tr><td><span class="m">POST</span> <code>/api/v1/batch</code></td><td><code>operation</code> + options · multiple <code>files</code>, one ZIP, or JSON <code>{"urls":[…]}</code></td><td>ZIP: <code>results/&lt;file&gt;/…</code> + <code>manifest.json</code>. Up to 50 files per request.</td></tr>
+          <tr><td colspan="3"><b>Advanced: single steps</b></td></tr>
+          <tr><td><span class="m">POST</span> <code>/api/v1/3d/optimize</code></td><td><code>target</code> · <code>ratio</code> · <code>maxTextureSize</code> · <code>compress</code> · <code>lockBorder</code> · <code>ktx2</code></td><td>Optimised <code>.glb</code>.</td></tr>
+          <tr><td><span class="m">POST</span> <code>/api/v1/3d/reduce</code></td><td><code>ratio</code> 0–1 (default 0.5) or <code>triangles</code> · <code>lockBorder</code> · <code>error</code> · <code>acrossSeams</code></td><td>Reduced <code>.glb</code>, geometry only. Free.</td></tr>
+          <tr><td><span class="m">POST</span> <code>/api/v1/3d/lods</code></td><td><code>preset</code> standard|aggressive|minimal or <code>levels</code> · <code>compress</code></td><td>ZIP: <code>lod0.glb</code>… + <code>report.json</code>.</td></tr>
+          <tr><td><span class="m">POST</span> <code>/api/v1/3d/convert</code></td><td><code>to</code> glb|gltf|obj · <code>scale</code></td><td>FBX / OBJ / glTF → GLB; GLB → glTF or OBJ.</td></tr>
+          <tr><td><span class="m">POST</span> <code>/api/v1/textures/ktx2</code></td><td><code>mode</code> etc1s|uastc · <code>normalMap</code> · <code>linear</code> · <code>mipmaps</code> · <code>maxSize</code></td><td><code>.ktx2</code> or a GLB with KTX2 textures.</td></tr>
+          <tr><td><span class="m">POST</span> <code>/api/v1/ios/xcassets</code></td><td>as app-icons, iOS by default</td><td>ZIP with the Xcode asset catalog.</td></tr>
+          <tr><td><span class="m">POST</span> <code>/api/v1/textures/resize</code></td><td><code>maxSize</code> · <code>powerOfTwo</code> · <code>format</code> · <code>quality</code> · <code>lossless</code></td><td>Resized image.</td></tr>
+          <tr><td><span class="m">GET</span> <code>/api/v1/auth/me</code> · <code>/openapi.json</code> · <code>/pricing</code> · <code>/devices</code> · <code>/formats</code> · <code>/intent?target=…</code></td><td></td><td>Quota; OpenAPI 3.1 spec; plans; budgets; formats; intent compiler.</td></tr>
+        </tbody>
+      </table></div>
+      <h3 style="margin-top:18px">Errors</h3>
+      <p class="sub" style="margin:0">Errors are JSON: <code>{"error":{"code":"quota_exhausted","message":"…"}}</code>. Status codes: 400 bad option · 401 missing/invalid key · 403 engine not in plan · 413 file too large · 415 wrong file type · 422 unreadable file · 429 quota used up.</p>
+    </section>
+  </details>
 </div>
 
 <script>
@@ -564,6 +503,8 @@ $('btnMe').addEventListener('click', async () => {
   const res = await fetch('/api/v1/auth/me', { headers: { Authorization: 'Bearer ' + key() } });
   if (!res.ok) return setStatus('keyStatus', 'bad', await errText(res));
   const j = await res.json();
+  paidKeyUnlocked = Boolean(j?.plan?.id && j.plan.id !== 'trial');
+  refreshSandboxBar();
   setStatus('keyStatus', 'ok', `${j.plan.name}: ${j.quota.remaining} of ${j.quota.limit} operations left${j.quota.resetsAt ? ', resets ' + j.quota.resetsAt.slice(0, 10) : ''}.`);
 });
 
@@ -735,8 +676,91 @@ function currentRequest() {
   return { tab, op, endpoint: ENDPOINTS[op], fields: optionsFor(op, tab), files: files[tab], field: 'file' };
 }
 
-// ---------- run ----------
+// ---------- sandbox 10-download limit + download helper ----------
+const FREE_SANDBOX_USES = 10;
+const USES_KEY = 'assetbench_uses_v1';
+const LICENSE_KEY = 'assetbench_license_v1';
+const SANDBOX_ID = 'api-sandbox';
+let paidKeyUnlocked = false;
+let lastSandboxSpend = 0;
+
+function readUses() {
+  try {
+    const v = JSON.parse(localStorage.getItem(USES_KEY) || '{}');
+    return v && typeof v === 'object' ? v : {};
+  } catch { return {}; }
+}
+function sandboxUnlocked() {
+  if (paidKeyUnlocked) return true;
+  try {
+    const lic = JSON.parse(localStorage.getItem(LICENSE_KEY) || 'null');
+    return Boolean(lic?.key && lic?.valid);
+  } catch { return false; }
+}
+function sandboxLeft() {
+  const used = Math.max(0, Number(readUses()[SANDBOX_ID]) || 0);
+  return Math.max(0, FREE_SANDBOX_USES - used);
+}
+function refreshSandboxBar() {
+  const bar = $('sandboxBar');
+  const label = $('sandboxLeftLabel');
+  const limitBox = $('sandboxLimit');
+  if (!bar || !label || !limitBox) return;
+  if (sandboxUnlocked()) {
+    bar.className = 'sandbox-bar';
+    label.textContent = 'Unlocked · Unlimited sandbox downloads';
+    limitBox.hidden = true;
+    return;
+  }
+  const left = sandboxLeft();
+  bar.className = 'sandbox-bar' + (left === 0 ? ' is-empty' : left <= 3 ? ' is-low' : '');
+  label.textContent = left === 0 ? '0 of 10 free sandbox downloads left' : `${left} of ${FREE_SANDBOX_USES} free sandbox downloads left`;
+  limitBox.hidden = left > 0;
+}
+async function syncSandboxUses(spend) {
+  const counts = readUses();
+  const prev = { ...counts };
+  if (spend) {
+    counts[SANDBOX_ID] = (counts[SANDBOX_ID] ?? 0) + 1;
+    try { localStorage.setItem(USES_KEY, JSON.stringify(counts)); } catch {}
+  }
+  refreshSandboxBar();
+  try {
+    const res = await fetch('/api/uses', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(spend ? { counts: prev, tool: SANDBOX_ID } : { counts: prev }),
+    });
+    if (res.ok) {
+      const data = await res.json();
+      if (data?.counts && Number.isFinite(data.counts[SANDBOX_ID])) {
+        const merged = readUses();
+        merged[SANDBOX_ID] = Math.max(merged[SANDBOX_ID] ?? 0, data.counts[SANDBOX_ID]);
+        try { localStorage.setItem(USES_KEY, JSON.stringify(merged)); } catch {}
+        refreshSandboxBar();
+      }
+    }
+  } catch {}
+}
+syncSandboxUses(false);
+
+function allowSandboxDownload() {
+  if (sandboxUnlocked()) return true;
+  if (sandboxLeft() <= 0) {
+    refreshSandboxBar();
+    $('sandboxLimit')?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    return false;
+  }
+  const now = Date.now();
+  if (now - lastSandboxSpend >= 4000) {
+    lastSandboxSpend = now;
+    syncSandboxUses(true);
+  }
+  return true;
+}
+
 function download(blob, name) {
+  if (!allowSandboxDownload()) return;
   const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = name; a.click();
   setTimeout(() => URL.revokeObjectURL(a.href), 4000);
 }
@@ -889,13 +913,23 @@ document.querySelectorAll('#codeTabs button').forEach((b) => b.addEventListener(
   renderCode();
 }));
 // MCP install snippets, with the visitor's key filled in (renderCode calls this on every key change).
-function mcpPres() { return [$('mcpCode'), $('mcpJson')]; }
-function renderMcp() { for (const pre of mcpPres()) { pre.dataset.tpl ??= pre.textContent; pre.textContent = pre.dataset.tpl.replace('YOUR_KEY', key() || 'YOUR_KEY'); } }
+function mcpPres() { return [$('mcpCode'), $('mcpJson'), $('mcpPrompt')]; }
+function renderMcp() { for (const pre of mcpPres()) { if (!pre) continue; pre.dataset.tpl ??= pre.textContent; pre.textContent = pre.dataset.tpl.replaceAll('YOUR_KEY', key() || 'YOUR_KEY'); } }
 document.querySelectorAll('#mcpTabs button').forEach((b) => b.addEventListener('click', () => {
   document.querySelectorAll('#mcpTabs button').forEach((x) => x.setAttribute('aria-selected', String(x === b)));
-  for (const pre of mcpPres()) pre.hidden = pre.dataset.mcp !== b.dataset.mcp;
+  for (const pre of mcpPres()) if (pre) pre.hidden = pre.dataset.mcp !== b.dataset.mcp;
 }));
-$('copyMcp').addEventListener('click', async () => { renderMcp(); const pre = mcpPres().find((p) => !p.hidden); try { await navigator.clipboard.writeText(pre.textContent); $('copyMcp').textContent = 'Copied'; setTimeout(() => { $('copyMcp').textContent = 'Copy'; }, 1500); } catch {} });
+$('copyMcp').addEventListener('click', async () => { renderMcp(); const pre = mcpPres().find((p) => p && !p.hidden); if (!pre) return; try { await navigator.clipboard.writeText(pre.textContent); $('copyMcp').textContent = 'Copied'; setTimeout(() => { $('copyMcp').textContent = 'Copy setup'; }, 1500); } catch {} });
+$('dummyPrompts')?.addEventListener('click', async (e) => {
+  const btn = e.target.closest('[data-copy]');
+  if (!btn) return;
+  try {
+    await navigator.clipboard.writeText(btn.dataset.copy);
+    setStatus('promptCopyStatus', 'ok', `Copied "${btn.dataset.copy}" — paste it into your AI chat.`);
+  } catch {
+    setStatus('promptCopyStatus', 'ok', `Prompt: "${btn.dataset.copy}"`);
+  }
+});
 $('copyCode').addEventListener('click', async () => { try { await navigator.clipboard.writeText($('code').textContent); $('copyCode').textContent = 'Copied'; setTimeout(() => { $('copyCode').textContent = 'Copy'; }, 1500); } catch {} });
 syncAll();
 previewIntent();

@@ -1,20 +1,19 @@
 import { getToolById } from './tools.js';
 
 /**
- * Single tools sold on their own for 99p. A tool's key unlocks just that tool
+ * Single tools sold on their own for £3. A tool's key unlocks just that tool
  * in the browser, on up to TOOL_DEVICE_LIMIT devices (e.g. phone + computer),
  * via services/LicenseService.js. The All Access / lifetime license still unlocks all.
  *
- * Each tool needs its own Lemon Squeezy product: 99p, licence keys on, and
- * activation limit = TOOL_DEVICE_LIMIT. Fill in its product ID and checkout
- * URL below; the tool's "Unlock" bar and paywall option only show once both
- * are set. (desktop/build.mjs can also build an optional Windows app from
+ * 💳 Since 16 Nov 2026 every tool is sold through the one Stripe "Single Tool" product: /checkout?plan=tool&tool=<id>
+ * (worker/stripe.js) makes a key that unlocks just that tool. TOOL_PRODUCTS below is kept for a tool that ever
+ * needs its own product. (desktop/build.mjs can also build an optional Windows app from
  * the same product, but nothing on the site offers it.)
  */
 
-export const TOOL_PRICE_LABEL = '99p';
+export const TOOL_PRICE_LABEL = '£3'; // 22 Nov 2026: £3 (was 99p); Stripe default price price_1UeclADI4yFTZUk49UaxWlXj
 
-/** Devices one tool key unlocks. Must match each product's activation limit in Lemon Squeezy. */
+/** Devices one tool key unlocks. Must match STRIPE_PLANS.tool.limit in worker/stripe.js. */
 export const TOOL_DEVICE_LIMIT = 2;
 
 export const TOOL_PRODUCTS = {
@@ -48,10 +47,13 @@ export const TOOL_PRODUCTS = {
   'thumbnail-maker': { productId: null, checkoutUrl: null },
   'character-workshop': { productId: null, checkoutUrl: null },
   'model-to-iso-sprites': { productId: null, checkoutUrl: null },
+  'palm-bake': { productId: null, checkoutUrl: null },
+  'merch-studio': { productId: null, checkoutUrl: null }, // free (21 Nov)
+  'retarget-baker': { productId: null, checkoutUrl: null },
 };
 
-export const SINGLE_TOOL_PRODUCT_ID = 1420925;
-export const SINGLE_TOOL_CHECKOUT_URL = 'https://assetbench.lemonsqueezy.com/checkout/buy/228843fe-adb0-4124-bb41-7e572db5d9d5';
+export const SINGLE_TOOL_PRODUCT_ID = 'tool'; // licence API product_id (worker/stripe.js)
+export const SINGLE_TOOL_CHECKOUT_URL = '/checkout?plan=tool';
 
 /** The tool's single-tool product, or the universal single-tool listing. */
 export function toolProduct(toolId) {
@@ -63,7 +65,7 @@ export function toolProduct(toolId) {
   if (SINGLE_TOOL_PRODUCT_ID && SINGLE_TOOL_CHECKOUT_URL) {
     return {
       productId: SINGLE_TOOL_PRODUCT_ID,
-      checkoutUrl: `${SINGLE_TOOL_CHECKOUT_URL}?checkout[custom][tool]=${toolId}`,
+      checkoutUrl: `${SINGLE_TOOL_CHECKOUT_URL}&tool=${encodeURIComponent(toolId)}`,
     };
   }
   return null;

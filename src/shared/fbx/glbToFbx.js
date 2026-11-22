@@ -256,7 +256,8 @@ export async function documentToFbx(doc, { creator = 'Asset Bench (assetbench.co
     let animations = root.listAnimations().map((anim, a) => sampleAnimation(anim, a, modelOf, notes)).filter(Boolean);
     // One frame rate per file: clips on different rates are all resampled at 30 fps.
     if (new Set(animations.map((a) => a.fps)).size > 1) animations = root.listAnimations().map((anim, a) => sampleAnimation(anim, a, modelOf, new Set(), 30)).filter(Boolean);
-    if (!meshes.length) throw new Error('No triangle meshes to write to FBX.');
+    // Animation-only files (a skeleton and its clips, no mesh) are valid FBX: engines apply them to the rigged model.
+    if (!meshes.length && !animations.length) throw new Error('No triangle meshes to write to FBX.');
     result = { meshes, models, skins, bindPose, animations };
   }
 

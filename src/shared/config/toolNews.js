@@ -290,6 +290,17 @@ export const TOOL_NEWS = {
       'When splitting modular architectural pieces, ensure each exported piece retains its relative pivot point so snap-together grid building works in-engine.',
     relatedTools: ['glb-builder', 'convert-files', 'optimise-glb'],
   },
+  'retarget-baker': {
+    version: 'v1.0 Launch',
+    date: 'November 2026',
+    title: 'Universal Skeleton Shape & Rest-Pose Retargeting',
+    content:
+      'Retarget animations between Mixamo, Character Creator / AccuRig, Unreal, VRM, BVH, and AI-rigged characters (Meshy, Tripo) directly in the browser without renaming bones or altering skin weights.',
+    proTipTitle: 'T-Pose to A-Pose Rest Alignment',
+    proTip:
+      'Keep "Line up rest poses" enabled when applying T-pose Mixamo clips to A-pose Character Creator or Meshy models so arms do not cross through the torso.',
+    relatedTools: ['animation-optimiser', 'rig-inspector', 'animation-inspector'],
+  },
 };
 
 /**
@@ -303,6 +314,7 @@ export function getToolNews(tool) {
   // Smart fallback based on category
   const categoryNames = {
     build: 'Build & Convert',
+    animation: 'Animation & Rigging',
     optimise: 'Mesh & Texture Optimization',
     inspect: 'Analysis & Quality Inspection',
   };

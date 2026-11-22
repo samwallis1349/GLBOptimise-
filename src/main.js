@@ -1,4 +1,3 @@
-import './services/LemonCheckout.js'; // Lemon Squeezy checkout links open as its pop-up (lemon.js, loaded on first click)
 
 // After a deploy, a tab opened earlier still asks for the old hashed chunks
 // (e.g. /assets/HomePage-<oldhash>.css), which now 404. Reload once to pick up

@@ -3,21 +3,21 @@ import { SINGLE_TOOL_PRODUCT_ID, TOOL_PRODUCTS } from '../shared/config/toolProd
 import { TOOLS, getToolById, getToolByRoute } from '../shared/config/tools.js';
 
 /**
- * Lemon Squeezy license-key checks. Called directly from the browser —
- * Lemon Squeezy's License API sends `Access-Control-Allow-Origin: *`, so no
- * server-side proxy is needed for a static, client-only app like this one.
+ * Licence-key checks against the site's own licence API (worker/stripe.js, 16 Nov 2026: Stripe takes the payments
+ * and the Worker issues the keys; it answers in the same shape Lemon Squeezy's License API did, so this file only
+ * changed its URL).
  *
- * Buying generates a key automatically and emails it to the buyer. Each
+ * Buying generates a key, shows it on /thanks and emails it to the buyer. Each
  * activation registers this browser as one "instance" against the key's
  * activation limit (LICENSE_MACHINE_LIMIT); deactivateLicense() frees it
  * again so the buyer can move to a new machine.
  *
- * Single-tool 99p keys (shared/config/toolProducts.js) unlock just that tool
+ * Single-tool £3 keys (shared/config/toolProducts.js) unlock just that tool
  * in this browser. They're stored separately, per tool, and never count as
  * the lifetime license.
  */
 
-const LICENSE_API = 'https://api.lemonsqueezy.com/v1/licenses';
+const LICENSE_API = '/api/licenses';
 const STORAGE_KEY = 'assetbench_license_v1';
 const TOOL_STORAGE_KEY = 'assetbench_tool_licenses_v1';
 
@@ -102,7 +102,7 @@ async function postForm(action, params) {
   return { ok: response.ok, data };
 }
 
-/** True if the key was issued for Asset Bench All Access or Team, not some other Lemon Squeezy store. */
+/** True if the key is an Asset Bench All Access or Team key. */
 function isOurProduct(meta) {
   return meta?.store_id === LICENSE_STORE_ID && (meta?.product_id === LICENSE_PRODUCT_ID || meta?.product_id === TEAM_PRODUCT_ID);
 }
@@ -140,7 +140,7 @@ async function syncToolBinding(key, toolId) {
   return toolId ?? null;
 }
 
-/** Owner passcodes start with this; they're checked by the Worker (/api/admin-unlock), not Lemon Squeezy. */
+/** Owner passcodes start with this; they're checked by the Worker (/api/admin-unlock), not the licence API. */
 const ADMIN_PREFIX = 'ab-admin-';
 
 /** Asks the Worker whether `code` is the owner passcode. Resolves { ok, error?, reachable }. */
@@ -158,7 +158,7 @@ async function checkAdminCode(code) {
   }
 }
 
-/** A name the buyer can recognise in Lemon Squeezy's order portal, e.g. "Chrome on Windows". */
+/** A name the buyer can recognise, e.g. "Chrome on Windows". */
 function instanceName() {
   const ua = navigator.userAgent;
   const browser = /Edg\//.test(ua) ? 'Edge' : /Firefox\//.test(ua) ? 'Firefox' : /Chrome\//.test(ua) ? 'Chrome' : /Safari\//.test(ua) ? 'Safari' : 'Browser';
@@ -171,7 +171,7 @@ function friendlyError(message) {
     return 'This key is already active on as many devices as it allows. Remove it from one of them (Pricing page → Remove) and try again.';
   }
   if (/not found/i.test(message || '')) {
-    return "That key wasn't recognised. Copy it exactly as it appears in your receipt email.";
+    return "That key wasn't recognised. Copy it exactly as it appears on your thank-you page or in your key email.";
   }
   return message || 'That license key is not valid.';
 }
@@ -229,7 +229,7 @@ export async function activateLicense(licenseKey, requestedToolId = null) {
   let toolId = null;
 
   if (isSingleToolProduct(meta)) {
-    toolId = await syncToolBinding(key, targetTool);
+    toolId = meta.tool_id || await syncToolBinding(key, targetTool); // Stripe keys know their tool
   } else {
     toolId = toolForProduct(meta, targetTool);
   }
@@ -270,7 +270,7 @@ export async function deactivateLicense() {
     return { ok: false, error: 'Could not reach the license server. Check your connection and try again.' };
   }
 
-  // "not found" means the instance is already gone (e.g. removed in the Lemon Squeezy portal).
+  // "not found" means the instance is already gone.
   if (!result.data?.deactivated && !/not found/i.test(result.data?.error || '')) {
     return { ok: false, error: result.data?.error || 'Could not remove this machine. Try again.' };
   }

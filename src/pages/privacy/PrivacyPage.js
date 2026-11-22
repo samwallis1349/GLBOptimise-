@@ -10,8 +10,8 @@ import { openPrivacyChoices } from '../../shared/components/ConsentBanner.js';
  *
  *   Free trial ........... services/TrialService.js + worker/index.js (/api/trial)
  *   Usage counter ........ services/UsageService.js + worker/index.js (/api/usage)
- *   Licence keys ......... services/LicenseService.js (Lemon Squeezy License API)
- *   Checkout / donations . shared/config/billing.js (Lemon Squeezy, PayPal links)
+ *   Licence keys ......... services/LicenseService.js -> worker/stripe.js (our own licence API)
+ *   Checkout / donations . shared/config/billing.js (Stripe Checkout, PayPal donation link)
  *   Browser storage ...... the STORAGE table below
  *   Advertising .......... shared/config/ads.js + shared/components/AdSenseAd.js
  *   Consent .............. services/ConsentService.js + shared/components/ConsentBanner.js
@@ -25,7 +25,7 @@ import { openPrivacyChoices } from '../../shared/components/ConsentBanner.js';
  * describes it.
  */
 
-const UPDATED = '10 October 2026';
+const UPDATED = '21 November 2026'; // Google AdSense advertising disclosure updated
 const SITE = 'www.assetbench.co.uk';
 
 const ext = (href, text) => `<a href="${href}" target="_blank" rel="noopener noreferrer">${text}</a>`;
@@ -69,47 +69,45 @@ function storageTable() {
 function advertisingSection() {
   const googleLinks = `
     <p>
-      You can read ${ext('https://policies.google.com/technologies/partner-sites', 'how Google uses information from sites that use its services')},
-      and manage personalised advertising in ${ext('https://adssettings.google.com', 'Google’s Ad Settings')}.
+      You can read ${ext('https://policies.google.com/technologies/ads', 'how Google uses cookies and information in advertising')},
+      review ${ext('https://policies.google.com/technologies/partner-sites', 'how Google uses information from sites that use its services')},
+      and manage personalised advertising at any time in ${ext('https://adssettings.google.com', 'Google’s Ad Settings')}.
       You can also opt out of some third-party vendors’ use of cookies for personalised advertising at
       ${ext('https://www.aboutads.info/choices/', 'aboutads.info')}.
     </p>`;
 
   if (!ADSENSE_ENABLED) {
     return `
-      <h2 id="advertising">Advertising</h2>
+      <h2 id="advertising">Advertising (Google AdSense)</h2>
       <p>
-        <strong>${APP_NAME} does not show advertising at the moment</strong>, and no advertising code is loaded on
-        this site.
+        ${APP_NAME} uses <strong>Google AdSense</strong> as its advertising provider. Google and its third-party
+        vendors use cookies or similar technologies to show and measure ads, limit how often you see an ad, and
+        prevent ad fraud.
       </p>
       <p>
-        We plan to apply to show ads from Google AdSense. Before any ads appear we will update this policy. Once ads
-        are switched on, Google and other third-party vendors may use cookies or similar technologies to serve and
-        measure ads, including ads based on your previous visits to this and other websites where your consent or
-        settings allow it. Ads will be labelled “Advertisement” and won’t be shown to licence holders.
-      </p>
-      <p>
-        Visitors in the UK, the European Economic Area and Switzerland will be asked for their consent through a
-        Google-certified consent message before advertising cookies or personalised ads are used.
+        <strong>Personalised ads are only shown with your consent.</strong> Visitors in the UK, the European Economic
+        Area and Switzerland are asked for their consent through Google’s certified consent message before advertising
+        cookies or personalised ads are used. If you do not consent, only non-personalised ads (or no ads) are shown.
+        Ads are clearly labelled “Advertisement” and are never shown to licence holders.
       </p>
       ${googleLinks}`;
   }
 
   return `
-    <h2 id="advertising">Advertising</h2>
+    <h2 id="advertising">Advertising (Google AdSense)</h2>
     <p>
-      ${APP_NAME} shows advertising from Google AdSense. Ads are labelled “Advertisement” and are not shown to
-      licence holders.
+      ${APP_NAME} shows advertising provided by <strong>Google AdSense</strong>. Ads are labelled “Advertisement” and
+      are not shown to licence holders.
     </p>
     <p>
-      Third-party vendors, including Google, use cookies to serve ads based on your prior visits to this website or
-      other websites. Google’s use of advertising cookies enables it and its partners to serve ads to you based on
-      your visits to this and/or other sites on the Internet. Google and its partners may also use cookies or similar
-      technologies to measure ads and to limit how often you see them.
+      Third-party vendors, including Google, use cookies to show and measure ads based on your prior visits to this
+      website or other websites. Google’s use of advertising cookies enables it and its partners to serve ads to you,
+      measure ad performance and limit how often you see an ad.
     </p>
     <p>
-      Visitors in the UK, the European Economic Area and Switzerland are asked for consent through Google’s consent
-      message before advertising cookies or personalised ads are used. You can change your choice at any time.
+      <strong>Ads are only personalised with your consent.</strong> Visitors in the UK, the European Economic Area
+      and Switzerland are asked for consent through Google’s consent message before advertising cookies or
+      personalised ads are used. You can change your choice at any time.
     </p>
     <p><button type="button" class="btn btn--secondary" data-privacy-choices>Change privacy and cookie choices</button></p>
     ${googleLinks}`;
@@ -125,7 +123,7 @@ function contactSection() {
     <p>${[who, how].filter(Boolean).join(' ')}</p>
     <p>
       For anything about an order or a lost licence key, you can also use
-      ${ext(MY_ORDERS_URL, 'Lemon Squeezy’s order portal')}, or reply to your receipt email.
+      <a href="${MY_ORDERS_URL}">Your keys and orders</a>, or reply to your key email.
     </p>`;
 }
 
@@ -154,10 +152,10 @@ export function render(container) {
           <li>The files you open in our tools are processed in your browser and are not uploaded to us.</li>
           <li>To run the free downloads, our server keeps a one-way hashed form of your IP address with your download counts and first-visit time.</li>
           <li>While Analytics is on, we count how often each tool is opened, without storing who opened it.</li>
-          <li>Payments go through Lemon Squeezy, and donations through PayPal.</li>
+          <li>Payments go through Stripe, and donations through PayPal.</li>
           <li>We use Cloudflare to host the site and provide privacy-focused visitor statistics, which you can switch off at any time.</li>
           <li>You can change your choices at any time from “Privacy choices” at the bottom of every page.</li>
-          <li>We don’t show ads yet. If we add Google ads, we will ask for consent where the law requires it.</li>
+          <li>We use Google AdSense for advertising; Google uses cookies to show and measure ads, and personalised ads are only shown with your consent.</li>
         </ul>
       </section>
 
@@ -199,18 +197,21 @@ export function render(container) {
       <h3>Licence keys</h3>
       <p>
         If you buy a licence and enter your key, your browser sends the key and a short device label, such as
-        “Chrome on Windows”, directly to Lemon Squeezy to activate it. Your browser then stores the key and
-        activation details, and checks them with Lemon Squeezy again on later visits. Removing a key from the
-        Pricing page releases that device. We don’t run our own database of licence keys.
+        “Chrome on Windows”, to our server to activate it. Your browser then stores the key and activation
+        details, and checks them with our server again on later visits. Removing a key from the Pricing page
+        releases that device. Our server keeps, for each key, a one-way hash of the key, what it unlocks, its
+        status and the device labels and dates of its activations, and the Stripe IDs of the purchase it came
+        from - not your name or email address.
       </p>
 
       <h3>Purchases</h3>
       <p>
-        Purchases are made on Lemon Squeezy’s checkout, which collects the details needed to take payment and
-        email you your licence key, such as your name, email address, billing address and card details. We don’t
-        receive or store your card details. As the seller, we can see order information that Lemon Squeezy makes
-        available to us, such as your name, email address and what you bought.
-        Read ${ext('https://www.lemonsqueezy.com/privacy', 'Lemon Squeezy’s privacy policy')}.
+        Purchases are made on Stripe’s checkout, which collects the details needed to take payment, such as your
+        email address, billing country and card or PayPal details. We don’t receive or store your card details. As
+        the seller, we can see order information that Stripe makes available to us, such as your name, email
+        address and what you bought. Your licence key is shown after you pay and printed on the receipt Stripe
+        emails you, which is why the key is stored with your purchase on Stripe. Read
+        ${ext('https://stripe.com/privacy', 'Stripe’s privacy policy')}.
       </p>
 
       <h3>Email updates</h3>
@@ -277,8 +278,7 @@ export function render(container) {
       <p>
         Our browser extension (Reduce Polys, for Chrome and Microsoft Edge) processes your 3D models on your own computer. Models are never
         uploaded to us or anyone else. The extension keeps your licence key and its last settings in Chrome’s
-        extension storage on your device. When you enter a key, it is sent to our payment provider, Lemon Squeezy,
-        to check it is valid, and a one-way hash of it is stored on our server so a 99p key stays linked to the
+        extension storage on your device. When you enter a key, it is sent to our server to check it is valid, and a one-way hash of it is stored on our server so a £3 key stays linked to the
         tool it was bought for. The extension does not use analytics, advertising or cookies, and collects nothing
         else. Removing the extension deletes everything it stored.
       </p>
@@ -289,7 +289,7 @@ export function render(container) {
         <li><strong>Preferences:</strong> the other browser storage above, which remembers your settings and saved models on your device.</li>
         <li><strong>Analytics (on by default, with opt-out):</strong> Cloudflare Web Analytics, which Cloudflare says works without cookies, and aggregate tool-usage counts. Switch it off at any time using “Privacy choices” in the footer.</li>
         <li><strong>Advertising (your choice):</strong> none at the moment. If Google ads are added, Google and its partners may place or read cookies and similar technologies, as described under <a href="#advertising">Advertising</a>.</li>
-        <li><strong>Third-party services:</strong> Lemon Squeezy’s checkout and PayPal set their own cookies on their own sites, under their own policies.</li>
+        <li><strong>Third-party services:</strong> Stripe’s checkout and PayPal set their own cookies on their own sites, under their own policies.</li>
       </ul>
 
       ${advertisingSection()}
@@ -318,7 +318,7 @@ export function render(container) {
       <h2 id="third-parties">Who else is involved</h2>
       <ul>
         <li><strong>Cloudflare:</strong> hosts the site, runs the trial and usage-count server, stores trial records and provides visitor statistics.</li>
-        <li><strong>Lemon Squeezy:</strong> sells licences, takes payment and issues, activates and checks licence keys.</li>
+        <li><strong>Stripe:</strong> takes payment for licences and the Team subscription, and sends receipts, which show your licence key.</li>
         <li><strong>PayPal:</strong> processes donations.</li>
         <li><strong>jsDelivr</strong> and <strong>Google Fonts</strong>: deliver code libraries and fonts used by some tools.</li>
         <li><strong>Google AdSense</strong>: only once advertising is switched on (see <a href="#advertising">Advertising</a>).</li>
@@ -344,7 +344,7 @@ export function render(container) {
         <li><strong>Trial records</strong> on our server have no expiry date, so a trial can’t be restarted. They hold only the hashed value and the start time.</li>
         <li><strong>Tool usage counts</strong> are running totals with no personal information, kept for as long as the site uses them.</li>
         <li><strong>Browser storage</strong> stays until it expires as shown in the table above, or until you clear it.</li>
-        <li><strong>Order, payment and donation records</strong> are kept by Lemon Squeezy and PayPal under their own retention policies.</li>
+        <li><strong>Order, payment and donation records</strong> are kept by Stripe and PayPal under their own retention policies. Licence key records stay while the key exists.</li>
         <li><strong>Hosting and analytics data</strong> is kept by Cloudflare under its own retention policies.</li>
       </ul>
 
@@ -352,7 +352,7 @@ export function render(container) {
       <p>
         The site is served over HTTPS, so information sent between your browser and the site is encrypted. We keep
         as little as we can: a one-way hash instead of your IP address, and nothing about your files. Payments are
-        handled entirely by Lemon Squeezy and PayPal. No way of sending or storing information online is completely
+        handled entirely by Stripe and PayPal. No way of sending or storing information online is completely
         secure, but we work to protect the information we handle.
       </p>
 
@@ -368,7 +368,7 @@ export function render(container) {
       <p>
         Because our server only stores a hashed value, not your name, email or IP address, we may not be able to
         link a trial record to you. You can remove everything we keep in your browser yourself by clearing this
-        site’s data. For order details, contact Lemon Squeezy or use its order portal.
+        site’s data. For order details, contact us or use <a href="${MY_ORDERS_URL}">Your keys and orders</a>.
       </p>
 
       ${contactSection()}

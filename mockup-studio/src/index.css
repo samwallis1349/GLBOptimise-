@@ -1,0 +1,299 @@
+@import "tailwindcss";
+
+@theme {
+  --font-sans: "Plus Jakarta Sans", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
+}
+
+@layer base {
+  html,
+  body {
+    font-family: var(--font-sans);
+    background-color: #060a13;
+    color: #eef3fa;
+    letter-spacing: 0.005em;
+  }
+}
+
+/* Exact assetbench.co.uk homepage .home-bento.container (12-col .bento, 3 toolcards × span 4, 14px gap, 24px container padding) */
+:root {
+  --ab-content-width: clamp(1180px, 90vw, 1440px);
+  /* 3 bento toolcards + 2 interior 14px gaps = full inner container width (1132px @ 1280w -> 1248px @ 1440w -> 1392px @ 1600w+) */
+  --ab-3card-width: calc(var(--ab-content-width) - 48px);
+  --ab-bento-gap: 14px;
+  --ab-bento-radius: 16px;
+}
+
+.ab-three-card-span {
+  width: min(100%, var(--ab-3card-width));
+  max-width: 1392px;
+}
+
+/* Official AssetBench Deep Obsidian Stage with molten amber-gold & forge-red cinematic blooms */
+.ab-stage-bg {
+  background-color: #060a13;
+  background-image:
+    radial-gradient(ellipse 62% 55% at 14% 16%, rgba(255, 176, 32, 0.16) 0%, rgba(255, 138, 0, 0.05) 42%, transparent 72%),
+    radial-gradient(ellipse 58% 54% at 86% 32%, rgba(238, 62, 56, 0.22) 0%, rgba(185, 36, 32, 0.07) 40%, transparent 72%),
+    radial-gradient(ellipse 48% 42% at 50% 96%, rgba(255, 166, 30, 0.12) 0%, transparent 70%),
+    linear-gradient(to right, rgba(255, 176, 32, 0.022) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(255, 176, 32, 0.022) 1px, transparent 1px);
+  background-size: 100% 100%, 100% 100%, 100% 100%, 30px 30px, 30px 30px;
+}
+
+/* Unified 3-Toolcard-Wide AssetBench Bento Card (matching assetbench.co.uk #151d30/#0c1220 panel & corner reticles, zero backdrop-filter) */
+.ab-unified-card {
+  background:
+    radial-gradient(ellipse 68% 58% at 10% 0%, rgba(255, 176, 32, 0.11) 0%, transparent 64%),
+    radial-gradient(ellipse 64% 62% at 92% 16%, rgba(239, 68, 68, 0.14) 0%, transparent 66%),
+    radial-gradient(ellipse 60% 48% at 86% 100%, rgba(255, 140, 0, 0.09) 0%, transparent 64%),
+    linear-gradient(172deg, rgba(21, 29, 48, 0.98) 0%, rgba(12, 18, 32, 0.99) 100%);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 240, 214, 0.16),
+    inset 0 -1px 0 rgba(239, 68, 68, 0.20),
+    0 0 0 1px rgba(255, 240, 214, 0.12),
+    0 24px 64px rgba(0, 0, 0, 0.85);
+}
+
+.ab-unified-card::before {
+  content: "";
+  pointer-events: none;
+  position: absolute;
+  inset: 7px;
+  z-index: 3;
+  opacity: 0.42;
+  background-image:
+    linear-gradient(to right, #ef4444 0 100%),
+    linear-gradient(to bottom, #ef4444 0 100%),
+    linear-gradient(to right, #ffb020 0 100%),
+    linear-gradient(to bottom, #ffb020 0 100%),
+    linear-gradient(to right, #ffb020 0 100%),
+    linear-gradient(to bottom, #ffb020 0 100%),
+    linear-gradient(to right, #ef4444 0 100%),
+    linear-gradient(to bottom, #ef4444 0 100%);
+  background-position: 0 0, 0 0, 100% 0, 100% 0, 0 100%, 0 100%, 100% 100%, 100% 100%;
+  background-repeat: no-repeat;
+  background-size: 9px 1px, 1px 9px, 9px 1px, 1px 9px, 9px 1px, 1px 9px, 9px 1px, 1px 9px;
+}
+
+/* Active glowing molten-gold gunmetal surface */
+.ab-teal-active {
+  background:
+    radial-gradient(ellipse 95% 65% at 50% 100%, rgba(255, 176, 32, 0.28) 0%, rgba(255, 132, 0, 0.10) 50%, transparent 82%),
+    radial-gradient(ellipse 70% 45% at 50% 0%, rgba(238, 62, 56, 0.14) 0%, transparent 70%),
+    linear-gradient(180deg, rgba(24, 30, 44, 0.96) 0%, rgba(14, 18, 28, 0.99) 100%);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 206, 92, 0.55),
+    inset 0 -14px 24px rgba(255, 152, 20, 0.18),
+    0 0 0 1.5px rgba(255, 176, 32, 0.85),
+    0 0 24px rgba(255, 152, 20, 0.28);
+}
+
+/* Inactive card subtle metallic sheen */
+.ab-card-cinematic {
+  background:
+    radial-gradient(ellipse 90% 55% at 50% 100%, rgba(255, 176, 32, 0.10) 0%, transparent 76%),
+    linear-gradient(180deg, rgba(14, 19, 31, 0.95) 0%, rgba(9, 13, 22, 0.99) 100%);
+}
+
+.ab-card-cinematic:hover {
+  background:
+    radial-gradient(ellipse 95% 65% at 50% 100%, rgba(255, 176, 32, 0.20) 0%, transparent 80%),
+    radial-gradient(ellipse 60% 40% at 50% 0%, rgba(238, 62, 56, 0.12) 0%, transparent 72%),
+    linear-gradient(180deg, rgba(19, 25, 39, 0.97) 0%, rgba(12, 16, 26, 0.99) 100%);
+}
+
+/* 22 Nov brand pass: the site's standard buttons (src/styles/components.css .btn--primary / .btn--secondary)
+   instead of the orange gradients. The class names stay so the markup is unchanged; doubled selectors beat the
+   Tailwind text colours on the same elements. */
+.ab-orange-btn.ab-orange-btn {
+  background: #ef4444; /* --accent */
+  color: #fff; /* white on red, like Retarget Baker */
+  box-shadow: none;
+}
+
+.ab-orange-btn.ab-orange-btn:hover {
+  background: #f87171; /* lighter red, like Retarget Baker */
+  box-shadow: none;
+}
+
+.ab-teal-btn.ab-teal-btn {
+  background: transparent;
+  border: 1px solid rgba(148, 163, 184, 0.14); /* --border */
+  color: #e6edf7; /* --text-primary */
+  box-shadow: none;
+}
+
+.ab-teal-btn.ab-teal-btn:hover {
+  background: transparent;
+  border-color: rgba(251, 191, 36, 0.55); /* --border-hover */
+  box-shadow: none;
+}
+
+/* Circular Optical Fisheye Lens Orb matching assetbench.co.uk homepage .fisheye-band */
+.ab-fisheye-stage {
+  container-type: inline-size;
+  background:
+    radial-gradient(240px 210px at 50% 46%, rgba(239, 68, 68, 0.14), transparent 72%),
+    radial-gradient(220px 180px at 78% 28%, rgba(255, 176, 32, 0.10), transparent 74%),
+    linear-gradient(160deg, #0b1324 0%, #070c17 100%);
+}
+
+.ab-fisheye-nav {
+  background: rgba(13, 22, 40, 0.92);
+  border: 1px solid rgba(148, 163, 184, 0.28);
+  transition: transform 0.14s ease, border-color 0.14s ease, background-color 0.14s ease, color 0.14s ease;
+}
+
+.ab-fisheye-nav:hover,
+.ab-fisheye-nav:focus-visible {
+  color: #ffffff;
+  background: rgba(239, 68, 68, 0.22);
+  border-color: rgba(239, 68, 68, 0.72);
+  transform: scale(1.07);
+}
+
+.ab-fisheye-nav:active {
+  transform: scale(0.95);
+}
+
+.ab-fisheye-orb-shell {
+  width: clamp(164px, 56cqw, 206px);
+  aspect-ratio: 1;
+  border-radius: 50%;
+  padding: 6px;
+  position: relative;
+  background: radial-gradient(circle at 30% 25%, rgba(255, 255, 255, 0.28), rgba(148, 163, 184, 0.10) 46%, rgba(6, 10, 19, 0.96) 100%);
+  box-shadow:
+    0 20px 52px rgba(0, 0, 0, 0.76),
+    0 0 0 1px rgba(255, 255, 255, 0.16),
+    0 0 42px rgba(239, 68, 68, 0.18);
+  transition: transform 0.22s cubic-bezier(0.2, 0.9, 0.3, 1), box-shadow 0.22s ease;
+}
+
+.ab-fisheye-orb-shell:hover {
+  transform: translateY(-2px) scale(1.018);
+  box-shadow:
+    0 24px 58px rgba(0, 0, 0, 0.84),
+    0 0 0 1px rgba(239, 68, 68, 0.62),
+    0 0 54px rgba(239, 68, 68, 0.28);
+}
+
+.ab-fisheye-orb {
+  isolation: isolate;
+  background: #070b15;
+  border-radius: 50%;
+  width: 100%;
+  height: 100%;
+  position: relative;
+  overflow: hidden;
+}
+
+.ab-fisheye-canvas,
+.ab-fisheye-fallback {
+  border-radius: 50%;
+  width: 100%;
+  height: 100%;
+  display: block;
+}
+
+.ab-fisheye-canvas {
+  position: absolute;
+  inset: 0;
+  object-fit: cover;
+}
+
+.ab-fisheye-fallback {
+  object-fit: contain;
+  padding: 14%;
+  filter: saturate(1.08);
+  transition: opacity 0.22s ease;
+}
+
+.ab-fisheye-orb.has-gl .ab-fisheye-fallback {
+  opacity: 0;
+  pointer-events: none;
+  position: absolute;
+  inset: 0;
+}
+
+.ab-fisheye-glass {
+  pointer-events: none;
+  border-radius: 50%;
+  position: absolute;
+  inset: 0;
+  background:
+    radial-gradient(46% 24% at 32% 18%, rgba(255, 255, 255, 0.34), rgba(255, 255, 255, 0.04) 56%, transparent 72%),
+    radial-gradient(circle at 74% 80%, rgba(125, 211, 252, 0.14), transparent 44%),
+    radial-gradient(circle, transparent 64%, rgba(6, 10, 19, 0.26) 86%, rgba(6, 10, 19, 0.72) 100%);
+  box-shadow:
+    inset 0 2px 12px rgba(255, 255, 255, 0.28),
+    inset 0 -12px 26px rgba(0, 0, 0, 0.62),
+    inset 0 0 0 1.5px rgba(255, 255, 255, 0.18);
+}
+
+/* Subtle custom dark scrollbar */
+.studio-scroll::-webkit-scrollbar {
+  width: 5px;
+  height: 5px;
+}
+
+.studio-scroll::-webkit-scrollbar-track {
+  background: rgba(15, 23, 42, 0.4);
+  border-radius: 9999px;
+}
+
+.studio-scroll::-webkit-scrollbar-thumb {
+  background: rgba(255, 176, 32, 0.42);
+  border-radius: 9999px;
+}
+
+.studio-scroll::-webkit-scrollbar-thumb:hover {
+  background: rgba(255, 176, 32, 0.68);
+}
+
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
+}
+
+.no-scrollbar {
+  -ms-overflow-style: none;
+  scrollbar-width: none;
+}
+
+/* Custom sleek range input for artwork scale */
+input[type="range"].studio-slider {
+  -webkit-appearance: none;
+  appearance: none;
+  background: linear-gradient(90deg, rgba(255, 176, 32, 0.65), rgba(238, 62, 56, 0.85));
+  height: 4px;
+  border-radius: 9999px;
+  outline: none;
+}
+
+input[type="range"].studio-slider::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 13px;
+  height: 13px;
+  border-radius: 9999px;
+  background: #ffffff;
+  border: 2px solid #ffb020;
+  cursor: pointer;
+  box-shadow: 0 0 12px rgba(255, 176, 32, 0.85);
+  transition: transform 150ms cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+input[type="range"].studio-slider::-webkit-slider-thumb:hover {
+  transform: scale(1.18);
+}
+
+input[type="range"].studio-slider::-moz-range-thumb {
+  width: 13px;
+  height: 13px;
+  border-radius: 9999px;
+  background: #ffffff;
+  border: 2px solid #ffb020;
+  cursor: pointer;
+  box-shadow: 0 0 12px rgba(255, 176, 32, 0.85);
+}

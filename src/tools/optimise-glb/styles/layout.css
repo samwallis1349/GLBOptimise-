@@ -94,7 +94,7 @@
   display: flex;
   align-items: center;
   gap: var(--space-2);
-  font-size: 13px;
+  font-size: 15.67px;
   color: var(--color-text-secondary);
 }
 
@@ -146,4 +146,18 @@
   overflow: hidden;
   clip: rect(0 0 0 0);
   white-space: nowrap;
+}
+
+/* Phones (20 Nov mobile pass): a plain 1fr column grew past the screen at 320px. */
+@media (max-width: 900px) {
+  .workspace-grid { grid-template-columns: minmax(0, 1fr); }
+  .workspace-grid > * { min-width: 0; }
+}
+@media (max-width: 1000px) {
+  .results-grid { grid-template-columns: minmax(0, 1fr); }
+  .results-grid > * { min-width: 0; }
+}
+@media (max-width: 400px) {
+  .og-shell { padding-left: 16px; padding-right: 16px; }
+  .og-panel { padding-left: 16px; padding-right: 16px; }
 }

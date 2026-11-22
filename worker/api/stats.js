@@ -10,7 +10,10 @@
  */
 
 const PREFIX = 'apistat:';
-export const PAGE_EVENTS = new Set(['popup_shown', 'popup_click', 'popup_dismiss', 'docs_view', 'panel_open', 'vscode_copy', 'mcp_shown', 'mcp_click', 'mcp_dismiss', 'mcp_copy', 'tripo_tool_click', 'tripo_guide_click', 'tripo_banner_click', 'ext_spot_shown', 'ext_spot_click', 'tripo_blocked', 'partner_join_click', 'fixplan_shown', 'fixplan_click', 'aisearch_click', 'ext_popup_shown', 'ext_popup_install_click', 'ext_popup_dismissed', 'vault_grid_download', 'vault_mockup_save', 'vault_prompt_copy']);
+export const PAGE_EVENTS = new Set(['popup_shown', 'popup_click', 'popup_dismiss', 'docs_view', 'panel_open', 'vscode_copy', 'mcp_shown', 'mcp_click', 'mcp_dismiss', 'mcp_copy', 'tripo_tool_click', 'tripo_guide_click', 'tripo_banner_click', 'ext_spot_shown', 'ext_spot_click', 'tripo_blocked', 'partner_join_click', 'fixplan_shown', 'fixplan_click', 'aisearch_click', 'ext_popup_shown', 'ext_popup_install_click', 'ext_popup_dismissed', 'vault_grid_download', 'vault_mockup_save', 'vault_prompt_copy',
+  // Sales funnel (20 Nov): a free download let through, the pricing block shown, a checkout link clicked. key_activated
+  // is counted by worker/stripe.js itself when a key is activated.
+  'free_download', 'paywall_shown', 'checkout_click']);
 
 const today = () => new Date().toISOString().slice(0, 10);
 
@@ -51,6 +54,12 @@ export async function readStats(env, days = 30) {
     days,
     totals,
     popupClickRate: shown ? Number(((totals.popup_click || 0) / shown).toFixed(3)) : null,
+    funnel: {
+      free_download: totals.free_download || 0,
+      paywall_shown: totals.paywall_shown || 0,
+      checkout_click: totals.checkout_click || 0,
+      key_activated: totals.key_activated || 0,
+    },
     downloads: Object.entries(totals).filter(([m]) => m.startsWith('op:') && m !== 'op:audit').reduce((t, [, c]) => t + c, 0),
     byDay: [...byDay.entries()].sort(([a], [b]) => a.localeCompare(b)).map(([date, metrics]) => ({ date, ...metrics })),
   };

@@ -1,0 +1,401 @@
+/* FabMood Colour Inspiration (Page 4) — live local theme preview
+ * Default ("split"): Navy & Mauve for the top (header, hero, Vault slider),
+ * transitioning after .vstrip to an intensified Plum & Mustard scheme.
+ */
+:root,
+html[data-fm="split"],
+html[data-fm="108"] {
+  --navy-950: #f3f1f6;
+  --navy-900: #e8e4ee;
+  --navy-850: #ffffff;
+  --navy-800: #eeebf3;
+  --slate-700: #d8d1e2;
+  --slate-600: #b9afc8;
+  --slate-400: #4a556a;
+  --violet: #8f5d84;
+  --lime: #3e704d;
+
+  --bg: #f3f1f6;
+  --accent: #8f5d84;
+  --accent-strong: #74476a;
+  --accent-muted: rgba(143, 93, 132, 0.13);
+  --label: #8f5d84;
+
+  --bg-secondary: #e8e4ee;
+  --panel: #ffffff;
+  --panel-elevated: #eeebf3;
+
+  --grey: #e8e4ee;
+  --grey-strong: #d8d1e2;
+  --grey-muted: #4a556a;
+
+  --border: rgba(22, 36, 59, 0.14);
+  --border-hover: rgba(143, 93, 132, 0.50);
+
+  --text-primary: #1a2436;
+  --text-secondary: #4a556a;
+  --text-muted: #6e7789;
+
+  --success: #3e704d;
+  --warning: #b87a1e;
+  --danger: #a31621;
+
+  --fm-header: #16243b;
+  --fm-header-text: #f3f1f6;
+  --fm-badge-bg: #d9c8d8;
+  --fm-badge-text: #2e1d2d;
+  --fm-glow-1: rgba(143, 93, 132, 0.16);
+  --fm-glow-2: rgba(22, 36, 59, 0.08);
+}
+
+html[data-fm="111"] {
+  --bg: #f7f4ee;
+  --bg-secondary: #efeae0;
+  --panel: #ffffff;
+  --panel-elevated: #f3efe6;
+  --accent: #d8613c;
+  --accent-strong: #bf4e2b;
+  --accent-muted: rgba(216, 97, 60, 0.12);
+  --label: #d8613c;
+  --text-primary: #2c332b;
+  --text-secondary: #565e53;
+  --text-muted: #767d72;
+  --border: rgba(44, 51, 43, 0.13);
+  --border-hover: rgba(216, 97, 60, 0.48);
+  --fm-header: #2c3a32;
+  --fm-header-text: #f7f4ee;
+  --fm-badge-bg: #b1c5a4;
+  --fm-badge-text: #1f2b22;
+  --fm-glow-1: rgba(177, 197, 164, 0.28);
+  --fm-glow-2: rgba(216, 97, 60, 0.10);
+}
+
+html[data-fm="106"] {
+  --bg: #faf5f0;
+  --bg-secondary: #f2e8df;
+  --panel: #ffffff;
+  --panel-elevated: #f6ede5;
+  --accent: #c85a32;
+  --accent-strong: #a84522;
+  --accent-muted: rgba(200, 90, 50, 0.12);
+  --label: #c85a32;
+  --text-primary: #2d1e2b;
+  --text-secondary: #5d4a5a;
+  --text-muted: #7f6d7c;
+  --border: rgba(74, 37, 69, 0.14);
+  --border-hover: rgba(200, 90, 50, 0.48);
+  --fm-header: #4a2545;
+  --fm-header-text: #faf5f0;
+  --fm-badge-bg: #f1d382;
+  --fm-badge-text: #3b2705;
+  --fm-glow-1: rgba(212, 155, 39, 0.18);
+  --fm-glow-2: rgba(74, 37, 69, 0.08);
+}
+
+html[data-fm="105"] {
+  --bg: #eef5f6;
+  --bg-secondary: #e0ecee;
+  --panel: #ffffff;
+  --panel-elevated: #e7f1f3;
+  --accent: #1b7f8c;
+  --accent-strong: #13626d;
+  --accent-muted: rgba(27, 127, 140, 0.12);
+  --label: #1b7f8c;
+  --text-primary: #102a33;
+  --text-secondary: #3b5863;
+  --text-muted: #607c87;
+  --border: rgba(12, 59, 71, 0.14);
+  --border-hover: rgba(27, 127, 140, 0.50);
+  --fm-header: #0c3b47;
+  --fm-header-text: #eef5f6;
+  --fm-badge-bg: #bce0e4;
+  --fm-badge-text: #0b2f38;
+  --fm-glow-1: rgba(27, 127, 140, 0.16);
+  --fm-glow-2: rgba(224, 122, 95, 0.10);
+}
+
+html[data-fm="112"] {
+  --bg: #fbf5f3;
+  --bg-secondary: #f3e8e4;
+  --panel: #ffffff;
+  --panel-elevated: #f7eeeb;
+  --accent: #d94826;
+  --accent-strong: #b8381b;
+  --accent-muted: rgba(217, 72, 38, 0.12);
+  --label: #d94826;
+  --text-primary: #2e191e;
+  --text-secondary: #5c4248;
+  --text-muted: #7d6369;
+  --border: rgba(71, 24, 40, 0.14);
+  --border-hover: rgba(217, 72, 38, 0.50);
+  --fm-header: #471828;
+  --fm-header-text: #fbf5f3;
+  --fm-badge-bg: #f4c6b8;
+  --fm-badge-text: #4a1a10;
+  --fm-glow-1: rgba(217, 72, 38, 0.14);
+  --fm-glow-2: rgba(71, 24, 40, 0.08);
+}
+
+body {
+  background-color: var(--bg) !important;
+  background-image:
+    radial-gradient(ellipse 1100px 520px at 50% -6%, var(--fm-glow-1), transparent 62%),
+    radial-gradient(ellipse 900px 460px at 100% -4%, var(--fm-glow-2), transparent 55%) !important;
+  color: var(--text-primary) !important;
+}
+
+.site-header {
+  background: var(--fm-header) !important;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.14) !important;
+  color: var(--fm-header-text) !important;
+}
+.site-header .brand,
+.site-header .nav-link,
+.site-header a,
+.site-header button:not(.btn-primary) {
+  color: var(--fm-header-text) !important;
+}
+
+.site-footer,
+.share-banner {
+  background: var(--fm-header) !important;
+  color: var(--fm-header-text) !important;
+  border-top: 1px solid rgba(255, 255, 255, 0.12) !important;
+}
+.site-footer a,
+.site-footer p,
+.site-footer span,
+.share-banner a,
+.share-banner p {
+  color: var(--fm-header-text) !important;
+  opacity: 0.9;
+}
+
+.bento-card,
+.tool-card,
+.winner-card,
+.ad-card,
+.hero-card,
+.home-band,
+.card,
+.vstrip__tile {
+  background: var(--panel) !important;
+  border-color: var(--border) !important;
+  box-shadow: 0 6px 24px rgba(0, 0, 0, 0.05) !important;
+  color: var(--text-primary) !important;
+}
+.bento-card:hover,
+.tool-card:hover,
+.winner-card:hover,
+.vstrip__tile:hover {
+  border-color: var(--border-hover) !important;
+  box-shadow: 0 12px 30px rgba(0, 0, 0, 0.10) !important;
+}
+
+.bento-card__cta,
+.tool-card__cta,
+.btn-primary,
+.winner-card__cta {
+  background: var(--accent) !important;
+  color: #ffffff !important;
+  border-color: var(--accent) !important;
+}
+.bento-card__cta:hover,
+.btn-primary:hover {
+  background: var(--accent-strong) !important;
+}
+
+.btn-secondary,
+.ghost-btn {
+  background: var(--bg-secondary) !important;
+  color: var(--text-primary) !important;
+  border-color: var(--border) !important;
+}
+
+.hero-badge,
+.bento-card__free,
+.tool-card__free,
+.winner-card__free {
+  background: var(--fm-badge-bg) !important;
+  color: var(--fm-badge-text) !important;
+}
+
+.home-section__eyebrow,
+.section-eyebrow {
+  color: var(--accent) !important;
+}
+
+.home-search input,
+.search-input,
+input[type="search"],
+input[type="text"],
+select {
+  background: #ffffff !important;
+  color: var(--text-primary) !important;
+  border-color: var(--border) !important;
+}
+
+/* ── Split mode: everything AFTER the Vault slider (.vstrip ~ *) shifts to
+   an intensified Plum (#5B2358) & Mustard (#E5A91C) palette ── */
+html[data-fm="split"] .vstrip ~ * {
+  --bg: #fbf4e9;
+  --bg-secondary: #f4e6d0;
+  --panel: #ffffff;
+  --panel-elevated: #fcf6ec;
+  --accent: #5b2358;
+  --accent-strong: #431740;
+  --accent-muted: rgba(91, 35, 88, 0.14);
+  --label: #5b2358;
+  --border: rgba(91, 35, 88, 0.18);
+  --border-hover: rgba(229, 169, 28, 0.72);
+  --text-primary: #2b1429;
+  --text-secondary: #563954;
+  --text-muted: #7b5f79;
+  --cat-amber: #e5a91c;
+  --cat-purple: #5b2358;
+  --cat-cyan: #c4870e;
+  --cat-blue: #5b2358;
+  --cat-pink: #7a2d75;
+  --cat-yellow: #e5a91c;
+}
+
+html[data-fm="split"] .vstrip ~ .workbench-intro {
+  margin-top: 24px;
+  padding-top: 32px;
+  border-top: 3px solid #e5a91c;
+  background: linear-gradient(180deg, rgba(229, 169, 28, 0.12), rgba(91, 35, 88, 0.04) 75%, transparent);
+  border-radius: 16px;
+}
+
+html[data-fm="split"] .vstrip ~ * .home-cat-nav a,
+html[data-fm="split"] .vstrip ~ * .home-cat-nav button {
+  background: #ffffff !important;
+  border-color: rgba(91, 35, 88, 0.22) !important;
+  color: #5b2358 !important;
+}
+html[data-fm="split"] .vstrip ~ * .home-cat-nav a:hover,
+html[data-fm="split"] .vstrip ~ * .home-cat-nav button:hover,
+html[data-fm="split"] .vstrip ~ * .home-cat-nav .is-active {
+  background: #5b2358 !important;
+  color: #f7cf64 !important;
+  border-color: #5b2358 !important;
+}
+
+html[data-fm="split"] .vstrip ~ * .bento-card,
+html[data-fm="split"] .vstrip ~ * .tool-card,
+html[data-fm="split"] .vstrip ~ * .winner-card,
+html[data-fm="split"] .vstrip ~ * .pricing-strip__item,
+html[data-fm="split"] .vstrip ~ * .cta-panel,
+html[data-fm="split"] .vstrip ~ * .ad-card {
+  background: #ffffff !important;
+  border-color: rgba(91, 35, 88, 0.18) !important;
+  box-shadow: 0 8px 26px rgba(91, 35, 88, 0.08) !important;
+}
+
+html[data-fm="split"] .vstrip ~ * .bento-card:hover,
+html[data-fm="split"] .vstrip ~ * .tool-card:hover,
+html[data-fm="split"] .vstrip ~ * .winner-card:hover {
+  border-color: #e5a91c !important;
+  box-shadow: 0 12px 32px rgba(91, 35, 88, 0.16) !important;
+}
+
+html[data-fm="split"] .vstrip ~ * .pricing-strip__item--featured {
+  background: linear-gradient(135deg, #5b2358, #431740) !important;
+  border-color: #e5a91c !important;
+  color: #fff8eb !important;
+}
+html[data-fm="split"] .vstrip ~ * .pricing-strip__item--featured span,
+html[data-fm="split"] .vstrip ~ * .pricing-strip__item--featured small {
+  color: #f4d68c !important;
+}
+html[data-fm="split"] .vstrip ~ * .pricing-strip__item--featured b {
+  color: #ffffff !important;
+}
+
+html[data-fm="split"] .vstrip ~ * .bento-card__cta,
+html[data-fm="split"] .vstrip ~ * .tool-card__cta,
+html[data-fm="split"] .vstrip ~ * .winner-card__cta,
+html[data-fm="split"] .vstrip ~ * .btn-primary {
+  background: #5b2358 !important;
+  color: #ffe29a !important;
+  border-color: #5b2358 !important;
+}
+html[data-fm="split"] .vstrip ~ * .bento-card__cta:hover,
+html[data-fm="split"] .vstrip ~ * .btn-primary:hover {
+  background: #e5a91c !important;
+  color: #2b1429 !important;
+  border-color: #e5a91c !important;
+}
+
+html[data-fm="split"] .vstrip ~ * .bento-card__free,
+html[data-fm="split"] .vstrip ~ * .tool-card__free,
+html[data-fm="split"] .vstrip ~ * .winner-card__free {
+  background: #e5a91c !important;
+  color: #2b1429 !important;
+  font-weight: 700;
+}
+
+html[data-fm="split"] .vstrip ~ * .bento-cat-title,
+html[data-fm="split"] .vstrip ~ * .home-section__eyebrow,
+html[data-fm="split"] .vstrip ~ * .section-eyebrow {
+  color: #5b2358 !important;
+}
+
+html[data-fm="split"] .vstrip ~ * .bento-cat-title::after {
+  background: linear-gradient(90deg, #e5a91c, rgba(91, 35, 88, 0.25)) !important;
+}
+
+html[data-fm="split"] .site-footer,
+html[data-fm="split"] .share-banner {
+  background: #431740 !important;
+  border-top: 2px solid #e5a91c !important;
+}
+
+/* Floating FabMood palette switcher */
+.fm-switcher {
+  position: fixed;
+  right: 16px;
+  bottom: 16px;
+  z-index: 9999;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  align-items: center;
+  padding: 8px 10px;
+  border-radius: 12px;
+  background: rgba(255, 255, 255, 0.94);
+  backdrop-filter: blur(10px);
+  border: 1px solid rgba(0, 0, 0, 0.14);
+  box-shadow: 0 10px 30px rgba(0, 0, 0, 0.16);
+  font-family: Inter, system-ui, sans-serif;
+  font-size: 14.67px;
+  color: #222;
+}
+.fm-switcher__label {
+  font-weight: 700;
+  margin-right: 4px;
+}
+.fm-switcher button {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 5px 9px;
+  border-radius: 8px;
+  border: 1px solid rgba(0, 0, 0, 0.14);
+  background: #f6f6f6;
+  color: #222;
+  cursor: pointer;
+  font: inherit;
+  font-weight: 600;
+}
+.fm-switcher button.is-on {
+  background: var(--accent);
+  color: #fff;
+  border-color: var(--accent);
+}
+.fm-dot {
+  width: 10px;
+  height: 10px;
+  border-radius: 999px;
+  display: inline-block;
+}

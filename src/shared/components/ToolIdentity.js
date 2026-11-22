@@ -6,6 +6,8 @@ import { stripClipIcon } from './icons/stripClip.js';
 import { rigSkeletonIcon } from './icons/rigSkeleton.js';
 import { animCurveIcon } from './icons/animCurve.js';
 import { animTrimIcon } from './icons/animTrim.js';
+import { iconSvg } from '../utils/icons.js';
+import { getToolById } from '../config/tools.js';
 
 /**
  * ToolIdentity — the standalone identity block for a tool inside AssetBench.
@@ -42,10 +44,12 @@ export function renderToolIdentity(mount, config) {
   const mark = MARKS[config.mark] || '';
 
   mount.className = 'tool-identity';
+  // 22 Nov brand pass: a small Asset Bench mark on every strip (the header logo stays the main one).
+  const brand = '<span class="tool-identity-brand"><img src="/branding/asset-bench-logo.png" alt="" width="16" height="16" />Asset Bench</span>';
   mount.innerHTML = `
-    ${mark ? `<div class="tool-identity-mark">${mark}</div>` : ''}
+    ${mark ? `<div class="tool-identity-mark">${mark}</div>` : config.icon ? `<div class="tool-identity-mark">${iconSvg(config.icon, { class: 'tool-mark tool-mark--icon' })}</div>` : ''}
     <div class="tool-identity-text">
-      ${config.eyebrow ? `<p class="tool-identity-eyebrow">${config.eyebrow}</p>` : ''}
+      <p class="tool-identity-eyebrow">${brand}${config.eyebrow ? `<span class="tool-identity-eyebrow-text">${config.eyebrow}</span>` : ''}</p>
       <h1 class="tool-identity-title">${config.title}${
         config.accentTitle ? ` <span class="accent">${config.accentTitle}</span>` : ''
       }</h1>
@@ -53,4 +57,27 @@ export function renderToolIdentity(mount, config) {
     </div>
   `;
   return mount;
+}
+
+/**
+ * The standard name strip for a tool, straight from its tools.js entry (22 Nov: the app-style tools that opened
+ * straight into their app now start like every other tool). The last word of the name takes the accent, as in
+ * "Model <accent>Splitter</accent>". Returns the strip element to put above the app.
+ * @param {string} toolId
+ * @param {{mark?: string}} [options]
+ */
+export function toolStrip(toolId, { mark } = {}) {
+  const tool = getToolById(toolId);
+  const el = document.createElement('header');
+  if (!tool) return el;
+  const words = tool.name.split(' ');
+  renderToolIdentity(el, {
+    mark,
+    icon: tool.icon,
+    title: words.length > 1 ? words.slice(0, -1).join(' ') : tool.name,
+    accentTitle: words.length > 1 ? words.at(-1) : '',
+    description: tool.description,
+  });
+  el.classList.add('tool-strip');
+  return el;
 }

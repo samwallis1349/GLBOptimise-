@@ -1,0 +1,673 @@
+/**
+ * Technical guides for Asset Bench (/guides and /guides/<slug>).
+ * Every figure, workflow and tool link here reflects what Asset Bench's
+ * browser tools and Cloud API actually do — no invented benchmarks or claims.
+ */
+
+export const GUIDES = [
+  {
+    slug: 'glb-under-10mb',
+    title: 'How to get a GLB under 10 MB for the web',
+    description:
+      'A step-by-step workflow for shrinking heavy 3D GLB files below 10 MB for Three.js, Shopify, WebXR and mobile browsers without ruining silhouettes or materials.',
+    category: 'Web 3D & Size',
+    readTime: '6 min read',
+    updated: '21 November 2026',
+    image: '/thumbnails/optimise-glb.webp',
+    imageAlt: 'Optimise GLB dark studio preview showing 3D model compression for the web',
+    gallery: [
+      { src: '/thumbnails/compress-textures.webp', caption: 'Texture downscaling & WebP/KTX2 re-encoding usually removes 70–85% of GLB weight.' },
+      { src: '/thumbnails/reduce-polys.webp', caption: 'Controlled polygon reduction preserves silhouettes while keeping UV seams locked.' },
+    ],
+    summary:
+      'Most oversized GLBs are 70–90% uncompressed textures and 10–30% geometry. Measure what is actually heavy first, then downscale textures, encode WebP or KTX2, and apply Meshopt or Draco.',
+    tools: ['inspect-glb', 'compress-textures', 'reduce-polys', 'optimise-glb', 'mobile-ready-checker'],
+    sections: [
+      {
+        heading: 'Why GLB files blow past 10 MB',
+        paragraphs: [
+          'When a 3D asset leaves Blender, Substance Painter, Meshy or Tripo as a binary glTF (.glb), it is usually exported for archival fidelity rather than browser delivery. Four 4096 × 4096 PNG textures — base colour, normal, roughness and metallic — easily consume 35 to 60 MB on disk before a single triangle is counted. On a mobile connection or inside an embedded web viewer, a 45 MB model stalls page load and can trigger tab reloads on iOS Safari due to decoded GPU texture memory.',
+          'Getting a GLB under 10 MB (and ideally under 3–5 MB for hero props or product viewers) is rarely about blindly crushing polygons. The fastest wins come from measuring where the bytes actually live and shrinking the largest contributor first.',
+        ],
+      },
+      {
+        heading: 'Step 1: Inspect where the bytes actually are',
+        paragraphs: [
+          'Before touching any slider, open the file in Inspect GLB (/inspect-glb). The inspector breaks down total file size into geometry buffers, embedded textures, animation keyframes and JSON metadata. You will usually see one of two patterns immediately.',
+          'Pattern A is texture-heavy: a 15,000-triangle prop carrying 28 MB of 4K PNGs. Reducing triangles here will save almost nothing, whereas resizing textures to 1024 px and re-encoding to WebP or KTX2 can cut 85% of the file size in seconds. Pattern B is geometry-heavy: an un-decimated sculpt or AI-generated mesh with 250,000+ triangles and flat or small textures. Here, polygon reduction plus Meshopt or Draco compression does the heavy lifting.',
+        ],
+      },
+      {
+        heading: 'Step 2: Resize and re-encode textures first',
+        paragraphs: [
+          'Textures almost always give the best size-to-quality trade-off. Dropping a texture from 4096 × 4096 to 1024 × 1024 reduces pixel count by 16× — both on disk and in GPU VRAM. For small props, environment pieces or mobile scenes, 512 × 512 is often indistinguishable at normal viewing distances.',
+          'Open Compress Textures (/compress-textures) and choose a target resolution that matches how large the object appears on screen. Keep colour maps (base colour, emissive) as WebP or JPEG for standard web viewers, or use KTX2 (Basis Universal) when GPU memory matters on phones and VR headsets. Be careful with normal maps: aggressive lossy JPEG introduces blocky shading artefacts, so use lossless WebP, PNG or KTX2 UASTC for tangent-space normals.',
+        ],
+        bullets: [
+          'Hero character or product viewer close-up: 1024–2048 px max texture size',
+          'Standard prop or mid-ground furniture: 512–1024 px max texture size',
+          'Background clutter, icons or distant foliage: 256–512 px max texture size',
+          'Pack ambient occlusion, roughness and metallic into one ORM map with Pack PBR (/pack-pbr) to cut texture count and draw overhead',
+        ],
+      },
+      {
+        heading: 'Step 3: Cut redundant triangles without breaking UVs',
+        paragraphs: [
+          'Once textures are under control, check the triangle count. If your mesh has more than 50,000 triangles for a web prop or 30,000 for a mobile asset, run it through Reduce Polys (/reduce-polys). Start at 50% retention and inspect the wireframe and silhouette. Most high-poly exports can drop to 20–35% of their original triangle count with no visible change once normal maps are applied.',
+          'Keep UV border locking enabled so seams do not tear across texture islands. If your model is rigged with a skeleton and skin weights, check joint bending in Rig Inspector (/rig-inspector) or Animation Inspector (/animation-inspector) afterwards to confirm elbows, knees and shoulders still deform smoothly.',
+        ],
+      },
+      {
+        heading: 'Step 4: Strip unused animations and apply Meshopt or Draco',
+        paragraphs: [
+          'Imported character or mechanical models sometimes carry duplicate or unused animation tracks that add megabytes of keyframe data. Use Strip Animations (/strip-animations) to drop clips you never play, or Animation Optimiser (/animation-optimiser) to remove redundant keyframes from clips you keep.',
+          'Finally, run the model through Optimise GLB (/optimise-glb) with Meshopt or Draco geometry compression enabled. Meshopt is fast to decode on mobile CPUs and preserves skinning and morph targets cleanly; Draco achieves slightly smaller static geometry payloads when transfer size is the top priority. Both require the corresponding decoder in Three.js (MeshoptDecoder or DRACOLoader) or glTFast in Unity.',
+        ],
+      },
+      {
+        heading: 'Step 5: Verify against real device budgets',
+        paragraphs: [
+          'Drop your finished GLB into Mobile Ready Checker (/mobile-ready-checker) and test it against Web, Mid-range Phone and Quest budgets. Checking decoded texture memory, draw calls and triangle count before you ship catches surprises — such as a 4 MB JPEG that still expands to 64 MB of uncompressed RGBA pixels in GPU RAM.',
+        ],
+      },
+    ],
+  },
+  {
+    slug: 'shrinking-a-rigged-character',
+    title: 'How we shrank a rigged character from 36.5 MB to 7.3 MB',
+    description:
+      'A real breakdown of how we optimised the free Director character on the Asset Bench homepage from 36.5 MB and 309k triangles down to 7.3 MB and 102k triangles while keeping all 10 animations intact.',
+    category: 'Case Study',
+    readTime: '6 min read',
+    updated: '21 November 2026',
+    image: '/thumbnails/character-workshop.webp',
+    imageAlt: 'Rigged 3D character inspection and animation preview in Character Workshop',
+    gallery: [
+      { src: '/thumbnails/reduce-polys.webp', caption: 'Stepping geometry from 309k down to 102k triangles kept limb silhouettes and joint loops clean.' },
+      { src: '/vault/brass-knight.webp', caption: 'Game-ready rigged humanoid characters keep all skeletal animation clips intact after optimisation.' },
+    ],
+    summary:
+      'The free rigged Director model on our homepage started at 36.5 MB with 309,000 triangles and 10 skeletal clips. Here is the exact multi-pass workflow that cut it by 80% to 7.3 MB without breaking the rig.',
+    tools: ['inspect-glb', 'reduce-polys', 'compress-textures', 'animation-optimiser', 'optimise-glb', 'asset-compare'],
+    sections: [
+      {
+        heading: 'Starting point: a 36.5 MB rigged character',
+        paragraphs: [
+          'The free "Director" character featured on the Asset Bench homepage is a rigged, animated humanoid with 10 skeletal animation clips. Out of the box, the raw export weighed 36.5 MB and contained roughly 309,000 triangles. That is workable inside a desktop DCC package like Blender, but far too heavy to stream smoothly inside a browser hero canvas or drop into a mobile game scene.',
+          'Our goal was strict: keep the character looking clean at close-up inspection distance, preserve the full humanoid skeleton and skin weights, keep every single one of the 10 animation clips playing cleanly, and bring the file well under 10 MB so it loads fast over normal broadband and mobile data.',
+        ],
+        table: {
+          headers: ['Metric', 'Before (Raw GLB)', 'After (Optimised GLB)', 'Change'],
+          rows: [
+            ['File size', '36.5 MB', '7.3 MB', '−80% smaller'],
+            ['Triangles', '309,000', '102,000', '−67% fewer'],
+            ['Animation clips', '10 clips', '10 clips kept', '100% preserved'],
+            ['Skeleton & skinning', 'Humanoid rig', 'Intact, zero drift', 'Verified in viewer'],
+          ],
+        },
+      },
+      {
+        heading: 'Why rigged characters need a different workflow than static props',
+        paragraphs: [
+          'With a static crate or building, you can aggressively weld vertices, merge meshes and decimate down to a few hundred triangles. A rigged character is less forgiving: every vertex carries JOINTS_0 and WEIGHTS_0 attributes that tell the GPU how much each bone pulls that vertex during animation. Aggressive decimation without respecting skinning boundaries can cause elbows to pinch, hems to tear or faces to collapse during expressive clips.',
+          'Similarly, animation keyframes are stored as dense floating-point arrays (translation, rotation quaternions and scale per bone per frame). A character with 10 clips sampled at 30–60 fps can easily hold several megabytes of animation curves alone, even if half of those frames are flat linear holds.',
+        ],
+      },
+      {
+        heading: 'Pass 1: Audit geometry, textures and clips',
+        paragraphs: [
+          'We started in Inspect GLB (/inspect-glb) to separate the 36.5 MB total into mesh buffers, texture images and animation accessors. Both geometry density (309k triangles) and high-resolution embedded textures were major contributors, with animation tracks making up a smaller but still meaningful share.',
+          'We also opened the raw model in Animation Inspector (/animation-inspector) to verify all 10 clips looped or ended cleanly before making any edits. Having a baseline makes it obvious if a later step introduces a visual glitch.',
+        ],
+      },
+      {
+        heading: 'Pass 2: Controlled polygon reduction (309k → 102k triangles)',
+        paragraphs: [
+          'Using Reduce Polys (/reduce-polys), we stepped the triangle budget down carefully rather than jumping straight to an extreme ratio. Bringing 309,000 triangles down to 102,000 (roughly one-third of the original count) removed dense micro-subdivision across the torso, limbs and accessories while preserving silhouette curves and joint loops around shoulders, knees and hips.',
+          'Keeping UV border locking enabled prevented seams from splitting along material boundaries. After reduction, we checked the mesh side by side against the original in Asset Compare (/asset-compare) with wireframe overlay toggled on and off.',
+        ],
+      },
+      {
+        heading: 'Pass 3: Texture downscaling and PBR re-encoding',
+        paragraphs: [
+          'Next, we processed the embedded PBR maps in Compress Textures (/compress-textures). Downscaling oversized maps to practical realtime resolutions and converting colour textures to efficient WebP shaved off the single largest chunk of file weight while keeping surface shading crisp under PBR lighting.',
+          'Normal maps were handled carefully to avoid shading banding across curved armour and fabric folds.',
+        ],
+      },
+      {
+        heading: 'Pass 4: Keyframe optimisation and final GLB packaging',
+        paragraphs: [
+          'All 10 animation clips were run through Animation Optimiser (/animation-optimiser) to drop redundant keyframes where bone transforms barely changed between adjacent samples. Because static and near-linear spans are removed without altering the motion curve shape, all 10 clips kept their exact timing and feel.',
+          'Finally, Optimise GLB (/optimise-glb) deduplicated accessors, pruned unused nodes and applied geometry compression, landing at 7.3 MB — an 80% reduction from 36.5 MB with all 10 animations intact. You can inspect the before-and-after difference directly using Asset Compare (/asset-compare) or test the optimised model right on the homepage.',
+        ],
+      },
+    ],
+  },
+  {
+    slug: 'polygon-budgets',
+    title: 'Polygon budgets for mobile, desktop and Quest',
+    description:
+      'Practical triangle, draw-call and texture-memory budgets for low-end phones, mid-range mobile, standalone VR (Meta Quest), web 3D viewers and desktop games.',
+    category: 'Performance Budgets',
+    readTime: '7 min read',
+    updated: '21 November 2026',
+    image: '/thumbnails/mobile-ready-checker.webp',
+    imageAlt: 'Mobile Ready Checker scoring 3D model budgets for phones and VR headsets',
+    gallery: [
+      { src: '/thumbnails/generate-lods.webp', caption: 'Multi-level LOD chains drop distant meshes to 50%, 25% and 10% triangles automatically.' },
+      { src: '/thumbnails/asset-pipeline.webp', caption: 'Batch-check and optimise an entire folder against mobile and Quest budgets in one pass.' },
+    ],
+    summary:
+      'Good polygon budgets are set per role (prop, character, hero, environment) and per device class. Use these reference ceilings alongside draw-call and texture-memory limits to keep frame rates steady.',
+    tools: ['mobile-ready-checker', 'reduce-polys', 'generate-lods', 'asset-report', 'asset-pipeline'],
+    sections: [
+      {
+        heading: 'Why triangle count alone is not the whole budget',
+        paragraphs: [
+          'Teams often ask for a single magic triangle number for a character or prop. In practice, modern GPUs process triangles much faster than developers expect — until draw calls, alpha overdraw, skinning bones or uncompressed texture memory bottleneck the frame first. A 4,000-triangle prop split across 14 separate materials can hurt mobile frame time more than a 15,000-triangle hero rendered in 1 draw call.',
+          'Even so, sensible triangle ceilings per asset role keep scenes predictable, prevent memory spikes and make LOD chains easy to plan. The table below reflects practical realtime targets aligned with the device profiles used in Mobile Ready Checker (/mobile-ready-checker).',
+        ],
+        table: {
+          headers: ['Asset Role', 'Low-End Phone', 'Mid-Range Phone / Quest VR', 'Web 3D / Desktop'],
+          rows: [
+            ['Small prop', '500 – 1,500 tris', '1,500 – 5,000 tris', '5,000 – 15,000 tris'],
+            ['Vehicle / large prop', '3,000 – 6,000 tris', '6,000 – 20,000 tris', '20,000 – 60,000 tris'],
+            ['NPC / standard character', '3,000 – 8,000 tris', '8,000 – 20,000 tris', '20,000 – 50,000 tris'],
+            ['Hero character (close-up)', '8,000 – 15,000 tris', '15,000 – 35,000 tris', '35,000 – 100,000 tris'],
+            ['Environment module', '1,000 – 4,000 tris', '4,000 – 15,000 tris', '15,000 – 40,000 tris'],
+          ],
+        },
+      },
+      {
+        heading: 'Mobile (iOS and Android): thermal throttling and VRAM',
+        paragraphs: [
+          'Phones do not have active cooling fans. A scene that runs at 60 fps for the first two minutes can drop to 30 fps once the SoC heats up and throttles clocks. Keep total visible scene triangles on mid-range phones roughly between 100k and 300k, draw calls under 80–120 per frame, and per-asset texture memory modest by capping maps at 512–1024 px and using KTX2 compression.',
+          'For skinned characters on mobile, keep bone counts lean (20–60 bones rather than 150+ facial/cloth bones) and limit influences to 4 weights per vertex so vertex shaders stay fast.',
+        ],
+      },
+      {
+        heading: 'Standalone VR (Meta Quest): stereo rendering doubles the work',
+        paragraphs: [
+          'Standalone VR headsets use mobile-class chips while rendering two high-resolution eye buffers at 72–90 Hz (or 120 Hz). That leaves roughly 11 ms per frame — half the budget of a 30 fps mobile game. Draw calls and texture bandwidth are usually the first walls you hit on Quest.',
+          'Keep individual props under 5,000 triangles, characters around 10,000–25,000 triangles, and bake multiple materials into shared texture atlases whenever possible. Always ship LODs using Generate LODs (/generate-lods) so distant objects drop to 25% and 10% geometry automatically.',
+        ],
+      },
+      {
+        heading: 'Web 3D (Three.js, Babylon.js, WebGL / WebGPU)',
+        paragraphs: [
+          'On the web, download size and startup decode time matter just as much as GPU rendering speed. A desktop GPU can draw 500,000 triangles effortlessly, but a visitor on 4G will leave if a 40 MB GLB takes 15 seconds to appear. Aim for under 5–10 MB per hero model, under 2 MB for secondary props, and check both decoded texture RAM and file size.',
+        ],
+      },
+      {
+        heading: 'Auditing a whole folder against your target budget',
+        paragraphs: [
+          'Checking one file at a time works during prototyping, but real projects accumulate dozens of assets quickly. Use Mobile Ready Checker (/mobile-ready-checker) to score individual GLBs against low-end phone, mid-range phone, high-end phone and Quest targets, or drop an entire asset folder into Asset Report (/asset-report) to audit every model at once and export a CSV/JSON budget sheet for your team.',
+          'When multiple files exceed budget, batch-process them together in Asset Pipeline (/asset-pipeline) to apply consistent polygon reduction, texture caps and LOD generation in one pass.',
+        ],
+      },
+    ],
+  },
+  {
+    slug: 'draco-vs-meshopt-vs-ktx2',
+    title: 'Draco vs Meshopt vs KTX2: which compression to use',
+    description:
+      'A clear comparison of Draco, Meshopt and KTX2 (Basis Universal) for glTF and GLB files: what each one compresses, how they affect GPU VRAM, and when to combine them.',
+    category: 'Compression',
+    readTime: '6 min read',
+    updated: '21 November 2026',
+    image: '/thumbnails/ktx2-texture-encoder.webp',
+    imageAlt: 'KTX2 Basis Universal GPU texture encoding preview',
+    gallery: [
+      { src: '/thumbnails/optimise-glb.webp', caption: 'Pair Meshopt or Draco geometry compression with modern texture encoding in Optimise GLB.' },
+      { src: '/thumbnails/compress-textures.webp', caption: 'KTX2 stays compressed in GPU VRAM instead of expanding to full RGBA bitmaps.' },
+    ],
+    summary:
+      'Draco and Meshopt compress geometry (vertices and indices); KTX2 compresses textures in GPU memory. In many production GLBs, the best combination is Meshopt + KTX2.',
+    tools: ['optimise-glb', 'ktx2-texture-encoder', 'compress-textures', 'inspect-glb'],
+    sections: [
+      {
+        heading: 'Geometry compression vs texture compression',
+        paragraphs: [
+          'A common point of confusion in glTF optimisation is treating Draco, Meshopt and KTX2 as competing alternatives. In reality, Draco and Meshopt compress 3D geometry (positions, normals, UVs, indices, and in Meshopt’s case animation and morph buffers), while KTX2 compresses image textures so they stay compressed inside GPU VRAM.',
+          'Because they target different parts of the GLB file, you do not have to pick only one. A game-ready or web-ready GLB frequently pairs Meshopt (for mesh and animation buffers) with KTX2 (for base colour, normal and ORM textures).',
+        ],
+        table: {
+          headers: ['Technology', 'Compresses', 'Shrinks Download?', 'Shrinks GPU VRAM?', 'Best For'],
+          rows: [
+            ['Draco (KHR_draco_mesh_compression)', 'Static mesh geometry', 'Yes (very high ratio)', 'No (decompressed on CPU)', 'Static product viewers & bandwidth-critical web'],
+            ['Meshopt (EXT_meshopt_compression)', 'Meshes, skins, morphs, animations', 'Yes (high with gzip/brotli)', 'Partial (quantized attributes)', 'Rigged characters, animated scenes & fast mobile decode'],
+            ['KTX2 / Basis Universal (KHR_texture_basisu)', '2D textures & mipmaps', 'Yes (ETC1S) / Moderate (UASTC)', 'Yes (4×–8× less VRAM)', 'Mobile games, Quest VR & texture-heavy WebGL'],
+          ],
+        },
+      },
+      {
+        heading: 'When to use Draco',
+        paragraphs: [
+          'Google’s Draco (KHR_draco_mesh_compression) quantises and entropy-codes vertex attributes, often shrinking raw static mesh buffers by 80–95%. If you are delivering a static architectural scan, sculpture or e-commerce product model over slow connections and transfer size is your #1 metric, Draco is hard to beat.',
+          'The trade-offs: Draco decoding runs on the CPU (usually inside a WebAssembly worker in Three.js), which can add noticeable decode latency on low-end phones, and Draco does not compress animation tracks. It can also be trickier with certain morph-target or vertex-order-sensitive pipelines.',
+        ],
+      },
+      {
+        heading: 'When to use Meshopt',
+        paragraphs: [
+          'Meshopt (EXT_meshopt_compression + KHR_mesh_quantization) is built specifically for fast realtime loading. It compresses vertex buffers, index buffers, skinning weights, morph targets and animation keyframes, and decodes several times faster than Draco on mobile CPUs.',
+          'When served over HTTP with gzip or Brotli (which Cloudflare, Netlify, Vercel and modern CDNs apply automatically), Meshopt file sizes are very close to Draco while decoding almost instantaneously. For rigged characters, animated props and game engines (Unity glTFast, Godot 4, Three.js), Meshopt is usually the safest default.',
+        ],
+      },
+      {
+        heading: 'When to use KTX2 (ETC1S vs UASTC)',
+        paragraphs: [
+          'Standard PNG, JPEG and WebP textures shrink download size, but the moment the browser or game engine uploads them to the GPU they decompress into full 32-bit RGBA bitmaps. A single 2048 × 2048 JPEG that is only 400 KB on disk expands to 16 MB in VRAM (over 21 MB with mipmaps). Four such maps on one character consume 85 MB of GPU memory.',
+          'KTX2 with Basis Universal solves this by transcoding directly into native hardware GPU formats (ASTC on modern mobile, BC7 on desktop, ETC2 on older Android) without ever expanding to raw RGBA. Use ETC1S mode in KTX2 Texture Encoder (/ktx2-texture-encoder) for smallest downloads on base colour maps, and UASTC mode for normal maps, sharp UI/logos or high-detail surfaces where block artefacts would stand out.',
+        ],
+      },
+      {
+        heading: 'Recommended combinations by platform',
+        bullets: [
+          'Web product viewer (static model): Draco + WebP textures (or KTX2 if there are many 2K maps)',
+          'Web 3D character or animated scene: Meshopt + WebP/KTX2 via Optimise GLB (/optimise-glb)',
+          'Mobile games & Meta Quest VR: Meshopt + KTX2 (ETC1S for albedo, UASTC for normals) via KTX2 Texture Encoder (/ktx2-texture-encoder)',
+          'Maximum compatibility (raw import into Blender/legacy tools): plain uncompressed GLB with resized PNG/WebP textures',
+        ],
+      },
+    ],
+  },
+  {
+    slug: 'ai-models-game-ready',
+    title: 'Making AI-generated (Tripo/Meshy) models game-ready',
+    description:
+      'How to turn raw Tripo or Meshy AI 3D exports into clean, lightweight, game-ready assets with proper triangle counts, PBR textures, LODs and engine checks.',
+    category: 'AI 3D Workflow',
+    readTime: '6 min read',
+    updated: '21 November 2026',
+    image: '/thumbnails/asset-pipeline.webp',
+    imageAlt: 'Asset Pipeline batch optimising AI-generated 3D models into game-ready packs',
+    gallery: [
+      { src: '/thumbnails/palm-bake.webp', caption: 'Attach weapons and props to rigged character hand sockets and bake into one GLB with Weapon Bake.' },
+      { src: '/thumbnails/mobile-ready-checker.webp', caption: 'Audit raw Tripo or Meshy exports against phone, Quest and web budgets before importing.' },
+    ],
+    summary:
+      'AI 3D generators produce impressive silhouettes in minutes, but their raw GLB/FBX exports are usually too dense and heavy for realtime engines. Follow this five-step browser pipeline to ship them cleanly.',
+    tools: ['mobile-ready-checker', 'reduce-polys', 'compress-textures', 'generate-lods', 'asset-pipeline', 'palm-bake'],
+    sections: [
+      {
+        heading: 'What is usually wrong with raw AI 3D exports',
+        paragraphs: [
+          'Generators like Tripo and Meshy have dramatically sped up 3D prototyping, letting solo developers generate props, buildings and characters from text or concept art in minutes. However, the raw .glb or .fbx files they output are almost never ready to drop straight into Unity, Unreal, Godot or Roblox.',
+          'Common issues include overly dense triangulated topology (50,000 to 250,000+ triangles for a simple prop), 2K or 4K uncompressed PNG textures baked with noisy detail, awkward scale or off-centre pivots, missing LOD chains, and — for characters — rigs or animation packs that need verification before import.',
+        ],
+      },
+      {
+        heading: 'Step 1: Score the raw export against your target device',
+        paragraphs: [
+          'Start by dropping the raw Tripo or Meshy GLB (or FBX) into Mobile Ready Checker (/mobile-ready-checker). Pick your asset role (prop, character, hero or environment) and target device (low-end phone, mid-range phone, Quest VR or web). You immediately get a pass/warn/fail score across triangles, draw calls and decoded texture memory, plus direct links to the exact tools needed to fix each warning.',
+          'If you use Tripo regularly, our dedicated Tripo to Game-Ready guide (/tripo-to-game-ready) walks through the exact export settings to pick before you even download the file.',
+        ],
+      },
+      {
+        heading: 'Step 2: Reduce polygons while preserving UV seams',
+        paragraphs: [
+          'AI-generated meshes tend to distribute triangles evenly across flat surfaces where they add zero visual detail. Open Reduce Polys (/reduce-polys) and target a sensible budget for the asset’s role — for instance, 2,000–5,000 triangles for a mobile prop or 15,000–30,000 for a hero character.',
+          'Toggle wireframe view to verify that the silhouette holds up and that UV borders stay locked. Because AI models rely heavily on their baked colour and normal maps for fine surface detail, cutting 60–80% of the triangles rarely hurts visual quality at game camera distances.',
+        ],
+      },
+      {
+        heading: 'Step 3: Resize and compress the baked textures',
+        paragraphs: [
+          'Next, run the reduced model through Compress Textures (/compress-textures) or KTX2 Texture Encoder (/ktx2-texture-encoder). Dropping 2K or 4K AI textures down to 1024 px (for heroes) or 512 px (for props) immediately cuts VRAM usage by 4× to 16×. If your engine supports Basis Universal KTX2 (Unity glTFast, Godot 4, Three.js), encoding to KTX2 keeps GPU memory tiny on phones and Quest headsets.',
+        ],
+      },
+      {
+        heading: 'Step 4: Generate LODs and attach props if needed',
+        paragraphs: [
+          'For open environments or games with lots of instanced props, create a 3- or 4-step LOD chain in Generate LODs (/generate-lods) — for example LOD0 (100%), LOD1 (50%), LOD2 (25%) and LOD3 (10%) — exported together as a clean ZIP.',
+          'If you generated a rigged humanoid character and a separate weapon or shield prop, you can align and bake the prop directly onto the character’s hand bone socket using Weapon Bake (/palm-bake), preview the baked rig in motion, and export one unified GLB.',
+        ],
+      },
+      {
+        heading: 'Step 5: Batch an entire folder or automate with the Cloud API',
+        paragraphs: [
+          'When you have 10 or 50 AI-generated props to clean up, doing them one by one is slow. Drop the whole folder into Asset Pipeline (/asset-pipeline) to run reduction, texture compression, LODs and validation in one browser batch — or call POST /api/v1/game-ready from the Cloud API (/docs/) or MCP inside VS Code / Claude to process models straight from your project folder.',
+        ],
+      },
+    ],
+  },
+  {
+    slug: '3d-model-to-isometric-sprites',
+    title: 'Turning a 3D model into isometric sprites',
+    description:
+      'How to render consistent 2:1 isometric sprite sheets from GLB and FBX models with fixed camera angles, 8 directions, loop-safe animation frames and atlas JSON for Godot, Unity and Phaser.',
+    category: '2D & Isometric',
+    readTime: '6 min read',
+    updated: '21 November 2026',
+    image: '/thumbnails/model-to-iso-sprites.webp',
+    imageAlt: '3D model rendered as 2:1 isometric 8-direction sprite sheets',
+    gallery: [
+      { src: '/thumbnails/iso-scene-builder.webp', caption: 'Snap rendered isometric PNGs onto a 2:1 grid to verify depth sorting and scale.' },
+      { src: '/thumbnails/alpha-cutout.webp', caption: 'Clean transparent edges and slice sprite sheets with Alpha Cutout.' },
+    ],
+    summary:
+      'Rendering 3D models into 2D isometric sprites gives you consistent lighting, proportions and 8-direction walk cycles without hand-drawing hundreds of frames. Here is how to lock camera angle, scale and pivot points cleanly.',
+    tools: ['model-to-iso-sprites', 'model-to-isometric', 'alpha-cutout', 'iso-scene-builder', 'line-studio'],
+    sections: [
+      {
+        heading: 'Why 2:1 isometric needs exact camera math',
+        paragraphs: [
+          'Classic isometric games (strategy builders, tactics RPGs, colony sims) use a 2:1 pixel ratio where every diamond tile is twice as wide as it is tall. That does not match a 30° mathematical isometric angle — it requires an orthographic camera pitched at arctan(1/2) ≈ 26.565° and rotated 45° around the vertical axis.',
+          'If you render one building at 30° and a character at 25° with slightly different zoom levels, they will never sit convincingly on the same ground grid. Locking camera projection, elevation angle and pixels-per-metre scale across every asset in your game is what makes a mixed library look cohesive.',
+        ],
+      },
+      {
+        heading: 'Step 1: Prepare your 3D model (GLB or FBX)',
+        paragraphs: [
+          'Any textured GLB, glTF or FBX model works — static buildings, props or rigged animated characters. Make sure the model stands upright (+Y up) and faces forward (+Z) so the 8 compass directions (S, SW, W, NW, N, NE, E, SE) map cleanly to your game’s facing enum. If your character has extra animation clips you do not need to render, you can preview or trim them first in Character Workshop (/character-workshop) or Strip Animations (/strip-animations).',
+        ],
+      },
+      {
+        heading: 'Step 2: Render fixed-scale 8-direction frames in Model to Iso Sprites',
+        paragraphs: [
+          'Open Model to Iso Sprites (/model-to-iso-sprites) and drop in your GLB or FBX. Set your projection to 2:1 isometric, pick 8, 4 or 1 directions, and keep the same pixels-per-metre scale across every asset in your project so a 1.8 m character and a 4 m watchtower always match in size.',
+          'The tool automatically places a consistent base pivot point at the character’s feet (low and centred), which makes Y-sorting in Godot, Unity 2D or Phaser straightforward: every sprite anchors on the exact tile coordinate where its feet touch the ground.',
+        ],
+      },
+      {
+        heading: 'Step 3: Loop-safe animation sampling and style passes',
+        paragraphs: [
+          'When rendering looping clips like Idle, Walk or Run, sampling both t = 0 and t = duration produces a duplicate frame that causes a visible stutter on every loop. Model to Iso Sprites uses loop-safe sampling (omitting the duplicate end frame) so cycles play smoothly out of the box.',
+          'You can also enable crisp outlines or pixel-art styling directly during the render pass so 3D models blend naturally into stylized or retro 2D worlds. For quick 8-angle static renders with custom studio lighting, Model to Isometric (/model-to-isometric) gives you fast PNGs and ZIP packs.',
+        ],
+      },
+      {
+        heading: 'Step 4: Export sprite sheet + JSON atlas and test on a 2:1 grid',
+        paragraphs: [
+          'Export the finished sprite sheet PNG alongside its JSON atlas metadata. The JSON records every frame’s x, y, width, height, animation clip name, direction and pivot point, ready to load in Phaser, PixiJS, Godot AnimatedSprite2D or Unity’s Sprite Editor.',
+          'Before importing into your engine, drop your rendered PNG objects into Iso Scene Builder (/iso-scene-builder) to snap them onto a real 2:1 grid, check depth sorting and scale against buildings and tiles, and verify that your whole scene reads cleanly at gameplay zoom. If you have hand-drawn or AI-generated sheets with solid backgrounds to mix in, clean their transparency first in Alpha Cutout (/alpha-cutout).',
+        ],
+      },
+    ],
+  },
+  {
+    slug: 'fixing-fbx-glb-scale-rotation-pivots',
+    title: 'Fixing Blender, FBX & GLB scale, rotation and pivot issues',
+    description:
+      'Why 3D models arrive 100× too small, lying on their side, or spinning around the wrong origin in Unity, Godot and Unreal — and how to fix them cleanly.',
+    category: 'Engine Import',
+    readTime: '6 min read',
+    updated: '21 November 2026',
+    image: '/thumbnails/convert-files.webp',
+    imageAlt: 'Convert Files converting FBX and OBJ models to clean Y-up GLB',
+    gallery: [
+      { src: '/thumbnails/model-splitter.webp', caption: 'Split combined marketplace scenes into individual props with centred or ground-level pivots.' },
+      { src: '/thumbnails/character-workshop.webp', caption: 'Verify character height, +Y up orientation and skeletal clips before exporting to your engine.' },
+    ],
+    summary:
+      'Most engine import headaches come from mismatched units (centimetres vs metres), Z-up vs Y-up axes, and off-centre origins. Standardise every asset to 1 unit = 1 metre, +Y up, and a clean base pivot before importing.',
+    tools: ['convert-files', 'model-splitter', 'character-workshop', 'inspect-glb'],
+    sections: [
+      {
+        heading: 'Why models arrive 100× too big, tiny, or rotated 90°',
+        paragraphs: [
+          'Every 3D package has its own default coordinate system. Blender uses Z-up in metres, Unreal Engine uses Z-up in centimetres, and glTF/GLB, Unity, Godot and Three.js use Y-up in metres. When an FBX exported in centimetres is dropped into a metre-based scene without unit conversion, a 1.8 m character suddenly appears either 180 m tall or 1.8 cm high.',
+          'Similarly, unapplied object transforms in Blender or Maya bake a 90° X-axis rotation into the root node, causing props to lie flat on the floor or face sideways when spawned in code.',
+        ],
+        table: {
+          headers: ['Format / Engine', 'Up Axis', 'Scale Units', 'Common Import Symptom'],
+          rows: [
+            ['glTF / GLB', '+Y Up', '1 unit = 1 metre', 'Cleanest web & Godot 4 interchange'],
+            ['Unity', '+Y Up', '1 unit = 1 metre', 'FBX imports at 0.01× if exported in cm'],
+            ['Godot 4', '+Y Up', '1 unit = 1 metre', 'Prefers GLB; Z-up FBX may tilt 90°'],
+            ['Unreal Engine 5', '+Z Up', '1 unit = 1 centimetre', 'Metre-scale GLB/FBX can look tiny without scale'],
+          ],
+        },
+      },
+      {
+        heading: 'Step 1: Convert FBX and OBJ to clean Y-up GLB',
+        paragraphs: [
+          'If you are working with FBX, OBJ or DAE files from a marketplace or DCC tool, run them through Convert Files (/convert-files) to produce a standard +Y-up binary GLB. Packing textures into the GLB at the same time prevents missing-material pink shaders when moving files between folders.',
+          'For rigged characters, open the file in Character Workshop (/character-workshop) to check its bounding height in metres, confirm it stands upright on Y = 0, and adjust scale or orientation before exporting a clean GLB.',
+        ],
+      },
+      {
+        heading: 'Step 2: Fix off-centre pivots on multi-part packs',
+        paragraphs: [
+          'Marketplace environment packs often place dozens of props in one file, meaning a crate or barrel sits 15 metres away from the world origin (0, 0, 0). When you spawn that prop in Unity or Godot, rotating it makes it orbit around the room instead of spinning in place.',
+          'Drop the combined file into Model Splitter (/model-splitter), split by loose parts, material or object, and set each part’s pivot to its own centre or bottom-centre before exporting standalone GLBs.',
+        ],
+      },
+      {
+        heading: 'Step 3: Check node transforms before shipping',
+        paragraphs: [
+          'Finally, open your exported GLB in Inspect GLB (/inspect-glb) to verify the root node hierarchy, bounding dimensions and material assignments. Catching a 0.01× scale or stray root rotation in the browser takes ten seconds and saves hours of prefab debugging inside your engine.',
+        ],
+      },
+    ],
+  },
+  {
+    slug: 'draw-calls-and-texture-memory',
+    title: 'Draw calls & texture memory: why low-poly scenes still lag',
+    description:
+      'Why a 1,000-triangle prop can still tank frame rates on mobile, Quest and Steam Deck — and how ORM packing and KTX2 cut draw calls and GPU VRAM.',
+    category: 'Performance',
+    readTime: '6 min read',
+    updated: '21 November 2026',
+    image: '/thumbnails/pack-pbr.webp',
+    imageAlt: 'Pack PBR combining AO, Roughness and Metallic maps into one ORM texture',
+    gallery: [
+      { src: '/thumbnails/ktx2-texture-encoder.webp', caption: 'KTX2 stays compressed inside GPU VRAM instead of expanding to full 32-bit RGBA bitmaps.' },
+      { src: '/thumbnails/mobile-ready-checker.webp', caption: 'Spot excessive draw calls and decoded texture memory before testing on hardware.' },
+    ],
+    summary:
+      'Triangle count is rarely the first bottleneck on mobile, Quest or Steam Deck. Multiple material slots (draw calls) and uncompressed RGBA texture memory stall frames long before vertex shaders do.',
+    tools: ['pack-pbr', 'compress-textures', 'ktx2-texture-encoder', 'mobile-ready-checker'],
+    sections: [
+      {
+        heading: 'The hidden cost of extra materials and draw calls',
+        paragraphs: [
+          'Every separate material slot on a mesh forces the CPU and GPU to issue another draw call — binding shaders, textures and render state all over again. A 1,200-triangle treasure chest with 8 separate materials costs 8 draw calls; twenty of those chests in view cost 160 draw calls before you even render the terrain or UI.',
+          'On mobile phones, Meta Quest and handhelds like Steam Deck, keeping total scene draw calls low (often under 100–150 for mobile, 150–300 for handhelds) matters far more than shaving 500 triangles off a prop.',
+        ],
+      },
+      {
+        heading: 'Pack AO, Roughness and Metallic into one ORM texture',
+        paragraphs: [
+          'Standard PBR workflows output separate grayscale images for Ambient Occlusion, Roughness and Metallic. Loading three separate textures wastes memory and sampler slots. Instead, pack them into the Red, Green and Blue channels of a single ORM texture (or Unity HDRP mask map) using Pack PBR (/pack-pbr).',
+          'You immediately cut grayscale texture count by 3× while keeping identical PBR shading in glTF, Three.js, Godot, Unreal and Unity.',
+        ],
+      },
+      {
+        heading: 'Why JPEG and PNG still blow up GPU VRAM',
+        paragraphs: [
+          'A 2048 × 2048 JPEG might look tiny on disk (around 400 KB), but GPUs cannot sample JPEG or PNG directly. The moment the engine uploads it, it decompresses into a raw 32-bit RGBA bitmap — consuming 16 MB of VRAM, or ~21 MB with mipmaps. Four 2K maps on one character consume over 80 MB of GPU memory.',
+          'Use Compress Textures (/compress-textures) to cap resolutions to 512 px or 1024 px for props, and encode to Basis Universal KTX2 in KTX2 Texture Encoder (/ktx2-texture-encoder) so textures transcode directly into native GPU formats (ASTC, BC7, ETC2) at 4×–8× less VRAM.',
+        ],
+      },
+      {
+        heading: 'Check VRAM and draw calls before building',
+        paragraphs: [
+          'Drop any suspect model into Mobile Ready Checker (/mobile-ready-checker) to see its exact draw-call count and decoded texture memory against phone, Quest and web budgets.',
+        ],
+      },
+    ],
+  },
+  {
+    slug: 'attaching-weapons-to-character-hand-bones',
+    title: 'Attaching weapons & props to character hand bones',
+    description:
+      'How to bind swords, staffs, torches and shields directly to a rigged character’s palm bone socket, preview animations as one unified rig, and export a single GLB.',
+    category: 'Characters & Rigs',
+    readTime: '5 min read',
+    updated: '21 November 2026',
+    image: '/thumbnails/palm-bake.webp',
+    imageAlt: 'Weapon Bake attaching a weapon prop to a rigged character hand bone socket',
+    gallery: [
+      { src: '/thumbnails/rig-inspector.webp', caption: 'Inspect humanoid bone names and skin weights before binding sockets.' },
+      { src: '/thumbnails/animation-inspector.webp', caption: 'Verify Idle, Walk, Run and Attack clips play cleanly with the prop attached.' },
+    ],
+    summary:
+      'Parenting a weapon to a character’s hand bone inside a glTF node hierarchy lets every animation clip drive the prop automatically — no manual keyframing or Blender re-export required.',
+    tools: ['palm-bake', 'rig-inspector', 'animation-inspector', 'character-workshop'],
+    sections: [
+      {
+        heading: 'Why bone sockets beat separate prop objects',
+        paragraphs: [
+          'In many indie prototypes, developers spawn a sword as a separate scene object and try to sync its position to the character’s hand every frame in code, or manually re-import both meshes into Blender just to parent them. Both approaches waste time and frequently introduce 1-frame lag or scale drift during fast attack animations.',
+          'By parenting the prop directly under the character’s RightHand / RightPalm bone node inside the GLB hierarchy, the skeleton drives the prop natively in Unity, Unreal, Godot and Three.js.',
+        ],
+      },
+      {
+        heading: 'Step 1: Auto-detect the right palm or hand bone',
+        paragraphs: [
+          'Open Weapon Bake (/palm-bake) and load your rigged GLB or FBX character. Weapon Bake scans the skeleton and scores hand, wrist and palm bones automatically (supporting Mixamo, Rigify, Meshy and standard humanoid rigs), binding a named socket node such as Socket_RightPalm.',
+          'If you want to verify your rig’s bone names or check for duplicate joints first, open the character in Rig Inspector (/rig-inspector).',
+        ],
+      },
+      {
+        heading: 'Step 2: Align with grip presets and the 3D gizmo',
+        paragraphs: [
+          'Attach one of the built-in starter props or drop your own weapon/shield GLB. Use the one-click grip presets (Sword Grip, Staff Grip, Tool Grip, Shield Mount) and Auto-Fit Size to match your character’s height, then fine-tune position, rotation and scale with the W/E/R gizmo.',
+        ],
+      },
+      {
+        heading: 'Step 3: Temp Bake Preview & Export',
+        paragraphs: [
+          'Click Temp Bake in Weapon Bake to bake the character and attached prop into an in-memory unified GLB and preview your animations as one locked rig with zero gizmo interference. When it looks right, click Export GLB (or Export .zip with the socket manifest) and verify every clip in Animation Inspector (/animation-inspector).',
+        ],
+      },
+    ],
+  },
+  {
+    slug: 'optimising-3d-games-for-steam-deck-quest-mobile',
+    title: 'Optimising 3D games for Steam Deck, Meta Quest & mobile',
+    description:
+      'A practical cross-platform optimisation checklist for indie teams targeting handhelds, standalone VR and phones: LOD chains, texture caps and batch folder audits.',
+    category: 'Cross-Platform',
+    readTime: '6 min read',
+    updated: '21 November 2026',
+    image: '/thumbnails/generate-lods.webp',
+    imageAlt: 'Generate LODs creating multi-level detail chains for cross-platform 3D games',
+    gallery: [
+      { src: '/thumbnails/asset-report.webp', caption: 'Audit an entire asset folder and export a CSV/PDF budget report before milestone builds.' },
+      { src: '/thumbnails/asset-pipeline.webp', caption: 'Batch-optimise folders of GLB and FBX assets with consistent triangle and texture caps.' },
+    ],
+    summary:
+      'Relying solely on desktop GPU power locks out Steam Deck, Switch, Quest and mobile players. A simple LOD + texture cap + folder audit workflow keeps your game smooth across every tier.',
+    tools: ['generate-lods', 'reduce-polys', 'asset-pipeline', 'asset-report', 'mobile-ready-checker'],
+    sections: [
+      {
+        heading: 'Why handhelds and standalone VR expose unoptimised assets',
+        paragraphs: [
+          'A desktop RTX card can brute-force 200k-triangle props and uncompressed 4K maps at 1440p. A Steam Deck running at 15 W TDP, a Meta Quest rendering stereo 90 Hz, or a mid-range Android phone cannot. Thermal throttling and memory bandwidth limits punish unoptimised scenes immediately.',
+          'The good news is that you do not need separate art teams for each platform — a disciplined LOD and texture-budget pipeline lets the same source assets scale cleanly from desktop down to handhelds.',
+        ],
+      },
+      {
+        heading: 'Step 1: Audit your existing asset folder first',
+        paragraphs: [
+          'Before optimising blindly, drop your project’s GLB/FBX folder into Asset Report (/asset-report). It scores every model against platform budgets, captures a thumbnail, and exports a CSV/JSON/PDF report sorted by worst offenders so you fix the 10% of assets causing 80% of your frame-time cost.',
+        ],
+      },
+      {
+        heading: 'Step 2: Build LOD0–LOD3 chains for environment and props',
+        paragraphs: [
+          'Props and buildings rarely stay 2 metres from the camera. Run key assets through Generate LODs (/generate-lods) to create a Standard (100% / 50% / 25% / 10%) or Aggressive LOD chain in one ZIP, then wire them into Unity’s LOD Group, Unreal’s Static Mesh LODs or THREE.LOD.',
+        ],
+      },
+      {
+        heading: 'Step 3: Batch-process folders with consistent budgets',
+        paragraphs: [
+          'When you have dozens of props to ship, drop the whole folder into Asset Pipeline (/asset-pipeline). Set your triangle cap, max texture resolution (512–1024 px), KTX2/WebP compression and LOD generation once, and export one validated ZIP ready for your engine.',
+        ],
+      },
+    ],
+  },
+  {
+    slug: 'retarget-animations-onto-any-character',
+    title: 'How to retarget animations onto any rigged 3D character',
+    description:
+      'A practical guide to retargeting Mixamo, BVH, VRM and AccuRig animations onto Character Creator, Unreal, Meshy, Tripo and custom rigs in the browser without bone-name clashes, T-pose/A-pose crossover or foot sliding.',
+    category: 'Animation & Rigging',
+    readTime: '7 min read',
+    updated: '21 November 2026',
+    image: '/thumbnails/retarget-baker.webp',
+    imageAlt: 'Retargeting animations across different humanoid skeletons in Retarget Baker',
+    gallery: [
+      { src: '/thumbnails/rig-inspector.webp', caption: 'Inspect joint hierarchy, bind pose matrices and bone weights before baking.' },
+      { src: '/thumbnails/animation-optimiser.webp', caption: 'Losslessly prune redundant keyframes and verify loop continuity after retargeting.' },
+    ],
+    summary:
+      'Different 3D tools name, orient and scale bones differently. Retargeting in world space by skeleton topology — lining up rest poses, scaling hip travel by touchdown foot height, and locking planted feet with two-bone IK — lets any humanoid play any animation cleanly.',
+    tools: ['retarget-baker', 'rig-inspector', 'animation-inspector', 'animation-optimiser', 'strip-animations'],
+    sections: [
+      {
+        heading: 'Why animations from one rig break on another',
+        paragraphs: [
+          'In glTF and FBX files, an animation track is stored as local bone rotations and positions keyed by bone name (for example, mixamorigRightArm.quaternion). If you drop a Mixamo clip straight onto a Character Creator (CC_Base_R_Upperarm), Unreal (upperarm_r), VRM or AI-rigged (Meshy / Tripo) character, three things go wrong immediately.',
+          'First, the track names do not match the character’s bones, so nothing moves. Second, even if you rename the bones, every rigging tool orients local bone axes differently (+Y along the bone in Blender, +X in Unreal, varied roll angles in FBX), so copying local quaternions twists limbs inside out. Third, if the animation was recorded from a horizontal T-pose and your character was rigged in a 45° A-pose, applying raw rotation deltas leaves the arms 45° too low, crossing straight through the torso.',
+        ],
+        table: {
+          headers: ['Rig Family', 'Typical Hips / Root', 'Rest Pose', 'Common Quirks & Clashes'],
+          rows: [
+            ['Mixamo', 'mixamorigHips', 'T-Pose', 'Armature often carries -90° X rotation and 0.01 cm scale; clips named mixamo.com'],
+            ['Character Creator / AccuRig', 'CC_Base_Hip', 'A-Pose', 'Has both CC_Base_Hip and a child CC_Base_Pelvis; pelvis must not be mistaken for hips'],
+            ['Unreal Mannequin', 'pelvis', 'A-Pose', 'Extra spine_01..03 and twist bones (upperarm_twist_01_l) that should be skipped on main limbs'],
+            ['Meshy / Tripo AI Rigs', 'Hips or Bone.001', 'A-Pose or T-Pose', '0.01 Armature scale or generic numbered bones requiring shape-based topology detection'],
+            ['BVH Motion Capture', 'Hips /hip', 'Varied', 'Rest pose often floats at Y=0 while animation frames touch down on a different floor height'],
+            ['VRM / VRMA', 'J_Bip_C_Hips', 'T-Pose', 'Carries explicit VRMC_vrm humanoid labels; VRM 0.x faces -Z while VRM 1.0 faces +Z'],
+          ],
+        },
+      },
+      {
+        heading: 'Step 1: Map bones by skeleton shape, confirmed by names',
+        paragraphs: [
+          'Open Retarget Baker (/retarget-baker) and drop your rigged character into Step 1. Instead of relying solely on string matching, the solver analyses the 3D skeleton topology at rest: it finds the Hips where the two leg chains and the spine meet (correctly picking CC_Base_Hip over CC_Base_Pelvis), locates the feet at the lowest opposite leaves, finds the hands where three or more finger chains split, and determines forward and left/right from the direction the toes point.',
+          'If the model is a VRM or VRMA file, its embedded humanoid bone dictionary is used directly. For standard rigs, bone names confirm the shape detection — and a bone name can only override a slot if that bone actually sits in the matching anatomical region. Any clips already on your character stay listed and ticked so you can keep them alongside the newly baked clips.',
+        ],
+      },
+      {
+        heading: 'Step 2: Drop animations and line up rest poses',
+        paragraphs: [
+          'Drop one or many animation files into Step 2 — FBX, GLB, BVH, VRMA, Collada (.dae) or an entire .zip pack. Generic take names like Armature|mixamo.com|Layer0 are automatically cleaned up from the clip or file name, and when both skeletons share identical bone names and rest rotations (such as Mixamo to Mixamo), Retarget Baker takes a lossless fast path that copies tracks key for key.',
+          'When the skeletons differ, "Line up rest poses" (enabled by default) first rotates each target bone at rest to point along the same character-frame direction as the source bone at rest, then applies the source bone’s world-space rotation change and recovers local quaternions top-down. That makes T-pose clips play naturally on A-pose characters even when one model faces +Z and the other faces -Z.',
+        ],
+        bullets: [
+          'Spine chains of different lengths (for example, a 2-bone Mixamo spine onto a 3-bone Unreal spine) are mapped automatically by normalized position along the chain.',
+          'Partial clips (such as an upper-body wave or facial emote) only emit tracks for bones that actually move, so you can layer them cleanly in Unity, Unreal, Godot or Three.js.',
+          'Facial morph-target tracks are retargeted by normalised ARKit 52 blendshape name (so eyeBlink_L automatically drives EyeBlinkLeft).',
+        ],
+      },
+      {
+        heading: 'Step 3: Fix foot sliding, lock hands and bake to GLB or FBX',
+        paragraphs: [
+          'Hips translation is scaled by the ratio of standing hip heights, measured from where the animation’s feet actually touch down on the floor (solving the classic BVH floating-hip problem) and transformed through the full inverse world matrix of the hips parent so a 0.01-scaled Armature never drifts.',
+          'After baking, each clip shows a short quality report checking for loop pops, one-frame rotation spikes and horizontal foot sliding during stance frames. If foot sliding is detected, click "Fix with foot locking" right in the report to run two-bone leg IK across planted frames. Then download a single combined GLB or FBX with every clip (Idle sorted first), or save lightweight motion-only GLBs per clip.',
+        ],
+      },
+    ],
+  },
+];
+
+export function getGuideBySlug(slug) {
+  return GUIDES.find((g) => g.slug === slug) ?? null;
+}
+
+/** Plain semantic HTML for a single guide (used both in SPA render and build-time SEO pre-rendering). */
+export function guideArticleMarkup(guide, esc = (v) => String(v)) {
+  const sectionsHtml = guide.sections
+    .map((sec) => {
+      const paras = (sec.paragraphs ?? []).map((p) => `<p>${esc(p)}</p>`).join('');
+      const bullets = sec.bullets?.length
+        ? `<ul>${sec.bullets.map((b) => `<li>${esc(b)}</li>`).join('')}</ul>`
+        : '';
+      const table = sec.table
+        ? `<div class="guide-table-wrap"><table class="guide-table"><thead><tr>${sec.table.headers
+            .map((h) => `<th scope="col">${esc(h)}</th>`)
+            .join('')}</tr></thead><tbody>${sec.table.rows
+            .map((r) => `<tr>${r.map((c) => `<td>${esc(c)}</td>`).join('')}</tr>`)
+            .join('')}</tbody></table></div>`
+        : '';
+      return `<section class="guide-section"><h2>${esc(sec.heading)}</h2>${paras}${bullets}${table}</section>`;
+    })
+    .join('');
+
+  return sectionsHtml;
+}

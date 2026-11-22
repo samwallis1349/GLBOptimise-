@@ -1,6 +1,7 @@
-// 🔬 Analasys — Website Analytics & Cloudflare API Desk (Black & White monochrome studio layout).
-// Removed MCP Agent & Advert Card. Pulls live website telemetry directly from AssetBench's
-// Cloudflare Worker API (/api/usage, /api/vault/listings, /api/merch/designs, /version.json, /api/stats).
+// 🔬 Analytics Agent — HABITT (Monochrome Black & White Studio Layout).
+// Removed MCP and Advert tabs. Two tabs powered by AssetBench's Cloudflare Worker API:
+//   1. OVERVIEW              -> Website Visitors, Website Views, Tool Runs, Downloads from Tools, Most Used Tools
+//   2. ENGAGEMENT & HISTORY  -> Most Clicked Links, Historical Data (Day / Week / Month)
 import './social.css';
 import './outlet.css';
 import './contentAgent.css';
@@ -22,21 +23,50 @@ const ago = (t) => {
   return s < 60 ? 'just now' : s < 3600 ? `${Math.round(s / 60)}m ago` : s < 86400 ? `${Math.round(s / 3600)}h ago` : `${Math.round(s / 86400)}d ago`;
 };
 
-// Left tabs (Vault Artist studio rail): pure Website Cloudflare API data — no MCP Agent, no Advert Card.
+const CLICK_LABELS = {
+  checkout_click: 'Checkout / Unlock All',
+  tripo_go: 'Tripo 3D Affiliate (/go/tripo)',
+  tripo_tool_click: 'Tripo Card on Tool Pages',
+  tripo_guide_click: 'Tripo Link in Guides',
+  tripo_banner_click: 'Tripo Banner',
+  ext_spot_click: 'Chrome Extension Spotlight',
+  ext_popup_install_click: 'Extension Install CTA',
+  partner_join_click: 'Partner Programme CTA',
+  popup_click: 'API Popup CTA',
+  fixplan_click: 'AI Fix Plan CTA',
+  aisearch_click: 'AI Tool Search Click',
+  vault_grid_download: 'Vault Asset Download',
+  vault_mockup_save: 'Merch Studio Save',
+  vscode_copy: 'VS Code Command Copy',
+};
+
 const PAGES = [
   ['overview', '◈', 'Overview'],
-  ['tools', '▤', 'Tool Usage'],
-  ['catalog', '◫', 'Vault & Merch'],
-  ['stats', '◷', 'Trials & Sales'],
+  ['engagement', '▤', 'Engagement & History'],
 ];
+
+function weekKey(dateStr) {
+  const d = new Date(`${dateStr}T00:00:00Z`);
+  if (Number.isNaN(d.getTime())) return dateStr;
+  const day = d.getUTCDay() || 7;
+  d.setUTCDate(d.getUTCDate() - day + 1); // Monday of ISO week
+  return `Wk ${d.toISOString().slice(0, 10)}`;
+}
+
+function monthKey(dateStr) {
+  return String(dateStr || '').slice(0, 7);
+}
 
 export class AnalasysPanel {
   constructor(root, { fetchImpl = (...a) => globalThis.fetch(...a), siteOrigin = SITE_ORIGIN, onClose = () => {}, refresh = () => {} } = {}) {
     Object.assign(this, { root, fetch: fetchImpl, siteOrigin: siteOrigin.replace(/\/+$/, ''), onClose, refresh });
     this.page = 'overview';
+    this.period = 'day'; // 'day' | 'week' | 'month'
     try {
       const p = localStorage.getItem('analasys-page');
       if (PAGES.some(([k]) => k === p)) this.page = p;
+      const per = localStorage.getItem('analasys-period');
+      if (['day', 'week', 'month'].includes(per)) this.period = per;
     } catch { /* ignore */ }
 
     this.statsKey = '';
@@ -49,11 +79,10 @@ export class AnalasysPanel {
     this.lastMs = 0;
     this.data = {
       usage: null,
-      vault: null,
-      merch: null,
-      version: null,
       stats: null,
-      checks: [],
+      apiStats: null,
+      statsStatus: null,
+      error: null,
     };
 
     this.el = document.createElement('div');
@@ -63,8 +92,8 @@ export class AnalasysPanel {
       <div class="so-head">
         <span class="so-avatar op-icon an-icon">∑</span>
         <div class="so-titles">
-          <b class="so-title">ANALASYS</b>
-          <small>CLOUDFLARE WORKER API · ASSETBENCH.CO.UK · LIVE TELEMETRY</small>
+          <b class="so-title">ANALYTICS AGENT</b>
+          <small>HABITT · CLOUDFLARE API · ASSETBENCH.CO.UK</small>
         </div>
         <span class="so-pill" data-r="pill">…</span>
         <button class="so-x" data-act="close" title="Close (Esc)">✕</button>
@@ -85,16 +114,13 @@ export class AnalasysPanel {
     this.timer = setInterval(() => this.load(), 30000);
   }
 
-  async fetchEndpoint(path, label, headers = {}) {
-    const t0 = performance.now();
+  async fetchJson(path, headers = {}) {
     try {
       const r = await this.fetch(`${this.siteOrigin}${path}`, { headers });
-      const ms = Math.round(performance.now() - t0);
-      const ok = r.ok;
-      const body = ok ? await r.json().catch(() => null) : null;
-      return { ok, status: r.status, ms, path, label, body };
+      const body = r.ok ? await r.json().catch(() => null) : null;
+      return { ok: r.ok, status: r.status, body };
     } catch (e) {
-      return { ok: false, status: 0, ms: Math.round(performance.now() - t0), path, label, error: e.message, body: null };
+      return { ok: false, status: 0, error: e.message, body: null };
     }
   }
 
@@ -104,27 +130,22 @@ export class AnalasysPanel {
     this.draw();
     const t0 = performance.now();
 
+    const authHeaders = this.statsKey ? { Authorization: `Bearer ${this.statsKey}` } : {};
     const calls = [
-      this.fetchEndpoint('/api/usage', 'Tool Usage (Durable Object)'),
-      this.fetchEndpoint('/api/vault/listings', 'Vault Listings (R2/KV)'),
-      this.fetchEndpoint('/api/merch/designs', 'Merch Designs (R2/KV)'),
-      this.fetchEndpoint('/version.json', 'Cloudflare Build Version'),
+      this.fetchJson('/api/usage'),
+      this.statsKey ? this.fetchJson('/api/stats', authHeaders) : Promise.resolve(null),
+      this.statsKey ? this.fetchJson('/api/v1/stats?days=90', authHeaders) : Promise.resolve(null),
     ];
-    if (this.statsKey) {
-      calls.push(this.fetchEndpoint('/api/stats', 'Trials & Sales (KV)', { Authorization: `Bearer ${this.statsKey}` }));
-    }
 
-    const [usageRes, vaultRes, merchRes, versionRes, statsRes] = await Promise.all(calls);
+    const [usageRes, statsRes, apiStatsRes] = await Promise.all(calls);
     if (this.disposed) return;
 
     this.data = {
-      usage: usageRes.body,
-      vault: vaultRes.body,
-      merch: merchRes.body,
-      version: versionRes.body,
+      usage: usageRes?.body ?? null,
       stats: statsRes?.body ?? null,
-      statsStatus: statsRes?.status ?? null,
-      checks: [usageRes, vaultRes, merchRes, versionRes, ...(statsRes ? [statsRes] : [])],
+      apiStats: apiStatsRes?.body ?? null,
+      statsStatus: statsRes?.status ?? apiStatsRes?.status ?? null,
+      error: !usageRes?.ok ? usageRes?.error || `HTTP ${usageRes?.status}` : null,
     };
     this.lastCheckedAt = Date.now();
     this.lastMs = Math.round(performance.now() - t0);
@@ -146,37 +167,104 @@ export class AnalasysPanel {
       .sort((a, b) => b.opens - a.opens || b.runs - a.runs || a.id.localeCompare(b.id));
   }
 
-  summary() {
+  clickRows() {
+    const totals = this.data.apiStats?.totals ?? {};
+    return Object.entries(CLICK_LABELS)
+      .map(([key, label]) => ({
+        key,
+        label,
+        clicks: Number(totals[key]) || 0,
+      }))
+      .filter((x) => x.clicks > 0)
+      .sort((a, b) => b.clicks - a.clicks);
+  }
+
+  metrics() {
     const rows = this.toolRows();
-    const totalOpens = rows.reduce((s, r) => s + r.opens, 0);
-    const totalRuns = rows.reduce((s, r) => s + r.runs, 0);
-    const vaultItems = Array.isArray(this.data.vault?.listings)
-      ? this.data.vault.listings
-      : Array.isArray(this.data.vault)
-        ? this.data.vault
-        : [];
-    const merchItems = Array.isArray(this.data.merch?.designs)
-      ? this.data.merch.designs
-      : Array.isArray(this.data.merch)
-        ? this.data.merch
-        : [];
-    const down = this.data.checks.filter((c) => !c.ok).length;
-    return { rows, totalOpens, totalRuns, vaultItems, merchItems, down };
+    const toolViews = rows.reduce((s, r) => s + r.opens, 0);
+    const toolRuns = rows.reduce((s, r) => s + r.runs, 0);
+
+    const apiTotals = this.data.apiStats?.totals ?? {};
+    const docsViews = Number(apiTotals.docs_view) || 0;
+    const websiteViews = toolViews + docsViews;
+
+    const visitors =
+      this.data.stats?.total ??
+      this.data.stats?.visitors ??
+      null;
+
+    const downloads =
+      (Number(this.data.apiStats?.funnel?.free_download) || 0) +
+      (Number(this.data.apiStats?.downloads) || 0) +
+      (Number(apiTotals.vault_grid_download) || 0) +
+      (Number(apiTotals.vault_mockup_save) || 0);
+
+    return {
+      rows,
+      visitors,
+      websiteViews,
+      toolRuns,
+      downloads: this.data.apiStats ? downloads : null,
+    };
+  }
+
+  historicalBuckets() {
+    // Merge daily series from Cloudflare /api/stats (trials/visitors) and /api/v1/stats (downloads, views, clicks)
+    const map = new Map();
+    const ensure = (date) => {
+      if (!map.has(date)) {
+        map.set(date, { date, visitors: 0, views: 0, downloads: 0, clicks: 0 });
+      }
+      return map.get(date);
+    };
+
+    for (const d of this.data.stats?.days ?? []) {
+      const row = ensure(d.date);
+      row.visitors += Number(d.trials) || 0;
+    }
+
+    for (const d of this.data.apiStats?.byDay ?? []) {
+      const row = ensure(d.date);
+      row.views += Number(d.docs_view) || 0;
+      row.downloads +=
+        (Number(d.free_download) || 0) +
+        (Number(d.vault_grid_download) || 0) +
+        (Number(d.vault_mockup_save) || 0);
+      for (const [k, v] of Object.entries(d)) {
+        if (k.startsWith('op:') && k !== 'op:audit') row.downloads += Number(v) || 0;
+        if (k in CLICK_LABELS) row.clicks += Number(v) || 0;
+      }
+    }
+
+    const daily = [...map.values()].sort((a, b) => a.date.localeCompare(b.date));
+    if (this.period === 'day') return daily.slice(-14).reverse();
+
+    const grouped = new Map();
+    for (const row of daily) {
+      const key = this.period === 'week' ? weekKey(row.date) : monthKey(row.date);
+      if (!grouped.has(key)) {
+        grouped.set(key, { date: key, visitors: 0, views: 0, downloads: 0, clicks: 0 });
+      }
+      const g = grouped.get(key);
+      g.visitors += row.visitors;
+      g.views += row.views;
+      g.downloads += row.downloads;
+      g.clicks += row.clicks;
+    }
+
+    return [...grouped.values()].reverse();
   }
 
   draw() {
     if (this.disposed) return;
-    const { down } = this.summary();
     const pill = this.el.querySelector('[data-r="pill"]');
     if (pill) {
-      pill.textContent = this.loading ? 'SYNCING' : !this.lastCheckedAt ? 'NEW' : down > 0 ? `${down} ERR` : 'LIVE';
+      pill.textContent = this.loading ? 'SYNCING' : this.data.error ? 'OFFLINE' : 'LIVE';
     }
 
     const pages = {
       overview: () => this.overviewPage(),
-      tools: () => this.toolsPage(),
-      catalog: () => this.catalogPage(),
-      stats: () => this.statsPage(),
+      engagement: () => this.engagementPage(),
     };
 
     const main = this.el.querySelector('.sr-main');
@@ -188,204 +276,154 @@ export class AnalasysPanel {
   }
 
   nav() {
-    const { rows, totalOpens, totalRuns, vaultItems, down } = this.summary();
+    const { websiteViews, toolRuns, downloads } = this.metrics();
     const state = this.loading ? 'is-busy' : '';
-    const badge = (k) => {
-      if (k === 'overview' && down > 0) return `<small>${down}</small>`;
-      if (k === 'tools' && rows.length) return `<small>${rows.length}</small>`;
-      if (k === 'catalog' && vaultItems.length) return `<small>${vaultItems.length}</small>`;
-      return '';
-    };
-    return `<nav class="sr-nav" aria-label="Analasys pages">
+    return `<nav class="sr-nav" aria-label="Analytics Agent pages">
       <div class="sr-agent ${state}">
-        <b class="sr-name">ANALASYS</b>
+        <b class="sr-name">ANALYTICS</b>
         <p class="sr-voice" role="status" aria-live="polite">${esc(this.voice())}</p>
       </div>
       <ul>${PAGES.map(
         ([k, icon, label]) =>
-          `<li><button class="sr-navbtn${this.page === k ? ' is-on' : ''}" data-act="page" data-page="${k}" ${this.page === k ? 'aria-current="page"' : ''}><i>${icon}</i><span>${label}</span>${badge(k)}</button></li>`,
+          `<li><button class="sr-navbtn${this.page === k ? ' is-on' : ''}" data-act="page" data-page="${k}" ${this.page === k ? 'aria-current="page"' : ''}><i>${icon}</i><span>${label}</span></button></li>`,
       ).join('')}</ul>
       <div class="sr-navfoot">
         <div class="sr-stats">
-          <span><b>${fmtNum(totalOpens)}</b>opens</span>
-          <span><b>${fmtNum(totalRuns)}</b>runs</span>
-          <span><b>${vaultItems.length}</b>vault</span>
+          <span><b>${fmtNum(websiteViews)}</b>views</span>
+          <span><b>${fmtNum(toolRuns)}</b>runs</span>
+          <span><b>${downloads !== null ? fmtNum(downloads) : '–'}</b>dl</span>
         </div>
         <p class="sr-conn"><i></i>${this.lastCheckedAt ? `Synced ${ago(this.lastCheckedAt)} (${this.lastMs}ms)` : 'Connecting…'}</p>
-        <button class="sr-mini" data-act="run">▶ Refresh API</button>
+        <button class="sr-mini" data-act="run">▶ Refresh</button>
       </div>
     </nav>`;
   }
 
   voice() {
-    if (this.loading) return 'Pulling live Cloudflare API telemetry…';
-    if (!this.lastCheckedAt) return 'Press ▶ Refresh API to query Cloudflare.';
-    const { totalOpens, totalRuns, down } = this.summary();
-    if (down > 0) return `${down} Cloudflare endpoint${down === 1 ? '' : 's'} returned an error.`;
-    return `Live Cloudflare Worker online · ${fmtNum(totalOpens)} tool opens and ${fmtNum(totalRuns)} runs recorded.`;
+    if (this.loading) return 'Syncing Cloudflare Worker telemetry…';
+    if (this.data.error) return `Cloudflare API error: ${this.data.error}`;
+    const { websiteViews, toolRuns } = this.metrics();
+    return `${fmtNum(websiteViews)} website views · ${fmtNum(toolRuns)} tool runs tracked.`;
+  }
+
+  keyFormHtml() {
+    return `
+      <form class="an-key-form" data-form="stats-key">
+        <input type="password" name="key" value="${esc(this.statsKey)}" placeholder="Cloudflare STATS_KEY (unlocks visitors, downloads, clicks & history)" />
+        <button type="submit" class="sr-mini">${this.statsKey ? 'Update Key' : 'Connect'}</button>
+      </form>`;
   }
 
   overviewPage() {
-    const { rows, totalOpens, totalRuns, vaultItems, merchItems } = this.summary();
-    const buildVer = this.data.version?.version || this.data.version?.builtAt || '–';
-    const top5 = rows.slice(0, 6);
-    const maxOpen = Math.max(1, top5[0]?.opens || 1);
+    const { rows, visitors, websiteViews, toolRuns, downloads } = this.metrics();
+    const topTools = rows.slice(0, 12);
+    const maxOpen = Math.max(1, topTools[0]?.opens || 1);
 
-    const figs = [
-      { label: 'Total Tool Opens', value: fmtNum(totalOpens) },
-      { label: 'Total Tool Runs', value: fmtNum(totalRuns) },
-      { label: 'Vault Listings', value: fmtNum(vaultItems.length) },
-      { label: 'Merch Designs', value: fmtNum(merchItems.length) },
+    const kpis = [
+      { label: 'Website Visitors', value: visitors !== null ? fmtNum(visitors) : 'Key req.' },
+      { label: 'Website Views', value: fmtNum(websiteViews) },
+      { label: 'Tool Runs', value: fmtNum(toolRuns) },
+      { label: 'Downloads from Tools', value: downloads !== null ? fmtNum(downloads) : 'Key req.' },
     ];
 
     return `
       <div class="sa-figs">
-        ${figs.map((x) => `<div class="sa-fig"><small>${esc(x.label)}</small><b>${esc(x.value)}</b></div>`).join('')}
+        ${kpis.map((x) => `<div class="sa-fig"><small>${esc(x.label)}</small><b>${esc(x.value)}</b></div>`).join('')}
       </div>
 
+      ${!this.statsKey ? `<section class="sr-card"><header class="sr-head"><span>Cloudflare Owner Key</span><small>Optional</small></header>${this.keyFormHtml()}</section>` : ''}
+
       <section class="sr-card">
-        <header class="sr-head"><span>Top Tools (Cloudflare Durable Object)</span><small>Build ${esc(String(buildVer).slice(0, 19))}</small></header>
+        <header class="sr-head">
+          <span>Most Used Tools</span>
+          <small>${rows.length} tools tracked</small>
+        </header>
         <div class="an-bars">
           ${
-            top5.length
-              ? top5
+            topTools.length
+              ? topTools
                   .map(
                     (r) => `<div class="an-bar-row">
                       <span class="an-bar-id">${esc(r.id)}</span>
                       <span class="an-bar-track"><i style="width:${Math.max(3, Math.round((r.opens / maxOpen) * 100))}%"></i></span>
-                      <span class="an-bar-num">${fmtNum(r.opens)} opens · ${fmtNum(r.runs)} runs</span>
+                      <span class="an-bar-num">${fmtNum(r.opens)} views · ${fmtNum(r.runs)} runs</span>
                     </div>`,
                   )
                   .join('')
-              : '<p class="op-dim">No usage data yet.</p>'
+              : '<p class="op-dim">No tool usage data yet.</p>'
           }
         </div>
-      </section>
-
-      <section class="sr-card">
-        <header class="sr-head"><span>Cloudflare Worker Endpoints</span><small>${this.siteOrigin}</small></header>
-        ${this.data.checks
-          .map(
-            (c) => `<article class="sa-find is-${c.ok ? 'ok' : 'bad'}">
-              <span class="sa-mark">${c.ok ? '✓' : '✕'}</span>
-              <div><b>${esc(c.label)}</b><p>${esc(c.path)} · HTTP ${c.status || 'ERR'} · ${c.ms} ms${c.error ? ` · ${esc(c.error)}` : ''}</p></div>
-            </article>`,
-          )
-          .join('')}
       </section>`;
   }
 
-  toolsPage() {
-    const { rows, totalOpens, totalRuns } = this.summary();
-    const maxOpen = Math.max(1, rows[0]?.opens || 1);
+  engagementPage() {
+    const clicks = this.clickRows();
+    const maxClicks = Math.max(1, clicks[0]?.clicks || 1);
+    const buckets = this.historicalBuckets();
+    const maxTotal = Math.max(
+      1,
+      ...buckets.map((b) => b.visitors + b.views + b.downloads + b.clicks),
+    );
+
+    const periods = [
+      ['day', 'Day'],
+      ['week', 'Week'],
+      ['month', 'Month'],
+    ];
+
     return `
+      ${!this.statsKey || this.data.statsStatus === 401 ? `<section class="sr-card"><header class="sr-head"><span>Cloudflare Owner Key</span><small>${this.data.statsStatus === 401 ? 'HTTP 401' : 'Required for Clicks & History'}</small></header>${this.keyFormHtml()}</section>` : ''}
+
       <section class="sr-card">
         <header class="sr-head">
-          <span>All Tools · Live Cloudflare /api/usage</span>
-          <small>${rows.length} tools · ${fmtNum(totalOpens)} opens · ${fmtNum(totalRuns)} runs</small>
+          <span>Most Clicked Links</span>
+          <small>${clicks.length} tracked links</small>
         </header>
         <div class="an-bars">
           ${
-            rows.length
-              ? rows
-                  .map((r) => {
-                    const rate = r.opens > 0 ? `${Math.round((r.runs / r.opens) * 100)}%` : '–';
-                    return `<div class="an-bar-row">
-                      <span class="an-bar-id">${esc(r.id)}</span>
-                      <span class="an-bar-track"><i style="width:${Math.max(2, Math.round((r.opens / maxOpen) * 100))}%"></i></span>
-                      <span class="an-bar-num">${fmtNum(r.opens)} / ${fmtNum(r.runs)} (${rate})</span>
-                    </div>`;
-                  })
-                  .join('')
-              : '<p class="op-dim">No tool usage recorded yet.</p>'
-          }
-        </div>
-      </section>`;
-  }
-
-  catalogPage() {
-    const { vaultItems, merchItems } = this.summary();
-    return `
-      <section class="sr-card">
-        <header class="sr-head"><span>Vault Listings (/api/vault/listings)</span><small>${vaultItems.length} live</small></header>
-        <div class="op-feed">
-          ${
-            vaultItems.length
-              ? vaultItems
-                  .slice(0, 20)
+            clicks.length
+              ? clicks
                   .map(
-                    (item) => `<article class="op-item">
-                      <header><b>${esc(item.name || item.title || item.id)}</b><small>${esc(item.category || item.kind || '3D Asset')}</small></header>
-                      ${item.price ? `<p>${esc(item.price)}</p>` : ''}
-                    </article>`,
+                    (c) => `<div class="an-bar-row">
+                      <span class="an-bar-id" title="${esc(c.key)}">${esc(c.label)}</span>
+                      <span class="an-bar-track"><i style="width:${Math.max(3, Math.round((c.clicks / maxClicks) * 100))}%"></i></span>
+                      <span class="an-bar-num">${fmtNum(c.clicks)} clicks</span>
+                    </div>`,
                   )
                   .join('')
-              : '<p class="op-dim">No live vault listings returned.</p>'
+              : `<p class="op-dim">${this.statsKey ? 'No link clicks recorded in this window.' : 'Connect your Cloudflare STATS_KEY above to view link click data.'}</p>`
           }
         </div>
       </section>
 
       <section class="sr-card">
-        <header class="sr-head"><span>Merch Studio Designs (/api/merch/designs)</span><small>${merchItems.length} live</small></header>
-        <div class="op-feed">
+        <header class="sr-head">
+          <span>Historical Data</span>
+          <div class="an-period-switch" role="tablist" aria-label="History grouping">
+            ${periods
+              .map(
+                ([k, lbl]) =>
+                  `<button type="button" class="an-period-btn${this.period === k ? ' is-on' : ''}" data-act="period" data-period="${k}">${lbl}</button>`,
+              )
+              .join('')}
+          </div>
+        </header>
+        <div class="an-bars">
           ${
-            merchItems.length
-              ? merchItems
-                  .slice(0, 20)
-                  .map(
-                    (d) => `<article class="op-item">
-                      <header><b>${esc(d.name || d.title || d.id)}</b><small>${esc(d.createdAt ? ago(d.createdAt) : 'Published')}</small></header>
-                    </article>`,
-                  )
+            buckets.length
+              ? buckets
+                  .map((b) => {
+                    const sum = b.visitors + b.views + b.downloads + b.clicks;
+                    return `<div class="an-bar-row">
+                      <span class="an-bar-id">${esc(b.date)}</span>
+                      <span class="an-bar-track"><i style="width:${Math.max(2, Math.round((sum / maxTotal) * 100))}%"></i></span>
+                      <span class="an-bar-num">${fmtNum(b.visitors)} vis · ${fmtNum(b.downloads)} dl · ${fmtNum(b.clicks)} clk</span>
+                    </div>`;
+                  })
                   .join('')
-              : '<p class="op-dim">No merch designs returned.</p>'
+              : `<p class="op-dim">${this.statsKey ? 'No historical data recorded yet.' : 'Connect your Cloudflare STATS_KEY above to view Day / Week / Month history.'}</p>`
           }
         </div>
-      </section>`;
-  }
-
-  statsPage() {
-    const s = this.data.stats;
-    const form = `
-      <form class="an-key-form" data-form="stats-key">
-        <input type="password" name="key" value="${esc(this.statsKey)}" placeholder="Cloudflare Worker STATS_KEY (Bearer token)" />
-        <button type="submit" class="sr-mini">Connect /api/stats</button>
-      </form>`;
-
-    if (!s) {
-      const note =
-        this.data.statsStatus === 401
-          ? 'STATS_KEY rejected (HTTP 401). Check your Worker secret.'
-          : 'Enter your Cloudflare Worker STATS_KEY to view private 30-day trials & sales from /api/stats.';
-      return `<section class="sr-card"><header class="sr-head"><span>Cloudflare /api/stats</span><small>Owner Key</small></header>${form}<p class="op-dim">${esc(note)}</p></section>`;
-    }
-
-    const days = Array.isArray(s.days) ? s.days.slice(-14) : [];
-    const maxDay = Math.max(1, ...days.map((d) => Number(d.trials) || 0));
-
-    return `
-      <section class="sr-card">
-        <header class="sr-head"><span>Cloudflare /api/stats</span><small>Authenticated</small></header>
-        ${form}
-        <div class="sa-figs an-figs">
-          <div class="sa-fig"><small>Total Trials</small><b>${fmtNum(s.total)}</b></div>
-          <div class="sa-fig"><small>Last 24h</small><b>${fmtNum(s.last24h ?? s.day)}</b></div>
-          <div class="sa-fig"><small>Last 7d</small><b>${fmtNum(s.last7d ?? s.week)}</b></div>
-          <div class="sa-fig"><small>Paid Sales</small><b>${fmtNum(s.saleCount ?? s.sales)}</b></div>
-        </div>
-        ${
-          days.length
-            ? `<div class="an-bars">${days
-                .map(
-                  (d) => `<div class="an-bar-row">
-                    <span class="an-bar-id">${esc(d.date)}</span>
-                    <span class="an-bar-track"><i style="width:${Math.max(2, Math.round(((Number(d.trials) || 0) / maxDay) * 100))}%"></i></span>
-                    <span class="an-bar-num">${fmtNum(d.trials)} trials</span>
-                  </div>`,
-                )
-                .join('')}</div>`
-            : ''
-        }
       </section>`;
   }
 
@@ -403,11 +441,17 @@ export class AnalasysPanel {
   }
 
   async onClick(e) {
-    const act = e.target.closest('[data-act]')?.dataset.act;
+    const btn = e.target.closest('[data-act]');
+    const act = btn?.dataset.act;
     if (act === 'page') {
-      const page = e.target.closest('[data-act="page"]').dataset.page;
-      this.page = page;
-      try { localStorage.setItem('analasys-page', page); } catch { /* ignore */ }
+      this.page = btn.dataset.page;
+      try { localStorage.setItem('analasys-page', this.page); } catch { /* ignore */ }
+      this.draw();
+      return;
+    }
+    if (act === 'period') {
+      this.period = btn.dataset.period;
+      try { localStorage.setItem('analasys-period', this.period); } catch { /* ignore */ }
       this.draw();
       return;
     }

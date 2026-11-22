@@ -1,0 +1,42 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1000 1000" width="1000" height="1000" fill="none">
+  <defs>
+    <linearGradient id="ktxGold" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#FFF1C7"/>
+      <stop offset="50%" stop-color="#F5C542"/>
+      <stop offset="100%" stop-color="#A8740F"/>
+    </linearGradient>
+  </defs>
+
+  <!-- Incoming uncompressed texture grid (left) -->
+  <g stroke="#94A3B8" stroke-width="3">
+    <rect x="130" y="340" width="180" height="180" rx="12" fill="#1E293B" fill-opacity="0.45"/>
+    <line x1="190" y1="340" x2="190" y2="520"/>
+    <line x1="250" y1="340" x2="250" y2="520"/>
+    <line x1="130" y1="400" x2="310" y2="400"/>
+    <line x1="130" y1="460" x2="310" y2="460"/>
+  </g>
+  <line x1="310" y1="430" x2="405" y2="430" stroke="url(#ktxGold)" stroke-width="6" stroke-linecap="round"/>
+
+  <!-- Central GPU Prism -->
+  <g stroke="#0B0E14" stroke-width="4" stroke-linejoin="round">
+    <polygon points="500,200 660,430 500,660 340,430" fill="#F5C542"/>
+    <polygon points="500,200 660,430 500,430" fill="#FFF1C7"/>
+    <polygon points="500,430 660,430 500,660" fill="#B87A14"/>
+  </g>
+
+  <!-- Outgoing compressed GPU mipmap beams (right) -->
+  <g stroke-width="6" stroke-linecap="round">
+    <line x1="600" y1="370" x2="860" y2="310" stroke="#F87171"/>
+    <line x1="635" y1="430" x2="875" y2="430" stroke="#4ADE80"/>
+    <line x1="600" y1="490" x2="860" y2="550" stroke="#38BDF8"/>
+  </g>
+
+  <!-- Output mipmap chips -->
+  <rect x="815" y="285" width="52" height="52" rx="8" fill="#F87171" stroke="#0B0E14" stroke-width="3"/>
+  <rect x="830" y="404" width="52" height="52" rx="8" fill="#4ADE80" stroke="#0B0E14" stroke-width="3"/>
+  <rect x="815" y="525" width="52" height="52" rx="8" fill="#38BDF8" stroke="#0B0E14" stroke-width="3"/>
+
+  <!-- Typography -->
+  <text x="500" y="885" text-anchor="middle" font-family="Outfit, 'Segoe UI', Arial, sans-serif" font-weight="800" font-size="54" letter-spacing="8" fill="url(#ktxGold)">KTX2 PRISM</text>
+  <text x="500" y="930" text-anchor="middle" font-family="JetBrains Mono, Consolas, monospace" font-weight="600" font-size="22" letter-spacing="6" fill="#CBD5E1">ETC1S · UASTC · GPU VRAM</text>
+</svg>

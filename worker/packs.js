@@ -1,0 +1,125 @@
+/**
+ * 💷 Paid character packs (21 Nov 2026, user: "thats a 3.00 payment link from stripe for the model purchasing, how can
+ * that trigger an auto download" -> "Build it").
+ *
+ * The £3 Stripe payment link (PACK_LINK) is shared by every character; the product page adds
+ * ?client_reference_id=<model id>, so Stripe hands back which model was bought. After paying, Stripe sends the buyer to
+ * /vault/thanks?session_id={CHECKOUT_SESSION_ID}; that page asks GET /api/vault/purchase, which checks the session with
+ * Stripe (paid, from this payment link, £3.00 before any tax, a known model whose pack is stored) and answers with a
+ * signed download link that works for 24 hours. The ZIPs live in the private R2 bucket assetbench-packs (binding
+ * PACKS) as packs/<id>.zip - too big for KV (18-82 MB). The Vault Keeper / Vault Artist put them there.
+ *
+ *   PUT  /api/vault/pack?id=<id>          <- the ZIP as the body (Authorization: Bearer API_ADMIN_KEY)
+ *   GET  /api/vault/purchase?session_id=  -> { ok, id, name, url, expires } | { ok: false, pending | error }
+ *   GET  /api/vault/pack-download?id&exp&sig  -> the ZIP (a valid, unexpired signature only)
+ * GET /api/vault/listings also lists `packs` (the ids with a stored ZIP), so pages only offer what can be delivered.
+ */
+import { authorised } from './vault.js';
+import { stripe, hmac } from './stripe.js';
+
+export const PACK_LINK = 'https://buy.stripe.com/5kQ4gzcTT9vO6rXfZzaVa07';
+export const PACK_LINK_ID = 'plink_1UeH6nDI4yFTZUk4lm1SyRvO';
+export const PACK_PENCE = 300; // £3.00, before any tax Stripe adds
+const TTL_MS = 24 * 3600 * 1000;
+const ID = /^[a-z0-9](?:[a-z0-9-]{0,58}[a-z0-9])?$/;
+const SESSION = /^cs_(live|test)_[A-Za-z0-9]{10,200}$/;
+const MAX_PACK = 100 * 1024 * 1024; // a Worker request body tops out at 100 MB
+const keyOf = (id) => `packs/${id}.zip`;
+
+const json = (data, status = 200) => new Response(JSON.stringify(data), { status, headers: { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' } });
+const secretOf = (env) => env.LICENSE_SECRET || env.STRIPE_SECRET_KEY || env.API_ADMIN_KEY || '';
+
+/** A download link for one pack, good until `exp` (ms). */
+async function signed(env, id, exp) {
+  const sig = await hmac(secretOf(env), `pack:${id}:${exp}`);
+  return `/api/vault/pack-download?${new URLSearchParams({ id, exp: String(exp), sig })}`;
+}
+
+/** The ids with a ZIP in the bucket (for the listings). */
+export async function packIds(env) {
+  if (!env.PACKS) return [];
+  const ids = [];
+  let cursor;
+  do {
+    const page = await env.PACKS.list({ prefix: 'packs/', cursor });
+    for (const o of page.objects) { const m = /^packs\/([a-z0-9-]+)\.zip$/.exec(o.key); if (m) ids.push(m[1]); }
+    cursor = page.truncated ? page.cursor : undefined;
+  } while (cursor);
+  return ids;
+}
+
+async function putPack(request, env, url) {
+  if (!(await authorised(request, env))) return json({ error: 'Unauthorized' }, 401);
+  if (!env.PACKS) return json({ error: 'The pack bucket (PACKS) is not bound' }, 503);
+  const id = url.searchParams.get('id') || '';
+  if (!ID.test(id)) return json({ error: 'id: lower-case letters, digits and dashes' }, 400);
+  const size = Number(request.headers.get('Content-Length') || 0);
+  if (size > MAX_PACK) return json({ error: 'Over 100 MB' }, 413);
+  const name = String(url.searchParams.get('name') || id).replace(/[^\w .-]+/g, '').trim().slice(0, 60) || id;
+  const obj = await env.PACKS.put(keyOf(id), request.body, {
+    httpMetadata: { contentType: 'application/zip' },
+    customMetadata: { name, at: new Date().toISOString() },
+  });
+  return json({ ok: true, id, bytes: obj?.size ?? size });
+}
+
+/** Checks a Stripe Checkout Session for a pack and hands back the signed link. */
+async function purchase(request, env, url) {
+  const sessionId = url.searchParams.get('session_id') || '';
+  if (!SESSION.test(sessionId)) return json({ ok: false, error: 'That link is missing its payment reference.' }, 400);
+  // A session already checked: the same answer without asking Stripe again (a refresh, "Download again").
+  const cached = env.TRIALS ? await env.TRIALS.get(`packsession:${sessionId}`, 'json').catch(() => null) : null;
+  let id = cached?.id;
+  let name = cached?.name;
+  if (!id) {
+    let s;
+    try { s = await stripe(env, 'GET', `/checkout/sessions/${encodeURIComponent(sessionId)}`); } catch (e) { return json({ ok: false, error: `Stripe: ${e.message}` }, 502); }
+    const link = typeof s.payment_link === 'string' ? s.payment_link : s.payment_link?.id;
+    if (link !== PACK_LINK_ID) return json({ ok: false, error: 'That payment was not for a character pack.' }, 403);
+    const pence = Number(s.amount_subtotal ?? s.amount_total);
+    if (String(s.currency).toLowerCase() !== 'gbp' || pence !== PACK_PENCE) return json({ ok: false, error: 'That payment does not match the pack price.' }, 403);
+    if (s.payment_status !== 'paid') return json({ ok: false, pending: true, error: 'Stripe has not confirmed the payment yet.' }, 202);
+    id = String(s.client_reference_id || '');
+    if (!ID.test(id)) return json({ ok: false, error: 'The payment does not say which character it was for. Reply to your Stripe receipt and we will send the pack.' }, 409);
+    name = id.split('-').map((w) => w[0].toUpperCase() + w.slice(1)).join(' ');
+    if (env.TRIALS) {
+      await env.TRIALS.put(`packsession:${sessionId}`, JSON.stringify({ id, name, at: Date.now() }), { expirationTtl: 400 * 86400 });
+      if (s.livemode) {
+        const sale = { productId: `pack:${id}`, source: 'stripe', cents: Number(s.amount_total) || 0, currency: 'GBP', at: new Date().toISOString() };
+        await env.TRIALS.put(`site-sale:${sessionId}`, JSON.stringify(sale), { metadata: sale });
+      }
+    }
+  }
+  if (!env.PACKS || !(await env.PACKS.head(keyOf(id)))) return json({ ok: false, id, name, error: 'Your payment went through, but this pack is not uploaded yet. Reply to your Stripe receipt and we will send it.' }, 404);
+  const exp = Date.now() + TTL_MS;
+  return json({ ok: true, id, name, url: await signed(env, id, exp), expires: exp });
+}
+
+async function download(request, env, url) {
+  const id = url.searchParams.get('id') || '';
+  const exp = Number(url.searchParams.get('exp') || 0);
+  const sig = url.searchParams.get('sig') || '';
+  if (!ID.test(id) || !Number.isFinite(exp) || !sig) return new Response('Bad link', { status: 400 });
+  if (Date.now() > exp) return new Response('This download link has expired. Open the link from your thank-you page again for a fresh one.', { status: 410 });
+  const want = await hmac(secretOf(env), `pack:${id}:${exp}`);
+  if (want.length !== sig.length || want !== sig) return new Response('Bad link', { status: 403 });
+  const obj = env.PACKS ? await env.PACKS.get(keyOf(id)) : null;
+  if (!obj) return new Response('Not found', { status: 404 });
+  const file = `${(obj.customMetadata?.name || id).replace(/[^\w.-]+/g, '_')}_GameReady.zip`;
+  return new Response(obj.body, {
+    headers: {
+      'Content-Type': 'application/zip',
+      'Content-Length': String(obj.size),
+      'Content-Disposition': `attachment; filename="${file}"`,
+      'Cache-Control': 'private, no-store',
+    },
+  });
+}
+
+/** /api/vault/pack, /api/vault/purchase, /api/vault/pack-download - or null when it isn't one of these. */
+export function handlePacks(request, env, url) {
+  if (url.pathname === '/api/vault/pack' && request.method === 'PUT') return putPack(request, env, url);
+  if (url.pathname === '/api/vault/purchase' && request.method === 'GET') return purchase(request, env, url);
+  if (url.pathname === '/api/vault/pack-download' && request.method === 'GET') return download(request, env, url);
+  return null;
+}

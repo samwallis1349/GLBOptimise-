@@ -1,0 +1,24 @@
+/* Model Splitter tool page (22 Nov tool-page pass): in the normal page flow, inside the content column under the
+   site header - the same framed studio card as Weapon Bake - and tall enough that its bottom dock always shows. */
+.ms-frame-wrap {
+  position: relative;
+  margin: 0 0 24px;
+}
+
+.ms-frame {
+  display: block;
+  width: 100%;
+  height: min(84vh, 840px);
+  min-height: 620px;
+  border: 1px solid var(--border);
+  box-shadow: 0 24px 60px rgba(0, 0, 0, 0.55);
+  background: #0b0e13;
+}
+
+/* Phones: the app fills the screen height below the header. */
+@media (max-width: 719px) {
+  .ms-frame {
+    height: calc(100dvh - var(--header-height, 64px) - 24px);
+    min-height: 540px;
+  }
+}

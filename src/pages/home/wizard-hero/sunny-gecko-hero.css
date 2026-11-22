@@ -9,7 +9,7 @@
   margin: 0 0 8px;
   color: #ef4444;
   text-align: center;
-  font-size: 11px;
+  font-size: 13.67px;
   letter-spacing: 3px;
   text-transform: uppercase;
 }
@@ -72,7 +72,7 @@
   margin: 10px 0 0;
   color: #b5c1cd;
   text-align: center;
-  font-size: 12px;
+  font-size: 14.67px;
 }
 
 .sunny-hero__caption span {
@@ -105,7 +105,7 @@
   background: rgba(12, 19, 33, .82);
   color: #ef4444;
   font: inherit;
-  font-size: 13px;
+  font-size: 15.67px;
   font-weight: 600;
   cursor: pointer;
 }

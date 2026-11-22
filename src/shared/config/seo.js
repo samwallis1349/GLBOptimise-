@@ -9,6 +9,15 @@
  */
 
 import { TOOLS } from './tools.js';
+import { GUIDES, getGuideBySlug } from './guides.js';
+
+/**
+ * Vault model listings, for the /vault/models/<id> pages' metadata. Filled by the build
+ * (scripts/seo-pages.mjs) before it renders those pages, so the worker bundle never imports them.
+ */
+let VAULT_MODELS = [];
+export function setVaultModels(list) { VAULT_MODELS = Array.isArray(list) ? list : []; }
+const MODEL_ASSETS = () => VAULT_MODELS;
 
 export const SITE_URL = 'https://www.assetbench.co.uk';
 export const SITE_NAME = 'Asset Bench';
@@ -17,9 +26,9 @@ const DEFAULT_IMAGE = `${SITE_URL}/branding/assetbench-og-1200x630.png`;
 /** Must match the homepage tags in index.html. */
 export const HOME_SEO = {
   path: '/',
-  title: 'Asset Bench — Browser tools and isometric art for game-ready assets',
+  title: 'GLB Optimiser, 3D Converters & Game Asset Tools — Asset Bench',
   description:
-    '30 browser tools to optimise, convert and inspect GLB/glTF models and 2D sprites, plus isometric game art libraries. The tools run on your device. 10 free downloads per tool.',
+    '30 free-to-try browser tools for game-ready assets: compress and convert GLB/FBX models, reduce polygons, generate LODs, pack PBR textures, make isometric sprites and more. Nothing is uploaded — 3 free downloads per tool.',
 };
 
 /** Non-tool pages, in sitemap order. */
@@ -35,11 +44,20 @@ export const STATIC_PAGES = [
     priority: '0.9',
   },
   {
+    path: '/guides',
+    name: '3D & Game Asset Guides',
+    title: `3D & Game Asset Guides — GLB, KTX2, LODs & Isometric Sprites | ${SITE_NAME}`,
+    description:
+      'Practical guides on shrinking GLB files under 10 MB, optimising rigged characters, choosing Draco vs Meshopt vs KTX2, mobile/Quest polygon budgets and rendering 2:1 isometric sprites.',
+    changefreq: 'weekly',
+    priority: '0.8',
+  },
+  {
     path: '/2d-games',
     name: '2D & Isometric Game Tools',
     title: `Isometric Sprite Sheets from 3D Models — 2D & Iso Game Tools | ${SITE_NAME}`,
     description:
-      'Turn 3D models into 2:1 isometric sprite sheets (8 directions, animated, sheet + JSON) for Godot, Unity and Phaser, build iso scenes and cut sprite sheets in your browser. 99p per tool, nothing uploaded.',
+      'Turn 3D models into 2:1 isometric sprite sheets (8 directions, animated, sheet + JSON) for Godot, Unity and Phaser, build iso scenes and cut sprite sheets in your browser. £3 per tool, nothing uploaded.',
     changefreq: 'weekly',
     priority: '0.8',
   },
@@ -64,8 +82,8 @@ export const STATIC_PAGES = [
   {
     path: '/pricing',
     name: 'Pricing',
-    title: `Pricing — All Access £10 once, every tool forever (+ Cloud API) | ${SITE_NAME}`,
-    description: 'All Access unlocks every current and future Asset Bench browser tool plus the Cloud API (1,000 operations/month) for £10 once, no subscription. Every tool gives you 10 free downloads first.',
+    title: `Pricing — All Access £15 once, every tool forever (+ Cloud API) | ${SITE_NAME}`,
+    description: 'All Access unlocks every current and future Asset Bench browser tool plus the Cloud API (1,000 operations/month) for £15 once, no subscription. Every tool gives you 3 free downloads first.',
     changefreq: 'monthly',
     priority: '0.6',
   },
@@ -113,25 +131,9 @@ export const STATIC_PAGES = [
     path: '/privacy',
     name: 'Privacy Policy',
     title: `Privacy Policy | ${SITE_NAME}`,
-    description: 'How Asset Bench handles information: your files stay in your browser, what the free downloads, licence checks and visitor statistics use, browser storage, and our plans for advertising.',
+    description: 'How Asset Bench handles information: your files stay in your browser, what the free downloads, licence checks and visitor statistics use, browser storage, and Google AdSense consent choices.',
     changefreq: 'yearly',
     priority: '0.3',
-  },
-  {
-    path: '/illustration',
-    name: 'Sam — Graphic Design & Illustration',
-    title: 'Sam — Graphic Design, Vector Identity & Illustration',
-    description: 'Original graphic design, logo design, vector identity and visual storytelling for businesses, games and ambitious creative projects.',
-    changefreq: 'weekly',
-    priority: '0.9',
-  },
-  {
-    path: '/illustrator',
-    name: 'Sam — Graphic Design & Illustration',
-    title: 'Sam — Graphic Design, Vector Identity & Illustration',
-    description: 'Original graphic design, logo design, vector identity and visual storytelling for businesses, games and ambitious creative projects.',
-    changefreq: 'weekly',
-    priority: '0.9',
   },
 ];
 
@@ -149,6 +151,35 @@ export function toolSeo(tool) {
 /** Metadata for any route; unknown routes fall back to the homepage's tags. */
 export function pageSeo(path) {
   const tool = TOOLS.find((t) => t.route === path);
+  // Technical guides (/guides/<slug>)
+  if (path.startsWith('/guides/')) {
+    const guide = getGuideBySlug(path.slice('/guides/'.length));
+    if (guide) {
+      return {
+        path,
+        name: guide.title,
+        title: `${guide.title} | ${SITE_NAME}`,
+        description: guide.description,
+        image: DEFAULT_IMAGE,
+        url: `${SITE_URL}${path}`,
+      };
+    }
+  }
+  // Vault model product sheets (/vault/models/<id>): each is its own page with the model's name.
+  const model = MODEL_ASSETS().find((a) => `/vault/models/${a.id}` === path && a.model);
+  if (model) {
+    return {
+      path,
+      name: model.name,
+      // 21 Nov: un-rigged models (no clips) are free GLB models, not character packs.
+      title: (model.clips?.length || model.sub === 'rigged') ? `${model.name} — 3D character pack | ${SITE_NAME}` : `${model.name} — free 3D model (GLB) | ${SITE_NAME}`,
+      description: ((model.clips?.length || model.sub === 'rigged') ? (model.description || model.tagline || '') : `${model.tagline || model.name} A free, game-ready static GLB model (${Number(model.specs?.triangles || 0).toLocaleString('en-GB')} triangles, PBR textures, no rig) for Unity, Unreal, Godot, Blender and three.js.`).slice(0, 300),
+      image: `${SITE_URL}/vault/${model.id}.webp`,
+      url: `${SITE_URL}${path}`,
+    };
+  }
   const page = tool ? toolSeo(tool) : (STATIC_PAGES.find((p) => p.path === path) ?? HOME_SEO);
   return { image: DEFAULT_IMAGE, ...page, url: `${SITE_URL}${page.path}` };
 }
+
+export { GUIDES };

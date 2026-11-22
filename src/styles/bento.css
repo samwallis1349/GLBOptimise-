@@ -109,7 +109,7 @@
 .bento-pill[aria-pressed='true'] {
   border-color: var(--accent);
   background: var(--accent);
-  color: #04131c;
+  color:#fff;
 }
 
 .bento-pill--mcp::before {
@@ -311,7 +311,7 @@
   border: 2px solid #fff;
   border-radius: 6px;
   background: var(--accent);
-  color: #0d1322;
+  color:#fff;
   font-size: 13.67px;
   font-weight: 900;
   letter-spacing: 0.06em;
@@ -386,7 +386,7 @@
   height: 28px;
   border-radius: 50%;
   background: var(--accent);
-  color: #04131c;
+  color:#fff;
   box-shadow: 0 0 14px rgba(239, 68, 68, 0.25);
 }
 
@@ -642,7 +642,7 @@
   padding: 4px 11px;
   border-radius: 999px;
   background: var(--accent);
-  color: #04131c;
+  color:#fff;
   font-size: 13.67px;
   font-weight: 800;
   letter-spacing: 0.08em;
@@ -696,7 +696,7 @@
   border: 0;
   border-radius: 8px;
   background: var(--accent);
-  color: #04131c;
+  color:#fff;
   font: inherit;
   font-size: 15.67px;
   font-weight: 700;
@@ -1297,7 +1297,7 @@
   padding: 2px 9px;
   border-radius: 999px;
   background: linear-gradient(90deg, #ef4444, #ef4444);
-  color: #04131c;
+  color: #fff;
   font-weight: 800;
 }
 
@@ -1486,7 +1486,7 @@
 .bento-post--panoramic-bleed .bento-post__link {
   background: linear-gradient(90deg, #f87171, #10b981);
   border-color: transparent;
-  color: #04131a;
+  color: #fff;
 }
 
 /* 4, 5, 6. Shared 3-Column "Image in Middle" Grid Mechanics (strictly inside fixed 1180×200 / 1132×126 card) */

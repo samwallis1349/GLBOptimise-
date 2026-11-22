@@ -12,13 +12,17 @@ import converterHtml from './model-convertor.html?raw';
  */
 export function mount(container) {
   container.innerHTML = '';
+  // 22 Nov: in the content column like every tool (the frame ran the full window width).
+  const column = document.createElement('section');
+  column.className = 'tool-column';
   const frame = document.createElement('iframe');
   frame.className = 'model-convertor-frame';
-  frame.title = 'Model Convertor';
+  frame.title = 'Convert Files';
   frame.setAttribute('allow', 'fullscreen');
-  frame.style.cssText = 'display:block;width:100%;height:2100px;border:0;background:#000;color-scheme:dark';
+  frame.style.cssText = 'display:block;width:100%;height:2100px;color-scheme:dark'; // border, corners and ground from the shared tool card (layout.css)
   frame.srcdoc = converterHtml;
-  container.appendChild(frame);
+  column.appendChild(frame);
+  container.appendChild(column);
 
   let observer = null;
   frame.addEventListener('load', () => {
@@ -32,6 +36,6 @@ export function mount(container) {
 
   return () => {
     observer?.disconnect();
-    frame.remove();
+    column.remove();
   };
 }

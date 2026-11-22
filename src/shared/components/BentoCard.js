@@ -4,6 +4,9 @@ import { toolClip } from '../config/toolClips.js';
 import { getCategoryById, getToolDimension } from '../config/tools.js';
 import { accentTitle, dimensionTag, escapeHtml, featureChips } from './ToolCard.js';
 import { isToolWidgetOpen, onToolWidgetChange, openToolWidget } from './ToolWidget.js';
+import { openToolApiModal } from './ToolApiModal.js';
+import { cachedUsageRuns } from '../../services/UsageService.js';
+import { runDataIllustrationHtml } from './ToolRunsBadge.js';
 
 const canHover = typeof matchMedia === 'function' && matchMedia('(hover: hover) and (pointer: fine)').matches;
 const reduceMotion = typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -26,11 +29,12 @@ const reduceMotion = typeof matchMedia === 'function' && matchMedia('(prefers-re
  * @param {import('../config/tools.js').TOOLS[number]} tool
  * @returns {HTMLElement}
  */
-export function BentoCard(tool) {
+export function BentoCard(tool, { runs } = {}) {
   const isAvailable = tool.status === 'available' || tool.status === 'beta';
   const category = getCategoryById(tool.category);
   const clip = toolClip(tool.id);
   const still = clip?.poster ?? tool.thumbnail;
+  const runCount = runs ?? cachedUsageRuns()[tool.id] ?? 0;
 
   const card = document.createElement('a');
   card.className = tool.isNew ? 'bento-card bento-card--new' : 'bento-card';
@@ -65,16 +69,40 @@ export function BentoCard(tool) {
       </div>
       ${featureChips(tool)}
       <p class="bento-card__description" title="${escapeHtml(tool.description).replace(/"/g, '&quot;')}">${escapeHtml(tool.description)}</p>
+      ${
+        tool.api
+          ? `<button type="button" class="bento-card__aicmd" title="Click to copy VS Code AI command &amp; get your free API key">${iconSvg('terminal', { class: 'bento-card__aicmd-icon' })}<span class="bento-card__aicmd-label">VS / AI:</span> <code class="bento-card__aicmd-text">&ldquo;${escapeHtml(tool.api.vsCommand)}&rdquo;</code></button>`
+          : ''
+      }
       <div class="bento-card__footer">
         ${cta}
-        ${
-          isAvailable
-            ? `<button type="button" class="bento-card__popout" title="Pop out ${escapeHtml(tool.name)} as a resizable external desktop widget (stays open while you browse Asset Bench, closes when you leave the site)" aria-pressed="${isToolWidgetOpen(tool.id)}">${iconSvg('popout', { class: 'bento-card__popout-icon' })}<span>${isToolWidgetOpen(tool.id) ? 'Active' : 'Pop out'}</span></button>`
-            : ''
-        }
+        <div class="bento-card__actions">
+          ${
+            isAvailable
+              ? `<button type="button" class="bento-card__popout" title="Pop out ${escapeHtml(tool.name)} as a resizable external desktop widget (stays open while you browse Asset Bench, closes when you leave the site)" aria-pressed="${isToolWidgetOpen(tool.id)}">${iconSvg('popout', { class: 'bento-card__popout-icon' })}<span>${isToolWidgetOpen(tool.id) ? 'Active' : 'Pop-out'}</span></button>`
+              : ''
+          }
+          ${
+            tool.api
+              ? `<button type="button" class="bento-card__api" title="Use ${escapeHtml(tool.name)} via AI / API in VS Code (${escapeHtml(tool.api.endpoint)})">${iconSvg('sparkles', { class: 'bento-card__api-icon' })}<span>API Call</span></button>`
+              : ''
+          }
+        </div>
+        ${runDataIllustrationHtml(tool.id, runCount)}
       </div>
     </div>
   `;
+
+  if (tool.api) {
+    const openApi = (e) => {
+      e.preventDefault();
+      e.stopPropagation();
+      openToolApiModal(tool);
+    };
+    card.querySelector('.bento-card__api')?.addEventListener('click', openApi);
+    card.querySelector('.bento-card__aicmd')?.addEventListener('click', openApi);
+    card.querySelector('.bento-card__mcp')?.addEventListener('click', openApi);
+  }
 
   const popoutBtn = card.querySelector('.bento-card__popout');
   if (popoutBtn) {
@@ -88,7 +116,7 @@ export function BentoCard(tool) {
       const isThisOpen = open && active?.id === tool.id;
       popoutBtn.setAttribute('aria-pressed', String(isThisOpen));
       const span = popoutBtn.querySelector('span');
-      if (span) span.textContent = isThisOpen ? 'Active' : 'Pop out';
+      if (span) span.textContent = isThisOpen ? 'Active' : 'Pop-out';
     });
   }
 

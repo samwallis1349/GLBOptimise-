@@ -8,9 +8,14 @@ import { HOME_SEO } from '../src/shared/config/seo.js';
 const indexHtml = await readFile(new URL('../index.html', import.meta.url), 'utf8');
 
 test('index.html homepage tags match HOME_SEO', () => {
-  assert.ok(indexHtml.includes(`<title>${HOME_SEO.title}</title>`));
-  assert.ok(indexHtml.includes(`content="${HOME_SEO.description}"`));
+  assert.ok(indexHtml.includes(`<title>${esc(HOME_SEO.title)}</title>`));
+  assert.ok(indexHtml.includes(`content="${esc(HOME_SEO.description)}"`));
 });
+
+/** Same escaping seo-pages.mjs uses for meta content. */
+function esc(value) {
+  return String(value).replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+}
 
 test('tool pages get their own title, description, canonical and crawlable summary', () => {
   const html = renderPage(indexHtml, '/line-studio');
@@ -53,7 +58,7 @@ test('tool pages carry their own SoftwareApplication JSON-LD, not the homepage o
   for (const tool of TOOLS) {
     const html = renderPage(indexHtml, tool.route);
     const blocks = [...html.matchAll(/<script type="application\/ld\+json">([\s\S]*?)<\/script>/g)];
-    assert.equal(blocks.length, 1, tool.id);
+    assert.ok(blocks.length >= 1, tool.id); // SoftwareApplication, plus FAQPage when the tool has FAQs
     const data = JSON.parse(blocks[0][1]);
     assert.equal(data.name, tool.name, tool.id);
     assert.equal(data.url, `https://www.assetbench.co.uk${tool.route}`, tool.id);

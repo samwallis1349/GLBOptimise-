@@ -24,10 +24,10 @@
 /* Layout: AssetBench tool shell in the silver finish shared with Mobile Ready Checker. Left: input + settings. Right: the memory saving headline, before/after compare, and the per-texture results. */
 :root{
   color-scheme:dark;
-  --bg:#000; --panel:#111214; --tile:#0B0C0E; --field:#08090A; --line:#24262B; --line2:#2E3138;
-  --ink:#F3EFE6; --text:#D7D4CE; --muted:#8C8A86; --dim:#5E5C59;
-  --accent:#C9CED6; --accent-hi:#EEF1F5; --accent-deep:#24272D; --accent-ink:#0B0C0E;
-  --silver:linear-gradient(180deg,#F6F7F9 0%,#C9CED6 45%,#9AA0A9 100%);
+  --bg:#060a13; --panel:#0d1628; --tile:#0a1120; --field:#080e1a; --line:rgba(148, 163, 184, 0.14); --line2:rgba(148, 163, 184, 0.22);
+  --ink:#e6edf7; --text:#c5d0df; --muted:#8799b7; --dim:#6b7c94;
+  --accent:#ef4444; --accent-hi:#f87171; --accent-deep:#2a1012; --accent-ink:#ffffff;
+  --silver:linear-gradient(180deg, #f87171 0%, #ef4444 55%, #dc2626 100%);
   --ok:#3DDC84; --warn:#FFC861; --bad:#FF6B5E;
   --display:"Outfit","Segoe UI",system-ui,sans-serif; --body:"Inter","Segoe UI",system-ui,sans-serif; --mono:"JetBrains Mono",ui-monospace,Consolas,monospace;
 }
@@ -116,7 +116,7 @@ select{font:500 12px var(--body);color:var(--text);background:var(--field);borde
 .cmp .lab{position:absolute;top:10px;font:800 10px var(--body);letter-spacing:.14em;padding:5px 9px;border-radius:6px;background:rgba(0,0,0,.75);color:#ddd;pointer-events:none}
 .cmp .lab.r{right:10px;background:var(--silver);color:var(--accent-ink)} .cmp .lab.l{left:10px}
 .cmp .msg{position:absolute;inset:0;display:grid;place-items:center;text-align:center;padding:20px;color:var(--muted);font-size:12px}
-.cmp[data-bg=white]{background:#fff}.cmp[data-bg=black]{background:#000}
+.cmp[data-bg=white]{background:#fff}.cmp[data-bg=black]{background:#060a13}
 .cmpbar{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
 .cmpbar .btn[aria-pressed="true"]{border-color:var(--accent);color:#fff;background:var(--accent-deep)}
 table{width:100%;border-collapse:collapse;font-size:12px}

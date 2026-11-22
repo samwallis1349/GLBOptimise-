@@ -44,7 +44,7 @@ export const EXTENSIONS = [
   {
     id: 'reduce-polys',
     name: 'Reduce Polys',
-    blurb: 'Cut GLB triangle counts in your browser. Free model check, 10 free reduces, then 99p once.',
+    blurb: 'Cut GLB triangle counts in your browser. Free model check, 10 free reduces, then £3 once.',
     tools: ['reduce-polys'],
     url: CHROME_EXTENSIONS['reduce-polys'].url,
     status: 'live',
@@ -53,7 +53,7 @@ export const EXTENSIONS = [
   {
     id: 'texture-compressor',
     name: 'GLB Texture Compressor',
-    blurb: 'Free texture check, plus 10 free KTX2 compressions and resizes, then 99p once.',
+    blurb: 'Free texture check, plus 10 free KTX2 compressions and resizes, then £3 once.',
     tools: ['compress-textures', 'texture-resizer'],
     url: null,
     status: 'review',
@@ -62,7 +62,7 @@ export const EXTENSIONS = [
   {
     id: 'inspector',
     name: 'GLB Inspector',
-    blurb: 'Free health check, plus 10 free rig, animation and compare runs, then 99p once.',
+    blurb: 'Free health check, plus 10 free rig, animation and compare runs, then £3 once.',
     tools: ['inspect-glb', 'rig-inspector', 'animation-inspector', 'asset-compare'],
     url: null,
     status: 'review',
@@ -72,7 +72,7 @@ export const EXTENSIONS = [
   {
     id: 'animation-tools',
     name: 'Animation Tools',
-    blurb: 'Free clip list for GLB, glTF and FBX, plus 10 free strips and keyframe optimisations, then 99p once.',
+    blurb: 'Free clip list for GLB, glTF and FBX, plus 10 free strips and keyframe optimisations, then £3 once.',
     tools: ['strip-animations', 'animation-optimiser'],
     url: null,
     status: 'planned',
@@ -81,7 +81,7 @@ export const EXTENSIONS = [
   {
     id: 'converter',
     name: '3D Converter',
-    blurb: 'Convert FBX, GLB, OBJ and glTF, split, merge and make LODs. Free file info, 10 free runs, then 99p once.',
+    blurb: 'Convert FBX, GLB, OBJ and glTF, split, merge and make LODs. Free file info, 10 free runs, then £3 once.',
     tools: ['convert-files', 'glb-builder', 'model-splitter', 'generate-lods'],
     url: null,
     status: 'planned',
@@ -90,7 +90,7 @@ export const EXTENSIONS = [
   {
     id: 'app-assets',
     name: 'App Assets',
-    blurb: 'Free icon check, plus 10 free icon sets, Xcode image sets and store screenshots, then 99p once.',
+    blurb: 'Free icon check, plus 10 free icon sets, Xcode image sets and store screenshots, then £3 once.',
     tools: ['app-icon-generator', 'xcassets-generator', 'app-store-screenshot-generator'],
     url: null,
     status: 'planned',
@@ -99,7 +99,7 @@ export const EXTENSIONS = [
   {
     id: 'image-tools',
     name: 'Sprite Studio',
-    blurb: 'Free sprite-sheet check, plus 10 free cutouts, line-art clean-ups and iso sprite sheets, then 99p once.',
+    blurb: 'Free sprite-sheet check, plus 10 free cutouts, line-art clean-ups and iso sprite sheets, then £3 once.',
     tools: ['alpha-cutout', 'line-studio', 'model-to-iso-sprites'],
     url: null,
     status: 'planned',

@@ -1,0 +1,152 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import crypto from 'node:crypto';
+import * as S from '../worker/stripe.js';
+
+function kv() { const m = new Map(); return { m, async get(k, t) { const v = m.get(k); return v == null ? null : t === 'json' ? JSON.parse(v) : v; }, async put(k, v) { m.set(k, v); } }; }
+function fakeStripe(sessions) {
+  const calls = [];
+  const f = async (url, init = {}) => {
+    calls.push({ url, init });
+    if (url.includes('api.resend.com')) return new Response('{}', { status: 200 });
+    const path = url.replace('https://api.stripe.com/v1', '');
+    if (path.startsWith('/products/')) return Response.json({ id: path.split('/')[2], default_price: 'price_' + path.split('/')[2] });
+    if (path === '/customers' && init.method === 'POST') return Response.json({ id: 'cus_1', params: Object.fromEntries(new URLSearchParams(init.body)) });
+    if (path === '/checkout/sessions' && init.method === 'POST') { const p = new URLSearchParams(init.body); return Response.json({ id: 'cs_test_abcdefghijkl', url: 'https://checkout.stripe.com/c/pay/cs_test_abcdefghijkl', params: Object.fromEntries(p) }); }
+    if (path.startsWith('/checkout/sessions/')) { const s = sessions[decodeURIComponent(path.split('/')[3])]; return s ? Response.json(s) : Response.json({ error: { message: 'No such session' } }, { status: 404 }); }
+    return Response.json({ error: { message: 'unexpected ' + path } }, { status: 400 });
+  };
+  return { f, calls };
+}
+const envOf = (extra = {}) => ({ TRIALS: kv(), STRIPE_SECRET_KEY: 'sk_test_x', STRIPE_WEBHOOK_SECRET: 'whsec_test', STRIPE_PRODUCTS: { allaccess: 'prod_A', team: 'prod_T', tool: 'prod_S' }, RESEND_API_KEY: 're_x', ...extra });
+const sign = (body, secret = 'whsec_test', t = Math.floor(Date.now() / 1000)) => `t=${t},v1=${crypto.createHmac('sha256', secret).update(`${t}.${body}`).digest('hex')}`;
+const hook = (env, event) => { const body = JSON.stringify(event); return S.handleStripeWebhook(new Request('https://x/api/stripe/webhook', { method: 'POST', body, headers: { 'Stripe-Signature': sign(body) } }), env); };
+const lic = (env, action, fields) => S.handleLicenses(new Request(`https://x/api/licenses/${action}`, { method: 'POST', body: new URLSearchParams(fields).toString(), headers: { 'Content-Type': 'application/x-www-form-urlencoded' } }), env, action).then((r) => r.json().then((j) => ({ status: r.status, ...j })));
+
+test('checkout redirects to Stripe with the product default price and plan metadata', async () => {
+  const { f, calls } = fakeStripe({}); S.resetPriceCache();
+  const env = envOf({ fetch: f });
+  const r = await S.handleCheckout(new Request('https://www.assetbench.co.uk/checkout?plan=tool&tool=reduce-polys&from=/reduce-polys'), env, new Set(['reduce-polys']));
+  assert.equal(r.status, 303); assert.match(r.headers.get('Location'), /checkout\.stripe\.com/);
+  const p = new URLSearchParams(calls.find((c) => c.url.endsWith('/checkout/sessions')).init.body);
+  assert.equal(p.get('mode'), 'payment'); assert.equal(p.get('line_items[0][price]'), 'price_prod_S'); assert.equal(p.get('metadata[plan]'), 'tool'); assert.equal(p.get('metadata[tool]'), 'reduce-polys');
+  assert.equal(p.get('cancel_url'), 'https://www.assetbench.co.uk/reduce-polys');
+  // the key is on the receipt: customer invoice field + the one-off invoice, and matches the key the licence gets
+  const c = new URLSearchParams(calls.find((x) => x.url.endsWith('/customers')).init.body);
+  const ref = p.get('metadata[licence_ref]');
+  const key = await S.keyForRef(env, ref);
+  assert.equal(c.get('invoice_settings[custom_fields][0][value]'), key);
+  assert.equal(p.get('invoice_creation[invoice_data][custom_fields][0][value]'), key);
+  assert.equal(p.get('customer'), 'cus_1');
+  assert.equal(await S.keyForSession(env, { id: 'cs_x', metadata: { licence_ref: ref } }), key); assert.match(p.get('success_url'), /\/thanks\?session_id=\{CHECKOUT_SESSION_ID\}$/);
+  const t = await S.handleCheckout(new Request('https://www.assetbench.co.uk/checkout?plan=team'), env);
+  assert.equal(new URLSearchParams(calls.filter((c) => c.url.endsWith('/checkout/sessions')).at(-1).init.body).get('mode'), 'subscription');
+  const bad = await S.handleCheckout(new Request('https://www.assetbench.co.uk/checkout?plan=tool&tool=nope'), env, new Set(['reduce-polys']));
+  assert.match(bad.headers.get('Location'), /pricing\?checkout=pick-a-tool/);
+});
+
+test('webhook rejects bad signatures and old timestamps', async () => {
+  const env = envOf();
+  const body = '{"type":"x"}';
+  const r1 = await S.handleStripeWebhook(new Request('https://x', { method: 'POST', body, headers: { 'Stripe-Signature': sign(body, 'wrong') } }), env);
+  assert.equal(r1.status, 400);
+  const r2 = await S.handleStripeWebhook(new Request('https://x', { method: 'POST', body, headers: { 'Stripe-Signature': sign(body, 'whsec_test', Math.floor(Date.now() / 1000) - 1000) } }), env);
+  assert.equal(r2.status, 400);
+});
+
+test('paid All Access: webhook and thank-you page give the same key; it activates on 2 machines; it is a Cloud API key; refund disables it', async () => {
+  const session = { id: 'cs_test_allaccess000001', payment_status: 'paid', metadata: { plan: 'allaccess', licence_ref: 'ref-aa' }, payment_intent: 'pi_1', customer_details: { email: 'buyer@example.com' }, amount_total: 1000, currency: 'gbp', livemode: false };
+  const { f, calls } = fakeStripe({ [session.id]: session });
+  const env = envOf({ fetch: f });
+  const page = await (await S.handleCheckoutResult(new Request(`https://x/api/checkout/result?session_id=${session.id}`), env)).json();
+  assert.equal(page.ok, true); assert.match(page.key, /^[A-F0-9]{8}-[A-F0-9]{4}-[A-F0-9]{4}-[A-F0-9]{4}-[A-F0-9]{12}$/);
+  assert.equal((await hook(env, { type: 'checkout.session.completed', data: { object: session } })).status, 200);
+  assert.equal(page.key, await S.keyForSession(env, session));
+  assert.equal(calls.filter((c) => c.url.includes('resend')).length, 1, 'emailed once');
+  await hook(env, { type: 'checkout.session.completed', data: { object: session } });
+  assert.equal(calls.filter((c) => c.url.includes('resend')).length, 1, 'not emailed twice');
+  const a1 = await lic(env, 'activate', { license_key: page.key.toLowerCase(), instance_name: 'Chrome on Windows' });
+  assert.equal(a1.activated, true); assert.equal(a1.meta.product_id, 'allaccess'); assert.equal(a1.license_key.activation_usage, 1);
+  const a2 = await lic(env, 'activate', { license_key: page.key, instance_name: 'Safari' });
+  const a3 = await lic(env, 'activate', { license_key: page.key, instance_name: 'third' });
+  assert.equal(a3.activated, false); assert.match(a3.error, /activation limit/);
+  assert.equal((await lic(env, 'validate', { license_key: page.key, instance_id: a1.instance.id })).valid, true);
+  assert.equal((await lic(env, 'deactivate', { license_key: page.key, instance_id: a2.instance.id })).deactivated, true);
+  const hash = await S.sha256(page.key);
+  assert.equal(JSON.parse(env.TRIALS.m.get(`apikey:${hash}`)).plan, 'allaccess');
+  await hook(env, { type: 'charge.refunded', data: { object: { refunded: true, payment_intent: 'pi_1' } } });
+  assert.equal((await lic(env, 'validate', { license_key: page.key })).valid, false);
+  assert.equal(JSON.parse(env.TRIALS.m.get(`apikey:${hash}`)).revoked, true);
+  assert.equal((await lic(env, 'validate', { license_key: 'AAAAAAAA-AAAA-AAAA-AAAA-AAAAAAAAAAAA' })).status, 404);
+});
+
+test('team subscription: off when cancelled, back on when paid; single tool carries its tool', async () => {
+  const team = { id: 'cs_test_team0000000001', payment_status: 'paid', metadata: { plan: 'team' }, subscription: 'sub_1', livemode: false };
+  const tool = { id: 'cs_test_tool0000000001', payment_status: 'paid', metadata: { plan: 'tool', tool: 'reduce-polys' }, payment_intent: 'pi_2', livemode: true, amount_total: 99, currency: 'gbp' };
+  const { f } = fakeStripe({});
+  const env = envOf({ fetch: f, RESEND_API_KEY: undefined });
+  await hook(env, { type: 'checkout.session.completed', data: { object: team } });
+  const key = await S.keyForSession(env, team);
+  assert.equal((await lic(env, 'activate', { license_key: key })).license_key.activation_limit, 25);
+  await hook(env, { type: 'customer.subscription.updated', data: { object: { id: 'sub_1', status: 'unpaid' } } });
+  assert.equal((await lic(env, 'validate', { license_key: key })).valid, false);
+  await hook(env, { type: 'invoice.paid', data: { object: { subscription: 'sub_1' } } });
+  assert.equal((await lic(env, 'validate', { license_key: key })).valid, true);
+  await hook(env, { type: 'customer.subscription.deleted', data: { object: { id: 'sub_1', status: 'canceled' } } });
+  assert.equal((await lic(env, 'validate', { license_key: key })).valid, false);
+  await hook(env, { type: 'checkout.session.completed', data: { object: tool } });
+  const tk = await S.keyForSession(env, tool);
+  const v = await lic(env, 'validate', { license_key: tk });
+  assert.equal(v.meta.product_id, 'tool'); assert.equal(v.meta.tool_id, 'reduce-polys');
+  assert.equal(env.TRIALS.m.has(`apikey:${await S.sha256(tk)}`), false, 'single tool is not an API key');
+  assert.ok(env.TRIALS.m.has(`site-sale:${tool.id}`), 'live sale recorded for stats');
+});
+
+test('thank-you page waits for an unpaid session', async () => {
+  const s = { id: 'cs_test_unpaid00000001', payment_status: 'unpaid', metadata: { plan: 'allaccess' } };
+  const { f } = fakeStripe({ [s.id]: s });
+  const j = await (await S.handleCheckoutResult(new Request(`https://x/api/checkout/result?session_id=${s.id}`), envOf({ fetch: f }))).json();
+  assert.equal(j.ok, false); assert.equal(j.pending, true);
+});
+
+test('lost key: emails every paid key for that address, same answer either way, rate limited', async () => {
+  const s1 = { id: 'cs_test_lost0000000001', payment_status: 'paid', metadata: { plan: 'allaccess' }, livemode: false };
+  const calls = [];
+  const f = async (url, init = {}) => { calls.push({ url, init }); if (url.includes('resend.com')) return new Response('{}'); if (url.includes('customer_details')) return Response.json({ data: url.includes('found%40') ? [s1, { id: 'cs_test_unpaid0000002', payment_status: 'unpaid', metadata: { plan: 'tool' } }] : [] }); return Response.json({}); };
+  const env = envOf({ fetch: f });
+  const ask = (email) => S.handleResendKeys(new Request('https://x/api/licence/resend', { method: 'POST', body: JSON.stringify({ email }), headers: { 'CF-Connecting-IP': '1.2.3.4' } }), env).then((r) => r.json());
+  const a = await ask('found@example.com');
+  const b = await ask('nobody@example.com');
+  assert.equal(a.message, b.message);
+  const mail = calls.filter((c) => c.url.includes('resend.com'));
+  assert.equal(mail.length, 1);
+  assert.ok(JSON.parse(mail[0].init.body).text.includes(await S.keyForSession(env, s1)));
+  await ask('x1@example.com'); await ask('x2@example.com'); await ask('x4@example.com');
+  assert.equal((await ask('x3@example.com')).ok, false, 'limited per network');
+});
+
+test('Stripe sends buyers back to the shop, never the illustrator subdomain (wrangler dev reports that host)', async () => {
+  const { f, calls } = fakeStripe({}); S.resetPriceCache();
+  const env = envOf({ fetch: f });
+  const go = async (url, referer) => { await S.handleCheckout(new Request(url, { headers: referer ? { Referer: referer } : {} }), env); return new URLSearchParams(calls.filter((c) => c.url.endsWith('/checkout/sessions')).at(-1).init.body).get('success_url'); };
+  assert.match(await go('https://illustrator.assetbench.co.uk/checkout?plan=allaccess', 'http://localhost:8787/pricing'), /^http:\/\/localhost:8787\/thanks/);
+  assert.match(await go('https://illustrator.assetbench.co.uk/checkout?plan=allaccess'), /^https:\/\/www\.assetbench\.co\.uk\/thanks/);
+  assert.match(await go('https://www.assetbench.co.uk/checkout?plan=allaccess', 'https://assetbench.co.uk/pricing'), /^https:\/\/www\.assetbench\.co\.uk\/thanks/);
+  assert.match(await go('https://www.assetbench.co.uk/checkout?plan=allaccess', 'https://evil.example/x'), /^https:\/\/www\.assetbench\.co\.uk\/thanks/);
+});
+
+test('a live key with test product ids finds the live product by name', async () => {
+  S.resetPriceCache();
+  const f = async (url, init = {}) => {
+    const path = url.replace('https://api.stripe.com/v1', '');
+    if (path.startsWith('/products/')) return Response.json({ error: { message: 'No such product' } }, { status: 404 });
+    if (path.startsWith('/products?')) return Response.json({ data: [{ id: 'prod_live_other', name: 'Something else', default_price: 'price_x' }, { id: 'prod_live_aa', name: 'Asset Bench All Access', default_price: 'price_live_aa' }] });
+    if (path === '/customers') return Response.json({ id: 'cus_1' });
+    if (path === '/checkout/sessions') return Response.json({ id: 'cs_live_x', url: 'https://checkout.stripe.com/c/pay/cs_live_x', body: init.body });
+    return Response.json({}, { status: 400 });
+  };
+  const env = envOf({ fetch: async (u, i) => { const r = await f(u, i); if (u.endsWith('/checkout/sessions')) env.last = new URLSearchParams(i.body); return r; } });
+  const r = await S.handleCheckout(new Request('https://www.assetbench.co.uk/checkout?plan=allaccess'), env);
+  assert.equal(r.status, 303);
+  assert.equal(env.last.get('line_items[0][price]'), 'price_live_aa');
+});

@@ -1,4 +1,5 @@
 import {
+  PAYPAL_ON,
   CHECKOUT_URL,
   DISCOUNT_CODE,
   LICENSE_MACHINE_LIMIT,
@@ -39,7 +40,7 @@ function licensedPanel(license, onChange) {
       Moving to a new computer? Remove this machine first to free up its slot.
     </p>
     <button type="button" class="btn btn--secondary" style="margin-top: var(--space-4);">Remove this machine</button>
-    <p class="pricing-manage-row"><a class="pricing-manage" href="${MY_ORDERS_URL}" target="_blank" rel="noopener">Find your key or receipt ↗</a></p>
+    <p class="pricing-manage-row"><a class="pricing-manage" href="${MY_ORDERS_URL}">Find your key or receipt →</a></p>
     <p class="license-form__status" role="status"></p>
   `;
 
@@ -185,13 +186,13 @@ function teamCard() {
 }
 
 const FAQ = [
-  ['Is All Access a subscription?', `No. All Access is ${PRICE_LABEL}: every tool stays unlocked for good, including tools added later, and its key keeps its 1,000 Cloud API operations every month. Only Team is billed monthly; cancel Team from <a href="${MY_ORDERS_URL}" target="_blank" rel="noopener">Lemon Squeezy My Orders</a> using the email you bought with.`],
+  ['Is All Access a subscription?', `No. All Access is ${PRICE_LABEL}: every tool stays unlocked for good, including tools added later, and its key keeps its 1,000 Cloud API operations every month. Only Team is billed monthly; cancel Team any time from <a href="${MY_ORDERS_URL}">Your keys and orders</a>.`],
   ['What happens to my files?', 'The browser tools run on your own device: your models and images are never uploaded. Only the Cloud API receives files, and only the ones you send it.'],
   ['How do the free downloads work?', `Every tool gives you ${FREE_USES} free downloads, with no card and no time limit. Saving a file uses one (several files saved together count once). When a tool's ${FREE_USES} are used it asks you to subscribe or unlock that tool; the other tools keep their own ${FREE_USES}. Thumbnail Maker stays free for everyone.`],
-  ['Single tool or All Access?', `If you only ever need one tool, ${TOOL_PRICE_LABEL} once is cheapest. If you use two or more, or want the API, All Access is better value.`],
+  ['Single tool or All Access?', `If you need up to four tools, buying them at ${TOOL_PRICE_LABEL} each is cheapest. From five tools, or if you want the API, All Access (${PRICE_LABEL.replace(" once", "")}) is better value.`],
   ['Do the browser extensions need a separate payment?', `No. All Access unlocks every Asset Bench extension with the same key, and extensions don't use up any of your key's devices. Without it, each extension gives 10 free uses, then ${TOOL_PRICE_LABEL} once unlocks everything in that extension.`],
   ['Can my team share a key?', `One All Access key works on ${LICENSE_MACHINE_LIMIT} machines. The Team plan covers up to ${TEAM_MACHINES} machines on one key.`],
-  ['I lost my key.', `Find it any time at <a href="${MY_ORDERS_URL}" target="_blank" rel="noopener">Lemon Squeezy My Orders</a> using the email you bought with.`],
+  ['I lost my key.', `It's printed on the receipt Stripe emailed you when you bought (search your inbox for Asset Bench). More help: <a href="${MY_ORDERS_URL}">Your keys and orders</a>.`],
 ];
 
 /** Plans + "already bought" + FAQ, for a visitor without a licence. */
@@ -223,7 +224,7 @@ function buyPanel(onChange) {
       </div>
     </div>
     <p class="pricing-cancel">✓ All Access is a one-off payment: no subscription, nothing to cancel.</p>
-    <p class="pricing-manage-row">Lost your key, or on Team? <a class="pricing-manage" href="${MY_ORDERS_URL}" target="_blank" rel="noopener">Lemon Squeezy My Orders ↗</a></p>
+    <p class="pricing-manage-row">Lost your key, or on Team? <a class="pricing-manage" href="${MY_ORDERS_URL}">Your keys and orders →</a></p>
     ${refundNoticeHtml()}
     <p class="text-secondary" style="margin-top: var(--space-5);">
       Already bought? Paste the key from your receipt email:
@@ -248,9 +249,23 @@ function buyPanel(onChange) {
 
   const note = document.createElement('p');
   note.className = 'plan-note';
-  note.innerHTML = `Note: every browser tool runs on your own device, so your files are never uploaded; only the Cloud API receives the files you send it. All Access and single-tool keys are one-time payments. Team renews monthly until you cancel from <a href="${MY_ORDERS_URL}" target="_blank" rel="noopener">Lemon Squeezy My Orders</a>. Checkout is handled by Lemon Squeezy: pay by card or PayPal.`;
+  note.innerHTML = `Note: every browser tool runs on your own device, so your files are never uploaded; only the Cloud API receives the files you send it. All Access and single-tool keys are one-time payments. Team renews monthly until you cancel from <a href="${MY_ORDERS_URL}">Your keys and orders</a>. Checkout is handled by Stripe: pay by card, Apple Pay, Google Pay or Link${PAYPAL_ON ? ', or PayPal' : ''}.`;
 
-  wrap.append(grid, note, extra, faq);
+  // 💳 "Payments by Stripe" (16 Nov 2026, user: "boast stripe a bit").
+  const trust = document.createElement('section');
+  trust.className = 'stripe-trust';
+  trust.innerHTML = `<div class="stripe-trust__mark" aria-hidden="true">Stripe</div>
+    <div><h3>Payments by Stripe</h3>
+    <ul>
+      <li>Your card details go straight to Stripe, never to us</li>
+      <li>PCI DSS Level 1, the payment industry's highest security standard</li>
+      <li>Card, Apple Pay, Google Pay and Link${PAYPAL_ON ? ', or PayPal' : ''}</li>
+      <li>3D Secure bank checks where your bank asks for them</li>
+      <li>Your key on screen straight away, and on your receipt</li>
+      <li>Pay in pounds; Stripe converts other cards automatically</li>
+    </ul></div>`;
+
+  wrap.append(grid, trust, note, extra, faq);
   return wrap;
 }
 
@@ -272,6 +287,13 @@ export async function render(container) {
       </p>
     </div>
   `;
+
+  // 💳 Back from /checkout without paying, or it couldn't start (worker/stripe.js handleCheckout).
+  const why = new URLSearchParams(location.search).get('checkout');
+  if (why) {
+    const say = { 'pick-a-tool': 'Pick the tool you want to unlock, then press its Unlock button.', 'unknown-plan': 'That checkout link is out of date. Pick a plan below.' }[why] ?? 'The checkout couldn\'t open just now. Please try again in a minute, or contact us.';
+    section.insertAdjacentHTML('beforeend', `<p class="plan-note" role="status" style="border:1px solid var(--color-danger,#ff6b6b);border-radius:10px;padding:10px 14px">${say}</p>`);
+  }
 
   const rerender = () => render(container);
   const card = license ? licensedPanel(license, rerender) : buyPanel(rerender);

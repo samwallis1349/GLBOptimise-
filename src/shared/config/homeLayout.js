@@ -14,19 +14,19 @@ export function groupByCategory(tools) {
 }
 
 /**
- * Card sizes in a section (12-column grid): the first section opens with the big feature card (8 wide, 2 tall) and two
- * cards beside it, then rows of 3; later sections are rows of 3. A short last row stretches to fill the width.
+ * Card sizes in a section (12-column grid): the first section opens with a 2x1 wide feature card (8 wide, 1 tall) and one
+ * card beside it, then rows of 3; later sections are rows of 3. A short last row stretches to fill the width.
  */
 export function sectionSpans(count, { feature = false } = {}) {
-  const spans = feature ? [{ cols: 8, rows: 2 }, { cols: 4, rows: 1 }, { cols: 4, rows: 1 }].slice(0, count) : [];
+  const spans = feature ? [{ cols: 8, rows: 1 }, { cols: 4, rows: 1 }].slice(0, count) : [];
   const rest = count - spans.length;
   const lastRow = rest % 3;
   for (let i = 0; i < rest; i += 1) spans.push({ cols: lastRow && i >= rest - lastRow ? 12 / lastRow : 4, rows: 1 });
   return spans;
 }
 
-/** Does card `i` of a section of `count` end a row? (Both layouts put 3 cards in each row-band.) */
-const endsRow = (i, count) => i % 3 === 2 || i === count - 1;
+/** Does card `i` of a section of `count` end a row? (First section opens with a 2x1 feature + 1 card pair, then rows of 3.) */
+export const endsRow = (i, count, feature = false) => (feature ? i % 3 === 1 : i % 3 === 2) || i === count - 1;
 
 /**
  * Where the advert banners go: [{ group, index }] = after card `index` of section `group`. One once 6 tools have
@@ -41,7 +41,7 @@ export function advertPlaces(groupSizes) {
     for (let index = 0; index < count; index += 1) {
       seen += 1;
       since += 1;
-      if (since >= ADVERT_EVERY && endsRow(index, count) && seen < total) {
+      if (since >= ADVERT_EVERY && endsRow(index, count, group === 0) && seen < total) {
         places.push({ group, index, afterTools: seen });
         since = 0;
       }

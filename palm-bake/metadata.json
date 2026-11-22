@@ -1,0 +1,6 @@
+{
+  "name": "PalmBake",
+  "description": "Real-time 3D GLB character right-palm socket baker with skeletal bone inspection, gizmo alignment, animation verification, and binary GLB export.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

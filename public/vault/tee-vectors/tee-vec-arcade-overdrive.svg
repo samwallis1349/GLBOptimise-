@@ -1,0 +1,73 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 900 1080" width="900" height="1080"><defs>
+  <linearGradient id="gold" x1="0" y1="0" x2="0" y2="1">
+    <stop offset="0%" stop-color="#fff3c4"/>
+    <stop offset="35%" stop-color="#ffd36b"/>
+    <stop offset="70%" stop-color="#e8a917"/>
+    <stop offset="100%" stop-color="#9e6b0b"/>
+  </linearGradient>
+  <linearGradient id="brass" x1="0" y1="0" x2="1" y2="1">
+    <stop offset="0%" stop-color="#ffe7a3"/>
+    <stop offset="50%" stop-color="#d4942a"/>
+    <stop offset="100%" stop-color="#7c4f0c"/>
+  </linearGradient>
+  <linearGradient id="teal" x1="0" y1="0" x2="0" y2="1">
+    <stop offset="0%" stop-color="#7ef7f0"/>
+    <stop offset="50%" stop-color="#14b8a6"/>
+    <stop offset="100%" stop-color="#0d5c63"/>
+  </linearGradient>
+  <linearGradient id="cyber" x1="0" y1="0" x2="1" y2="1">
+    <stop offset="0%" stop-color="#ff5e7e"/>
+    <stop offset="50%" stop-color="#e63946"/>
+    <stop offset="100%" stop-color="#7a1021"/>
+  </linearGradient>
+  <linearGradient id="emerald" x1="0" y1="0" x2="0" y2="1">
+    <stop offset="0%" stop-color="#d9f99d"/>
+    <stop offset="50%" stop-color="#84cc16"/>
+    <stop offset="100%" stop-color="#365314"/>
+  </linearGradient>
+  <linearGradient id="royal" x1="0" y1="0" x2="0" y2="1">
+    <stop offset="0%" stop-color="#93c5fd"/>
+    <stop offset="50%" stop-color="#2563eb"/>
+    <stop offset="100%" stop-color="#172554"/>
+  </linearGradient>
+  <linearGradient id="sunset" x1="0" y1="0" x2="0" y2="1">
+    <stop offset="0%" stop-color="#fde047"/>
+    <stop offset="45%" stop-color="#f97316"/>
+    <stop offset="100%" stop-color="#be123c"/>
+  </linearGradient>
+  <linearGradient id="chrome" x1="0" y1="0" x2="0" y2="1">
+    <stop offset="0%" stop-color="#ffffff"/>
+    <stop offset="48%" stop-color="#cbd5e1"/>
+    <stop offset="52%" stop-color="#475569"/>
+    <stop offset="100%" stop-color="#f1f5f9"/>
+  </linearGradient>
+</defs>
+      <circle cx="450" cy="370" r="265" fill="url(#sunset)"/>
+      <g fill="#07070b">
+        <rect x="170" y="410" width="560" height="12"/>
+        <rect x="170" y="445" width="560" height="18"/>
+        <rect x="170" y="488" width="560" height="24"/>
+        <rect x="170" y="540" width="560" height="32"/>
+        <rect x="170" y="600" width="560" height="40"/>
+      </g>
+      <polygon points="90,740 810,740 650,550 250,550" fill="#090d1f" stroke="#7ef7f0" stroke-width="6"/>
+      <g stroke="#ec4899" stroke-width="4" opacity="0.85">
+        <line x1="450" y1="550" x2="450" y2="740"/>
+        <line x1="380" y1="550" x2="270" y2="740"/>
+        <line x1="310" y1="550" x2="130" y2="740"/>
+        <line x1="520" y1="550" x2="630" y2="740"/>
+        <line x1="590" y1="550" x2="770" y2="740"/>
+        <line x1="215" y1="595" x2="685" y2="595"/>
+        <line x1="170" y1="645" x2="730" y2="645"/>
+        <line x1="125" y1="695" x2="775" y2="695"/>
+      </g>
+      <g stroke="#060a13" stroke-width="8" stroke-linejoin="round">
+        <polygon points="450,120 515,430 785,545 535,535 495,620 450,575 405,620 365,535 115,545 385,430" fill="url(#chrome)"/>
+        <polygon points="450,180 485,435 450,515 415,435" fill="url(#royal)"/>
+        <polygon points="450,255 472,395 450,435 428,395" fill="#7ef7f0"/>
+        <circle cx="395" cy="565" r="22" fill="#fde047"/>
+        <circle cx="505" cy="565" r="22" fill="#fde047"/>
+      </g>
+      <text x="450" y="868" text-anchor="middle" font-family="Inter, Impact, sans-serif" font-weight="900" font-size="72" letter-spacing="8" fill="url(#chrome)" stroke="#060a13" stroke-width="10" paint-order="stroke">OVERDRIVE '86</text>
+      <text x="450" y="932" text-anchor="middle" font-family="Inter, sans-serif" font-weight="900" font-size="30" letter-spacing="12" fill="#f97316">INSERT COIN · HIGH SCORE CLUB</text>
+    </svg>

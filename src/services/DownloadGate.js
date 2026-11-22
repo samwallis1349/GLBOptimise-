@@ -1,6 +1,7 @@
 import { TOOLS } from '../shared/config/tools.js';
-import { isUnlocked } from '../shared/config/billing.js';
+import { CHECKOUT_URL, PRICE_LABEL, isUnlocked } from '../shared/config/billing.js';
 import { spendUse, usesLeft, onUsesChange } from './UsesService.js';
+import { trackFunnel, watchCheckoutClicks } from './FunnelService.js';
 
 /**
  * Every download from a tool spends one of its free uses (services/UsesService.js; 14 Nov 2026). Rather than edit
@@ -36,8 +37,45 @@ function allow() {
     return false;
   }
   lastSpend = { toolId: tool.id, at: now };
-  spendUse(tool.id);
+  spent(tool);
   return true;
+}
+
+/** One free download let through: count it, and tell the visitor while they're pleased with the result. */
+function spent(tool) {
+  spendUse(tool.id);
+  trackFunnel('free_download');
+  showSavedToast(tool);
+}
+
+/**
+ * 20 Nov (sales review: "people convert better at peak satisfaction than only when blocked"): a small bar, bottom
+ * right, the moment a free download goes through. It never blocks the tool and goes away by itself.
+ */
+let toast = null;
+let toastTimer = 0;
+function showSavedToast(tool) {
+  if (typeof document === 'undefined') return;
+  const left = usesLeft(tool.id);
+  const tools = TOOLS.filter((t) => GATED.has(t.status)).length;
+  toast?.remove();
+  clearTimeout(toastTimer);
+  toast = document.createElement('div');
+  toast.className = 'uses-toast';
+  toast.setAttribute('role', 'status');
+  const status = left > 0
+    ? `<b>${left}</b> free download${left === 1 ? '' : 's'} left from ${tool.name}`
+    : `That was your last free download from ${tool.name}`;
+  toast.innerHTML = `
+    <span class="uses-toast__text"><strong>Saved!</strong> ${status}.</span>
+    <a class="uses-toast__cta" href="${CHECKOUT_URL}" target="_blank" rel="noopener">Unlock all ${tools} tools + API forever, ${PRICE_LABEL} →</a>
+    <button type="button" class="uses-toast__close" aria-label="Close">×</button>`;
+  const hide = () => { toast?.remove(); toast = null; clearTimeout(toastTimer); };
+  toast.querySelector('.uses-toast__close').addEventListener('click', hide);
+  toast.addEventListener('mouseenter', () => clearTimeout(toastTimer));
+  toast.addEventListener('mouseleave', () => { toastTimer = setTimeout(hide, 6000); });
+  document.body.append(toast);
+  toastTimer = setTimeout(hide, 12000);
 }
 
 const isDownloadLink = (a) => a instanceof HTMLAnchorElement && a.hasAttribute('download');
@@ -64,7 +102,7 @@ async function showPricing(tool) {
   close.addEventListener('click', done);
   overlay.addEventListener('click', (e) => { if (e.target === overlay) done(); });
   document.addEventListener('keydown', onKey);
-  box.append(close, Paywall({ tool, onUnlock: done }));
+  box.append(close, Paywall({ tool, onUnlock: done, fromDownload: true }));
   overlay.append(box);
   document.body.append(overlay);
   open = overlay;
@@ -74,6 +112,7 @@ async function showPricing(tool) {
 export function installDownloadGate() {
   if (installed || typeof window === 'undefined') return;
   installed = true;
+  watchCheckoutClicks();
 
   // Code-started downloads: link.click(), whether or not the link is on the page.
   const click = HTMLAnchorElement.prototype.click;
@@ -108,7 +147,7 @@ export function installDownloadGate() {
       const now = Date.now();
       if (!(lastSpend.toolId === tool.id && now - lastSpend.at < SAME_USE_MS)) {
         lastSpend = { toolId: tool.id, at: now };
-        spendUse(tool.id);
+        spent(tool);
       }
     }
     if (type === 'assetbench:locked' && tool) showPricing(tool);

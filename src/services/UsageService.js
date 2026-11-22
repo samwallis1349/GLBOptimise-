@@ -20,10 +20,12 @@ import { isAdminLicense } from './LicenseService.js';
 
 const USAGE_API = '/api/usage';
 const LOCAL_KEY = 'assetbench_usage_v1';
+const LOCAL_RUNS_KEY = 'assetbench_runs_local_v1';
 const SENT_KEY = 'assetbench_usage_sent_v2'; // { toolId: last open reported, ms }
 const VISIT_MS = 30 * 60 * 1000;
 const RUN_GAP_MS = 3000; // one pick that fires both change and drop counts once
 const CACHE_KEY = 'assetbench_usage_cache_v1';
+const CACHE_RUNS_KEY = 'assetbench_runs_cache_v1';
 
 function read(key) {
   try {
@@ -85,6 +87,9 @@ let lastRun = 0;
 export function recordToolRun(toolId) {
   if (!shouldCount() || Date.now() - lastRun < RUN_GAP_MS) return;
   lastRun = Date.now();
+  const localRuns = read(LOCAL_RUNS_KEY);
+  localRuns[toolId] = (localRuns[toolId] ?? 0) + 1;
+  write(LOCAL_RUNS_KEY, localRuns);
   report(toolId, 'run').catch(() => {});
 }
 
@@ -115,6 +120,18 @@ export function cachedUsageCounts() {
   return Object.keys(cached).length ? cached : read(LOCAL_KEY);
 }
 
+/** The last run counts seen, available synchronously for tool cards. */
+export function cachedUsageRuns() {
+  const cached = read(CACHE_RUNS_KEY);
+  return Object.keys(cached).length ? cached : read(LOCAL_RUNS_KEY);
+}
+
+/** Formats a run count cleanly (e.g. "0 runs", "1 run", "1,240 runs"). */
+export function formatRunCount(value) {
+  const n = Math.max(0, Math.floor(Number(value) || 0));
+  return `${n.toLocaleString('en-GB')} ${n === 1 ? 'run' : 'runs'}`;
+}
+
 /** Fetches site-wide counts; falls back to this browser's own counts. */
 export async function fetchUsageCounts() {
   try {
@@ -123,6 +140,7 @@ export async function fetchUsageCounts() {
     const data = await response.json();
     if (!data?.counts || typeof data.counts !== 'object') throw new Error('bad payload');
     write(CACHE_KEY, data.counts);
+    if (data.runs && typeof data.runs === 'object') write(CACHE_RUNS_KEY, data.runs);
     return data.counts;
   } catch {
     return read(LOCAL_KEY);

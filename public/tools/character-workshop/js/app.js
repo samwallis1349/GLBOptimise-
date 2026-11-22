@@ -10,7 +10,7 @@
  */
 import { Viewport } from './viewport.js';
 import { ADAPTERS, ACCEPT, UserError, badgeFor, loadAnimationFile, loadFiles } from './formats.js';
-import { inspectModel, snapshotRestPose, trackBinding } from './inspect.js';
+import { applyRestPose, forceTPose, inspectModel, snapshotRestPose, trackBinding } from './inspect.js';
 import { AnimationController, CATEGORIES, suggestCategories } from './animation.js';
 import { validateAsset, summarise } from './validate.js';
 import { availableTargets, downloadBlob, exportAsset, sanitiseFileName, verifyExport, TARGETS } from './export.js';
@@ -392,6 +392,7 @@ window.addEventListener('keydown', (e) => {
   else if (k === 'f') viewport.frame();
   else if (k === 'i') setView(viewport.mode === 'isometric' ? 'perspective' : 'isometric');
   else if (k === 's' && asset) $('skelBtn').click();
+  else if (k === 't' && asset?.stats?.hasSkeleton) applyTPose();
   else if (e.key === 'ArrowRight' && asset?.clips.length) { e.preventDefault(); step(1); }
   else if (e.key === 'ArrowLeft' && asset?.clips.length) { e.preventDefault(); step(-1); }
   else if (e.key === 'Escape') closeDrawer();
@@ -541,6 +542,22 @@ for (const [key, input] of Object.entries(settingInputs)) {
 }
 document.querySelectorAll('[data-scale]').forEach((b) => b.addEventListener('click', () => { settingInputs.scale.value = b.dataset.scale; applySettings({ reframe: true }); }));
 $('skelBtn').addEventListener('click', () => { settingInputs.skeleton.checked = !settingInputs.skeleton.checked; applySettings(); });
+function applyTPose() {
+  if (!asset?.stats?.hasSkeleton) return;
+  anim.stop();
+  applyRestPose(asset.root, asset.restPose);
+  const res = forceTPose(asset.root);
+  if (!res.changed) {
+    toast('Already in T-pose or no humanoid arm bones detected');
+    return;
+  }
+  asset.restPose = snapshotRestPose(asset.root);
+  anim.attach(asset.root, asset.clips, asset.restPose);
+  refreshAnalysis();
+  renderAll();
+  toast(`T-pose applied (${res.bonesAligned} arm bone${res.bonesAligned === 1 ? '' : 's'} aligned)`);
+}
+$('tposeBtn').addEventListener('click', applyTPose);
 $('resetSettings').addEventListener('click', () => { writeSettings(DEFAULT_SETTINGS); applySettings({ reframe: true }); });
 
 // ---------------------------------------------------------------- export
@@ -684,6 +701,7 @@ $('valClose').addEventListener('click', closeDrawer);
 
 function renderAll() {
   $('snapBtn').disabled = !asset;
+  $('tposeBtn').disabled = !asset?.stats?.hasSkeleton;
   renderCharacter();
   renderClips();
   renderTransport();

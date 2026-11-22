@@ -1,0 +1,73 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 900 1080" width="900" height="1080"><defs>
+  <linearGradient id="gold" x1="0" y1="0" x2="0" y2="1">
+    <stop offset="0%" stop-color="#fff3c4"/>
+    <stop offset="35%" stop-color="#ffd36b"/>
+    <stop offset="70%" stop-color="#e8a917"/>
+    <stop offset="100%" stop-color="#9e6b0b"/>
+  </linearGradient>
+  <linearGradient id="brass" x1="0" y1="0" x2="1" y2="1">
+    <stop offset="0%" stop-color="#ffe7a3"/>
+    <stop offset="50%" stop-color="#d4942a"/>
+    <stop offset="100%" stop-color="#7c4f0c"/>
+  </linearGradient>
+  <linearGradient id="teal" x1="0" y1="0" x2="0" y2="1">
+    <stop offset="0%" stop-color="#7ef7f0"/>
+    <stop offset="50%" stop-color="#14b8a6"/>
+    <stop offset="100%" stop-color="#0d5c63"/>
+  </linearGradient>
+  <linearGradient id="cyber" x1="0" y1="0" x2="1" y2="1">
+    <stop offset="0%" stop-color="#ff5e7e"/>
+    <stop offset="50%" stop-color="#e63946"/>
+    <stop offset="100%" stop-color="#7a1021"/>
+  </linearGradient>
+  <linearGradient id="emerald" x1="0" y1="0" x2="0" y2="1">
+    <stop offset="0%" stop-color="#d9f99d"/>
+    <stop offset="50%" stop-color="#84cc16"/>
+    <stop offset="100%" stop-color="#365314"/>
+  </linearGradient>
+  <linearGradient id="royal" x1="0" y1="0" x2="0" y2="1">
+    <stop offset="0%" stop-color="#93c5fd"/>
+    <stop offset="50%" stop-color="#2563eb"/>
+    <stop offset="100%" stop-color="#172554"/>
+  </linearGradient>
+  <linearGradient id="sunset" x1="0" y1="0" x2="0" y2="1">
+    <stop offset="0%" stop-color="#fde047"/>
+    <stop offset="45%" stop-color="#f97316"/>
+    <stop offset="100%" stop-color="#be123c"/>
+  </linearGradient>
+  <linearGradient id="chrome" x1="0" y1="0" x2="0" y2="1">
+    <stop offset="0%" stop-color="#ffffff"/>
+    <stop offset="48%" stop-color="#cbd5e1"/>
+    <stop offset="52%" stop-color="#475569"/>
+    <stop offset="100%" stop-color="#f1f5f9"/>
+  </linearGradient>
+</defs>
+      <polygon points="310,70 590,70 790,270 790,550 590,750 310,750 110,550 110,270" fill="#18120b" stroke="url(#sunset)" stroke-width="14"/>
+      <polygon transform="rotate(0 450 410)" points="450,350 428,100 472,100" fill="#f97316" opacity="0.25"/><polygon transform="rotate(22.5 450 410)" points="450,350 428,100 472,100" fill="#f97316" opacity="0.25"/><polygon transform="rotate(45 450 410)" points="450,350 428,100 472,100" fill="#f97316" opacity="0.25"/><polygon transform="rotate(67.5 450 410)" points="450,350 428,100 472,100" fill="#f97316" opacity="0.25"/><polygon transform="rotate(90 450 410)" points="450,350 428,100 472,100" fill="#f97316" opacity="0.25"/><polygon transform="rotate(112.5 450 410)" points="450,350 428,100 472,100" fill="#f97316" opacity="0.25"/><polygon transform="rotate(135 450 410)" points="450,350 428,100 472,100" fill="#f97316" opacity="0.25"/><polygon transform="rotate(157.5 450 410)" points="450,350 428,100 472,100" fill="#f97316" opacity="0.25"/><polygon transform="rotate(180 450 410)" points="450,350 428,100 472,100" fill="#f97316" opacity="0.25"/><polygon transform="rotate(202.5 450 410)" points="450,350 428,100 472,100" fill="#f97316" opacity="0.25"/><polygon transform="rotate(225 450 410)" points="450,350 428,100 472,100" fill="#f97316" opacity="0.25"/><polygon transform="rotate(247.5 450 410)" points="450,350 428,100 472,100" fill="#f97316" opacity="0.25"/><polygon transform="rotate(270 450 410)" points="450,350 428,100 472,100" fill="#f97316" opacity="0.25"/><polygon transform="rotate(292.5 450 410)" points="450,350 428,100 472,100" fill="#f97316" opacity="0.25"/><polygon transform="rotate(315 450 410)" points="450,350 428,100 472,100" fill="#f97316" opacity="0.25"/><polygon transform="rotate(337.5 450 410)" points="450,350 428,100 472,100" fill="#f97316" opacity="0.25"/>
+      <circle cx="450" cy="390" r="215" fill="url(#sunset)"/>
+      <g fill="#18120b">
+        <rect x="220" y="450" width="460" height="14"/>
+        <rect x="220" y="485" width="460" height="18"/>
+        <rect x="220" y="525" width="460" height="24"/>
+        <rect x="220" y="570" width="460" height="30"/>
+      </g>
+      <g stroke="#18120b" stroke-width="10" fill="url(#chrome)">
+        <rect transform="rotate(-42 450 420)" x="424" y="130" width="52" height="580" rx="18"/>
+        <rect transform="rotate(42 450 420)" x="424" y="130" width="52" height="580" rx="18"/>
+      </g>
+      <g stroke="#18120b" stroke-width="10" stroke-linejoin="round">
+        <path d="M310,360 C310,230 375,190 450,190 C525,190 590,230 590,360 L575,495 L450,595 L325,495 Z" fill="#f8fafc"/>
+        <circle cx="382" cy="375" r="52" fill="#0f172a" stroke="url(#gold)" stroke-width="10"/>
+        <circle cx="382" cy="375" r="28" fill="#ef4444"/>
+        <circle cx="518" cy="375" r="52" fill="#0f172a" stroke="url(#gold)" stroke-width="10"/>
+        <circle cx="518" cy="375" r="28" fill="#ef4444"/>
+        <polygon points="450,435 535,515 495,605 405,605 365,515" fill="#334155"/>
+        <circle cx="330" cy="545" r="54" fill="url(#sunset)"/>
+        <circle cx="330" cy="545" r="26" fill="#18120b"/>
+        <circle cx="570" cy="545" r="54" fill="url(#sunset)"/>
+        <circle cx="570" cy="545" r="26" fill="#18120b"/>
+      </g>
+      <rect x="130" y="790" width="640" height="36" fill="url(#sunset)" stroke="#18120b" stroke-width="6"/>
+      <text x="450" y="915" text-anchor="middle" font-family="Inter, Impact, sans-serif" font-weight="900" font-size="80" letter-spacing="8" fill="#18120b" stroke="#fde047" stroke-width="8" paint-order="stroke">OUTPOST 99</text>
+      <text x="450" y="975" text-anchor="middle" font-family="Inter, sans-serif" font-weight="900" font-size="30" letter-spacing="11" fill="#7c2d12">WASTELAND SURVIVAL DIVISION</text>
+    </svg>

@@ -32,9 +32,13 @@ import { TRIPO_URL } from '../src/shared/config/tripo.js';
 import { bump } from './api/stats.js';
 import { fixPlan, routeQuery } from './api/ai.js';
 import { handleApiV1 } from './api/index.js';
+import { handleCheckout, handleCheckoutResult, handleStripeWebhook, handleLicenses, handleResendKeys, sha256 as sha256Hex2 } from './stripe.js';
 import { handleApiBillingEvent, isApiProduct } from './api/billing.js';
+import { handleVaultApi, serveVault } from './vault.js';
+import { handleMerchApi } from './merch.js'; // 👕 Merch Studio designs from the Vault Artist (20 Nov)
 
 const TOOL_IDS = new Set(TOOLS.map((tool) => tool.id));
+const USES_IDS = new Set([...TOOL_IDS, 'api-sandbox']);
 const USAGE_PREFIX = 'usage:';
 const USAGE_CACHE_SECONDS = 60;
 const USAGE_KINDS = new Set(['open', 'run']);
@@ -159,10 +163,10 @@ async function handleUses(request, env) {
   if (request.method !== 'POST') return json({ error: 'Method not allowed' }, 405);
   const body = await request.json().catch(() => ({}));
   const clean = (o) => Object.fromEntries(Object.entries(o && typeof o === 'object' ? o : {})
-    .filter(([id, n]) => TOOL_IDS.has(id) && Number.isFinite(Number(n)))
+    .filter(([id, n]) => USES_IDS.has(id) && Number.isFinite(Number(n)))
     .map(([id, n]) => [id, Math.max(0, Math.min(1e6, Math.floor(Number(n))))]));
   const client = clean(body?.counts);
-  const tool = TOOL_IDS.has(body?.tool) ? body.tool : null;
+  const tool = USES_IDS.has(body?.tool) ? body.tool : null;
   const ip = request.headers.get('CF-Connecting-IP');
   const key = ip && env.TRIALS ? `${USES_PREFIX}${await hashIp(ip, env.TRIAL_SALT || 'assetbench-trial')}` : null;
   const stored = key ? clean(JSON.parse((await env.TRIALS.get(key)) || '{}')) : {};
@@ -376,7 +380,7 @@ async function handleStats(request, env) {
     const page = await env.TRIALS.list({ prefix: SITE_SALE_PREFIX, cursor: saleCursor });
     for (const { name } of page.keys) {
       const sale = await env.TRIALS.get(name, 'json');
-      if (sale?.productId !== LICENSE_PRODUCT_ID && sale?.productId !== SINGLE_TOOL_PRODUCT_ID && !isApiProduct(env, sale?.productId)) continue;
+      if (sale?.source !== 'stripe' && sale?.productId !== LICENSE_PRODUCT_ID && sale?.productId !== SINGLE_TOOL_PRODUCT_ID && !isApiProduct(env, sale?.productId)) continue;
       saleCount++;
       sales.set(sale.currency, (sales.get(sale.currency) ?? 0) + Number(sale.cents ?? 0));
     }
@@ -403,6 +407,9 @@ async function handleToolBinding(request, env) {
   const toolId = body?.toolId;
   if (!rawKey || rawKey.length > 256) return json({ error: 'Missing key' }, 400);
   if (!env.TRIALS) return json({ ok: true, toolId: toolId ?? null });
+  // Stripe single-tool keys carry their tool from checkout (stripe.js).
+  const ours = await env.TRIALS.get(`lic:${await sha256Hex2(rawKey.toUpperCase())}`, 'json');
+  if (ours?.tool) return json({ ok: true, toolId: ours.tool });
 
   const kvKey = `bound-tool:${await hashKey(rawKey, env.TRIAL_SALT || 'assetbench-binding')}`;
   const existing = await env.TRIALS.get(kvKey);
@@ -804,6 +811,12 @@ async function route(request, env, ctx) {
   const { pathname } = new URL(request.url);
   // /go/tripo: our own short link to the Tripo affiliate link, counted here (tripo_go) whatever the visitor's blocker
   // does next. Compare it with Impact's click count to see how many are lost (services/TripoLinks.js).
+  // 💳 Stripe (16 Nov 2026, replaces Lemon Squeezy): /checkout sends the buyer to Stripe; keys are ours (stripe.js).
+  if (pathname === '/checkout') return handleCheckout(request, env, TOOL_IDS);
+  if (pathname === '/api/checkout/result') return handleCheckoutResult(request, env);
+  if (pathname === '/api/stripe/webhook') return handleStripeWebhook(request, env);
+  if (pathname === '/api/licence/resend') return handleResendKeys(request, env);
+  { const m = pathname.match(/^\/api\/licenses\/(activate|validate|deactivate)$/); if (m) return handleLicenses(request, env, m[1]); }
   if (pathname === '/go/tripo') {
     ctx.waitUntil(bump(env, 'tripo_go'));
     return new Response(null, { status: 302, headers: { Location: TRIPO_URL, 'Cache-Control': 'no-store', 'X-Robots-Tag': 'noindex' } });
@@ -824,6 +837,10 @@ async function route(request, env, ctx) {
     return handleBanner(request, env);
   }
   if (pathname === '/api/v1' || pathname.startsWith('/api/v1/')) return handleApiV1(request, env, ctx);
+  // 🏪 Live Vault listings (worker/vault.js): published by the Vault Keeper, no deploy needed.
+  if (pathname.startsWith('/api/vault/')) return handleVaultApi(request, env, new URL(request.url));
+  if (pathname.startsWith('/api/merch/')) return handleMerchApi(request, env, new URL(request.url));
+  if (pathname.startsWith('/vault/')) return serveVault(request, env, new URL(request.url));
   if (pathname.startsWith('/api/')) return json({ error: 'Not found' }, 404);
   return env.ASSETS.fetch(request);
 }

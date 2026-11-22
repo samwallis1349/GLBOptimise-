@@ -2,7 +2,7 @@ import { APP_NAME, OPERATOR_NAME } from '../../shared/config/app.js';
 import { ALL_TOOLS_FREE, PRICE_LABEL, LICENSE_MACHINE_LIMIT, FREE_USES } from '../../shared/config/billing.js';
 import { TOOL_DEVICE_LIMIT, TOOL_PRICE_LABEL, TOOL_PRODUCTS } from '../../shared/config/toolProducts.js';
 
-const UPDATED = '10 October 2026';
+const UPDATED = '16 November 2026'; // payments moved from Lemon Squeezy to Stripe
 
 export function render(container) {
   container.innerHTML = '';
@@ -82,8 +82,8 @@ export function render(container) {
 
       <h2>Payments</h2>
       <p>
-        Payments are processed by Lemon Squeezy, which handles checkout,
-        payment and receipts. ${APP_NAME} never sees or stores your card
+        Payments are processed by Stripe, which handles checkout, payment
+        and receipts. ${APP_NAME} never sees or stores your card
         details. Licences are delivered instantly, so all sales are final
         except where the law requires otherwise — see the
         <a href="/refunds">refund policy</a>. Questions about an order can be

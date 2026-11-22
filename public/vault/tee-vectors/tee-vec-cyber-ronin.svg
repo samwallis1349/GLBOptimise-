@@ -1,0 +1,65 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 900 1080" width="900" height="1080"><defs>
+  <linearGradient id="gold" x1="0" y1="0" x2="0" y2="1">
+    <stop offset="0%" stop-color="#fff3c4"/>
+    <stop offset="35%" stop-color="#ffd36b"/>
+    <stop offset="70%" stop-color="#e8a917"/>
+    <stop offset="100%" stop-color="#9e6b0b"/>
+  </linearGradient>
+  <linearGradient id="brass" x1="0" y1="0" x2="1" y2="1">
+    <stop offset="0%" stop-color="#ffe7a3"/>
+    <stop offset="50%" stop-color="#d4942a"/>
+    <stop offset="100%" stop-color="#7c4f0c"/>
+  </linearGradient>
+  <linearGradient id="teal" x1="0" y1="0" x2="0" y2="1">
+    <stop offset="0%" stop-color="#7ef7f0"/>
+    <stop offset="50%" stop-color="#14b8a6"/>
+    <stop offset="100%" stop-color="#0d5c63"/>
+  </linearGradient>
+  <linearGradient id="cyber" x1="0" y1="0" x2="1" y2="1">
+    <stop offset="0%" stop-color="#ff5e7e"/>
+    <stop offset="50%" stop-color="#e63946"/>
+    <stop offset="100%" stop-color="#7a1021"/>
+  </linearGradient>
+  <linearGradient id="emerald" x1="0" y1="0" x2="0" y2="1">
+    <stop offset="0%" stop-color="#d9f99d"/>
+    <stop offset="50%" stop-color="#84cc16"/>
+    <stop offset="100%" stop-color="#365314"/>
+  </linearGradient>
+  <linearGradient id="royal" x1="0" y1="0" x2="0" y2="1">
+    <stop offset="0%" stop-color="#93c5fd"/>
+    <stop offset="50%" stop-color="#2563eb"/>
+    <stop offset="100%" stop-color="#172554"/>
+  </linearGradient>
+  <linearGradient id="sunset" x1="0" y1="0" x2="0" y2="1">
+    <stop offset="0%" stop-color="#fde047"/>
+    <stop offset="45%" stop-color="#f97316"/>
+    <stop offset="100%" stop-color="#be123c"/>
+  </linearGradient>
+  <linearGradient id="chrome" x1="0" y1="0" x2="0" y2="1">
+    <stop offset="0%" stop-color="#ffffff"/>
+    <stop offset="48%" stop-color="#cbd5e1"/>
+    <stop offset="52%" stop-color="#475569"/>
+    <stop offset="100%" stop-color="#f1f5f9"/>
+  </linearGradient>
+</defs>
+      <circle cx="450" cy="420" r="300" fill="url(#cyber)"/>
+      <circle cx="450" cy="420" r="326" fill="none" stroke="url(#gold)" stroke-width="6"/>
+      <g stroke="#060a13" stroke-width="8">
+        <polygon transform="rotate(-35 450 420)" points="442,40 458,40 462,780 438,780" fill="url(#chrome)"/>
+        <polygon transform="rotate(35 450 420)" points="442,40 458,40 462,780 438,780" fill="url(#chrome)"/>
+      </g>
+      <g stroke="#060a13" stroke-width="10" stroke-linejoin="round">
+        <path d="M290,260 C230,150 250,90 325,70 C315,145 340,195 375,235 Z" fill="url(#gold)"/>
+        <path d="M610,260 C670,150 650,90 575,70 C585,145 560,195 525,235 Z" fill="url(#gold)"/>
+        <polygon points="450,200 620,265 640,445 555,630 450,685 345,630 260,445 280,265" fill="#0f172a"/>
+        <polygon points="450,225 585,285 550,430 450,470 350,430 315,285" fill="#1e293b"/>
+        <polygon points="315,365 425,395 410,435 305,405" fill="#7ef7f0"/>
+        <polygon points="585,365 475,395 490,435 595,405" fill="#7ef7f0"/>
+        <polygon points="310,490 590,490 545,635 450,675 355,635" fill="url(#brass)"/>
+        <polygon points="325,535 365,455 395,535" fill="#ffffff"/>
+        <polygon points="575,535 535,455 505,535" fill="#ffffff"/>
+        <polygon points="410,535 450,595 490,535" fill="#060a13"/>
+      </g>
+      <text x="450" y="865" text-anchor="middle" font-family="Inter, Impact, sans-serif" font-weight="900" font-size="78" letter-spacing="10" fill="#ffffff" stroke="#060a13" stroke-width="10" paint-order="stroke">CYBER RONIN</text>
+      <text x="450" y="930" text-anchor="middle" font-family="Inter, sans-serif" font-weight="800" font-size="28" letter-spacing="14" fill="#ff5e7e">NEO-KYOTO · MECHA FOUNDRY</text>
+    </svg>

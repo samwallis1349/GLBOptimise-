@@ -4,21 +4,21 @@ import { ALL_TOOLS_FREE, FREE_USES, hasAccess } from '../src/shared/config/billi
 import { spendUse, usesLeft } from '../src/services/UsesService.js';
 import worker from '../worker/index.js';
 
-// 14 Nov 2026: the 4-day trial became 10 free downloads per tool (services/UsesService.js).
-test('each tool has its own 10 free downloads, then locks without a key', async () => {
+// 14 Nov 2026: the 4-day trial became free downloads per tool (services/UsesService.js); 10, then 3 from 20 Nov.
+test('each tool has its own 3 free downloads, then locks without a key', async () => {
   const originalFetch = globalThis.fetch;
   globalThis.fetch = async () => ({ ok: false, json: async () => ({}) }); // no Worker: this browser's counts stand
   try {
-    assert.equal(FREE_USES, 10);
-    assert.equal(usesLeft('reduce-polys'), 10);
+    assert.equal(FREE_USES, 3);
+    assert.equal(usesLeft('reduce-polys'), 3);
     assert.equal(hasAccess('reduce-polys'), true);
-    for (let i = 0; i < 9; i++) spendUse('reduce-polys');
+    for (let i = 0; i < 2; i++) spendUse('reduce-polys');
     assert.equal(usesLeft('reduce-polys'), 1);
     assert.equal(hasAccess('reduce-polys'), true);
     spendUse('reduce-polys');
     assert.equal(usesLeft('reduce-polys'), 0);
     assert.equal(hasAccess('reduce-polys'), ALL_TOOLS_FREE);
-    assert.equal(hasAccess('optimise-glb'), true, 'another tool keeps its own 10');
+    assert.equal(hasAccess('optimise-glb'), true, 'another tool keeps its own 3');
     assert.equal(hasAccess(), ALL_TOOLS_FREE, 'without a tool, only a key counts');
   } finally {
     globalThis.fetch = originalFetch;
@@ -42,6 +42,8 @@ test('worker keeps free-download counts per network, only ever going up', async 
   assert.deepEqual((await call({ counts: {} })).counts, { 'reduce-polys': 2 });
   // A browser can't lower a count, and unknown tools are ignored.
   assert.deepEqual((await call({ counts: { 'reduce-polys': 0, 'not-a-tool': 5 } })).counts, { 'reduce-polys': 2 });
+  // The API page's sandbox mode shares the same per-IP 10-download counter.
+  assert.deepEqual((await call({ counts: {}, tool: 'api-sandbox' })).counts, { 'reduce-polys': 2, 'api-sandbox': 1 });
   // Another network has its own counts.
   assert.deepEqual((await call({ counts: {} }, '203.0.113.9')).counts, {});
 });

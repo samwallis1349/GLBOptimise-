@@ -167,3 +167,119 @@ export function applyRestPose(root, snapshot) {
 export function restBounds(object) {
   return new THREE.Box3().setFromObject(object, false);
 }
+
+function classifyArmBone(name) {
+  const n = String(name || '');
+  const isLeft = /left|(?<![a-z])l(?=[A-Z_.\-]|$)|[_.\-]l$/i.test(n);
+  const isRight = /right|(?<![a-z])r(?=[A-Z_.\-]|$)|[_.\-]r$/i.test(n);
+  if (!isLeft && !isRight) return null;
+  const side = isLeft ? 'left' : 'right';
+  if (/forearm|lower.?arm|elbow/i.test(n) && !/hand|wrist|finger|twist/i.test(n)) return { side, part: 'forearm' };
+  if (/upper.?arm|(?<![a-z])arm(?![a-z])|leftarm|rightarm|bicep|humerus/i.test(n)
+    && !/forearm|lower|hand|wrist|finger|thumb|clavicle|collar|shoulder|twist/i.test(n)) {
+    return { side, part: 'upperArm' };
+  }
+  return null;
+}
+
+/**
+ * Forces a rigged humanoid character into a horizontal T-pose in-place by
+ * aligning upper-arm (and forearm) bones to ±X, baking the deformed mesh
+ * vertices, and recalculating skeleton boneInverses. Returns { changed, bonesAligned }.
+ */
+export function forceTPose(root) {
+  root.updateMatrixWorld(true);
+  const candidates = [];
+  root.traverse((o) => {
+    if (!o.isBone) return;
+    const info = classifyArmBone(o.name);
+    if (info) candidates.push({ bone: o, ...info });
+  });
+
+  // Sort upperArm before forearm so parent rotations happen first.
+  candidates.sort((a, b) => (a.part === b.part ? 0 : a.part === 'upperArm' ? -1 : 1));
+
+  const pPos = new THREE.Vector3();
+  const cPos = new THREE.Vector3();
+  const curDir = new THREE.Vector3();
+  const tgtDir = new THREE.Vector3();
+  const deltaQ = new THREE.Quaternion();
+  const parentQ = new THREE.Quaternion();
+  const worldQ = new THREE.Quaternion();
+  let bonesAligned = 0;
+
+  for (const { bone, side, part } of candidates) {
+    const childBone = bone.children.find((c) => c.isBone);
+    if (!childBone) continue;
+    root.updateMatrixWorld(true);
+    bone.getWorldPosition(pPos);
+    childBone.getWorldPosition(cPos);
+    curDir.subVectors(cPos, pPos);
+    if (curDir.lengthSq() < 1e-8) continue;
+    curDir.normalize();
+
+    const sign = Math.abs(curDir.x) > 0.05 ? Math.sign(curDir.x) : (side === 'left' ? 1 : -1);
+    tgtDir.set(sign, 0, 0);
+    if (curDir.dot(tgtDir) > 0.9998) continue;
+
+    deltaQ.setFromUnitVectors(curDir, tgtDir);
+    bone.getWorldQuaternion(worldQ);
+    if (bone.parent) bone.parent.getWorldQuaternion(parentQ);
+    else parentQ.identity();
+
+    worldQ.premultiply(deltaQ);
+    bone.quaternion.copy(parentQ.invert().multiply(worldQ)).normalize();
+    bone.updateMatrixWorld(true);
+    bonesAligned++;
+  }
+
+  if (bonesAligned === 0) return { changed: false, bonesAligned: 0 };
+
+  root.updateMatrixWorld(true);
+  const v = new THREE.Vector3();
+  const n = new THREE.Vector3();
+  const m = new THREE.Matrix4();
+  const nMat = new THREE.Matrix3();
+  const seenSkel = new Set();
+
+  root.traverse((o) => {
+    if (!o.isSkinnedMesh || !o.skeleton) return;
+    const geom = o.geometry;
+    const pos = geom.getAttribute('position');
+    const norm = geom.getAttribute('normal');
+    const skinIdx = geom.getAttribute('skinIndex');
+    const skinWt = geom.getAttribute('skinWeight');
+    if (pos && skinIdx && skinWt) {
+      o.skeleton.update();
+      const bm = o.skeleton.boneMatrices;
+      for (let i = 0; i < pos.count; i++) {
+        v.fromBufferAttribute(pos, i);
+        o.applyBoneTransform(i, v);
+        pos.setXYZ(i, v.x, v.y, v.z);
+        if (norm) {
+          m.set(0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0);
+          for (let j = 0; j < 4; j++) {
+            const w = skinWt.getComponent(i, j);
+            if (w === 0) continue;
+            const bi = skinIdx.getComponent(i, j);
+            for (let k = 0; k < 16; k++) m.elements[k] += bm[bi * 16 + k] * w;
+          }
+          nMat.getNormalMatrix(m);
+          n.fromBufferAttribute(norm, i).applyMatrix3(nMat).normalize();
+          norm.setXYZ(i, n.x, n.y, n.z);
+        }
+      }
+      pos.needsUpdate = true;
+      if (norm) norm.needsUpdate = true;
+      geom.computeBoundingBox();
+      geom.computeBoundingSphere();
+    }
+    if (!seenSkel.has(o.skeleton)) {
+      seenSkel.add(o.skeleton);
+      o.skeleton.calculateInverses();
+      o.skeleton.update();
+    }
+  });
+
+  return { changed: true, bonesAligned };
+}

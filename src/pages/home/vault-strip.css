@@ -10,9 +10,9 @@
   overflow: hidden;
 }
 .vstrip__head { display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: var(--space-3); margin-bottom: var(--space-4); }
-.vstrip__eyebrow { margin: 0; font-size: 12px; font-weight: 700; letter-spacing: 0.14em; text-transform: uppercase; color: var(--accent); }
-.vstrip__title { margin: 6px 0 0; font-size: clamp(20px, 2.4vw, 28px); line-height: 1.15; letter-spacing: -0.01em; }
-.vstrip__cta { display: inline-flex; align-items: center; gap: 8px; min-height: 40px; padding: 0 18px; border-radius: 999px; background: var(--accent); color: var(--navy-950); font-size: 14px; font-weight: 700; text-decoration: none; white-space: nowrap; box-shadow: 0 6px 24px var(--accent-glow-mid); transition: transform var(--transition-fast); }
+.vstrip__eyebrow { margin: 0; font-size: 14.67px; font-weight: 700; letter-spacing: 0.14em; text-transform: uppercase; color: var(--accent); }
+.vstrip__title { margin: 6px 0 0; font-size: calc(clamp(20px, 2.4vw, 28px) + 2pt); line-height: 1.15; letter-spacing: -0.01em; }
+.vstrip__cta { display: inline-flex; align-items: center; gap: 8px; min-height: 40px; padding: 0 18px; border-radius: 999px; background: var(--accent); color: var(--navy-950); font-size: 16.67px; font-weight: 700; text-decoration: none; white-space: nowrap; box-shadow: 0 6px 24px var(--accent-glow-mid); transition: transform var(--transition-fast); }
 .vstrip__cta:hover { transform: translateY(-1px); }
 
 .vstrip__viewport {
@@ -30,8 +30,8 @@
 .vstrip__stage { position: relative; display: block; aspect-ratio: 1; background: radial-gradient(circle at 50% 62%, color-mix(in srgb, var(--tone) 18%, transparent), transparent 68%), linear-gradient(180deg, var(--panel-elevated), var(--bg-secondary)); }
 .vstrip__stage img { position: absolute; inset: 14px; width: calc(100% - 28px); height: calc(100% - 28px); object-fit: contain; filter: drop-shadow(0 12px 16px rgba(0, 0, 0, 0.55)); transition: transform 400ms ease; }
 .vstrip__tile:hover .vstrip__stage img { transform: scale(1.06); }
-.vstrip__angle { position: absolute; top: 8px; left: 8px; padding: 2px 8px; border-radius: 999px; background: rgba(10, 17, 32, 0.8); border: 1px solid var(--border); font-size: 11px; font-weight: 700; }
-.vstrip__name { padding: 10px 12px 12px; font-size: 13px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; border-top: 1px solid var(--border); }
+.vstrip__angle { position: absolute; top: 8px; left: 8px; padding: 2px 8px; border-radius: 999px; background: rgba(10, 17, 32, 0.8); border: 1px solid var(--border); font-size: 13.67px; font-weight: 700; }
+.vstrip__name { padding: 10px 12px 12px; font-size: 15.67px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; border-top: 1px solid var(--border); }
 
 @media (max-width: 680px) {
   .vstrip { padding: var(--space-5) 0 var(--space-4); }

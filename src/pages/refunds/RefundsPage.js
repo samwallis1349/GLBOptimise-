@@ -1,7 +1,7 @@
 import { APP_NAME, CONTACT_EMAIL, OPERATOR_NAME } from '../../shared/config/app.js';
 import { FREE_USES } from '../../shared/config/billing.js';
 
-const UPDATED = '10 October 2026';
+const UPDATED = '16 November 2026'; // payments moved from Lemon Squeezy to Stripe
 
 export function render(container) {
   container.innerHTML = '';
@@ -54,15 +54,19 @@ export function render(container) {
 
       <h2>Payments</h2>
       <p>
-        Payments are processed by Lemon Squeezy, our payment provider, which
-        also issues any refund that is due.
+        Payments are processed by Stripe, our payment provider; any refund
+        that is due goes back to the card or account you paid with. A
+        refunded licence key stops working.
       </p>
 
       <h2>Contact</h2>
       <p>
         Email <a href="mailto:${CONTACT_EMAIL}">${CONTACT_EMAIL}</a> with your
-        order email address and a short description of the problem.
-        ${APP_NAME} is operated by ${OPERATOR_NAME}.
+        order email address and a short description of the problem. If you have
+        simply misplaced your licence key or need a copy of your invoice, you can
+        recover it immediately on the <a href="/keys">Your keys and orders</a>
+        page without waiting for support. ${APP_NAME} is operated by
+        ${OPERATOR_NAME} in the United Kingdom.
       </p>
     </div>
   `;

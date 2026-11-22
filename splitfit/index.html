@@ -1,0 +1,37 @@
+<!doctype html>
+<html lang="en" class="dark">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Model Splitter — 3D Model Splitter &amp; Push-Fit</title>
+    <meta name="description" content="Real-time 3D GLB/OBJ/STL model splitter with push-fit joints, tolerance calibration, and multi-part export." />
+    <meta property="og:title" content="Model Splitter — 3D Model Splitter &amp; Push-Fit" />
+    <meta property="og:description" content="Real-time 3D GLB/OBJ/STL model splitter with push-fit joints, tolerance calibration, and multi-part export." />
+    <meta property="og:type" content="website" />
+    <meta name="twitter:card" content="summary_large_image" />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=DM+Sans:ital,opsz,wght@0,9..40,400..700;1,9..40,400..700&family=JetBrains+Mono:wght@400;500;600&family=Outfit:wght@500;600;700&display=swap"
+      rel="stylesheet"
+    />
+      <!-- Phones (20 Nov mobile pass, Asset Bench): brand, five tabs and the export button were 690px wide
+         at 375px, so the tabs ran over the title. Badge only, tabs swipe sideways, export button icon-only. -->
+    <style>
+      @media (max-width: 640px) {
+        body header.fixed { gap: 8px; padding-left: 10px; padding-right: 10px; }
+        body header.fixed > div:first-child { flex-shrink: 0; }
+        body header.fixed > div:first-child span.font-display { display: none; }
+        body header.fixed > nav { flex: 1 1 auto; min-width: 0; overflow-x: auto; scrollbar-width: none; -webkit-overflow-scrolling: touch; }
+        body header.fixed > nav::-webkit-scrollbar { display: none; }
+        body header.fixed > nav > button { padding-left: 9px; padding-right: 9px; }
+        body header.fixed > div:last-child > button { padding: 8px 10px; }
+        body header.fixed > div:last-child > button > span { display: none; }
+      }
+    </style>
+  </head>
+  <body class="bg-[#0B0E13] text-[#F1F5F9] antialiased selection:bg-amber-500/30 selection:text-amber-100 overflow-hidden">
+    <div id="root"></div>
+    <script type="module" src="/src/main.tsx"></script>
+  </body>
+</html>

@@ -19,7 +19,7 @@ import { initToolWidgetListener, isWidgetWindowMode } from '../shared/components
 import { initAnalytics } from '../services/AnalyticsService.js';
 import { initUses } from '../services/UsesService.js';
 import { installDownloadGate } from '../services/DownloadGate.js';
-import { installLowUsesNudge } from '../shared/components/LowUsesNudge.js';
+// LowUsesNudge.js kept for now; see installDownloadGate below.
 
 /** Mounts the whole Asset Bench app (header, routed page content, footer) into rootEl. */
 export function App(rootEl) {
@@ -92,10 +92,10 @@ export function App(rootEl) {
 
   // The visitor record /api/trial keeps is still what /api/stats counts new visitors by (no longer a time limit).
   initTrial();
-  // 10 free downloads per tool (14 Nov 2026, replacing the 4-day trial): each download spends one, and a tool with
+  // Free downloads per tool (3 since 20 Nov; was 10) (14 Nov 2026, replacing the 4-day trial): each download spends one, and a tool with
   // none left shows the pricing block (services/UsesService.js, services/DownloadGate.js).
   installDownloadGate();
-  installLowUsesNudge(); // "3 free downloads left" card after a download (16 Nov)
+  // installLowUsesNudge() retired 20 Nov: with 3 free downloads the "Saved!" toast (services/DownloadGate.js) says how many are left after every one.
   initUses().then(() => {
     const notice = rootEl.querySelector('.site-notice');
     if (notice) notice.after(TrialBanner());

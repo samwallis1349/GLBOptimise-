@@ -9,6 +9,7 @@ const NAV_LINKS = [
   { label: 'Tools', path: '/tools' },
   { label: 'Vault', path: '/vault' },
   { label: '2D & Iso', path: '/2d-games' },
+  { label: 'Guides', path: '/guides' },
   { label: 'About', path: '/about' },
   { label: 'Pricing', path: '/pricing' },
   { label: 'Media', path: '/media' },
@@ -58,14 +59,58 @@ export function Header() {
   tryApi.innerHTML = 'Try API <span class="ab-header__try-api-tag">New · Free</span>';
   tryApi.addEventListener('click', () => openApiPanel());
 
-  right.append(tryApi);
+  // Phones and tablets: the nav folds away under 900px, so a ☰ button opens it as a drop-down panel.
+  const menuToggle = document.createElement('button');
+  menuToggle.type = 'button';
+  menuToggle.className = 'ab-header__menu-toggle';
+  menuToggle.setAttribute('aria-label', 'Open menu');
+  menuToggle.setAttribute('aria-expanded', 'false');
+  menuToggle.setAttribute('aria-controls', 'ab-mobile-menu');
+  menuToggle.innerHTML = '<span class="ab-header__menu-bars" aria-hidden="true"></span>';
+
+  const menu = document.createElement('nav');
+  menu.id = 'ab-mobile-menu';
+  menu.className = 'ab-header__mobile-menu';
+  menu.setAttribute('aria-label', 'Menu');
+  menu.hidden = true;
+  const menuLinks = NAV_LINKS.map(({ label, path }) => {
+    const a = document.createElement('a');
+    a.href = path;
+    a.textContent = label;
+    a.dataset.path = path;
+    menu.appendChild(a);
+    return a;
+  });
+  const menuSearch = document.createElement('button');
+  menuSearch.type = 'button';
+  menuSearch.className = 'ab-header__mobile-search';
+  menuSearch.innerHTML = `${iconSvg('search', { class: 'ab-header__search-icon' })}<span>Search tools</span>`;
+  menuSearch.addEventListener('click', () => { setMenu(false); openCommandPalette(); });
+  menu.appendChild(menuSearch);
+
+  function setMenu(open) {
+    menu.hidden = !open;
+    header.classList.toggle('is-menu-open', open);
+    menuToggle.setAttribute('aria-expanded', String(open));
+    menuToggle.setAttribute('aria-label', open ? 'Close menu' : 'Open menu');
+  }
+  menuToggle.addEventListener('click', () => setMenu(menu.hidden));
+  menu.addEventListener('click', (e) => { if (e.target.closest('a')) setMenu(false); });
+  document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && !menu.hidden) { setMenu(false); menuToggle.focus(); } });
+  document.addEventListener('click', (e) => { if (!menu.hidden && !header.contains(e.target)) setMenu(false); });
+  window.matchMedia('(min-width: 900px)').addEventListener?.('change', (e) => { if (e.matches) setMenu(false); });
+
+  right.append(tryApi, menuToggle);
   inner.append(brand, nav, search.el, right);
-  header.append(inner);
+  header.append(inner, menu);
 
   function updateActiveState(path) {
-    links.forEach((link) => {
-      link.classList.toggle('is-active', path === link.dataset.path);
+    [...links, ...menuLinks].forEach((link) => {
+      const target = link.dataset.path;
+      const isMatch = path === target || (target === '/guides' && path.startsWith('/guides/'));
+      link.classList.toggle('is-active', isMatch);
     });
+    setMenu(false);
 
     const tool = getToolByRoute(path);
     activeToolLabel.textContent = tool ? `/ ${tool.name}` : '';

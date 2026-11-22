@@ -15,7 +15,7 @@ import { payMethodsHtml } from '../config/billing.js';
  *   ✓ included feature
  *   ✕ not included
  *
- * Under every CTA: "Card or PayPal accepted" (billing.js payMethodsHtml) - all checkouts are Lemon Squeezy, which takes both.
+ * Under every CTA: the "Secure checkout by Stripe" badge and ways to pay (billing.js payMethodsHtml).
  * tone: 'plain' (white CTA) | 'amber' (featured, amber wash + amber CTA) | 'copper'.
  * features: strings, or { text, off: true } for not-included, or { text, tag } for a pill.
  */

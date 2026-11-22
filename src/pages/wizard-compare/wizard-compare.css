@@ -6,7 +6,7 @@
 
 .wizard-compare__title {
   margin: 6px 0;
-  font-size: 28px;
+  font-size: 30.67px;
   color: #f87171;
 }
 
@@ -18,7 +18,7 @@
 
 .wizard-compare__info {
   min-height: 40px;
-  font-size: 13px;
+  font-size: 15.67px;
   color: #d4c8ab;
 }
 
@@ -73,7 +73,7 @@
   right: 0;
   bottom: 8px;
   text-align: center;
-  font-size: 13px;
+  font-size: 15.67px;
   color: #f87171;
   pointer-events: none;
 }

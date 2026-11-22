@@ -1,12 +1,10 @@
-import { APP_NAME, CONTACT_EMAIL } from '../../shared/config/app.js';
+import { APP_NAME, CONTACT_EMAIL, OPERATOR_NAME } from '../../shared/config/app.js';
 import { MY_ORDERS_URL } from '../../shared/config/billing.js';
 
 export function render(container) {
   container.innerHTML = '';
 
-  const email = CONTACT_EMAIL
-    ? `<p>Email <a href="mailto:${CONTACT_EMAIL}">${CONTACT_EMAIL}</a> and include the tool name and, for licence questions, the email address you bought with.</p>`
-    : `<p>A direct support email address is not available yet. It will be listed here as soon as it is.</p>`;
+  const address = CONTACT_EMAIL || 'sam@assetbench.co.uk';
 
   const section = document.createElement('section');
   section.className = 'section container';
@@ -14,35 +12,56 @@ export function render(container) {
     <div class="tool-page__header">
       <div>
         <h1 class="tool-page__title">Contact ${APP_NAME}</h1>
-        <p class="tool-page__description">Support, licences, bug reports and feedback.</p>
+        <p class="tool-page__description">Support, licences, bug reports, Cloud API enquiries and feedback.</p>
       </div>
     </div>
     <div class="panel info-page">
-      <p>Get in touch about:</p>
+      <h2>Direct email</h2>
+      <p>
+        For support, bug reports, licence questions or feedback, email
+        <strong><a href="mailto:${address}">${address}</a></strong>.
+        Replies usually arrive within one to two UK working days.
+      </p>
+      <p>
+        When reporting a problem with a 3D or 2D tool, please include the tool name, your browser and operating
+        system (for example, Chrome on Windows or Safari on macOS), and a brief description of the file format and
+        what happened. For licence or payment questions, include the email address you used at checkout so we can
+        locate your order quickly.
+      </p>
+
+      <h2>Business details</h2>
       <ul>
-        <li>support or a problem with a tool</li>
-        <li>bug reports</li>
-        <li>licensing or payment questions</li>
-        <li>feedback and ideas for tools</li>
-        <li>general enquiries</li>
+        <li><strong>Operator:</strong> ${OPERATOR_NAME}</li>
+        <li><strong>Country:</strong> United Kingdom</li>
+        <li><strong>Email:</strong> ${address}</li>
+        <li><strong>Website:</strong> www.assetbench.co.uk</li>
       </ul>
 
-      <h2>Email</h2>
-      ${email}
+      <h2>What to get in touch about</h2>
+      <ul>
+        <li>Technical support or a problem opening, converting or exporting an asset in any browser tool</li>
+        <li>Bug reports, browser compatibility issues or unexpected geometry/texture output</li>
+        <li>All Access, single-tool or Team licence activation, device resets and payment questions</li>
+        <li>Cloud API and MCP integration questions, higher monthly operation limits or custom quotas</li>
+        <li>Vault 3D character packs, licensing clarifications and press or partnership enquiries</li>
+        <li>Ideas for new 3D, texture or 2D game-development tools you would like to see on ${APP_NAME}</li>
+      </ul>
 
       <h2>Orders and licence keys</h2>
       <p>
-        Purchases are handled by Lemon Squeezy. To find a lost licence key,
-        view a receipt or manage an order, use
-        <a href="${MY_ORDERS_URL}" target="_blank" rel="noopener">Lemon Squeezy's order lookup</a>
-        with the email address you bought with.
+        Payments are processed securely by Stripe, and your licence key is shown immediately after checkout and
+        printed on the receipt Stripe emails you. To recover a lost key, view past receipts or manage a Team
+        subscription, visit <a href="${MY_ORDERS_URL}">Your keys and orders</a> and enter the email address you
+        bought with.
       </p>
 
-      <h2>Privacy</h2>
+      <h2>Privacy and files</h2>
       <p>
-        Please don't send model files or personal information you don't need
-        to. See the <a href="/privacy">privacy page</a> for how ${APP_NAME}
-        handles data.
+        Because ${APP_NAME}’s tools process files locally in your browser, we never see the models or textures you
+        work on. Please do not attach proprietary model files or personal information you do not need to share.
+        See our <a href="/privacy">Privacy Policy</a> for full details on how ${APP_NAME} handles data, cookies
+        and Google AdSense consent choices, or read our <a href="/refunds">Refund Policy</a> and
+        <a href="/terms">Terms of Use</a>.
       </p>
     </div>
   `;

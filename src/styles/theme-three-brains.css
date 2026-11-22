@@ -1,0 +1,153 @@
+/* Three-Brains brand colour scheme override (local preview only)
+ * Palette:
+ *   Background: #FCF7F8 (warm blush snow)
+ *   Surface:    #FFFFFF / #F4EAEC
+ *   Primary:    #A31621 (crimson ruby)
+ *   Secondary:  #6EA4BF (slate cerulean)
+ *   Plum:       #503156 (deep aubergine)
+ *   Mint:       #BCD8C1 (soft sage)
+ *   Text:       #2D2C2C (charcoal ink)
+ */
+:root {
+  --navy-950: #fcf7f8;
+  --navy-900: #f6eef0;
+  --navy-850: #ffffff;
+  --navy-800: #f3e8eb;
+  --slate-700: #e2d4d8;
+  --slate-600: #c5b4ba;
+  --slate-400: #6b5f64;
+  --violet: #503156;
+  --lime: #3d7a5a;
+
+  --bg: #fcf7f8;
+  --accent: #a31621;
+  --accent-strong: #c41e2b;
+  --accent-muted: rgba(163, 22, 33, 0.1);
+  --label: #a31621;
+
+  --bg-secondary: #f6eef0;
+  --panel: #ffffff;
+  --panel-elevated: #f7eff1;
+
+  --grey: #f3e8eb;
+  --grey-strong: #e5d7db;
+  --grey-muted: #6b5f64;
+
+  --border: rgba(80, 49, 86, 0.14);
+  --border-hover: rgba(163, 22, 33, 0.45);
+
+  --text-primary: #2d2c2c;
+  --text-secondary: #5a5054;
+  --text-muted: #7a6f74;
+
+  --success: #2f6f4e;
+  --warning: #b4690e;
+  --danger: #a31621;
+
+  --cat-amber: #a31621;
+  --cat-purple: #503156;
+  --cat-cyan: #6ea4bf;
+  --cat-blue: #6ea4bf;
+  --cat-pink: #a31621;
+  --cat-yellow: #503156;
+}
+
+body {
+  background-color: #fcf7f8 !important;
+  background-image:
+    radial-gradient(ellipse 1100px 520px at 50% -6%, rgba(110, 164, 191, 0.14), transparent 62%),
+    radial-gradient(ellipse 900px 460px at 100% -4%, rgba(163, 22, 33, 0.08), transparent 55%) !important;
+  color: #2d2c2c !important;
+}
+
+.site-header {
+  background: rgba(80, 49, 86, 0.96) !important;
+  border-bottom: 1px solid rgba(252, 247, 248, 0.14) !important;
+  color: #fcf7f8 !important;
+}
+.site-header .brand,
+.site-header .nav-link,
+.site-header a,
+.site-header button:not(.btn-primary) {
+  color: #fcf7f8 !important;
+}
+.site-header .nav-link:hover,
+.site-header .nav-link.is-active {
+  color: #bcd8c1 !important;
+}
+
+.site-footer,
+.share-banner {
+  background: #503156 !important;
+  color: #fcf7f8 !important;
+  border-top: 1px solid rgba(252, 247, 248, 0.12) !important;
+}
+.site-footer a,
+.site-footer p,
+.site-footer span,
+.share-banner a,
+.share-banner p {
+  color: rgba(252, 247, 248, 0.88) !important;
+}
+
+.bento-card,
+.tool-card,
+.winner-card,
+.ad-card,
+.hero-card,
+.home-band,
+.card {
+  background: #ffffff !important;
+  border-color: rgba(80, 49, 86, 0.14) !important;
+  box-shadow: 0 6px 24px rgba(80, 49, 86, 0.06) !important;
+  color: #2d2c2c !important;
+}
+.bento-card:hover,
+.tool-card:hover,
+.winner-card:hover {
+  border-color: rgba(163, 22, 33, 0.45) !important;
+  box-shadow: 0 12px 30px rgba(80, 49, 86, 0.12) !important;
+}
+
+.bento-card__cta,
+.tool-card__cta,
+.btn-primary,
+.winner-card__cta {
+  background: #a31621 !important;
+  color: #ffffff !important;
+  border-color: #a31621 !important;
+}
+.bento-card__cta:hover,
+.btn-primary:hover {
+  background: #84111a !important;
+}
+
+.btn-secondary,
+.ghost-btn {
+  background: #f6eef0 !important;
+  color: #503156 !important;
+  border-color: rgba(80, 49, 86, 0.22) !important;
+}
+
+.hero-badge,
+.bento-card__free,
+.tool-card__free,
+.winner-card__free {
+  background: #bcd8c1 !important;
+  color: #1f3b2c !important;
+}
+
+.home-section__eyebrow,
+.section-eyebrow {
+  color: #a31621 !important;
+}
+
+.home-search input,
+.search-input,
+input[type="search"],
+input[type="text"],
+select {
+  background: #ffffff !important;
+  color: #2d2c2c !important;
+  border-color: rgba(80, 49, 86, 0.22) !important;
+}

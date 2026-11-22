@@ -17,24 +17,24 @@
 <style>
 :root {
   color-scheme: dark;
-  --bg: #000000;
-  --panel: #111114;
-  --tile: #17171c;
-  --field: #0d0d10;
-  --border: #24242c;
-  --border-focus: #3d3d4a;
-  --ink: #f5f5f7;
-  --text: #d2d2d8;
-  --muted: #868692;
-  --dim: #545462;
-  --accent: #4a94ff;
-  --accent-glow: rgba(74, 148, 255, 0.25);
-  --accent-deep: #102642;
+  --bg: #060a13;
+  --panel: #0d1628;
+  --tile: #0a1120;
+  --field: #080e1a;
+  --border: rgba(148, 163, 184, 0.14);
+  --border-focus: rgba(148, 163, 184, 0.3);
+  --ink: #e6edf7;
+  --text: #c5d0df;
+  --muted: #8799b7;
+  --dim: #6b7c94;
+  --accent: #ef4444;
+  --accent-glow: rgba(239, 68, 68, 0.25);
+  --accent-deep: #2a1012;
   --gold: #ffb800;
   --gold-glow: rgba(255, 184, 0, 0.25);
   --ok: #3ddc84;
   --err: #ff5c5c;
-  --purple: #a855f7;
+  --purple: #ef4444;
   --display: "Outfit", "SF Pro Display", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
   --body: "Inter", "SF Pro Text", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
   --mono: "JetBrains Mono", ui-monospace, Consolas, monospace;
@@ -85,7 +85,7 @@ h1 {
 }
 h1 em {
   font-style: normal;
-  background: linear-gradient(135deg, #60a5fa, #38bdf8);
+  background: linear-gradient(135deg, #ef4444, #38bdf8);
   -webkit-background-clip: text;
   -webkit-text-fill-color: transparent;
 }
@@ -196,14 +196,14 @@ h1 em {
 }
 .dropzone:hover, .dropzone.dragover {
   border-color: var(--accent);
-  background: rgba(74, 148, 255, 0.04);
+  background: rgba(239, 68, 68, 0.04);
 }
 .drop-icon {
   width: 44px;
   height: 44px;
   margin: 0 auto 12px;
   border-radius: 10px;
-  background: rgba(74, 148, 255, 0.12);
+  background: rgba(239, 68, 68, 0.12);
   color: var(--accent);
   display: grid;
   place-items: center;
@@ -434,7 +434,7 @@ h1 em {
 }
 .queue-item.selected {
   border-color: var(--accent);
-  background: rgba(74, 148, 255, 0.08);
+  background: rgba(239, 68, 68, 0.08);
 }
 .q-thumb {
   width: 36px;
@@ -638,13 +638,13 @@ h1 em {
   color: #1c1c1e;
 }
 .phone-mock.dark-mode {
-  background: #000000;
+  background:#060a13;
   color: #ffffff;
 }
 .phone-island {
   width: 80px;
   height: 22px;
-  background: #000;
+  background:#060a13;
   border-radius: 12px;
   margin: 8px auto 4px;
   z-index: 2;
@@ -733,11 +733,11 @@ h1 em {
 }
 .btn-primary {
   background: var(--accent);
-  color: #000;
+  color:#fff;
   font-weight: 700;
 }
 .btn-primary:hover {
-  background: #60a5fa;
+  background: #ef4444;
   box-shadow: 0 4px 16px var(--accent-glow);
 }
 .btn-sub {
@@ -806,7 +806,7 @@ h1 em {
         <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M16.5 9.4 7.55 4.24a1.78 1.78 0 0 0-2.5 1.55v12.42a1.78 1.78 0 0 0 2.5 1.55L16.5 14.6a1.78 1.78 0 0 0 0-3.2z"/><path d="m21 16-5.5-3.2"/><path d="m21 8-5.5 3.2"/></svg>
         iOS Developer Toolkit · Xcode Asset Catalog
       </div>
-      <h1>XCAssets <em>Catalog Generator</em></h1>
+      <h1>XCAssets <em>Generator</em></h1>
       <p class="lede">
         Convert SVGs and PNGs into production-grade Xcode <code style="color:var(--accent); font-family:var(--mono);">Assets.xcassets</code> catalogs. Generates crisp @1x, @2x, and @3x retina scale sets, Dark Mode pairs, and valid Apple <code style="color:var(--accent); font-family:var(--mono);">Contents.json</code> manifests in seconds.
       </p>
@@ -1050,7 +1050,7 @@ h1 em {
                 <!-- Dark Mode Slots (If active) -->
                 <div id="darkSlotsContainer" style="display:none; margin-top:8px;">
                   <div class="xcode-slots-title" style="margin-bottom:12px;">
-                    <span style="color:#a855f7;">🌙 Dark Mode Appearance Slices</span>
+                    <span style="color:var(--accent);">🌙 Dark Mode Appearance Slices</span>
                     <span style="font-size:11px; font-weight:400; text-transform:none;">Luminosity: Dark</span>
                   </div>
                   <div class="slots-grid">

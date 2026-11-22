@@ -1,0 +1,32 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1000 1000" width="1000" height="1000" fill="none">
+  <defs>
+    <linearGradient id="lodGold" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#FFF1C7"/>
+      <stop offset="50%" stop-color="#F5C542"/>
+      <stop offset="100%" stop-color="#A8740F"/>
+    </linearGradient>
+  </defs>
+
+  <!-- Outer Reticle -->
+  <rect x="140" y="140" width="720" height="640" rx="36" stroke="#64748B" stroke-width="3" opacity="0.5"/>
+  <path d="M140 220 V140 H220 M780 140 H860 V220 M140 700 V780 H220 M780 780 H860 V700" stroke="url(#lodGold)" stroke-width="7" stroke-linecap="round"/>
+
+  <!-- Cascading LOD Shields / Crystals (LOD0 -> LOD3) -->
+  <g stroke="#0B0E14" stroke-width="4" stroke-linejoin="round">
+    <!-- LOD3 (back, minimal) -->
+    <polygon points="500,190 730,320 680,640 500,730 320,640 270,320" fill="#1E293B" stroke="#94A3B8" stroke-width="3"/>
+    <!-- LOD2 -->
+    <polygon points="500,235 675,340 635,600 500,675 365,600 325,340" fill="#B87A14"/>
+    <!-- LOD1 -->
+    <polygon points="500,285 620,365 590,560 500,615 410,560 380,365" fill="#F5C542"/>
+    <!-- LOD0 (front core, brightest) -->
+    <polygon points="500,340 565,390 545,515 500,555 455,515 435,390" fill="#FFF1C7"/>
+  </g>
+
+  <!-- Center facet lines -->
+  <line x1="500" y1="190" x2="500" y2="730" stroke="#0B0E14" stroke-width="3.5" opacity="0.7"/>
+
+  <!-- Typography -->
+  <text x="500" y="885" text-anchor="middle" font-family="Outfit, 'Segoe UI', Arial, sans-serif" font-weight="800" font-size="54" letter-spacing="8" fill="url(#lodGold)">LOD CASCADE</text>
+  <text x="500" y="930" text-anchor="middle" font-family="JetBrains Mono, Consolas, monospace" font-weight="600" font-size="22" letter-spacing="6" fill="#CBD5E1">100% · 50% · 25% · 10%</text>
+</svg>

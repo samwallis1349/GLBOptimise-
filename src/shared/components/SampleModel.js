@@ -18,8 +18,8 @@ export function SampleModel(tool, container) {
   bar.className = 'sample-model';
   bar.innerHTML = `
     <img src="/hero/poster.webp" alt="" width="46" height="40" loading="lazy" decoding="async">
-    <span><strong>No model to hand?</strong> Try ${tool.name} on the Rusted Colossus, our free 7 MB sample.</span>
-    <button type="button" class="btn btn--secondary">Try it on the Colossus</button>
+    <span><strong>No model to hand?</strong><span class="sample-model__more"> Try ${tool.name} on the Rusted Colossus, our free 7 MB sample.</span><span class="sample-model__short"> Use our free 7 MB sample.</span></span>
+    <button type="button" class="btn btn--secondary"><span class="sample-model__more">Try it on the Colossus</span><span class="sample-model__short">Try the sample</span></button>
   `;
   const button = bar.querySelector('button');
   button.addEventListener('click', async () => {

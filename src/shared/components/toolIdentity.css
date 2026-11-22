@@ -48,7 +48,7 @@
 .tool-mark-label {
   fill: var(--color-text-secondary);
   font-family: var(--font-sans);
-  font-size: 8.5px;
+  font-size: 11.17px;
   font-weight: 700;
   letter-spacing: 0.06em;
   text-anchor: middle;
@@ -272,32 +272,75 @@
 
 .tool-identity-eyebrow {
   margin: 0 0 2px;
-  font-size: 11px;
+  font-size: 13.67px;
   font-weight: 700;
   letter-spacing: 0.22em;
   text-transform: uppercase;
-  color: var(--color-accent);
+  color: var(--color-accent, var(--accent));
+}
+
+/* 22 Nov: the small Asset Bench mark every strip carries, ahead of the eyebrow. */
+.tool-identity-eyebrow {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 10px;
+}
+
+.tool-identity-brand {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--color-text-secondary, var(--text-secondary));
+  letter-spacing: 0.14em;
+}
+
+.tool-identity-brand img {
+  width: 16px;
+  height: 16px;
+  object-fit: contain;
+}
+
+.tool-identity-eyebrow-text::before {
+  content: '·';
+  margin-right: 10px;
+  color: var(--color-text-secondary, var(--text-secondary));
+}
+
+/* A tool without its own drawn mark shows its site icon in the same place. */
+.tool-mark--icon {
+  padding: 18px;
+  border: 1px solid var(--color-accent, var(--accent));
+  border-radius: 18px;
+  color: var(--color-accent, var(--accent));
+  background: rgba(239, 68, 68, 0.08);
+  box-sizing: border-box;
+}
+
+/* The strip above an app-style tool (toolStrip): the same gap as the standard tools leave before their panels. */
+.tool-strip {
+  margin: 0 0 var(--space-5);
 }
 
 /* The only oversized typography on the page. */
 .tool-identity-title {
-  font-size: 54px;
+  font-size: 56.67px;
   font-weight: 800;
   letter-spacing: -0.025em;
   margin: 0;
   line-height: 1.02;
-  color: var(--color-text-primary);
+  color: var(--color-text-primary, var(--text-primary));
 }
 
 .tool-identity-title .accent {
-  color: var(--color-accent);
+  color: var(--color-accent, var(--accent));
 }
 
 .tool-identity-description {
   margin: 6px 0 0;
-  font-size: 17px;
+  font-size: 19.67px;
   letter-spacing: 0.01em;
-  color: var(--color-text-secondary);
+  color: var(--color-text-secondary, var(--text-secondary));
 }
 
 /* Phones: the title scales with the screen and the text block may shrink, so a long tool name
@@ -312,7 +355,7 @@
 }
 
 .tool-identity-title {
-  font-size: clamp(30px, 8.5vw, 54px);
+  font-size: calc(clamp(30px, 8.5vw, 54px) + 2pt);
   overflow-wrap: anywhere;
 }
 
@@ -327,6 +370,11 @@
   }
 
   .tool-identity-description {
-    font-size: 15px;
+    font-size: 17.67px;
+  }
+
+  .tool-mark--icon {
+    padding: 12px;
+    border-radius: 14px;
   }
 }

@@ -3,8 +3,8 @@
  * listed: the Chrome Web Store (and Edge Add-ons) refuse several extensions
  * with duplicate functionality from the same developer.
  *
- *   reduce-polys       — Chrome Web Store: free Check + Reduce (10 free uses, then 99p).
- *   reduce-polys-edge  — Microsoft Edge Add-ons: the same, 99p through the shared
+ *   reduce-polys       — Chrome Web Store: free Check + Reduce (10 free uses, then £3).
+ *   reduce-polys-edge  — Microsoft Edge Add-ons: the same, £3 through the shared
  *                        product. Keys from its old £3 product still unlock it.
  *   model-optimiser    — all four tools, for later.
  *
@@ -23,7 +23,7 @@
  * take PNG, JPEG or WebP (src/kinds.js).
  * `free` lists the tools that need no licence; `freeRuns` is how many runs
  * of the others anyone gets, in all, before the unlock card (src/quota.js).
- * After that one 99p payment (the shared single-tool product) unlocks every
+ * After that one £3 payment (the shared single-tool product) unlocks every
  * tool in the edition. An edition whose tools are all free ships without the
  * licence-check host permissions. `products` adds Lemon Squeezy products
  * ({ productId: siteToolId }) whose keys also unlock it here.
@@ -33,7 +33,7 @@ export const EDITIONS = {
     store: 'Chrome Web Store',
     name: 'Reduce Polys – GLB Polygon Reducer by AssetBench',
     shortName: 'Reduce Polys',
-    description: 'Cut GLB triangle counts in your browser. Free model check, 10 free reduces, then 99p once. Files stay on your computer.',
+    description: 'Cut GLB triangle counts in your browser. Free model check, 10 free reduces, then £3 once. Files stay on your computer.',
     heading: ['Reduce', 'Polys'],
     tools: ['check', 'reduce'],
     free: ['check'],
@@ -44,7 +44,7 @@ export const EDITIONS = {
     store: 'Microsoft Edge Add-ons',
     name: 'Reduce Polys – GLB Polygon Reducer by AssetBench',
     shortName: 'Reduce Polys',
-    description: 'Cut GLB triangle counts in your browser. Free model check, 10 free reduces, then 99p once. Files never leave your computer.',
+    description: 'Cut GLB triangle counts in your browser. Free model check, 10 free reduces, then £3 once. Files never leave your computer.',
     heading: ['Reduce', 'Polys'],
     tools: ['check', 'reduce'],
     free: ['check'],
@@ -68,7 +68,7 @@ export const EDITIONS = {
     store: 'Chrome Web Store',
     name: 'GLB Texture Compressor – KTX2 & Resize by AssetBench',
     shortName: 'Texture Compressor',
-    description: 'Shrink the textures in GLB models: free texture check, KTX2 compression and resizing. 10 free, then 99p. Files stay on your PC.',
+    description: 'Shrink the textures in GLB models: free texture check, KTX2 compression and resizing. 10 free, then £3. Files stay on your PC.',
     heading: ['Texture', 'Compressor'],
     tools: ['textures', 'compress', 'resize'],
     free: ['textures'],
@@ -92,7 +92,7 @@ export const EDITIONS = {
     store: 'Chrome Web Store',
     name: 'GLB & FBX Animation Tools – Strip & Optimise Clips by AssetBench',
     shortName: 'Animation Tools',
-    description: 'List, strip and optimise animation clips in GLB, glTF and FBX models. Free clip list, 10 free runs, then 99p. Nothing uploaded.',
+    description: 'List, strip and optimise animation clips in GLB, glTF and FBX models. Free clip list, 10 free runs, then £3. Nothing uploaded.',
     heading: ['Animation', 'Tools'],
     tools: ['clips', 'strip', 'anim-optimise'],
     free: ['clips'],
@@ -105,7 +105,7 @@ export const EDITIONS = {
     store: 'Chrome Web Store',
     name: '3D Model Converter – FBX, GLB, OBJ & glTF by AssetBench',
     shortName: '3D Converter',
-    description: 'Convert FBX, GLB, OBJ and glTF, split models into parts, merge them and make LODs. Free file info, 10 free runs, then 99p.',
+    description: 'Convert FBX, GLB, OBJ and glTF, split models into parts, merge them and make LODs. Free file info, 10 free runs, then £3.',
     heading: ['3D', 'Converter'],
     tools: ['formats', 'convert', 'split', 'merge', 'lods'],
     free: ['formats'],
@@ -118,7 +118,7 @@ export const EDITIONS = {
     store: 'Chrome Web Store',
     name: 'App Icon & Store Asset Maker – iOS & Android by AssetBench',
     shortName: 'App Assets',
-    description: 'Make iOS, Android and watchOS app icons, Xcode image sets and store screenshots from one image. 10 free runs, then 99p.',
+    description: 'Make iOS, Android and watchOS app icons, Xcode image sets and store screenshots from one image. 10 free runs, then £3.',
     heading: ['App', 'Assets'],
     tools: ['icon-check', 'icons', 'xcassets', 'screenshots'],
     free: ['icon-check'],
@@ -131,7 +131,7 @@ export const EDITIONS = {
     store: 'Chrome Web Store',
     name: 'Sprite Cutout, Line Art & Iso Sprites by AssetBench',
     shortName: 'Sprite Studio',
-    description: 'Remove backgrounds and split sprite sheets, clean line art to PNG + SVG, and turn 3D models into iso sprites. 10 free, then 99p.',
+    description: 'Remove backgrounds and split sprite sheets, clean line art to PNG + SVG, and turn 3D models into iso sprites. 10 free, then £3.',
     heading: ['Sprite', 'Studio'],
     tools: ['sheet-check', 'cutout', 'lines', 'iso'],
     free: ['sheet-check'],

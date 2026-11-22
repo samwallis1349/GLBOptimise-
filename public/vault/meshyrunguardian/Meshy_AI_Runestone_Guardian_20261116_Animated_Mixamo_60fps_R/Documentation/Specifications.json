@@ -1,0 +1,74 @@
+{
+  "name": "Meshy AI Runestone Guardian - Stylised Character",
+  "character": "Meshy AI Runestone Guardian 20261116 animated mixamo 60fps R",
+  "made": "2026-11-19T18:06:29.395Z",
+  "source": "Your model (Meshy_AI_Runestone_Guardian_20261116_animated_mixamo_60fps_Running.fbx)",
+  "polygons": {
+    "triangles": 26378,
+    "remeshed": false
+  },
+  "dimensions_m": {
+    "width": 1.504,
+    "height": 1.7,
+    "depth": 0.689
+  },
+  "up_axis": "+Y (glTF); FBX exported Y-up",
+  "units": "metres",
+  "materials": 1,
+  "textures": [],
+  "textures_missing": [
+    "BaseColour",
+    "Normal",
+    "Roughness",
+    "Metallic",
+    "AmbientOcclusion"
+  ],
+  "rig": {
+    "bones": 46,
+    "humanoid": true,
+    "rest_pose": "arms down",
+    "rigged_by": "original rig, kept"
+  },
+  "animations": [
+    {
+      "name": "Run",
+      "file": "Run",
+      "seconds": 0.63,
+      "formats": [
+        "GLB",
+        "FBX"
+      ]
+    }
+  ],
+  "formats": [
+    "GLB",
+    "FBX",
+    "PNG"
+  ],
+  "quality_check": {
+    "passed": 37,
+    "warnings": 8,
+    "failed": 0
+  },
+  "files": [
+    "Animations/Run.fbx",
+    "Animations/Run.glb",
+    "Artwork/Animation_Previews/Run.png",
+    "Artwork/Front.png",
+    "Artwork/Main_Promotional_Render.png",
+    "Artwork/Rear.png",
+    "Artwork/Side.png",
+    "Artwork/Three_Quarter.png",
+    "Documentation/Licence.txt",
+    "Documentation/README.pdf",
+    "Documentation/README.txt",
+    "Documentation/Specifications.json",
+    "Models/FBX/Character_Animated.fbx",
+    "Models/FBX/Character_Rigged.fbx",
+    "Models/FBX/Character_Static.fbx",
+    "Models/GLB/Character_Animated.glb",
+    "Models/GLB/Character_Ready.glb",
+    "Models/GLB/Character_Rigged.glb",
+    "Models/GLB/Character_Static.glb"
+  ]
+}

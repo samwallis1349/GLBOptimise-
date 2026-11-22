@@ -1,0 +1,64 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 900 1080" width="900" height="1080"><defs>
+  <linearGradient id="gold" x1="0" y1="0" x2="0" y2="1">
+    <stop offset="0%" stop-color="#fff3c4"/>
+    <stop offset="35%" stop-color="#ffd36b"/>
+    <stop offset="70%" stop-color="#e8a917"/>
+    <stop offset="100%" stop-color="#9e6b0b"/>
+  </linearGradient>
+  <linearGradient id="brass" x1="0" y1="0" x2="1" y2="1">
+    <stop offset="0%" stop-color="#ffe7a3"/>
+    <stop offset="50%" stop-color="#d4942a"/>
+    <stop offset="100%" stop-color="#7c4f0c"/>
+  </linearGradient>
+  <linearGradient id="teal" x1="0" y1="0" x2="0" y2="1">
+    <stop offset="0%" stop-color="#7ef7f0"/>
+    <stop offset="50%" stop-color="#14b8a6"/>
+    <stop offset="100%" stop-color="#0d5c63"/>
+  </linearGradient>
+  <linearGradient id="cyber" x1="0" y1="0" x2="1" y2="1">
+    <stop offset="0%" stop-color="#ff5e7e"/>
+    <stop offset="50%" stop-color="#e63946"/>
+    <stop offset="100%" stop-color="#7a1021"/>
+  </linearGradient>
+  <linearGradient id="emerald" x1="0" y1="0" x2="0" y2="1">
+    <stop offset="0%" stop-color="#d9f99d"/>
+    <stop offset="50%" stop-color="#84cc16"/>
+    <stop offset="100%" stop-color="#365314"/>
+  </linearGradient>
+  <linearGradient id="royal" x1="0" y1="0" x2="0" y2="1">
+    <stop offset="0%" stop-color="#93c5fd"/>
+    <stop offset="50%" stop-color="#2563eb"/>
+    <stop offset="100%" stop-color="#172554"/>
+  </linearGradient>
+  <linearGradient id="sunset" x1="0" y1="0" x2="0" y2="1">
+    <stop offset="0%" stop-color="#fde047"/>
+    <stop offset="45%" stop-color="#f97316"/>
+    <stop offset="100%" stop-color="#be123c"/>
+  </linearGradient>
+  <linearGradient id="chrome" x1="0" y1="0" x2="0" y2="1">
+    <stop offset="0%" stop-color="#ffffff"/>
+    <stop offset="48%" stop-color="#cbd5e1"/>
+    <stop offset="52%" stop-color="#475569"/>
+    <stop offset="100%" stop-color="#f1f5f9"/>
+  </linearGradient>
+</defs>
+      <polygon transform="rotate(0 450 430)" points="450,370 434,75 466,75" fill="url(#gold)" opacity="0.32"/><polygon transform="rotate(15 450 430)" points="450,370 434,75 466,75" fill="url(#gold)" opacity="0.32"/><polygon transform="rotate(30 450 430)" points="450,370 434,75 466,75" fill="url(#gold)" opacity="0.32"/><polygon transform="rotate(45 450 430)" points="450,370 434,75 466,75" fill="url(#gold)" opacity="0.32"/><polygon transform="rotate(60 450 430)" points="450,370 434,75 466,75" fill="url(#gold)" opacity="0.32"/><polygon transform="rotate(75 450 430)" points="450,370 434,75 466,75" fill="url(#gold)" opacity="0.32"/><polygon transform="rotate(90 450 430)" points="450,370 434,75 466,75" fill="url(#gold)" opacity="0.32"/><polygon transform="rotate(105 450 430)" points="450,370 434,75 466,75" fill="url(#gold)" opacity="0.32"/><polygon transform="rotate(120 450 430)" points="450,370 434,75 466,75" fill="url(#gold)" opacity="0.32"/><polygon transform="rotate(135 450 430)" points="450,370 434,75 466,75" fill="url(#gold)" opacity="0.32"/><polygon transform="rotate(150 450 430)" points="450,370 434,75 466,75" fill="url(#gold)" opacity="0.32"/><polygon transform="rotate(165 450 430)" points="450,370 434,75 466,75" fill="url(#gold)" opacity="0.32"/><polygon transform="rotate(180 450 430)" points="450,370 434,75 466,75" fill="url(#gold)" opacity="0.32"/><polygon transform="rotate(195 450 430)" points="450,370 434,75 466,75" fill="url(#gold)" opacity="0.32"/><polygon transform="rotate(210 450 430)" points="450,370 434,75 466,75" fill="url(#gold)" opacity="0.32"/><polygon transform="rotate(225 450 430)" points="450,370 434,75 466,75" fill="url(#gold)" opacity="0.32"/><polygon transform="rotate(240 450 430)" points="450,370 434,75 466,75" fill="url(#gold)" opacity="0.32"/><polygon transform="rotate(255 450 430)" points="450,370 434,75 466,75" fill="url(#gold)" opacity="0.32"/><polygon transform="rotate(270 450 430)" points="450,370 434,75 466,75" fill="url(#gold)" opacity="0.32"/><polygon transform="rotate(285 450 430)" points="450,370 434,75 466,75" fill="url(#gold)" opacity="0.32"/><polygon transform="rotate(300 450 430)" points="450,370 434,75 466,75" fill="url(#gold)" opacity="0.32"/><polygon transform="rotate(315 450 430)" points="450,370 434,75 466,75" fill="url(#gold)" opacity="0.32"/><polygon transform="rotate(330 450 430)" points="450,370 434,75 466,75" fill="url(#gold)" opacity="0.32"/><polygon transform="rotate(345 450 430)" points="450,370 434,75 466,75" fill="url(#gold)" opacity="0.32"/>
+      <path d="M210,160 L690,160 L690,455 C690,630 575,735 450,790 C325,735 210,630 210,455 Z" fill="#091224" stroke="url(#gold)" stroke-width="16" stroke-linejoin="round"/>
+      <path d="M240,190 L660,190 L660,450 C660,602 560,695 450,746 C340,695 240,602 240,450 Z" fill="#13265c" stroke="url(#gold)" stroke-width="5"/>
+      <g fill="url(#gold)" stroke="#060a13" stroke-width="7" stroke-linejoin="round">
+        <path d="M210,330 L85,230 L125,315 L70,335 L140,395 L95,430 L210,465 Z"/>
+        <path d="M690,330 L815,230 L775,315 L830,335 L760,395 L805,430 L690,465 Z"/>
+      </g>
+      <g stroke="#060a13" stroke-width="9" stroke-linejoin="round">
+        <circle cx="450" cy="315" r="92" fill="url(#gold)"/>
+        <circle cx="450" cy="315" r="46" fill="#091224"/>
+        <polygon points="450,275 485,315 450,355 415,315" fill="#7ef7f0"/>
+        <rect x="430" y="405" width="40" height="275" rx="10" fill="url(#gold)"/>
+        <rect x="470" y="545" width="68" height="32" rx="6" fill="url(#gold)"/>
+        <rect x="470" y="605" width="52" height="32" rx="6" fill="url(#gold)"/>
+        <rect x="362" y="575" width="68" height="32" rx="6" fill="url(#gold)"/>
+      </g>
+      <path transform="translate(325 315) scale(1.3)" d="M0-20 L5-5 L20 0 L5 5 L0 20 L-5 5 L-20 0 L-5-5 Z" fill="url(#gold)"/><path transform="translate(575 315) scale(1.3)" d="M0-20 L5-5 L20 0 L5 5 L0 20 L-5 5 L-20 0 L-5-5 Z" fill="url(#gold)"/>
+      <text x="450" y="885" text-anchor="middle" font-family="Inter, sans-serif" font-weight="900" font-size="70" letter-spacing="10" fill="url(#gold)" stroke="#060a13" stroke-width="10" paint-order="stroke">THE VAULT</text>
+      <text x="450" y="948" text-anchor="middle" font-family="Inter, sans-serif" font-weight="800" font-size="28" letter-spacing="14" fill="#ffffff" stroke="#060a13" stroke-width="6" paint-order="stroke">ASSET BENCH · FOUNDERS EDITION</text>
+    </svg>

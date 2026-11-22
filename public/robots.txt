@@ -34,5 +34,8 @@ User-agent: *
 Allow: /
 Allow: /api/v1/openapi.json
 Disallow: /api/
+Disallow: /wizard-compare
+Disallow: /thanks
+Disallow: /keys
 
 Sitemap: https://www.assetbench.co.uk/sitemap.xml

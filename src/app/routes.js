@@ -118,6 +118,17 @@ export const routes = [
     handler: page('/tools', () => import('../pages/tools/ToolsPage.js')),
   },
   {
+    path: '/guides',
+    handler: page('/guides', () => import('../pages/guides/GuidesPage.js')),
+  },
+  {
+    path: '/guides/:slug',
+    handler: async (params, container) => {
+      applyHead(`/guides/${params.slug}`);
+      return (await import('../pages/guides/GuidesPage.js')).render(container, params);
+    },
+  },
+  {
     path: '/2d-games',
     handler: page('/2d-games', () => import('../pages/game-2d/Game2DPage.js')),
   },
@@ -139,7 +150,23 @@ export const routes = [
   },
   {
     path: '/vault',
-    handler: page('/vault', () => import('../pages/vault/VaultPage.js')),
+    // Live listings first (pages/vault/liveListings.js): the Vault page builds its lists from ASSETS when it loads.
+    handler: page('/vault', async () => { await (await import('../pages/vault/liveListings.js')).loadLiveListings(); return import('../pages/vault/VaultPage.js'); }),
+  },
+  {
+    // 💷 21 Nov: where Stripe sends a buyer after the £3 character-pack payment link (worker/packs.js).
+    path: '/vault/thanks',
+    handler: page('/vault/thanks', async () => { await (await import('../pages/vault/liveListings.js')).loadLiveListings(); return import('../pages/vault/PackThanksPage.js'); }),
+  },
+  {
+    // 20 Nov: each 3D character's product sheet. The build already wrote /vault/models/<id>.html and listed it in the
+    // sitemap, but no route rendered it, so the live page was blank under the header.
+    path: '/vault/models/:id',
+    handler: async (params, container) => {
+      applyHead(`/vault/models/${params.id}`);
+      await (await import('../pages/vault/liveListings.js')).loadLiveListings();
+      return (await import('../pages/vault/ModelPage.js')).render(container, params);
+    },
   },
   {
     path: '/contact',
@@ -148,6 +175,15 @@ export const routes = [
   {
     path: '/terms',
     handler: page('/terms', () => import('../pages/terms/TermsPage.js')),
+  },
+  // 💳 Stripe (16 Nov 2026): the thank-you page after checkout, and lost keys / receipts / Team.
+  {
+    path: '/thanks',
+    handler: page('/thanks', () => import('../pages/thanks/ThanksPage.js')),
+  },
+  {
+    path: '/keys',
+    handler: page('/keys', () => import('../pages/keys/KeysPage.js')),
   },
   {
     path: '/refunds',

@@ -1,4 +1,4 @@
-import { ASSETS, PACKS, angleLabel } from '../vault/vaultCatalog.js';
+import { ASSETS, PACKS, angleLabel, isModel } from '../vault/vaultCatalog.js';
 import './vault-strip.css';
 
 // 16 Nov (user: "slowdown the vault images"): the loop's time follows the number of tiles, so adding art (the Kenney
@@ -10,6 +10,8 @@ const SECONDS_PER_TILE = 3;
 // picture's edges (over half bright and opaque = a white sheet).
 const STRIP_SKIP = new Set(['futuristic-drone-concept-collection', 'sci-fi-habitat-modular-asset-sheet', 'botanical-asset-reference-sheet', 'four-seasonal-isometric-terrain-tiles', 'grass-dirt-and-gravel-terrain-tile-atlas', 'hand-painted-grass-and-gravel-terrain-edges', 'wet-ground-decals-sprite-sheet', 'desert-oasis-game-environment-concepts', 'desert-ruins-asset-portfolio', 'isometric-rocky-desert-path-tile', 'post-apocalyptic-fence-asset-sheet', 'rustic-survival-settlement-props', 'kenney-blocks-sample']);
 const STRIP = ASSETS.filter((a) => a.sub !== 'vfx' && !STRIP_SKIP.has(a.id));
+// 17 Nov: model listings lead. Animated 3D characters are what a buyer is here for, so they go before the 2D art.
+const MODEL_FIRST = [...STRIP].sort((a, b) => (isModel(b) ? 1 : 0) - (isModel(a) ? 1 : 0));
 
 /**
  * Homepage hero band: the Vault's graphics scrolling past edge to edge, wider
@@ -20,9 +22,9 @@ const STRIP = ASSETS.filter((a) => a.sub !== 'vfx' && !STRIP_SKIP.has(a.id));
 export function VaultStrip() {
   const tone = (packId) => PACKS.find((p) => p.id === packId)?.tone ?? 'var(--accent)';
   const tile = (a, copy) => `
-    <a class="vstrip__tile" href="/vault" style="--tone:${tone(a.pack)}"${copy ? ' tabindex="-1" aria-hidden="true"' : ''}>
+    <a class="vstrip__tile" href="${isModel(a) ? '/vault#vlt-characters' : '/vault'}" style="--tone:${tone(a.pack)}"${copy ? ' tabindex="-1" aria-hidden="true"' : ''}>
       <span class="vstrip__stage"><img src="/vault/${a.id}-sm.webp" alt="${copy ? '' : a.name}" loading="${copy ? 'lazy' : 'eager'}" decoding="async" /></span>
-      <span class="vstrip__angle">${angleLabel(a.angle)}</span>
+      <span class="vstrip__angle">${isModel(a) ? `3D · ${a.clips?.length ?? 0} clips` : angleLabel(a.angle)}</span>
       <span class="vstrip__name">${a.name}</span>
     </a>`;
 
@@ -38,7 +40,7 @@ export function VaultStrip() {
       <a class="vstrip__cta" href="/vault">Explore the Vault <span aria-hidden="true">→</span></a>
     </div>
     <div class="vstrip__viewport">
-      <div class="vstrip__track" style="animation-duration:${STRIP.length * SECONDS_PER_TILE}s">${STRIP.map((a) => tile(a, false)).join('')}${STRIP.map((a) => tile(a, true)).join('')}</div>
+      <div class="vstrip__track" style="animation-duration:${STRIP.length * SECONDS_PER_TILE}s">${MODEL_FIRST.map((a) => tile(a, false)).join('')}${MODEL_FIRST.map((a) => tile(a, true)).join('')}</div>
     </div>`;
   return section;
 }

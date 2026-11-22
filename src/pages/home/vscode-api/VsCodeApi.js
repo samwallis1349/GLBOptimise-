@@ -3,12 +3,13 @@ import { trackApiEvent } from '../../../shared/components/ApiLaunchModal.js';
 
 const ORIGIN = 'https://www.assetbench.co.uk';
 const KEY_URL = `${ORIGIN}/api/v1/auth/keys`;
+const REDUCE_URL = `${ORIGIN}/api/v1/3d/reduce?ratio=0.35`;
 const CHECK_URL = `${ORIGIN}/api/v1/check?role=prop&device=mid`;
 
-const ASSISTANT_PROMPT = `Use the free AssetBench API to inspect my 3D model.
-1. Get a free key: POST ${KEY_URL} (no sign-up; the key is in the JSON reply).
-2. Send model.glb to POST ${CHECK_URL} as multipart field "file", with header "Authorization: Bearer <key>".
-3. Tell me if it will run on phones, Quest and the web, and what to fix first.
+const ASSISTANT_PROMPT = `Reduce my 3D model with AssetBench:
+1. Get a free key: POST ${KEY_URL} (no sign-up; use the returned key).
+2. To reduce polygons (free): POST model.glb as multipart field "file" to ${REDUCE_URL} with "Authorization: Bearer <key>" and save the output GLB.
+3. Or to check mobile readiness (free): POST model.glb to ${CHECK_URL}.
 Docs: ${ORIGIN}/docs/`;
 
 /** Each tab: label, file name shown in the editor tab, and the steps to copy. */

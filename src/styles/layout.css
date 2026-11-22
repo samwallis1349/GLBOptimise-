@@ -1282,3 +1282,24 @@ body:not(.is-tool-widget) .merch-studio-frame {
   margin: 0 auto;
   padding: var(--space-6) 0 0;
 }
+
+/* 22 Nov (user: "all tools should be narrower than the browser edges, like they're in cards ... the retarget style"):
+   every framed tool sits in the same card as Retarget Baker's panels - site navy, slate border, 16px corners, soft
+   shadow. "main" + class outranks each tool's own "border: 0" on its frame. */
+main :is(.alpha-cutout-frame, .app-icon-generator-frame, .app-store-screenshot-generator-frame, .character-workshop-frame,
+  .ktx2-encoder-frame, .line-studio-frame, .merch-studio-frame, .mobile-ready-frame, .model-convertor-frame,
+  .model-to-iso-sprites-frame, .motion-forge-frame, .xcassets-generator-frame, .ms-frame, .pb-frame) {
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  background: var(--bg);
+  box-shadow: var(--shadow-md);
+}
+
+/* The pop-out widget window stays edge to edge. */
+body.is-tool-widget main :is(.alpha-cutout-frame, .app-icon-generator-frame, .app-store-screenshot-generator-frame,
+  .character-workshop-frame, .ktx2-encoder-frame, .line-studio-frame, .merch-studio-frame, .mobile-ready-frame,
+  .model-convertor-frame, .model-to-iso-sprites-frame, .motion-forge-frame, .xcassets-generator-frame, .ms-frame, .pb-frame) {
+  border: 0;
+  border-radius: 0;
+  box-shadow: none;
+}

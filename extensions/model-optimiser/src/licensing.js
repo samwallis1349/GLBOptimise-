@@ -1,25 +1,25 @@
 /**
- * Unlocks, using the site's own Lemon Squeezy products (src/shared/config):
- *   - an All Access key (£10 once since 15 Nov 2026; older monthly or lifetime keys too)
+ * Unlocks, using the site's own products (src/shared/config; sold through Stripe since 16 Nov 2026):
+ *   - an All Access key (£15 once since 15 Nov 2026; older monthly or lifetime keys too)
  *     unlocks every tool;
- *   - a 99p single-tool key unlocks one site tool. Keys from the shared 99p
+ *   - a £3 single-tool key unlocks one site tool. Keys from the shared £3
  *     product are bound to a tool on first use via /api/tool-binding, the
  *     same binding the website uses, so a key bought on the site works here
  *     for that tool and vice versa. In an extension, a key for any of its
- *     tools unlocks all of them (isUnlocked's `bundle`): one 99p payment
+ *     tools unlocks all of them (isUnlocked's `bundle`): one £3 payment
  *     per extension.
  * Extensions only validate keys, never activate them, so they don't use up
  * the key's device slots (those are for the website on each computer or
- * phone). Lemon Squeezy's License API allows any origin, so no proxy is needed.
+ * phone). The site's licence API (worker/stripe.js) allows any origin, so no proxy is needed.
  * DOM-free and storage-free: the panel persists what these return.
  */
 import { LICENSE_PRODUCT_ID, LICENSE_STORE_ID } from '../../../src/shared/config/billing.js';
 import { SINGLE_TOOL_PRODUCT_ID, TOOL_PRODUCTS } from '../../../src/shared/config/toolProducts.js';
 
-const LICENSE_API = 'https://api.lemonsqueezy.com/v1/licenses';
 const SITE = 'https://www.assetbench.co.uk';
+const LICENSE_API = `${SITE}/api/licenses`;
 
-/** Extension tool -> the site tool whose 99p product unlocks it. */
+/** Extension tool -> the site tool whose £3 product unlocks it. */
 export const SITE_TOOL = {
   check: 'mobile-ready-checker',
   reduce: 'reduce-polys',
@@ -61,7 +61,7 @@ async function post(fetchImpl, action, params) {
 
 function friendly(message) {
   if (/activation limit/i.test(message || '')) return 'This key is already active on as many devices as it allows. Remove it from one of them first.';
-  if (/not found/i.test(message || '')) return "That key wasn't recognised. Copy it exactly as it appears in your receipt email.";
+  if (/not found/i.test(message || '')) return "That key wasn't recognised. Copy it exactly as it appears in your key email.";
   return message || 'That key is not valid.';
 }
 
@@ -81,7 +81,7 @@ async function boundTool(fetchImpl, key, wanted) {
 
 /**
  * Checks `key` and works out what it unlocks here, without activating it
- * (no device slot is used). `tool` is the extension tool a new 99p key is
+ * (no device slot is used). `tool` is the extension tool a new £3 key is
  * bound to. Resolves { ok, license } where license is
  * { key, instanceId: null, scope: 'all' | <siteToolId> }, or { ok: false, error }.
  */

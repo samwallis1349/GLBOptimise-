@@ -24,13 +24,13 @@
 }
 
 .benefit-title {
-  font-size: 14px;
+  font-size: 16.67px;
   font-weight: 600;
   color: var(--color-text-primary);
 }
 
 .benefit-desc {
-  font-size: 13px;
+  font-size: 15.67px;
   color: var(--color-text-muted);
 }
 
@@ -44,7 +44,7 @@
 }
 
 .og-panel-title {
-  font-size: 13px;
+  font-size: 15.67px;
   font-weight: 600;
   color: var(--color-text-secondary);
   text-transform: uppercase;
@@ -110,20 +110,20 @@
 }
 
 .dropzone-title {
-  font-size: 16px;
+  font-size: 18.67px;
   font-weight: 600;
   color: var(--color-text-primary);
   margin: 0;
 }
 
 .dropzone-sub {
-  font-size: 13px;
+  font-size: 15.67px;
   color: var(--color-text-muted);
   margin: -6px 0 0;
 }
 
 .dropzone-hint {
-  font-size: 12px;
+  font-size: 14.67px;
   color: var(--color-text-muted);
   margin-top: var(--space-1);
 }
@@ -138,7 +138,7 @@
   padding: 11px 20px;
   border-radius: var(--radius-sm);
   border: 1px solid transparent;
-  font-size: 14px;
+  font-size: 16.67px;
   font-weight: 600;
   cursor: pointer;
   transition:
@@ -160,7 +160,7 @@
 
 .og-btn-primary {
   background: var(--color-accent);
-  color: #0d1422;
+  color:#fff;
 }
 
 .og-btn-primary:hover:not(:disabled) {
@@ -193,7 +193,7 @@
 
 .og-btn-lg {
   padding: 14px 24px;
-  font-size: 15px;
+  font-size: 17.67px;
 }
 
 /* ---------- Preset segmented control ---------- */
@@ -241,13 +241,13 @@
 }
 
 .preset-option-name {
-  font-size: 14px;
+  font-size: 16.67px;
   font-weight: 600;
   color: var(--color-text-primary);
 }
 
 .preset-option-desc {
-  font-size: 12px;
+  font-size: 14.67px;
   color: var(--color-text-muted);
 }
 
@@ -264,7 +264,7 @@
   padding: var(--space-4) 0 0;
   margin-top: var(--space-4);
   color: var(--color-text-primary);
-  font-size: 14px;
+  font-size: 16.67px;
   font-weight: 600;
   cursor: pointer;
 }
@@ -288,7 +288,7 @@
 }
 
 .advanced-group-title {
-  font-size: 11px;
+  font-size: 13.67px;
   font-weight: 700;
   letter-spacing: 0.06em;
   text-transform: uppercase;
@@ -301,7 +301,7 @@
   align-items: center;
   justify-content: space-between;
   gap: var(--space-3);
-  font-size: 13px;
+  font-size: 15.67px;
   color: var(--color-text-secondary);
   padding: var(--space-1) 0;
 }
@@ -316,7 +316,7 @@
 
 .field-row small {
   display: block;
-  font-size: 11px;
+  font-size: 13.67px;
   font-weight: 400;
   color: var(--color-text-muted);
 }
@@ -327,7 +327,7 @@
   border: 1px solid var(--color-border-strong);
   border-radius: var(--radius-sm);
   padding: 6px 10px;
-  font-size: 13px;
+  font-size: 15.67px;
 }
 
 .slider {
@@ -395,7 +395,7 @@
   display: flex;
   align-items: center;
   gap: var(--space-2);
-  font-size: 13px;
+  font-size: 15.67px;
   color: var(--color-text-secondary);
 }
 
@@ -426,7 +426,7 @@
 .progress-label {
   display: flex;
   justify-content: space-between;
-  font-size: 12px;
+  font-size: 14.67px;
   color: var(--color-text-muted);
   margin-top: var(--space-2);
 }
@@ -445,7 +445,7 @@
   gap: 6px;
   padding: 4px 10px;
   border-radius: var(--radius-pill);
-  font-size: 12px;
+  font-size: 14.67px;
   font-weight: 600;
 }
 
@@ -469,7 +469,7 @@
 /* ---------- Result reduction number ---------- */
 
 .reduction-figure {
-  font-size: 40px;
+  font-size: 42.67px;
   font-weight: 800;
   color: var(--color-accent);
   line-height: 1;
@@ -482,7 +482,7 @@
 }
 
 .reduction-caption {
-  font-size: 13px;
+  font-size: 15.67px;
   color: var(--color-text-secondary);
   margin-top: 2px;
 }
@@ -490,7 +490,7 @@
 .stat-compare {
   display: flex;
   justify-content: space-between;
-  font-size: 13px;
+  font-size: 15.67px;
   padding: 7px 0;
   border-bottom: 1px solid var(--color-border);
   color: var(--color-text-secondary);
@@ -531,14 +531,14 @@
 }
 
 .check-item-title {
-  font-size: 13px;
+  font-size: 15.67px;
   font-weight: 700;
   color: var(--color-text-primary);
   letter-spacing: 0.02em;
 }
 
 .check-item-desc {
-  font-size: 13px;
+  font-size: 15.67px;
   color: var(--color-text-secondary);
   margin-top: 2px;
 }
@@ -548,7 +548,7 @@
 }
 
 .check-empty {
-  font-size: 13px;
+  font-size: 15.67px;
   color: var(--color-text-muted);
   padding: var(--space-4);
   text-align: center;
@@ -557,7 +557,7 @@
 /* ---------- File queue rows ---------- */
 
 .queue-summary {
-  font-size: 12px;
+  font-size: 14.67px;
   font-weight: 700;
   letter-spacing: 0.04em;
   color: var(--color-text-secondary);
@@ -572,7 +572,7 @@
   padding: 7px var(--space-2);
   border-radius: var(--radius-sm);
   cursor: pointer;
-  font-size: 13px;
+  font-size: 15.67px;
   color: var(--color-text-secondary);
   border: 1px solid transparent;
 }
@@ -603,7 +603,7 @@
 .queue-row-size {
   color: var(--color-text-muted);
   font-variant-numeric: tabular-nums;
-  font-size: 12px;
+  font-size: 14.67px;
 }
 
 .queue-row-remove {
@@ -639,7 +639,7 @@
   transform: translateX(-50%);
   background: #060a13;
   color: var(--color-text-primary);
-  font-size: 11px;
+  font-size: 13.67px;
   padding: 5px 8px;
   border-radius: var(--radius-sm);
   border: 1px solid var(--color-border-strong);
@@ -659,7 +659,7 @@
   flex-direction: column;
   gap: var(--space-2);
   color: var(--color-text-muted);
-  font-size: 13px;
+  font-size: 15.67px;
 }
 
 .preview-empty svg {

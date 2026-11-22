@@ -1,25 +1,17 @@
 // v3: the three-product API with the poster; visitors who closed v2 see it once more.
 const DISMISSED_KEY = 'assetbench_api_launch_v3';
 
-/** The API's three products (worker/api/plans.js PRODUCTS). */
+/** Simplified 3-card overview for the launch modal. */
 const PRODUCTS = [
-  { name: 'Check a model', tag: 'Free', what: 'A score for every phone and headset class, and what to fix first.', endpoint: '/check' },
-  { name: 'Make it game-ready', what: 'Optimised GLB, LODs, collision and KTX2 in one ZIP for Unity, Unreal, Godot, Roblox or the web.', endpoint: '/game-ready' },
-  { name: 'App store assets', what: 'One square image becomes every app icon. Screenshots become every store size.', endpoint: '/app-assets' },
+  { name: 'Try in Sandbox', tag: '10 free downloads', what: 'Drop a 3D model or app icon, shrink or check it, and download the result.' },
+  { name: 'Tell your AI', tag: 'Works in AI', what: 'Connect once, then say "Reduce model.glb with AssetBench" in Claude, Cursor or VS Code.' },
+  { name: 'Make it game-ready', what: 'One call returns smaller models, LODs and store icons ready for Unity, Unreal or Roblox.' },
 ];
-
-/** Every public endpoint (the /docs reference), by group; `*` marks a free one. */
-const COMMANDS = [
-  ['Main', ['/check*', '/game-ready', '/app-assets', '/app-assets/screenshots', '/batch']],
-  ['Single steps', ['/3d/optimize', '/3d/reduce*', '/3d/lods', '/3d/convert', '/textures/ktx2', '/textures/resize', '/ios/xcassets']],
-  ['Info', ['/auth/me', '/openapi.json', '/pricing', '/devices', '/formats', '/intent?target=…']],
-];
-const command = (c) => (c.endsWith('*') ? `<code>${c.slice(0, -1)}</code> (Free)` : `<code>${c}</code>`);
 
 /** worker/api/plans.js */
 const PLANS = [
-  { name: 'Free', price: '£0', ops: '100 operations/month', note: 'No card. Checks unlimited.' },
-  { name: 'All Access', price: '£10 once', ops: '1,000 operations/month', note: 'Plus every site tool and extension.', featured: true },
+  { name: 'Free', price: '£0', ops: '10 sandbox downloads · 100 API ops/mo', note: 'No card needed.' },
+  { name: 'All Access', price: '£15 once', ops: 'Unlimited downloads · 1,000 API ops/mo', note: 'Unlocks every website tool too.', featured: true },
   { name: 'Studio', price: '£50/mo', ops: '5,000 operations/month', note: 'For whole asset libraries.' },
 ];
 
@@ -48,7 +40,7 @@ export function initApiLaunchModal() {
   if (seen(DISMISSED_KEY)) return;
 
   setTimeout(() => {
-    if (document.querySelector('.welcome-modal-overlay')) return;
+    if (document.querySelector('.welcome-modal-overlay, .uses-paywall')) return;
     openApiLaunchModal();
   }, 1500);
 }
@@ -69,20 +61,16 @@ export function openApiLaunchModal() {
           <span class="api-launch__badge">New · Checks are free</span>
         </figure>
         <div class="api-launch__body">
-          <h2 class="api-launch__title" id="api-launch-title">Game-ready assets from <em>one API call</em></h2>
-          <p class="api-launch__lede">Send a 3D model or an app icon from your own code, a script or a terminal. Get back files ready for your engine or the app stores in seconds. Nothing to install, and your files are never stored.</p>
+          <h2 class="api-launch__title" id="api-launch-title">Shrink 3D models with your <em>AI</em> or Sandbox</h2>
+          <p class="api-launch__lede">Drop a model into the sandbox (10 free downloads), or just type <b>&ldquo;Reduce model.glb with AssetBench&rdquo;</b> into Claude, Cursor or VS Code. Nothing to install.</p>
           <ul class="api-launch__products">
-            ${PRODUCTS.map((p) => `<li><span class="api-launch__product-head"><b>${p.name}</b>${p.tag ? `<span class="api-launch__tag">${p.tag}</span>` : ''}</span><span>${p.what}</span><code>POST /api/v1${p.endpoint}</code></li>`).join('')}
+            ${PRODUCTS.map((p) => `<li><span class="api-launch__product-head"><b>${p.name}</b>${p.tag ? `<span class="api-launch__tag">${p.tag}</span>` : ''}</span><span>${p.what}</span></li>`).join('')}
           </ul>
-          <table class="api-launch__commands">
-            <thead><tr><th scope="col">Group</th><th scope="col">Commands</th></tr></thead>
-            <tbody>${COMMANDS.map(([group, list]) => `<tr><th scope="row">${group}</th><td>${list.map(command).join(', ')}</td></tr>`).join('')}</tbody>
-          </table>
           <ul class="api-launch__plans" aria-label="Plans">
             ${PLANS.map((p) => `<li${p.featured ? ' class="is-featured"' : ''}><b>${p.name}</b><strong>${p.price}</strong><span>${p.ops}</span><small>${p.note}</small></li>`).join('')}
           </ul>
           <div class="api-launch__actions">
-            <a class="api-launch__cta" href="/docs/">Get a free key →</a>
+            <a class="api-launch__cta" href="/docs/">Open AI &amp; Sandbox →</a>
             <a class="api-launch__plans-link" href="/pricing">Compare plans</a>
             <button class="api-launch__later" type="button">Maybe later</button>
           </div>
@@ -139,7 +127,7 @@ export function openApiPanel() {
   overlay.innerHTML = `
     <div class="api-panel">
       <div class="api-panel__bar">
-        <span class="api-panel__title">AssetBench API <span class="api-panel__tag">New · Free to try</span></span>
+        <span class="api-panel__title">AssetBench AI &amp; Sandbox <span class="api-panel__tag">10 free downloads · Works in AI</span></span>
         <a class="api-panel__full" href="/docs/" target="_blank" rel="noopener">Open full page ↗</a>
         <button class="api-panel__close" type="button" aria-label="Close">✕</button>
       </div>

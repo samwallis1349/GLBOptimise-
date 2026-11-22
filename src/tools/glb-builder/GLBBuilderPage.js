@@ -1,5 +1,7 @@
 import { ARRANGER_CONFIG, EXPORT_FORMATS, GROUND_TEXTURES, SNAP_OPTIONS } from './config.js';
 import { icon } from './arranger/icons.js';
+import '../../shared/components/toolIdentity.css';
+import { toolStrip } from '../../shared/components/ToolIdentity.js';
 
 const axisInputs = (group, step) => ['x', 'y', 'z'].map((axis) => `
   <label class="aa-axis aa-axis--${axis}"><span>${axis.toUpperCase()}</span><input type="number" step="${step}" data-field="${group}" data-axis="${axis}" inputmode="decimal" disabled></label>`).join('');
@@ -17,10 +19,9 @@ const iconAction = (action, iconName, label) => `
  * once two or more objects are selected.
  */
 export function GLBBuilderPage() {
-  const page = document.createElement('main');
-  page.className = 'aa-page';
+  const page = document.createElement('section'); // 22 Nov: was a second <main> inside the site's
+  page.className = 'tool-column aa-page'; // the content column (it ran 1,568 of 1,600 px)
   page.innerHTML = `
-  <h1 class="aa-sr">GLB Builder &amp; Merger — arrange GLB, glTF and FBX assets and export one scene</h1>
   <div class="aa-small-screen">The Asset Arranger is built for desktop — on a small screen the panels stack below the viewport.</div>
   <div class="aa-app" id="aa-app">
     <header class="aa-topbar">
@@ -219,5 +220,6 @@ export function GLBBuilderPage() {
   </div>
   <div id="aa-toasts" class="aa-toasts" aria-live="polite"></div>
   `;
+  page.prepend(toolStrip('glb-builder')); // the standard name strip (its h1 replaces the old screen-reader-only one)
   return page;
 }

@@ -644,8 +644,8 @@
   padding: 11px 16px;
   border-radius: 999px;
   border: none;
-  background: var(--accent); /* 22 Nov: the site primary button (.btn--primary), was an orange gradient */
-  color: #04131c;
+  background: var(--accent); /* 22 Nov: Retarget Baker's primary button (red, white text), was an orange gradient */
+  color: #fff;
   font-size: 13px;
   font-weight: 800;
   letter-spacing: 0.02em;
@@ -653,7 +653,7 @@
 }
 
 .vf-btn-cta:hover:not(:disabled) {
-  background: var(--accent-strong);
+  background: #f87171;
   transform: translateY(-1px);
 }
 

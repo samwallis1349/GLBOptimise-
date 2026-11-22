@@ -1,4 +1,6 @@
 import './character-workshop.css';
+import '../../shared/components/toolIdentity.css';
+import { toolStrip } from '../../shared/components/ToolIdentity.js';
 
 /**
  * Character Workshop is a self-contained page (public/tools/character-workshop/),
@@ -9,9 +11,10 @@ import './character-workshop.css';
  */
 export function mount(container) {
   const page = document.createElement('section');
-  page.className = 'character-workshop-page';
+  page.className = 'tool-column character-workshop-page'; // 22 Nov: content column + name strip
   page.innerHTML = '<iframe class="character-workshop-frame" src="/tools/character-workshop/index.html" title="Character Workshop" sandbox="allow-scripts allow-same-origin allow-downloads" loading="eager"></iframe>';
   const frame = page.querySelector('iframe');
+  page.prepend(toolStrip('character-workshop'));
 
   const onMessage = (event) => {
     if (event.source !== frame.contentWindow || event.data?.type !== 'assetbench:height') return;

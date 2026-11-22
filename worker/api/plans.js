@@ -3,7 +3,7 @@
  * licence keys on, and the licence key is the API key (worker/api/billing.js).
  *
  *   Free        100 operations a month, one key per network.
- *   All Access  the site's £10 one-off licence (a monthly subscription until 15 Nov 2026); the API is included.
+ *   All Access  the site's £15 one-off licence (£10 until 22 Nov 2026) (a monthly subscription until 15 Nov 2026); the API is included.
  *   Studio      £50/month for teams that need 5,000 operations.
  *
  * `engines` gates which endpoint families a key may call (texture
@@ -29,13 +29,13 @@ export const PLANS = {
   allaccess: {
     id: 'allaccess',
     name: 'All Access',
-    price: { amount: 10, currency: 'GBP', interval: 'once' }, // 15 Nov 2026: one-off (was monthly); its quota still resets monthly
+    price: { amount: 15, currency: 'GBP', interval: 'once' }, // 15 Nov 2026: one-off (was monthly); its quota still resets monthly
     quota: 1000,
     period: 'month',
     engines: ['2d', '3d'],
     maxUploadMB: 50,
     batchMaxMB: 100,
-    summary: 'Included with All Access, £10 once: every website tool for good, plus 1,000 Cloud API operations/month. Your All Access licence key is your API key.',
+    summary: 'Included with All Access, £15 once: every website tool for good, plus 1,000 Cloud API operations/month. Your All Access licence key is your API key.',
     bestValue: true,
   },
   // Id 'all' is kept from the first release so keys minted on it stay valid.
@@ -82,13 +82,12 @@ export const ADVANCED_ENDPOINTS = [
 
 /**
  * Plans for display: every plan except retired ones.
- * Checkout links come from the API_LS_CHECKOUTS var: {"allaccess":"https://…", …}.
+ * Checkout links go to the site's own /checkout, which hands over to Stripe (worker/stripe.js; 16 Nov 2026).
  */
+const CHECKOUT_PLAN = { allaccess: 'allaccess', all: 'team' };
 export function publicPlans(env = {}) {
-  let checkouts = {};
-  try { checkouts = typeof env.API_LS_CHECKOUTS === 'string' ? JSON.parse(env.API_LS_CHECKOUTS) : env.API_LS_CHECKOUTS || {}; } catch { checkouts = {}; }
   return Object.values(PLANS).filter((p) => !p.legacy).map(({ id, name, price, quota, period, engines, maxUploadMB, batchMaxMB, summary, bestValue }) => ({
     id, name, price, quota, period, engines, maxUploadMB, batchMaxMB, summary, bestValue: Boolean(bestValue),
-    checkoutUrl: /^https:\/\/[\w.-]+\.lemonsqueezy\.com\//.test(checkouts[id] || '') ? checkouts[id] : null,
+    checkoutUrl: CHECKOUT_PLAN[id] ? `${env.SITE_URL || 'https://www.assetbench.co.uk'}/checkout?plan=${CHECKOUT_PLAN[id]}` : null,
   }));
 }

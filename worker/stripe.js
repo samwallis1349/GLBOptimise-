@@ -1,0 +1,427 @@
+/**
+ * Stripe payments and Asset Bench's own licence keys (16 Nov 2026: replaces Lemon Squeezy, which also issued and
+ * checked the keys; Stripe doesn't, so the Worker does).
+ *
+ *   GET  /checkout?plan=allaccess|team|tool[&tool=<id>]   -> 303 to a Stripe Checkout page
+ *   GET  /api/checkout/result?session_id=cs_...           -> { key, plan, tool } for the thank-you page (/thanks)
+ *   POST /api/stripe/webhook                              <- Stripe events (signature checked)
+ *   POST /api/licenses/activate | validate | deactivate   <- the same form fields and answers as Lemon Squeezy's
+ *                                                            License API, so LicenseService.js and the extensions
+ *                                                            only change their URL
+ *
+ * Plans: allaccess £15 once (2 machines, Cloud API 'allaccess'), team £50/month (25 machines, Cloud API 'all' =
+ * Studio), tool £3 once (2 devices, one tool). Each is a Stripe product (STRIPE_PRODUCTS var); its default price is
+ * looked up, so changing a price in the Stripe dashboard needs no code change.
+ *
+ * Keys look like Lemon Squeezy's (8-4-4-4-12 hex, upper case), so the Cloud API's key check (api/keys.js) accepts
+ * them unchanged. A key is an HMAC of a random reference made when the checkout starts (metadata.licence_ref), so
+ * the webhook and the thank-you page always make the SAME key, whichever gets there first.
+ *
+ * The key on Stripe's receipt (16 Nov, user: "put on own reciept" - no separate email service): before checkout a
+ * Stripe customer is made with the key as an invoice custom field ("Licence key") and in the invoice footer, so the
+ * receipt Stripe emails shows it, and so does every Team renewal invoice. Needs Settings -> Customer emails ->
+ * "Successful payments" switched on in Stripe.
+ *
+ * KV (TRIALS namespace), never names or emails:
+ *   lic:<sha256(key)>        { plan, tool, limit, instances, status, sessionId, subscription, paymentIntent, ... }
+ *   licsession:<session id>  { key } for 30 days, so the thank-you page can show it again
+ *   licsub:<subscription>    key hash        licpi:<payment intent>   key hash
+ *   apikey:<sha256(key)>     the Cloud API record (All Access and Team)
+ *
+ * Secrets (npx wrangler secret put ...): STRIPE_SECRET_KEY, STRIPE_WEBHOOK_SECRET, optional LICENSE_SECRET (key
+ * derivation; defaults to STRIPE_SECRET_KEY). Optional RESEND_API_KEY: a separate key email and the /keys "email me
+ * my keys" form; not used now (the key is on Stripe's receipt), kept for later.
+ */
+
+import { bump } from './api/stats.js';
+
+const STRIPE_API = 'https://api.stripe.com/v1';
+const RESEND_API = 'https://api.resend.com/emails';
+const SESSION_TTL = 30 * 86400;
+const SIG_TOLERANCE_S = 300;
+
+export const STRIPE_PLANS = {
+  allaccess: { id: 'allaccess', name: 'All Access', mode: 'payment', limit: 2, apiPlan: 'allaccess' },
+  team: { id: 'team', name: 'Team', mode: 'subscription', limit: 25, apiPlan: 'all' },
+  tool: { id: 'tool', name: 'Single tool', mode: 'payment', limit: 2, apiPlan: null },
+};
+const LIVE = new Set(['active', 'trialing', 'past_due']); // past_due: Stripe is still retrying the card
+
+const json = (data, status = 200, extra = {}) => new Response(JSON.stringify(data), { status, headers: { 'Content-Type': 'application/json', 'Cache-Control': 'no-store', ...extra } });
+const CORS = { 'Access-Control-Allow-Origin': '*', 'Access-Control-Allow-Methods': 'POST, OPTIONS', 'Access-Control-Allow-Headers': 'Content-Type, Accept' };
+const hex = (buf) => [...new Uint8Array(buf)].map((b) => b.toString(16).padStart(2, '0')).join('');
+export const sha256 = async (text) => hex(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(text)));
+export async function hmac(secret, text) {
+  const k = await crypto.subtle.importKey('raw', new TextEncoder().encode(secret), { name: 'HMAC', hash: 'SHA-256' }, false, ['sign']);
+  return hex(await crypto.subtle.sign('HMAC', k, new TextEncoder().encode(text)));
+}
+function sameText(a, b) {
+  if (a.length !== b.length) return false;
+  let d = 0;
+  for (let i = 0; i < a.length; i++) d |= a.charCodeAt(i) ^ b.charCodeAt(i);
+  return d === 0;
+}
+const parseVar = (v) => { try { return typeof v === 'string' ? JSON.parse(v) : v || {}; } catch { return {}; } };
+
+// ── Stripe REST (form-encoded, no SDK) ──
+function form(params, prefix = '', out = new URLSearchParams()) {
+  for (const [k, v] of Object.entries(params)) {
+    if (v === undefined || v === null) continue;
+    const name = prefix ? `${prefix}[${k}]` : k;
+    if (typeof v === 'object') form(v, name, out);
+    else out.append(name, String(v));
+  }
+  return out;
+}
+export async function stripe(env, method, path, params) {
+  if (!env.STRIPE_SECRET_KEY) throw new Error('Stripe is not configured (STRIPE_SECRET_KEY).');
+  const res = await (env.fetch ?? fetch)(`${STRIPE_API}${path}`, {
+    method,
+    headers: { Authorization: `Bearer ${env.STRIPE_SECRET_KEY}`, ...(params ? { 'Content-Type': 'application/x-www-form-urlencoded' } : {}) },
+    body: params ? form(params).toString() : undefined,
+  });
+  const body = await res.json().catch(() => ({}));
+  if (!res.ok) throw new Error(body?.error?.message || `Stripe answered ${res.status}`);
+  return body;
+}
+
+const priceCache = new Map();
+/** Product names in Stripe: when the STRIPE_PRODUCTS id isn't in this mode (e.g. test ids with a live key), the
+ *  active product with this exact name is used, so going live only needs the 3 products made with these names. */
+export const PRODUCT_NAMES = { allaccess: 'Asset Bench All Access', team: 'Asset Bench Team', tool: 'Asset Bench Single Tool' };
+async function productFor(env, planId) {
+  const productId = parseVar(env.STRIPE_PRODUCTS)[planId];
+  if (productId) {
+    try { return await stripe(env, 'GET', `/products/${encodeURIComponent(productId)}`); } catch { /* not in this mode: find it by name */ }
+  }
+  const list = await stripe(env, 'GET', '/products?active=true&limit=100');
+  const found = (list.data ?? []).find((p) => p.name === PRODUCT_NAMES[planId]);
+  if (!found) throw new Error(`No active Stripe product named "${PRODUCT_NAMES[planId]}".`);
+  return found;
+}
+async function priceFor(env, planId) {
+  const hit = priceCache.get(planId);
+  if (hit && Date.now() - hit.at < 3600e3) return hit.price;
+  const product = await productFor(env, planId);
+  const price = typeof product.default_price === 'string' ? product.default_price : product.default_price?.id;
+  if (!price) throw new Error(`The Stripe product for ${planId} has no default price.`);
+  priceCache.set(planId, { price, at: Date.now() });
+  return price;
+}
+export const resetPriceCache = () => priceCache.clear();
+
+// ── Keys ──
+/** The key for a licence reference: an HMAC of it, shaped like a Lemon Squeezy key. */
+export async function keyForRef(env, ref) {
+  const h = (await hmac(env.LICENSE_SECRET || env.STRIPE_SECRET_KEY || 'assetbench', `licence:${ref}`)).toUpperCase();
+  return `${h.slice(0, 8)}-${h.slice(8, 12)}-${h.slice(12, 16)}-${h.slice(16, 20)}-${h.slice(20, 32)}`;
+}
+/** The key for a paid checkout session (its licence_ref; sessions made before refs existed fall back to their id). */
+export const keyForSession = (env, session) => keyForRef(env, session?.metadata?.licence_ref || session?.id);
+const recKey = (hash) => `lic:${hash}`;
+async function readRecord(env, key) {
+  const hash = await sha256(String(key).trim().toUpperCase());
+  return { hash, record: await env.TRIALS.get(recKey(hash), 'json') };
+}
+async function writeRecord(env, hash, record) {
+  await env.TRIALS.put(recKey(hash), JSON.stringify(record));
+}
+
+/** The Cloud API record follows the licence (All Access and Team keys are API keys too). */
+async function syncApiKey(env, hash, record) {
+  const apiPlan = STRIPE_PLANS[record.plan]?.apiPlan;
+  if (!apiPlan) return;
+  const existing = await env.TRIALS.get(`apikey:${hash}`, 'json');
+  await env.TRIALS.put(`apikey:${hash}`, JSON.stringify({
+    ...(existing ?? { label: `Stripe ${record.plan}`, createdAt: new Date().toISOString(), source: 'stripe' }),
+    plan: apiPlan,
+    revoked: record.status !== 'active',
+  }));
+}
+
+/**
+ * The licence for a paid checkout session, made once (later calls return the same one). `session` is the Stripe
+ * Checkout Session object. Returns { key, record, created }.
+ */
+export async function licenceForSession(env, session) {
+  const plan = STRIPE_PLANS[session.metadata?.plan];
+  if (!plan) throw new Error('That checkout was not for an Asset Bench plan.');
+  const key = await keyForSession(env, session);
+  const { hash, record: existing } = await readRecord(env, key);
+  if (existing) return { key, record: existing, created: false };
+  const tool = plan.id === 'tool' ? String(session.metadata?.tool || '') || null : null;
+  const record = {
+    plan: plan.id,
+    tool,
+    limit: plan.limit,
+    instances: [],
+    status: 'active',
+    sessionId: session.id,
+    subscription: typeof session.subscription === 'string' ? session.subscription : session.subscription?.id ?? null,
+    paymentIntent: typeof session.payment_intent === 'string' ? session.payment_intent : session.payment_intent?.id ?? null,
+    livemode: Boolean(session.livemode),
+    emailed: false,
+    createdAt: new Date().toISOString(),
+  };
+  await writeRecord(env, hash, record);
+  await env.TRIALS.put(`licsession:${session.id}`, JSON.stringify({ key }), { expirationTtl: SESSION_TTL });
+  if (record.subscription) await env.TRIALS.put(`licsub:${record.subscription}`, hash);
+  if (record.paymentIntent) await env.TRIALS.put(`licpi:${record.paymentIntent}`, hash);
+  await syncApiKey(env, hash, record);
+  // Sales for the owner's /api/stats (amount and currency only).
+  if (session.livemode) {
+    const sale = { productId: `stripe:${plan.id}`, source: 'stripe', cents: Number(session.amount_total) || 0, currency: String(session.currency || 'gbp').toUpperCase(), createdAt: record.createdAt };
+    await env.TRIALS.put(`site-sale:${session.id}`, JSON.stringify(sale), { metadata: sale });
+  }
+  return { key, record, created: true };
+}
+
+const paid = (s) => s?.payment_status === 'paid' || s?.payment_status === 'no_payment_required';
+
+async function setStatusByHash(env, hash, status) {
+  if (!hash) return false;
+  const record = await env.TRIALS.get(recKey(hash), 'json');
+  if (!record || record.status === status || (record.status === 'refunded' && status !== 'refunded')) return false;
+  record.status = status;
+  record.updatedAt = new Date().toISOString();
+  await writeRecord(env, hash, record);
+  await syncApiKey(env, hash, record);
+  return true;
+}
+
+// ── Email (Resend) ──
+const SITE = 'https://www.assetbench.co.uk';
+async function emailKey(env, to, key, record) {
+  if (!env.RESEND_API_KEY || !to) return false;
+  const what = record.plan === 'tool' ? `your ${record.tool || 'Asset Bench tool'} unlock` : `Asset Bench ${STRIPE_PLANS[record.plan].name}`;
+  const machines = `${record.limit} ${record.plan === 'team' ? 'machines' : 'devices'}`;
+  const text = `Thanks for buying ${what}.\n\nYour licence key:\n${key}\n\nPaste it into any Asset Bench tool's licence box (or the Pricing page) to unlock it. It works on up to ${machines}; remove one from the Pricing page to move it.${STRIPE_PLANS[record.plan].apiPlan ? '\n\nIt is also your Cloud API key: ' + SITE + '/docs/' : ''}\n\nKeep this email. Questions: ${SITE}/contact`;
+  const html = `<div style="font-family:Segoe UI,Arial,sans-serif;max-width:520px;margin:auto;color:#15132b">
+    <h2 style="margin:0 0 12px">Thanks for buying ${what}</h2>
+    <p>Your licence key:</p>
+    <p style="font:700 18px Consolas,monospace;background:#f3f0ff;padding:14px 16px;border-radius:10px;letter-spacing:.04em">${key}</p>
+    <p>Paste it into any Asset Bench tool's licence box, or on the <a href="${SITE}/pricing">Pricing page</a>. It works on up to ${machines}; remove one from the Pricing page to move it.</p>
+    ${STRIPE_PLANS[record.plan].apiPlan ? `<p>It is also your <a href="${SITE}/docs/">Cloud API</a> key.</p>` : ''}
+    <p style="color:#6b6790;font-size:13px">Keep this email. Questions? <a href="${SITE}/contact">Contact us</a>.</p></div>`;
+  const res = await (env.fetch ?? fetch)(RESEND_API, {
+    method: 'POST',
+    headers: { Authorization: `Bearer ${env.RESEND_API_KEY}`, 'Content-Type': 'application/json' },
+    body: JSON.stringify({ from: env.MAIL_FROM || 'Asset Bench <keys@assetbench.co.uk>', to: [to], subject: 'Your Asset Bench licence key', text, html }),
+  });
+  return res.ok;
+}
+
+// ── Routes ──
+/**
+ * Where Stripe sends the buyer back to. Not request.url's origin: under `wrangler dev` that is the FIRST custom
+ * domain in wrangler.jsonc (illustrator.assetbench.co.uk), which sent a test buyer to the illustration site
+ * (16 Nov). The page the buyer came from (Referer) when it's ours or a local dev server, else the main site.
+ */
+const SHOP_HOSTS = new Set(['www.assetbench.co.uk', 'assetbench.co.uk']);
+export function shopOrigin(request, env = {}) {
+  const site = env.SITE_URL || SITE;
+  try {
+    const from = new URL(request.headers.get('Referer') || '');
+    if (SHOP_HOSTS.has(from.hostname)) return site;
+    if (['localhost', '127.0.0.1', '[::1]'].includes(from.hostname)) return from.origin; // wrangler dev / vite
+  } catch { /* no referer */ }
+  try {
+    const u = new URL(request.url);
+    if (['localhost', '127.0.0.1', '[::1]'].includes(u.hostname)) return u.origin;
+  } catch { /* fall through */ }
+  return site;
+}
+
+/** GET /checkout?plan=…&tool=…: makes a Checkout Session and sends the buyer to it. */
+export async function handleCheckout(request, env, toolIds = null) {
+  const url = new URL(request.url);
+  const origin = shopOrigin(request, env);
+  const back = (why) => Response.redirect(`${origin}/pricing?checkout=${encodeURIComponent(why)}`, 303);
+  const plan = STRIPE_PLANS[url.searchParams.get('plan')];
+  if (!plan) return back('unknown-plan');
+  const tool = plan.id === 'tool' ? url.searchParams.get('tool') : null;
+  if (plan.id === 'tool' && (!tool || (toolIds && !toolIds.has(tool)))) return back('pick-a-tool');
+  try {
+    const price = await priceFor(env, plan.id);
+    const from = url.searchParams.get('from');
+    const cancel = from && from.startsWith('/') && !from.startsWith('//') ? `${origin}${from}` : `${origin}/pricing`;
+    // The key goes on the buyer's receipt: made now, printed on every invoice of this customer.
+    const ref = crypto.randomUUID();
+    const key = await keyForRef(env, ref);
+    const footer = `Your ${plan.name} licence key: ${key} - paste it into any Asset Bench tool's licence box or at assetbench.co.uk/pricing. Keep this receipt: it is your proof of purchase and holds your key.`;
+    const fields = { 0: { name: 'Licence key', value: key } };
+    const customer = await stripe(env, 'POST', '/customers', {
+      description: `Asset Bench ${plan.name}`,
+      metadata: { plan: plan.id, licence_ref: ref, ...(tool ? { tool } : {}) },
+      invoice_settings: { custom_fields: fields, footer },
+    });
+    const session = await stripe(env, 'POST', '/checkout/sessions', {
+      mode: plan.mode,
+      customer: customer.id,
+      customer_update: { name: 'auto', address: 'auto' },
+      line_items: { 0: { price, quantity: 1 } },
+      success_url: `${origin}/thanks?session_id={CHECKOUT_SESSION_ID}`,
+      cancel_url: cancel,
+      allow_promotion_codes: true,
+      metadata: { plan: plan.id, licence_ref: ref, ...(tool ? { tool } : {}) },
+      ...(plan.mode === 'payment'
+        ? { invoice_creation: { enabled: true, invoice_data: { custom_fields: fields, footer, metadata: { licence_ref: ref } } }, payment_intent_data: { metadata: { plan: plan.id, licence_ref: ref, ...(tool ? { tool } : {}) } } }
+        : { subscription_data: { metadata: { plan: plan.id, licence_ref: ref } } }),
+    });
+    return Response.redirect(session.url, 303);
+  } catch (e) {
+    console.error('checkout failed', e.message);
+    return back('unavailable');
+  }
+}
+
+/** GET /api/checkout/result?session_id=…: the key for the thank-you page (makes it if the webhook hasn't yet). */
+export async function handleCheckoutResult(request, env) {
+  const id = new URL(request.url).searchParams.get('session_id') || '';
+  if (!/^cs_(test|live)_[A-Za-z0-9]{10,200}$/.test(id)) return json({ ok: false, error: 'That checkout link is not valid.' }, 400);
+  const kept = await env.TRIALS.get(`licsession:${id}`, 'json');
+  let key = kept?.key;
+  let record = key ? (await readRecord(env, key)).record : null;
+  if (!record) {
+    let session;
+    try { session = await stripe(env, 'GET', `/checkout/sessions/${encodeURIComponent(id)}`); } catch (e) { return json({ ok: false, error: e.message }, 502); }
+    if (!paid(session)) return json({ ok: false, pending: true, error: 'The payment has not gone through yet. This page will update by itself.' });
+    ({ key, record } = await licenceForSession(env, session));
+  }
+  return json({ ok: true, key, plan: record.plan, tool: record.tool, limit: record.limit, status: record.status });
+}
+
+/** Checks Stripe-Signature: t=…,v1=… over "t.body" with the endpoint's signing secret. */
+export async function verifyStripeSignature(rawBody, header, secret, now = Date.now()) {
+  if (!header || !secret) return false;
+  const parts = Object.fromEntries(header.split(',').map((p) => p.split('=')).filter(([k, v]) => k && v).map(([k, v]) => [k.trim(), v.trim()]));
+  const sigs = header.split(',').filter((p) => p.trim().startsWith('v1=')).map((p) => p.trim().slice(3));
+  const t = Number(parts.t);
+  if (!t || !sigs.length || Math.abs(now / 1000 - t) > SIG_TOLERANCE_S) return false;
+  const expected = await hmac(secret, `${t}.${rawBody}`);
+  return sigs.some((s) => sameText(s, expected));
+}
+
+/** POST /api/stripe/webhook */
+export async function handleStripeWebhook(request, env) {
+  if (request.method !== 'POST') return json({ error: 'Method not allowed' }, 405);
+  if (!env.STRIPE_WEBHOOK_SECRET || !env.TRIALS) return json({ error: 'Stripe webhook is not configured' }, 503);
+  const raw = await request.text();
+  if (!await verifyStripeSignature(raw, request.headers.get('Stripe-Signature'), env.STRIPE_WEBHOOK_SECRET)) return json({ error: 'Invalid signature' }, 400);
+  const event = JSON.parse(raw);
+  const o = event.data?.object ?? {};
+  switch (event.type) {
+    case 'checkout.session.completed':
+    case 'checkout.session.async_payment_succeeded': {
+      if (!paid(o) || !STRIPE_PLANS[o.metadata?.plan]) return json({ ok: true, ignored: true });
+      const { key, record } = await licenceForSession(env, o);
+      if (!record.emailed && await emailKey(env, o.customer_details?.email, key, record).catch(() => false)) {
+        record.emailed = true;
+        await writeRecord(env, await sha256(key), record);
+      }
+      return json({ ok: true, action: 'licence' });
+    }
+    case 'invoice.paid': {
+      const sub = typeof o.subscription === 'string' ? o.subscription : o.subscription?.id ?? o.parent?.subscription_details?.subscription;
+      if (sub) await setStatusByHash(env, await env.TRIALS.get(`licsub:${sub}`), 'active');
+      return json({ ok: true });
+    }
+    case 'customer.subscription.updated':
+    case 'customer.subscription.deleted': {
+      const status = event.type.endsWith('deleted') || !LIVE.has(o.status) ? 'inactive' : 'active';
+      await setStatusByHash(env, await env.TRIALS.get(`licsub:${o.id}`), status);
+      return json({ ok: true });
+    }
+    case 'charge.refunded': {
+      if (!o.refunded) return json({ ok: true, ignored: 'partial refund' }); // only a full refund takes the key away
+      const pi = typeof o.payment_intent === 'string' ? o.payment_intent : o.payment_intent?.id;
+      if (pi) await setStatusByHash(env, await env.TRIALS.get(`licpi:${pi}`), 'refunded');
+      return json({ ok: true });
+    }
+    default:
+      return json({ ok: true, ignored: true });
+  }
+}
+
+/** /api/licenses/<action>: Lemon Squeezy's License API, answered from our records. */
+export async function handleLicenses(request, env, action) {
+  if (request.method === 'OPTIONS') return new Response(null, { status: 204, headers: CORS });
+  if (request.method !== 'POST') return json({ error: 'Method not allowed' }, 405, CORS);
+  if (!env.TRIALS) return json({ error: 'Licence storage is not configured.' }, 503, CORS);
+  const type = request.headers.get('Content-Type') || '';
+  const body = type.includes('application/json') ? await request.json().catch(() => ({})) : Object.fromEntries(new URLSearchParams(await request.text()));
+  const key = String(body.license_key ?? '').trim();
+  if (!key || key.length > 100) return json({ error: 'license_key is required.' }, 400, CORS);
+  const { hash, record } = await readRecord(env, key);
+  if (!record) return json({ activated: false, valid: false, deactivated: false, error: 'license_key not found.' }, 404, CORS);
+  const view = () => ({
+    license_key: { status: record.status === 'active' ? 'active' : record.status === 'refunded' ? 'disabled' : 'expired', activation_limit: record.limit, activation_usage: record.instances.length },
+    meta: { store_id: 'assetbench', product_id: record.plan, variant_id: record.plan, product_name: STRIPE_PLANS[record.plan]?.name ?? record.plan, tool_id: record.tool },
+  });
+  if (action === 'validate') {
+    const inst = body.instance_id ? record.instances.find((i) => i.id === body.instance_id) : null;
+    const valid = record.status === 'active' && (!body.instance_id || Boolean(inst));
+    return json({ valid, error: valid ? null : record.status !== 'active' ? 'This license key is no longer active.' : 'instance_id not found.', ...(inst ? { instance: { id: inst.id, name: inst.name } } : {}), ...view() }, 200, CORS);
+  }
+  if (action === 'activate') {
+    if (record.status !== 'active') return json({ activated: false, error: 'This license key is no longer active.', ...view() }, 400, CORS);
+    if (record.instances.length >= record.limit) return json({ activated: false, error: 'This license key has reached the activation limit.', ...view() }, 400, CORS);
+    const inst = { id: crypto.randomUUID(), name: String(body.instance_name || 'Browser').slice(0, 60), at: new Date().toISOString() };
+    record.instances.push(inst);
+    await writeRecord(env, hash, record);
+    await bump(env, 'key_activated'); // sales funnel counter (worker/api/stats.js)
+    return json({ activated: true, error: null, instance: { id: inst.id, name: inst.name }, ...view() }, 200, CORS);
+  }
+  if (action === 'deactivate') {
+    const before = record.instances.length;
+    record.instances = record.instances.filter((i) => i.id !== body.instance_id);
+    if (record.instances.length === before) return json({ deactivated: false, error: 'instance_id not found.', ...view() }, 404, CORS);
+    await writeRecord(env, hash, record);
+    return json({ deactivated: true, error: null, ...view() }, 200, CORS);
+  }
+  return json({ error: 'Unknown action.' }, 404, CORS);
+}
+
+/**
+ * POST /api/licence/resend { email }: "Lost your key?" - looks up that email's paid checkouts on Stripe and emails
+ * every key again (keys are re-derived from the sessions, so no emails are stored here). Always answers the same,
+ * so it can't be used to find out who bought. Limited to 5 a hour per network and 3 per email.
+ */
+export async function handleResendKeys(request, env) {
+  if (request.method !== 'POST') return json({ error: 'Method not allowed' }, 405);
+  if (!env.RESEND_API_KEY || !env.STRIPE_SECRET_KEY || !env.TRIALS) return json({ ok: false, error: 'Key emails are not set up yet - contact us and we\'ll send your key.' }, 503);
+  const body = await request.json().catch(() => ({}));
+  const email = String(body?.email ?? '').trim().toLowerCase();
+  if (!/^[^\s@]{1,64}@[^\s@]{1,190}\.[a-z]{2,}$/.test(email)) return json({ ok: false, error: 'Enter the email address you bought with.' }, 400);
+  const limit = async (name, max) => {
+    const k = `resend:${name}:${await sha256(name === 'ip' ? request.headers.get('CF-Connecting-IP') || 'local' : email)}`;
+    const n = Number(await env.TRIALS.get(k)) || 0;
+    if (n >= max) return false;
+    await env.TRIALS.put(k, String(n + 1), { expirationTtl: 3600 });
+    return true;
+  };
+  if (!await limit('ip', 5) || !await limit('email', 3)) return json({ ok: false, error: 'Too many requests - try again in an hour.' }, 429);
+  const done = json({ ok: true, message: 'If that email has bought from Asset Bench, its keys are on their way. Check your spam folder too.' });
+  let list;
+  try { list = await stripe(env, 'GET', `/checkout/sessions?status=complete&limit=50&customer_details[email]=${encodeURIComponent(email)}`); } catch { return done; }
+  const found = [];
+  for (const s of list.data ?? []) {
+    if (!paid(s) || !STRIPE_PLANS[s.metadata?.plan]) continue;
+    const { key, record } = await licenceForSession(env, s);
+    found.push({ key, record });
+  }
+  if (!found.length) return done;
+  const lines = found.map(({ key, record }) => `${STRIPE_PLANS[record.plan].name}${record.tool ? ` (${record.tool})` : ''}: ${key}${record.status === 'active' ? '' : ` - ${record.status}`}`);
+  await (env.fetch ?? fetch)(RESEND_API, {
+    method: 'POST',
+    headers: { Authorization: `Bearer ${env.RESEND_API_KEY}`, 'Content-Type': 'application/json' },
+    body: JSON.stringify({
+      from: env.MAIL_FROM || 'Asset Bench <keys@assetbench.co.uk>',
+      to: [email],
+      subject: 'Your Asset Bench licence keys',
+      text: `Here are the licence keys bought with this email:\n\n${lines.join('\n')}\n\nPaste one into any Asset Bench tool's licence box, or on ${SITE}/pricing.\n\nDidn't ask for this? You can ignore it.`,
+      html: `<div style="font-family:Segoe UI,Arial,sans-serif;max-width:520px;margin:auto;color:#15132b"><h2>Your Asset Bench licence keys</h2><ul>${lines.map((l) => `<li style="margin:6px 0;font-family:Consolas,monospace">${l.replace(/[<>&]/g, '')}</li>`).join('')}</ul><p>Paste one into any Asset Bench tool's licence box, or on the <a href="${SITE}/pricing">Pricing page</a>.</p><p style="color:#6b6790;font-size:13px">Didn't ask for this? You can ignore it.</p></div>`,
+    }),
+  }).catch(() => {});
+  return done;
+}

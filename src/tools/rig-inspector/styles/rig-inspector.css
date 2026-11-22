@@ -62,13 +62,13 @@
 }
 
 .benefit-title {
-  font-size: 14px;
+  font-size: 16.67px;
   font-weight: 600;
   color: var(--color-text-primary);
 }
 
 .benefit-desc {
-  font-size: 13px;
+  font-size: 15.67px;
   color: var(--color-text-muted);
 }
 
@@ -80,7 +80,7 @@
 }
 
 .ri-panel-title {
-  font-size: 13px;
+  font-size: 15.67px;
   font-weight: 600;
   color: var(--color-text-secondary);
   text-transform: uppercase;
@@ -123,20 +123,20 @@
 }
 
 .dropzone-title {
-  font-size: 16px;
+  font-size: 18.67px;
   font-weight: 600;
   color: var(--color-text-primary);
   margin: 0;
 }
 
 .dropzone-sub {
-  font-size: 13px;
+  font-size: 15.67px;
   color: var(--color-text-muted);
   margin: -6px 0 0;
 }
 
 .dropzone-hint {
-  font-size: 12px;
+  font-size: 14.67px;
   color: var(--color-text-muted);
   margin-top: var(--space-1);
 }
@@ -161,7 +161,7 @@
   padding: 11px 20px;
   border-radius: var(--radius-sm);
   border: 1px solid transparent;
-  font-size: 14px;
+  font-size: 16.67px;
   font-weight: 600;
   cursor: pointer;
   transition:
@@ -183,7 +183,7 @@
 
 .ri-btn-primary {
   background: var(--color-accent);
-  color: #0d1422;
+  color:#fff;
 }
 
 .ri-btn-primary:hover:not(:disabled) {
@@ -216,7 +216,7 @@
 
 .ri-btn-lg {
   padding: 14px 24px;
-  font-size: 15px;
+  font-size: 17.67px;
 }
 
 .switch {
@@ -308,7 +308,7 @@
   background: var(--color-accent-dim);
   border-radius: var(--radius-md);
   color: var(--color-text-primary);
-  font-size: 13px;
+  font-size: 15.67px;
   line-height: 1.5;
 }
 
@@ -393,7 +393,7 @@
   border-radius: var(--radius-pill);
   background: rgba(0, 0, 0, 0.66);
   border: 1px solid var(--color-border);
-  font-size: 10px;
+  font-size: 12.67px;
   font-weight: 700;
   letter-spacing: 0.09em;
   text-transform: uppercase;
@@ -418,7 +418,7 @@
 }
 
 .ri-hud-title {
-  font-size: 10px;
+  font-size: 12.67px;
   font-weight: 700;
   letter-spacing: 0.1em;
   color: var(--color-accent);
@@ -437,7 +437,7 @@
   align-items: baseline;
   justify-content: space-between;
   gap: var(--space-4);
-  font-size: 12px;
+  font-size: 14.67px;
 }
 
 .ri-hud-row dt {
@@ -447,7 +447,7 @@
 .ri-hud-row dd {
   margin: 0;
   font-family: var(--font-mono);
-  font-size: 11.5px;
+  font-size: 14.17px;
   color: var(--color-text-primary);
 }
 
@@ -470,7 +470,7 @@
   display: inline-flex;
   align-items: center;
   gap: var(--space-2);
-  font-size: 12.5px;
+  font-size: 15.17px;
   font-weight: 600;
   color: var(--color-text-secondary);
   cursor: pointer;
@@ -490,7 +490,7 @@
 }
 
 .ri-model-details-file {
-  font-size: 13px;
+  font-size: 15.67px;
   font-weight: 600;
   color: var(--color-text-primary);
   margin-bottom: var(--space-3);
@@ -513,7 +513,7 @@
   gap: var(--space-3);
   padding: 6px 0;
   border-bottom: 1px solid var(--color-border);
-  font-size: 12.5px;
+  font-size: 15.17px;
 }
 
 .ri-model-details-row dt {
@@ -524,7 +524,7 @@
   margin: 0;
   font-family: var(--font-mono);
   font-variant-numeric: tabular-nums;
-  font-size: 12.5px;
+  font-size: 15.17px;
   font-weight: 600;
   color: var(--color-text-primary);
   text-align: right;
@@ -561,7 +561,7 @@
   cursor: pointer;
   padding: 5px 12px;
   border-radius: var(--radius-pill);
-  font-size: 12px;
+  font-size: 14.67px;
   font-weight: 600;
   color: var(--color-text-secondary);
   transition: background var(--transition-fast), color var(--transition-fast);
@@ -575,7 +575,7 @@
 
 .ri-seg-btn.is-active {
   background: var(--color-accent);
-  color: var(--color-on-accent);
+  color:#fff;
 }
 
 .ri-icon-btn {
@@ -598,7 +598,7 @@
 }
 
 .ri-icon-btn.is-active {
-  color: var(--color-on-accent);
+  color:#fff;
   background: var(--color-accent);
   border-color: var(--color-accent);
 }
@@ -623,7 +623,7 @@
   display: flex;
   align-items: flex-start;
   gap: var(--space-3);
-  font-size: 13px;
+  font-size: 15.67px;
   line-height: 1.5;
   color: var(--color-text-secondary);
 }
@@ -637,9 +637,9 @@
   justify-content: center;
   border-radius: 50%;
   font-family: var(--font-mono);
-  font-size: 11px;
+  font-size: 13.67px;
   font-weight: 700;
-  color: var(--color-on-accent);
+  color:#fff;
   background: var(--color-accent);
 }
 
@@ -655,7 +655,7 @@
 .ri-info-list li {
   position: relative;
   padding-left: var(--space-4);
-  font-size: 12.5px;
+  font-size: 15.17px;
   line-height: 1.5;
   color: var(--color-text-secondary);
 }
@@ -691,7 +691,7 @@
 .ri-stat-value {
   font-family: var(--font-mono);
   font-variant-numeric: tabular-nums;
-  font-size: 20px;
+  font-size: 22.67px;
   font-weight: 800;
   color: var(--color-text-primary);
   line-height: 1.1;
@@ -707,7 +707,7 @@
 
 .ri-stat-label {
   margin-top: 2px;
-  font-size: 11px;
+  font-size: 13.67px;
   letter-spacing: 0.03em;
   text-transform: uppercase;
   color: var(--color-text-muted);
@@ -732,7 +732,7 @@
   display: flex;
   align-items: flex-start;
   gap: var(--space-3);
-  font-size: 12.5px;
+  font-size: 15.17px;
   line-height: 1.5;
   color: var(--color-text-secondary);
 }
@@ -745,7 +745,7 @@
   align-items: center;
   justify-content: center;
   border-radius: 50%;
-  font-size: 11px;
+  font-size: 13.67px;
   font-weight: 700;
   border: 1px solid var(--color-border-strong);
   color: var(--color-text-muted);
@@ -758,7 +758,7 @@
 }
 
 .ri-check.is-warn .ri-check-mark {
-  color: var(--color-on-accent);
+  color:#fff;
   background: var(--color-accent);
   border-color: var(--color-accent);
 }
@@ -773,7 +773,7 @@
 
 .ri-hierarchy-hint {
   margin: 0 0 var(--space-3);
-  font-size: 11.5px;
+  font-size: 14.17px;
   color: var(--color-text-muted);
 }
 
@@ -787,7 +787,7 @@
 
 .ri-tree-skin-name {
   padding: var(--space-2) 0 var(--space-1);
-  font-size: 11px;
+  font-size: 13.67px;
   font-weight: 700;
   letter-spacing: 0.05em;
   text-transform: uppercase;
@@ -810,7 +810,7 @@
   border-radius: var(--radius-sm);
   background: transparent;
   color: var(--color-text-secondary);
-  font-size: 12.5px;
+  font-size: 15.17px;
   text-align: left;
   cursor: pointer;
   transition: background var(--transition-fast), color var(--transition-fast);
@@ -835,7 +835,7 @@
   margin-left: auto;
   flex-shrink: 0;
   font-family: var(--font-mono);
-  font-size: 10.5px;
+  font-size: 13.17px;
   color: var(--color-text-muted);
 }
 

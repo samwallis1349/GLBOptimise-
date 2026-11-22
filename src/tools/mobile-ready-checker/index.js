@@ -8,7 +8,7 @@ import { FixPlan } from '../../shared/components/FixPlan.js';
  */
 export function mount(container) {
   const page = document.createElement('section');
-  page.className = 'mobile-ready-page';
+  page.className = 'tool-column mobile-ready-page'; // 22 Nov: the content column, as a card like every tool
   page.innerHTML = '<iframe class="mobile-ready-frame" src="/tools/mobile-ready-checker/index.html" title="Mobile Ready Checker" sandbox="allow-scripts allow-downloads allow-top-navigation-by-user-activation" allow="clipboard-write" loading="eager"></iframe>';
   const frame = page.querySelector('iframe');
 

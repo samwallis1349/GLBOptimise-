@@ -21,7 +21,9 @@
     "not_found_handling": "404-page",
     // Only /api/* reaches the Worker script; everything else is served
     // straight from the static assets.
-    "run_worker_first": ["/api/*", "/go/*"]
+    // /checkout: the Worker hands the buyer to Stripe Checkout (worker/stripe.js, 16 Nov 2026).
+    // /vault/*: live Vault listings (worker/vault.js) - the built file when there is one, else the listing from KV.
+    "run_worker_first": ["/api/*", "/go/*", "/checkout", "/vault/*"]
   },
   // The Cloud API (/api/v1) encodes KTX2 textures and simplifies meshes on
   // the Worker, which needs more than the default 30 s of CPU per request.
@@ -29,15 +31,11 @@
   "limits": { "cpu_ms": 300000 },
   "vars": {
     "TRIAL_GENERATION": "2026-10-reset-1",
-    // Cloud API billing. Lemon Squeezy product id -> plan, each product with licence keys on.
-    // 1420844 is the site's All Access subscription: the API comes included.
-    // 1430376 is the £50/month Studio plan (5,000 operations).
-    "API_LS_PRODUCTS": { "1420844": "allaccess", "1430376": "all" },
-    // Plan -> Lemon Squeezy checkout link, shown as buttons on /docs.
-    "API_LS_CHECKOUTS": {
-      "allaccess": "https://assetbench.lemonsqueezy.com/checkout/buy/3d09253a-bc8b-44a4-853f-5882dc964807",
-      "all": "https://assetbench.lemonsqueezy.com/checkout/buy/c65fbf3e-dc6d-43a6-9280-1013e0c36a31"
-    }
+    // 💳 Stripe (worker/stripe.js, 16 Nov 2026): plan -> Stripe product. These are the TEST-mode (sandbox) products;
+    // swap in the live product ids when going live. Secrets: STRIPE_SECRET_KEY, STRIPE_WEBHOOK_SECRET, RESEND_API_KEY
+    // (npx wrangler secret put <NAME>). MAIL_FROM must be an address on a domain verified in Resend.
+    "STRIPE_PRODUCTS": { "allaccess": "prod_VdkF6Q24EUb3P0", "team": "prod_VdkFuN4SX5iSMA", "tool": "prod_VdkFP5Dd72KAvX" },
+    "MAIL_FROM": "Asset Bench <keys@assetbench.co.uk>"
   },
   // Trial start times keyed by a salted hash of the visitor's IP.
   // Create once with: npx wrangler kv namespace create TRIALS
@@ -45,6 +43,8 @@
   // Workers AI (worker/api/ai.js): the fix plan and plain-English search, on the free daily allowance
   "ai": { "binding": "AI" },
   "kv_namespaces": [{ "binding": "TRIALS", "id": "1bbbbc6dc36f40268430887895a49835" }],
+  // 💷 Paid character packs (21 Nov): the private R2 bucket the £3 downloads come from (worker/packs.js).
+  "r2_buckets": [{ "binding": "PACKS", "bucket_name": "assetbench-packs" }],
   // Tool usage (opens + runs per tool): one Durable Object, so no count is lost (worker/index.js UsageCounter).
   "durable_objects": { "bindings": [{ "name": "USAGE", "class_name": "UsageCounter" }] },
   "migrations": [{ "tag": "v1-usage-counter", "new_sqlite_classes": ["UsageCounter"] }]

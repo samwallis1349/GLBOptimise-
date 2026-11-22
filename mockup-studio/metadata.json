@@ -1,0 +1,6 @@
+{
+  "name": "AssetBench Mockup Studio",
+  "description": "Compact embedded merch mockup generator widget for AssetBench.co.uk with live product compositing, color tinting, bulk pricing, and POD fulfillment.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

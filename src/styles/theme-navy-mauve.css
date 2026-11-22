@@ -1,0 +1,236 @@
+/* Navy & Mauve site theme (#16243B deep navy, #8F5D84 mauve, #F3F1F6 soft mist)
+ * Ensures high-contrast, readable text across all pages, cards, modals, and tool strips.
+ */
+
+body {
+  background-color: #f3f1f6;
+  background-image:
+    radial-gradient(ellipse 1100px 520px at 50% -6%, rgba(143, 93, 132, 0.16), transparent 62%),
+    radial-gradient(ellipse 900px 460px at 100% -4%, rgba(22, 36, 59, 0.08), transparent 55%);
+  color: #16243b;
+}
+
+/* Header & Footer in Deep Navy (#16243B) with crisp light text */
+.site-header {
+  background: rgba(22, 36, 59, 0.96);
+  border-bottom: 1px solid rgba(243, 241, 246, 0.14);
+  color: #f3f1f6;
+}
+.site-header .brand,
+.site-header .nav-link,
+.site-header a,
+.site-header button:not(.btn-primary) {
+  color: #f3f1f6;
+}
+.site-header .nav-link:hover,
+.site-header .nav-link.is-active {
+  color: #d9c8d8;
+}
+
+.site-footer,
+.share-banner {
+  background: #16243b;
+  color: #f3f1f6;
+  border-top: 1px solid rgba(243, 241, 246, 0.14);
+}
+.site-footer a,
+.site-footer p,
+.site-footer span,
+.site-footer h3,
+.site-footer h4,
+.share-banner a,
+.share-banner p {
+  color: rgba(243, 241, 246, 0.9);
+}
+.site-footer a:hover {
+  color: #ffffff;
+}
+
+/* Hero & links */
+.hero-split__h1,
+.hero-split h1,
+.page-hero h1,
+h1, h2, h3, h4 {
+  color: #16243b;
+}
+.site-footer h1,
+.site-footer h2,
+.site-footer h3,
+.site-footer h4 {
+  color: #f3f1f6;
+}
+.hero-split__link {
+  color: #74476a;
+}
+.hero-split__link:hover,
+.hero-split__link:focus-visible {
+  color: #16243b;
+}
+
+/* Cards & surfaces */
+.bento-card,
+.tool-card,
+.winner-card,
+.ad-card,
+.hero-card,
+.home-band,
+.card,
+.vstrip__tile,
+.plan-card,
+.guide-card,
+.cta-panel,
+.support-panel,
+.workbench-intro {
+  background: #ffffff;
+  border-color: rgba(22, 36, 59, 0.14);
+  box-shadow: 0 6px 24px rgba(22, 36, 59, 0.06);
+  color: #16243b;
+}
+.bento-card:hover,
+.tool-card:hover,
+.winner-card:hover,
+.vstrip__tile:hover,
+.plan-card:hover,
+.guide-card:hover {
+  border-color: rgba(143, 93, 132, 0.55);
+  box-shadow: 0 12px 30px rgba(22, 36, 59, 0.12);
+}
+
+.bento-card__name,
+.tool-card__name,
+.winner-card__title,
+.winner-card__title a,
+.vstrip__name {
+  color: #16243b;
+}
+.bento-card__description,
+.tool-card__description,
+.winner-card__description,
+.bento-card__category,
+.winner-card__category {
+  color: #3b4963;
+}
+
+/* Override dark media stages & bento-post cards */
+.bento-card__art,
+.bento-post,
+.tool-panel,
+.guide-box {
+  background: #eeebf3;
+  color: #16243b;
+}
+.bento-post__title,
+.bento-post__body,
+.bento-post__badge {
+  color: #16243b;
+}
+.bento-post--full-card .bento-post__title,
+.bento-post--full-card .bento-post__body,
+.bento-post--full-card .bento-post__badge,
+.bento-post--glass-pill .bento-post__badge,
+.bento-post--cinema-backdrop .bento-post__title,
+.bento-post--cinema-backdrop .bento-post__body {
+  color: #ffffff;
+}
+
+/* Pricing strip */
+.pricing-strip__item {
+  background: #ffffff;
+  border-color: rgba(22, 36, 59, 0.16);
+  color: #3b4963;
+}
+.pricing-strip__item b {
+  color: #16243b;
+}
+.pricing-strip__item span {
+  color: #74476a;
+}
+.pricing-strip__item--featured {
+  background: #16243b;
+  border-color: #8f5d84;
+  color: #d9c8d8;
+}
+.pricing-strip__item--featured b {
+  color: #ffffff;
+}
+.pricing-strip__item--featured span,
+.pricing-strip__item--featured small {
+  color: #d9c8d8;
+}
+
+/* Buttons & CTAs */
+.bento-card__cta,
+.tool-card__cta,
+.btn-primary,
+.winner-card__cta {
+  background: #8f5d84;
+  color: #ffffff;
+  border-color: #8f5d84;
+}
+.bento-card__cta:hover,
+.tool-card__cta:hover,
+.btn-primary:hover,
+.winner-card__cta:hover {
+  background: #74476a;
+  border-color: #74476a;
+  color: #ffffff;
+}
+
+.btn-secondary,
+.ghost-btn,
+.home-cat-nav a,
+.home-cat-nav button {
+  background: #e8e4ee;
+  color: #16243b;
+  border-color: rgba(22, 36, 59, 0.16);
+}
+.home-cat-nav a:hover,
+.home-cat-nav button:hover,
+.home-cat-nav .is-active {
+  background: #8f5d84;
+  color: #ffffff;
+  border-color: #8f5d84;
+}
+
+/* Badges & Tags */
+.hero-badge,
+.bento-card__free,
+.tool-card__free,
+.winner-card__free {
+  background: #d9c8d8;
+  color: #2e1d2d;
+}
+.home-section__eyebrow,
+.section-eyebrow,
+.bento-cat-title {
+  color: #74476a;
+}
+
+/* Inputs & selects */
+.home-search input,
+.search-input,
+input[type="search"],
+input[type="text"],
+input[type="email"],
+input[type="number"],
+textarea,
+select {
+  background: #ffffff;
+  color: #16243b;
+  border-color: rgba(22, 36, 59, 0.22);
+}
+input::placeholder,
+textarea::placeholder {
+  color: #5b677e;
+}
+
+/* Modals & popovers */
+.modal,
+.modal-card,
+.paywall-card,
+.extensions-modal,
+.command-palette {
+  background: #ffffff;
+  color: #16243b;
+  border-color: rgba(22, 36, 59, 0.18);
+}

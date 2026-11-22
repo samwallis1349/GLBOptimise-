@@ -1,0 +1,51 @@
+[
+  {
+    "id": "ornate-curved-saber",
+    "name": "Ornate Curved Saber",
+    "file": "ornate-curved-saber.glb",
+    "defaultSocket": "right",
+    "category": "Melee"
+  },
+  {
+    "id": "shortsword",
+    "name": "Shortsword",
+    "file": "shortsword.glb",
+    "defaultSocket": "right",
+    "category": "Melee"
+  },
+  {
+    "id": "battle-axe",
+    "name": "Battle Axe",
+    "file": "battle-axe.glb",
+    "defaultSocket": "right",
+    "category": "Melee"
+  },
+  {
+    "id": "war-hammer",
+    "name": "War Hammer",
+    "file": "war-hammer.glb",
+    "defaultSocket": "right",
+    "category": "Melee"
+  },
+  {
+    "id": "dagger",
+    "name": "Dagger",
+    "file": "dagger.glb",
+    "defaultSocket": "right",
+    "category": "Melee"
+  },
+  {
+    "id": "quarterstaff",
+    "name": "Quarterstaff",
+    "file": "quarterstaff.glb",
+    "defaultSocket": "right",
+    "category": "Two-Hand"
+  },
+  {
+    "id": "round-shield",
+    "name": "Round Shield",
+    "file": "round-shield.glb",
+    "defaultSocket": "left",
+    "category": "Shield"
+  }
+]

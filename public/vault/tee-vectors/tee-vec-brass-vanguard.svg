@@ -1,0 +1,84 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 900 1080" width="900" height="1080"><defs>
+  <linearGradient id="gold" x1="0" y1="0" x2="0" y2="1">
+    <stop offset="0%" stop-color="#fff3c4"/>
+    <stop offset="35%" stop-color="#ffd36b"/>
+    <stop offset="70%" stop-color="#e8a917"/>
+    <stop offset="100%" stop-color="#9e6b0b"/>
+  </linearGradient>
+  <linearGradient id="brass" x1="0" y1="0" x2="1" y2="1">
+    <stop offset="0%" stop-color="#ffe7a3"/>
+    <stop offset="50%" stop-color="#d4942a"/>
+    <stop offset="100%" stop-color="#7c4f0c"/>
+  </linearGradient>
+  <linearGradient id="teal" x1="0" y1="0" x2="0" y2="1">
+    <stop offset="0%" stop-color="#7ef7f0"/>
+    <stop offset="50%" stop-color="#14b8a6"/>
+    <stop offset="100%" stop-color="#0d5c63"/>
+  </linearGradient>
+  <linearGradient id="cyber" x1="0" y1="0" x2="1" y2="1">
+    <stop offset="0%" stop-color="#ff5e7e"/>
+    <stop offset="50%" stop-color="#e63946"/>
+    <stop offset="100%" stop-color="#7a1021"/>
+  </linearGradient>
+  <linearGradient id="emerald" x1="0" y1="0" x2="0" y2="1">
+    <stop offset="0%" stop-color="#d9f99d"/>
+    <stop offset="50%" stop-color="#84cc16"/>
+    <stop offset="100%" stop-color="#365314"/>
+  </linearGradient>
+  <linearGradient id="royal" x1="0" y1="0" x2="0" y2="1">
+    <stop offset="0%" stop-color="#93c5fd"/>
+    <stop offset="50%" stop-color="#2563eb"/>
+    <stop offset="100%" stop-color="#172554"/>
+  </linearGradient>
+  <linearGradient id="sunset" x1="0" y1="0" x2="0" y2="1">
+    <stop offset="0%" stop-color="#fde047"/>
+    <stop offset="45%" stop-color="#f97316"/>
+    <stop offset="100%" stop-color="#be123c"/>
+  </linearGradient>
+  <linearGradient id="chrome" x1="0" y1="0" x2="0" y2="1">
+    <stop offset="0%" stop-color="#ffffff"/>
+    <stop offset="48%" stop-color="#cbd5e1"/>
+    <stop offset="52%" stop-color="#475569"/>
+    <stop offset="100%" stop-color="#f1f5f9"/>
+  </linearGradient>
+</defs>
+      <rect transform="rotate(0 450 440)" x="432" y="92" width="36" height="56" rx="4" fill="url(#brass)"/><rect transform="rotate(22.5 450 440)" x="432" y="92" width="36" height="56" rx="4" fill="url(#brass)"/><rect transform="rotate(45 450 440)" x="432" y="92" width="36" height="56" rx="4" fill="url(#brass)"/><rect transform="rotate(67.5 450 440)" x="432" y="92" width="36" height="56" rx="4" fill="url(#brass)"/><rect transform="rotate(90 450 440)" x="432" y="92" width="36" height="56" rx="4" fill="url(#brass)"/><rect transform="rotate(112.5 450 440)" x="432" y="92" width="36" height="56" rx="4" fill="url(#brass)"/><rect transform="rotate(135 450 440)" x="432" y="92" width="36" height="56" rx="4" fill="url(#brass)"/><rect transform="rotate(157.5 450 440)" x="432" y="92" width="36" height="56" rx="4" fill="url(#brass)"/><rect transform="rotate(180 450 440)" x="432" y="92" width="36" height="56" rx="4" fill="url(#brass)"/><rect transform="rotate(202.5 450 440)" x="432" y="92" width="36" height="56" rx="4" fill="url(#brass)"/><rect transform="rotate(225 450 440)" x="432" y="92" width="36" height="56" rx="4" fill="url(#brass)"/><rect transform="rotate(247.5 450 440)" x="432" y="92" width="36" height="56" rx="4" fill="url(#brass)"/><rect transform="rotate(270 450 440)" x="432" y="92" width="36" height="56" rx="4" fill="url(#brass)"/><rect transform="rotate(292.5 450 440)" x="432" y="92" width="36" height="56" rx="4" fill="url(#brass)"/><rect transform="rotate(315 450 440)" x="432" y="92" width="36" height="56" rx="4" fill="url(#brass)"/><rect transform="rotate(337.5 450 440)" x="432" y="92" width="36" height="56" rx="4" fill="url(#brass)"/>
+      <circle cx="450" cy="440" r="308" fill="#091224" stroke="url(#gold)" stroke-width="14"/>
+      <circle cx="450" cy="440" r="276" fill="none" stroke="#14b8a6" stroke-width="4" stroke-dasharray="16 10"/>
+      <polygon transform="rotate(0 450 440)" points="450,400 432,172 468,172" fill="#14b8a6" opacity="0.16"/><polygon transform="rotate(20 450 440)" points="450,400 432,172 468,172" fill="#14b8a6" opacity="0.16"/><polygon transform="rotate(40 450 440)" points="450,400 432,172 468,172" fill="#14b8a6" opacity="0.16"/><polygon transform="rotate(60 450 440)" points="450,400 432,172 468,172" fill="#14b8a6" opacity="0.16"/><polygon transform="rotate(80 450 440)" points="450,400 432,172 468,172" fill="#14b8a6" opacity="0.16"/><polygon transform="rotate(100 450 440)" points="450,400 432,172 468,172" fill="#14b8a6" opacity="0.16"/><polygon transform="rotate(120 450 440)" points="450,400 432,172 468,172" fill="#14b8a6" opacity="0.16"/><polygon transform="rotate(140 450 440)" points="450,400 432,172 468,172" fill="#14b8a6" opacity="0.16"/><polygon transform="rotate(160 450 440)" points="450,400 432,172 468,172" fill="#14b8a6" opacity="0.16"/><polygon transform="rotate(180 450 440)" points="450,400 432,172 468,172" fill="#14b8a6" opacity="0.16"/><polygon transform="rotate(200 450 440)" points="450,400 432,172 468,172" fill="#14b8a6" opacity="0.16"/><polygon transform="rotate(220 450 440)" points="450,400 432,172 468,172" fill="#14b8a6" opacity="0.16"/><polygon transform="rotate(240 450 440)" points="450,400 432,172 468,172" fill="#14b8a6" opacity="0.16"/><polygon transform="rotate(260 450 440)" points="450,400 432,172 468,172" fill="#14b8a6" opacity="0.16"/><polygon transform="rotate(280 450 440)" points="450,400 432,172 468,172" fill="#14b8a6" opacity="0.16"/><polygon transform="rotate(300 450 440)" points="450,400 432,172 468,172" fill="#14b8a6" opacity="0.16"/><polygon transform="rotate(320 450 440)" points="450,400 432,172 468,172" fill="#14b8a6" opacity="0.16"/><polygon transform="rotate(340 450 440)" points="450,400 432,172 468,172" fill="#14b8a6" opacity="0.16"/>
+      <g stroke="#060a13" stroke-width="6" stroke-linejoin="round">
+        <g transform="rotate(-38 450 440)">
+          <polygon points="450,70 468,140 462,640 438,640 432,140" fill="url(#chrome)"/>
+          <rect x="370" y="630" width="160" height="24" rx="8" fill="url(#gold)"/>
+          <rect x="436" y="654" width="28" height="90" rx="6" fill="#7c2d12"/>
+          <circle cx="450" cy="756" r="22" fill="url(#gold)"/>
+        </g>
+        <g transform="rotate(38 450 440)">
+          <polygon points="450,70 468,140 462,640 438,640 432,140" fill="url(#chrome)"/>
+          <rect x="370" y="630" width="160" height="24" rx="8" fill="url(#gold)"/>
+          <rect x="436" y="654" width="28" height="90" rx="6" fill="#7c2d12"/>
+          <circle cx="450" cy="756" r="22" fill="url(#gold)"/>
+        </g>
+      </g>
+      <path d="M230,520 Q260,360 450,360 Q640,360 670,520 L620,665 Q450,715 280,665 Z" fill="url(#teal)" stroke="#060a13" stroke-width="10"/>
+      <path d="M205,495 Q255,410 345,445 L320,555 Q235,550 205,495 Z" fill="url(#brass)" stroke="#060a13" stroke-width="9"/>
+      <path d="M695,495 Q645,410 555,445 L580,555 Q665,550 695,495 Z" fill="url(#brass)" stroke="#060a13" stroke-width="9"/>
+      <path d="M450,150 L472,210 L428,210 Z" fill="url(#gold)" stroke="#060a13" stroke-width="8"/>
+      <path d="M295,380 C295,240 360,200 450,200 C540,200 605,240 605,380 L612,505 C612,565 540,605 450,605 C360,605 288,565 288,505 Z" fill="url(#brass)" stroke="#060a13" stroke-width="12"/>
+      <path d="M450,202 L450,355" stroke="#fff3c4" stroke-width="8" stroke-linecap="round"/>
+      <rect x="322" y="348" width="256" height="96" rx="44" fill="#050b16" stroke="url(#gold)" stroke-width="8"/>
+      <ellipse cx="392" cy="396" rx="34" ry="26" fill="#7ef7f0"/>
+      <ellipse cx="392" cy="396" rx="18" ry="14" fill="#ffffff"/>
+      <ellipse cx="508" cy="396" rx="34" ry="26" fill="#7ef7f0"/>
+      <ellipse cx="508" cy="396" rx="18" ry="14" fill="#ffffff"/>
+      <g stroke="#060a13" stroke-width="7" stroke-linecap="round">
+        <line x1="370" y1="490" x2="370" y2="555"/><line x1="410" y1="495" x2="410" y2="565"/>
+        <line x1="450" y1="498" x2="450" y2="570"/><line x1="490" y1="495" x2="490" y2="565"/>
+        <line x1="530" y1="490" x2="530" y2="555"/>
+      </g>
+      <path d="M130,740 L770,740 L740,835 L160,835 Z" fill="#091224" stroke="url(#gold)" stroke-width="10"/>
+      <text x="450" y="804" text-anchor="middle" font-family="Inter, Impact, sans-serif" font-weight="900" font-size="48" letter-spacing="6" fill="url(#gold)">CLOCKWORK VANGUARD</text>
+      <text x="450" y="910" text-anchor="middle" font-family="Inter, sans-serif" font-weight="900" font-size="72" letter-spacing="10" fill="#ffffff" stroke="#060a13" stroke-width="10" paint-order="stroke">BRASS KNIGHT</text>
+      <text x="450" y="968" text-anchor="middle" font-family="Inter, sans-serif" font-weight="800" font-size="26" letter-spacing="10" fill="#7ef7f0">ASSET BENCH · 24-BONE AUTOMATON</text>
+      <path transform="translate(150 890) scale(1.4)" d="M0-20 L5-5 L20 0 L5 5 L0 20 L-5 5 L-20 0 L-5-5 Z" fill="url(#gold)"/><path transform="translate(750 890) scale(1.4)" d="M0-20 L5-5 L20 0 L5 5 L0 20 L-5 5 L-20 0 L-5-5 Z" fill="url(#gold)"/>
+    </svg>

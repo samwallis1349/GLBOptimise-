@@ -21,6 +21,19 @@ export function render(container) {
       </div>
     </div>
     ${tripoStepsMarkup(escapeHtml)}
+    <div class="panel info-page" style="margin-top: var(--space-6, 24px);">
+      <h2>Before you export from Tripo</h2>
+      <p>
+        Download your finished Tripo generation as a <strong>GLB</strong> with PBR textures enabled. GLB keeps the
+        mesh, UVs and base colour, normal, roughness and metallic maps together in a single file so every Asset Bench
+        browser tool can read it immediately without missing textures.
+      </p>
+      <p>
+        Need a deeper breakdown of target triangle budgets, KTX2 VRAM savings and batch automation? Read our full
+        <a href="/guides/ai-models-game-ready">Making AI-generated (Tripo/Meshy) models game-ready</a> guide or run a
+        whole folder of exports together in <a href="/asset-pipeline">Asset Pipeline</a>.
+      </p>
+    </div>
   `;
 
   section.addEventListener('click', (e) => {

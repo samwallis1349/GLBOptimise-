@@ -1,0 +1,5 @@
+/* 👕 Merch Studio's frame (src/tools/merch-studio/index.js). The app inside lays itself out for these heights. */
+/* 22 Nov: width and gutters from .tool-column (layout.css). */
+.merch-studio-page { padding-bottom: 24px; }
+.merch-studio-frame { display: block; width: 100%; height: 800px; border: 0; border-radius: 16px; background: #060a13; }
+@media (max-width: 760px) { .merch-studio-frame { height: 1560px; } }

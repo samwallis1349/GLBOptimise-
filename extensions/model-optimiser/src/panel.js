@@ -10,7 +10,7 @@ const EDITION = __EDITION__;
 const FREE = new Set(EDITION.free);
 const PRICE = TOOL_PRICE_LABEL;
 const FREE_RUNS = EDITION.freeRuns || 0;
-// New 99p keys are bound to this site tool; any of the edition's tools' keys unlock it all.
+// New £3 keys are bound to this site tool; any of the edition's tools' keys unlock it all.
 const BIND_TOOL = EDITION.tools.find((t) => !FREE.has(t)) || EDITION.firstTool;
 
 const $ = (id) => document.getElementById(id);
