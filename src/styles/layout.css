@@ -28,6 +28,7 @@ main {
 }
 
 .ab-header__brand {
+  font-size: 20.34px;
   display: flex;
   align-items: center;
   gap: var(--space-2);
@@ -49,7 +50,7 @@ main {
 
 .ab-header__nav a {
   color: var(--text-secondary);
-  font-size: 14px;
+  font-size: 19.34px;
   transition: color var(--transition-fast);
 }
 
@@ -70,7 +71,7 @@ main {
 
 .ab-header__tagline {
   color: var(--text-muted);
-  font-size: 13px;
+  font-size: 18.34px;
   display: none;
 }
 
@@ -100,7 +101,7 @@ main {
   border-bottom: 1px solid var(--border);
   background: var(--panel);
   color: var(--text-secondary);
-  font-size: 12px;
+  font-size: 14.67px;
   text-align: center;
 }
 
@@ -122,14 +123,14 @@ main {
 
 .share-banner__status {
   color: var(--text-muted);
-  font-size: 11px;
+  font-size: 13.67px;
 }
 
 @media (max-width: 560px) {
   .share-banner {
     gap: 6px 10px;
     padding: 8px var(--space-3);
-    font-size: 11px;
+    font-size: 13.67px;
   }
 }
 
@@ -195,12 +196,12 @@ main {
 
 .ab-footer__links a {
   color: var(--text-secondary);
-  font-size: 13px;
+  font-size: 15.67px;
 }
 
 .ab-footer__choices {
   color: var(--text-secondary);
-  font-size: 13px;
+  font-size: 15.67px;
   background: none;
   border: 0;
   padding: 0;
@@ -214,13 +215,13 @@ main {
 
 .ab-footer__meta {
   color: var(--text-muted);
-  font-size: 13px;
+  font-size: 15.67px;
 }
 
 .ab-footer__legal {
   margin-top: var(--space-3);
   color: var(--text-muted);
-  font-size: 12px;
+  font-size: 14.67px;
 }
 
 /* Page sections */
@@ -229,7 +230,7 @@ main {
 }
 
 .section__heading {
-  font-size: 13px;
+  font-size: 15.67px;
   font-weight: 600;
   letter-spacing: 0.12em;
   text-transform: uppercase;
@@ -245,14 +246,14 @@ main {
 
 .hero__eyebrow {
   color: var(--accent);
-  font-size: 13px;
+  font-size: 15.67px;
   font-weight: 600;
   letter-spacing: 0.14em;
   text-transform: uppercase;
 }
 
 .hero h1 {
-  font-size: clamp(2.4rem, 5vw, 3.6rem);
+  font-size: calc(clamp(2.4rem, 5vw, 3.6rem) + 2pt);
   font-weight: 700;
   letter-spacing: -0.01em;
   margin: var(--space-3) 0;
@@ -260,7 +261,7 @@ main {
 
 .hero__tagline {
   color: var(--text-secondary);
-  font-size: 1.05rem;
+  font-size: calc(1.05rem + 2pt);
   max-width: 560px;
   margin: 0 auto var(--space-5);
 }
@@ -284,14 +285,14 @@ main {
 
 .hero-split__eyebrow {
   color: var(--accent);
-  font-size: 12px;
+  font-size: 14.67px;
   font-weight: 700;
   letter-spacing: 0.16em;
   text-transform: uppercase;
 }
 
 .hero-split__title {
-  font-size: clamp(2.4rem, 5vw, 3.4rem);
+  font-size: calc(clamp(2.4rem, 5vw, 3.4rem) + 2pt);
   font-weight: 800;
   letter-spacing: -0.01em;
   margin: var(--space-3) 0;
@@ -305,7 +306,7 @@ main {
 }
 
 .hero-split__tagline {
-  font-size: 1.2rem;
+  font-size: calc(1.2rem + 2pt);
   font-weight: 600;
   margin-bottom: var(--space-2);
 }
@@ -324,7 +325,7 @@ main {
   gap: 6px 10px;
   margin: calc(var(--space-6) * -1 + var(--space-3)) 0 var(--space-6);
   color: var(--text-muted);
-  font-size: 14px;
+  font-size: 19.34px;
 }
 
 .hero-split__link {
@@ -384,7 +385,7 @@ main {
 }
 
 .pricing-strip__item span {
-  font-size: 12px;
+  font-size: 14.67px;
   font-weight: 700;
   letter-spacing: .08em;
   text-transform: uppercase;
@@ -392,12 +393,12 @@ main {
 
 .pricing-strip__item b {
   color: #fff;
-  font-size: 24px;
+  font-size: 26.67px;
   font-weight: 800;
 }
 
 .pricing-strip__item small {
-  font-size: 12.5px;
+  font-size: 15.17px;
 }
 
 .pricing-strip__item--featured {
@@ -443,7 +444,7 @@ main {
   border-radius: var(--radius-md);
   color: var(--text-secondary);
   font: inherit;
-  font-size: 15px;
+  font-size: 17.67px;
   text-align: left;
   cursor: pointer;
   box-shadow: 0 0 0 4px var(--accent-muted);
@@ -472,7 +473,7 @@ main {
 
 .hero-finder__kbd {
   font-family: inherit;
-  font-size: 11px;
+  font-size: 13.67px;
   color: var(--text-muted);
   border: 1px solid var(--border);
   border-radius: 4px;
@@ -495,7 +496,7 @@ main {
   border-radius: 999px;
   background: var(--bg-secondary);
   color: var(--text-secondary);
-  font-size: 12.5px;
+  font-size: 15.17px;
   text-decoration: none;
   transition: border-color var(--transition-fast), color var(--transition-fast);
 }
@@ -537,12 +538,12 @@ main {
 }
 
 .hero-benefit__title {
-  font-size: 14px;
+  font-size: 16.67px;
   font-weight: 600;
 }
 
 .hero-benefit__desc {
-  font-size: 12.5px;
+  font-size: 15.17px;
   color: var(--text-muted);
 }
 
@@ -562,7 +563,7 @@ main {
 
 .workbench-intro__eyebrow {
   color: var(--accent);
-  font-size: 12px;
+  font-size: 14.67px;
   font-weight: 700;
   letter-spacing: 0.16em;
   text-transform: uppercase;
@@ -570,14 +571,14 @@ main {
 }
 
 .workbench-intro__title {
-  font-size: 1.6rem;
+  font-size: calc(1.6rem + 2pt);
   font-weight: 700;
 }
 
 .workbench-intro__desc {
   color: var(--text-secondary);
   max-width: 340px;
-  font-size: 14px;
+  font-size: 16.67px;
 }
 
 /* All homepage tools sit in one continuous block. */
@@ -639,14 +640,14 @@ main {
 }
 
 .cta-panel__title {
-  font-size: 1.05rem;
+  font-size: calc(1.05rem + 2pt);
   font-weight: 700;
 }
 
 .cta-panel__eyebrow {
   margin-bottom: 3px;
   color: var(--accent);
-  font-size: 10px;
+  font-size: 12.67px;
   font-weight: 700;
   letter-spacing: 0.11em;
 }
@@ -654,7 +655,7 @@ main {
 .cta-panel__desc {
   margin-top: 3px;
   color: var(--text-secondary);
-  font-size: 13px;
+  font-size: 15.67px;
 }
 
 .cta-panel__action {
@@ -666,7 +667,7 @@ main {
 
 .cta-panel__formats {
   color: var(--text-muted);
-  font-size: 11px;
+  font-size: 13.67px;
   letter-spacing: 0.02em;
 }
 
@@ -675,7 +676,7 @@ main {
   border: 1px solid var(--border);
   border-radius: 999px;
   color: var(--text-muted);
-  font-size: 11px;
+  font-size: 13.67px;
   font-weight: 600;
   letter-spacing: 0.04em;
 }
@@ -736,7 +737,7 @@ main {
 }
 
 .format-pill {
-  font-size: 11px;
+  font-size: 13.67px;
   font-weight: 600;
   letter-spacing: 0.04em;
   color: var(--text-muted);
@@ -758,7 +759,7 @@ main {
   border: 1px solid var(--border);
   border-radius: var(--radius-sm);
   color: var(--text-muted);
-  font-size: 13px;
+  font-size: 18.34px;
   padding: 7px 8px 7px 10px;
   cursor: pointer;
   transition: border-color var(--transition-fast), color var(--transition-fast);
@@ -782,7 +783,7 @@ main {
 }
 
 .ab-header__search-kbd {
-  font-size: 10px;
+  font-size: 15.34px;
   color: var(--text-muted);
   border: 1px solid var(--border);
   border-radius: 4px;
@@ -871,7 +872,7 @@ main {
   min-width: 0;
   overflow: hidden;
   text-overflow: ellipsis;
-  font-size: 14px;
+  font-size: 16.67px;
 }
 
 @media (max-width: 1279px) {
@@ -911,7 +912,7 @@ main {
 .home-iso__eyebrow {
   margin: 0 0 6px;
   color: var(--accent);
-  font-size: 11px;
+  font-size: 13.67px;
   font-weight: 700;
   letter-spacing: 0.14em;
   text-transform: uppercase;
@@ -919,7 +920,7 @@ main {
 
 .home-iso__title {
   margin: 0;
-  font-size: clamp(24px, 3vw, 32px);
+  font-size: calc(clamp(24px, 3vw, 32px) + 2pt);
   letter-spacing: -0.02em;
 }
 
@@ -942,4 +943,342 @@ body .tool-news__eyebrow,
 body .colossus-hero__eyebrow,
 body .vlt-eyebrow:not(.vlt-eyebrow--free) {
   color: var(--label);
+}
+
+/* ---------- Phone polish (20 Nov review) ---------- */
+@media (max-width: 600px) {
+  html, body { overflow-x: clip; }
+  .ab-header__inner { gap: 8px; }
+  .ab-header__brand { font-size: 17px; gap: 6px; }
+  .ab-header__brand img { width: 22px; height: 22px; }
+  .ab-header__nav { gap: 8px; margin-left: auto; }
+  .ab-header__nav a[data-path='/vault'] { padding: 5px 11px; font-size: 15px; }
+  .ab-header__right { gap: 8px; }
+  .ab-header__try-api { padding: 5px 10px; font-size: 15px; gap: 5px; }
+  .ab-header__try-api-tag::after { font-size: 12px; }
+  .btn, .btn--secondary, .btn--primary { max-width: 100%; white-space: normal; text-align: center; }
+  .trial-banner, .site-notice { font-size: 14px; line-height: 1.4; padding: 8px 12px; }
+}
+@media (max-width: 360px) {
+  .ab-header__brand span { display: none; }
+}
+
+/* ---------- Phone menu (20 Nov mobile pass) ----------
+   Under 720px the nav links hide; the ☰ toggle opens them as a panel under the header. */
+.ab-header__menu-bars,
+.ab-header__menu-bars::before,
+.ab-header__menu-bars::after {
+  display: block;
+  width: 18px;
+  height: 2px;
+  border-radius: 2px;
+  background: currentColor;
+  transition: transform 160ms ease, background-color 160ms ease;
+}
+.ab-header__menu-bars { position: relative; }
+.ab-header__menu-bars::before,
+.ab-header__menu-bars::after { content: ''; position: absolute; left: 0; }
+.ab-header__menu-bars::before { top: -6px; }
+.ab-header__menu-bars::after { top: 6px; }
+.ab-header.is-menu-open .ab-header__menu-bars { background: transparent; }
+.ab-header.is-menu-open .ab-header__menu-bars::before { transform: translateY(6px) rotate(45deg); }
+.ab-header.is-menu-open .ab-header__menu-bars::after { transform: translateY(-6px) rotate(-45deg); }
+.ab-header__menu-toggle { width: 40px; height: 40px; flex-shrink: 0; cursor: pointer; }
+
+.ab-header__mobile-menu {
+  position: absolute;
+  top: 100%;
+  left: 0;
+  right: 0;
+  display: flex;
+  flex-direction: column;
+  padding: 6px 16px 14px;
+  background: var(--bg-secondary);
+  border-bottom: 1px solid var(--border);
+  box-shadow: 0 18px 40px rgba(0, 0, 0, 0.45);
+  max-height: calc(100dvh - var(--header-height));
+  overflow-y: auto;
+}
+.ab-header__mobile-menu[hidden] { display: none; }
+.ab-header__mobile-menu a {
+  display: flex;
+  align-items: center;
+  min-height: 48px;
+  padding: 0 4px;
+  border-bottom: 1px solid var(--border);
+  color: var(--text-primary);
+  font-size: 18px;
+  font-weight: 500;
+}
+.ab-header__mobile-menu a.is-active { color: var(--accent); }
+.ab-header__mobile-search {
+  margin-top: 12px;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 46px;
+  padding: 0 12px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  background: var(--bg);
+  color: var(--text-secondary);
+  font: inherit;
+  font-size: 16px;
+  cursor: pointer;
+}
+/* The six links need about 890px beside the brand and Try API, so the ☰ menu covers tablets too
+   (they ran under Try API at 720–890px). The search box needs another ~180px, so it shows from 1080px. */
+@media (min-width: 900px) {
+  .ab-header__menu-toggle,
+  .ab-header__mobile-menu { display: none !important; }
+  .ab-header__nav { flex: 0 0 auto; }
+}
+@media (max-width: 899px) {
+  /* The Vault pill moves into the menu so brand, Try API and ☰ fit on one row. */
+  .ab-header__nav { display: none; }
+  .ab-header__menu-toggle { display: inline-flex; }
+}
+@media (max-width: 1079px) {
+  .ab-header__search { display: none; }
+}
+@media (max-width: 1399px) {
+  .ab-header__search { min-width: 120px; }
+  .ab-header__search-kbd { display: none; }
+  /* "/ Tool name" after the links only where it fits; the page title says it anyway. */
+  .ab-header__active-tool { display: none; }
+}
+@media (max-width: 359px) {
+  .ab-header__try-api-tag { display: none; }
+}
+
+/* Smallest phones (320px): a 1fr hero column grew to its content's min width and pushed the page sideways. */
+@media (max-width: 980px) {
+  .hero-split { grid-template-columns: minmax(0, 1fr); }
+  .hero-split > * { min-width: 0; }
+}
+@media (max-width: 360px) {
+  .pricing-strip { grid-template-columns: minmax(0, 1fr); }
+}
+
+/* ---------- Compact homepage top (20 Nov: "ideally the page would start just above the tools") ----------
+   One slim band: name + one line on the left, tool search + free-model button on the right, the 3D/2D legend
+   and the widget/extension links underneath. The tools follow straight after (HomePage.js CompactHero). */
+.hero-compact {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 520px);
+  align-items: center;
+  gap: 12px 32px;
+  padding-top: 22px;
+  padding-bottom: 10px;
+}
+.hero-compact__title {
+  margin: 0;
+  font-size: clamp(30px, 3.4vw, 44px);
+  font-weight: 800;
+  letter-spacing: -0.01em;
+  line-height: 1.05;
+}
+.hero-compact__title .accent {
+  background: linear-gradient(135deg, var(--accent), var(--accent-strong));
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+}
+.hero-compact__line {
+  margin: 6px 0 0;
+  color: var(--text-secondary);
+  font-size: 17px;
+}
+.hero-compact__actions {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.hero-compact__search {
+  flex: 1 1 auto;
+  min-width: 0;
+  padding: 11px 12px 11px 14px;
+}
+.hero-compact__free { flex-shrink: 0; white-space: nowrap; }
+.hero-compact__legend {
+  grid-column: 1 / -1;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 18px;
+  font-size: 15px;
+}
+.hero-compact__legend .dim-legend { margin: 0; font-size: 15px; }
+.hero-compact__legend .hero-split__link { font-size: 15px; }
+/* The tools now sit right under the band: trim the gap their section opens with. */
+body.is-home .hero-compact + .home-tools,
+body.is-home .fisheye-band + .home-tools { margin-top: 8px; padding-top: 0; }
+/* The lens switcher sits straight under the band, at the top of the tools. */
+body.is-home .hero-compact + .fisheye-band { margin-top: 6px; }
+
+.home-free-model {
+  display: flex;
+  justify-content: center;
+  margin-top: var(--space-6, 48px);
+}
+.home-free-model > .colossus-hero { width: min(720px, 100%); }
+
+@media (max-width: 860px) {
+  .hero-compact { grid-template-columns: minmax(0, 1fr); padding-top: 16px; gap: 12px; }
+  .hero-compact__line span { display: none; }
+}
+@media (max-width: 480px) {
+  .hero-compact__line { font-size: 15.5px; }
+  .hero-compact__actions { flex-wrap: wrap; }
+  .hero-compact__free { flex: 1 1 100%; justify-content: center; }
+  .hero-compact__legend, .hero-compact__legend .dim-legend, .hero-compact__legend .hero-split__link { font-size: 13.5px; }
+  .hero-compact__legend .dim-legend { gap: 6px 12px; }
+}
+@media (max-width: 600px) {
+  /* The 3D / 2D tag on every card says what it is; the legend took three lines here. */
+  .hero-compact__legend .dim-legend { display: none; }
+  /* Categories: one row you swipe, not a 270px stack of pills. */
+  body.is-home .home-cat-nav { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; -webkit-overflow-scrolling: touch; padding: 8px 10px; gap: 8px; }
+  body.is-home .home-cat-nav::-webkit-scrollbar { display: none; }
+  body.is-home .home-cat-nav > * { flex-shrink: 0; white-space: nowrap; }
+  body.is-home .home-cat-nav__label { display: none; }
+}
+
+/* 20 Nov sales pass: the All Access offer up in the compact hero, so it's seen before the tools. */
+.hero-compact__offer {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  margin-top: 10px;
+  padding: 7px 14px;
+  border-radius: 999px;
+  background: var(--accent);
+  color: #fff;
+  font-size: 14px;
+  text-decoration: none;
+  white-space: nowrap;
+}
+.hero-compact__offer:hover { filter: brightness(1.1); color: #fff; }
+
+/* 20 Nov: the Mockup Studio under the third row of tools (HomePage.js mockupStudio). */
+.home-mockup-studio { grid-column: 1 / -1; margin: 6px 0; }
+.home-mockup-studio__head { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 14px; margin-bottom: 10px; }
+.home-mockup-studio__head h2 { margin: 0; font-size: 20px; }
+.home-mockup-studio__head p { margin: 0; color: var(--text-secondary); font-size: 14px; }
+.home-mockup-studio__frame { display: block; width: 100%; height: 780px; border: 0; border-radius: 16px; background: transparent; box-shadow: none; }
+@media (max-width: 760px) { .home-mockup-studio__frame { height: 1500px; } }
+
+/* 22 Nov: Unified big-card studio framing for all embedded tools so none stretch edge-to-edge.
+   Pop-out desktop widgets (body.is-tool-widget) keep full edge-to-edge framing. */
+body:not(.is-tool-widget) :is(
+  .alpha-cutout-page,
+  .app-icon-generator-page,
+  .app-store-screenshot-generator-page,
+  .character-workshop-page,
+  .ktx2-texture-encoder-page,
+  .line-studio-page,
+  .merch-studio-page,
+  .mobile-ready-checker-page,
+  .model-splitter-page,
+  .model-to-iso-sprites-page,
+  .motion-forge-page,
+  .palm-bake-page,
+  .xcassets-generator-page
+) {
+  width: 100%;
+  max-width: var(--content-width);
+  margin: 20px auto 24px;
+  padding: 0 var(--space-5);
+  background: transparent;
+  overflow: visible;
+}
+
+body:not(.is-tool-widget) :is(
+  .alpha-cutout-frame,
+  .app-icon-generator-frame,
+  .app-store-screenshot-generator-frame,
+  .character-workshop-frame,
+  .ktx2-texture-encoder-frame,
+  .line-studio-frame,
+  .mobile-ready-checker-frame,
+  .model-splitter-frame,
+  .model-to-iso-sprites-frame,
+  .motion-forge-frame,
+  .palm-bake-frame,
+  .xcassets-generator-frame
+) {
+  border-radius: 18px;
+  border: 1px solid var(--border);
+  box-shadow: 0 24px 60px rgba(0, 0, 0, 0.55);
+  overflow: hidden;
+}
+
+/* Merch Studio draws its own inner studio card border — never wrap it in a second border */
+body:not(.is-tool-widget) .merch-studio-frame {
+  border: 0;
+  box-shadow: none;
+  background: transparent;
+}
+
+@media (max-width: 720px) {
+  body:not(.is-tool-widget) :is(
+    .alpha-cutout-page,
+    .app-icon-generator-page,
+    .app-store-screenshot-generator-page,
+    .character-workshop-page,
+    .ktx2-texture-encoder-page,
+    .line-studio-page,
+    .merch-studio-page,
+    .mobile-ready-checker-page,
+    .model-splitter-page,
+    .model-to-iso-sprites-page,
+    .motion-forge-page,
+    .palm-bake-page,
+    .xcassets-generator-page
+  ) {
+    margin: 12px auto 18px;
+    padding: 0 12px;
+  }
+}
+
+/* 22 Nov: Permanent sharp architectural corners across Asset Bench */
+:root {
+  --radius-sm: 0px;
+  --radius-md: 0px;
+  --radius-lg: 0px;
+  --bento-radius: 0px;
+}
+
+*,
+*::before,
+*::after {
+  border-radius: 0px !important;
+}
+
+/* Exempt intentionally circular elements (optical fisheye lens, status dots, colour swatches, slider knobs) */
+:is(
+  .fisheye-orb-link,
+  .fisheye-orb,
+  .fisheye-canvas,
+  .fisheye-fallback,
+  .fisheye-glass,
+  .fisheye-nav,
+  .vf-status-dot,
+  .vf-swatch-chip,
+  .vf-color-dot,
+  .vf-split-knob,
+  .tm-local span,
+  .status-dot,
+  .live-dot,
+  .pulse-dot
+) {
+  border-radius: 50% !important;
+}
+
+/* 22 Nov tool-page pass: the content column the app-style tools sit in, the same width and gutters as the
+   standard tool pages (.pbr-page, .tr-page ...): never wider than --content-width, 20px clear of each edge. */
+.tool-column {
+  width: min(var(--content-width), calc(100% - 40px));
+  margin: 0 auto;
+  padding: var(--space-6) 0 0;
 }

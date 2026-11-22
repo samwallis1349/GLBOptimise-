@@ -39,6 +39,7 @@
 export const CATEGORIES = [
   // Build & Convert leads so the featured Asset Arranger is the homepage's first card.
   { id: 'build', label: 'Build & Convert', icon: 'tools', accent: '--cat-blue', blurb: 'Convert, split, merge and make sprites, icons and app assets.' },
+  { id: 'animation', label: 'Animation & Rigging', icon: 'bone', accent: '--cat-purple', blurb: 'Retarget, bake, optimise, strip and inspect character animations and rigs.' },
   { id: 'optimise', label: 'Optimise', icon: 'gauge', accent: '--cat-amber', blurb: 'Smaller, faster models and textures, ready for games and the web.' },
   { id: 'inspect', label: 'Inspect & Preview', icon: 'search', accent: '--cat-pink', blurb: 'Check what is inside a model before you ship it.' },
 ];
@@ -69,8 +70,9 @@ export const TOOLS = [
     ],
     status: 'available',
     category: 'build',
-    bento: { order: 10 },
+    bento: { order: 12 },
     mcp: ['make_app_assets'],
+    api: { endpoint: 'POST /api/v1/app-assets', vsCommand: 'Send to AssetBench generate app icons' },
   },
   {
     id: 'app-store-screenshot-generator',
@@ -93,8 +95,9 @@ export const TOOLS = [
     ],
     status: 'available',
     category: 'build',
-    bento: { order: 11 },
+    bento: { order: 13 },
     mcp: ['make_store_screenshots'],
+    api: { endpoint: 'POST /api/v1/app-assets/screenshots', vsCommand: 'Send to AssetBench make App Store screenshots' },
   },
   {
     id: 'xcassets-generator',
@@ -105,7 +108,7 @@ export const TOOLS = [
     icon: 'package-open',
     thumbnail: '/thumbnails/xcassets-generator.webp',
     seo: {
-      title: 'Xcode Asset Catalog Generator — @1x @2x @3x | Asset Bench',
+      title: 'XCAssets Generator — Xcode Asset Catalogs @1x @2x @3x | Asset Bench',
       description:
         'Turn SVGs and PNGs into an Xcode Assets.xcassets catalog with @1x, @2x and @3x slices, Dark Mode pairs and Contents.json. Download as a ZIP with SwiftUI and UIKit snippets.',
     },
@@ -117,7 +120,8 @@ export const TOOLS = [
     ],
     status: 'available',
     category: 'build',
-    bento: { order: 12 },
+    bento: { order: 14 },
+    api: { endpoint: 'POST /api/v1/app-assets/xcassets', vsCommand: 'Send to AssetBench build Xcode xcassets' },
   },
   {
     id: 'alpha-cutout',
@@ -141,7 +145,7 @@ export const TOOLS = [
     category: 'build',
     // Sticker on the image corner of its homepage / tools card (BentoCard).
     sticker: 'Sprite sheets',
-    bento: { order: 5 },
+    bento: { order: 8 },
   },
   {
     id: 'line-studio',
@@ -164,7 +168,7 @@ export const TOOLS = [
     ],
     status: 'available',
     category: 'build',
-    bento: { order: 1 },
+    bento: { order: 5 },
   },
   {
     id: 'model-to-iso-sprites',
@@ -187,7 +191,7 @@ export const TOOLS = [
     ],
     status: 'beta',
     category: 'build',
-    bento: { order: 7 },
+    bento: { order: 9 },
   },
   {
     id: 'model-to-isometric',
@@ -209,7 +213,7 @@ export const TOOLS = [
     ],
     status: 'available',
     category: 'build',
-    bento: { order: 6 },
+    bento: { order: 7 },
   },
   {
     id: 'iso-scene-builder',
@@ -218,6 +222,7 @@ export const TOOLS = [
     description: 'Keep a bank of isometric PNG objects, drag them onto a 2:1 grid and export the scene.',
     keywords: ['isometric', 'iso', 'scene', 'level', 'map', 'tiles', 'tilemap', 'drag and drop', 'layout', 'sprites', 'diorama', '2.5d'],
     icon: 'layers',
+    thumbnail: '/thumbnails/iso-scene-builder.webp',
     seo: {
       title: 'Isometric Scene Builder — Drag & Drop Iso Objects | Asset Bench',
       description:
@@ -230,7 +235,29 @@ export const TOOLS = [
     ],
     status: 'beta',
     category: 'build',
-    bento: { order: 9 },
+    bento: { order: 10 },
+  },
+  {
+    id: 'image-to-vector',
+    name: 'VectorForge',
+    route: '/image-to-vector',
+    description: 'Convert PNG, JPG & WebP artwork into clean, colour-layered editable SVG vectors with OKLab shade merging and Cubic Bézier curves.',
+    keywords: ['vectorforge', 'image to vector', 'png to svg', 'jpg to svg', 'vectorizer', 'svg converter', 'trace image', 'colour quantization', 'layers', 'pdf export', 'screen printing', 'logo vector'],
+    icon: 'sparkles',
+    thumbnail: '/thumbnails/image-to-vector.webp',
+    seo: {
+      title: 'VectorForge — Image to Editable SVG Vector Converter | Asset Bench',
+      description:
+        'Convert PNG, JPG and WebP artwork into clean, colour-layered editable SVG, PNG and vector PDF files in your browser. Perceptual OKLab colour clustering, shade merging, live layer editing and nothing uploaded.',
+    },
+    features: [
+      { icon: 'layers', label: 'Colour Layers' },
+      { icon: 'sparkles', label: 'Bézier Curves' },
+      { icon: 'image-down', label: 'SVG · PNG · PDF' },
+    ],
+    status: 'available',
+    category: 'build',
+    bento: { order: 14 },
   },
   // ---------- Optimise (geometry, textures, animation) ----------
   {
@@ -255,8 +282,9 @@ export const TOOLS = [
     ],
     status: 'available',
     category: 'optimise',
-    bento: { order: 1 },
+    bento: { order: 3 },
     mcp: ['optimize_model'],
+    api: { endpoint: 'POST /api/v1/3d/optimize', vsCommand: 'Send to AssetBench optimise GLB' },
   },
   {
     id: 'asset-pipeline',
@@ -283,6 +311,7 @@ export const TOOLS = [
     category: 'optimise',
     bento: { order: 2 },
     mcp: ['make_game_ready'],
+    api: { endpoint: 'POST /api/v1/game-ready', vsCommand: 'Send to AssetBench make game-ready' },
   },
   {
     id: 'reduce-polys',
@@ -306,8 +335,9 @@ export const TOOLS = [
     ],
     status: 'available',
     category: 'optimise',
-    bento: { order: 3 },
+    bento: { order: 1 },
     mcp: ['reduce_model'],
+    api: { endpoint: 'POST /api/v1/3d/reduce', vsCommand: 'Send to AssetBench reduce polygons', free: true },
   },
   {
     id: 'compress-textures',
@@ -332,6 +362,7 @@ export const TOOLS = [
     category: 'optimise',
     bento: { order: 4 },
     mcp: ['compress_textures'],
+    api: { endpoint: 'POST /api/v1/textures/ktx2', vsCommand: 'Send to AssetBench compress textures' },
   },
   {
     id: 'ktx2-texture-encoder',
@@ -358,6 +389,7 @@ export const TOOLS = [
     category: 'optimise',
     bento: { order: 5 },
     mcp: ['compress_textures'],
+    api: { endpoint: 'POST /api/v1/textures/ktx2', vsCommand: 'Send to AssetBench encode KTX2 textures' },
   },
   {
     id: 'generate-lods',
@@ -383,6 +415,7 @@ export const TOOLS = [
     category: 'optimise',
     bento: { order: 6 },
     mcp: ['generate_lods'],
+    api: { endpoint: 'POST /api/v1/3d/lods', vsCommand: 'Send to AssetBench generate LODs' },
   },
 
   {
@@ -478,6 +511,7 @@ export const TOOLS = [
     category: 'optimise',
     bento: { order: 10 },
     mcp: ['resize_texture'],
+    api: { endpoint: 'POST /api/v1/textures/resize', vsCommand: 'Send to AssetBench resize textures' },
   },
 
   // ---------- Build & Convert ----------
@@ -501,8 +535,9 @@ export const TOOLS = [
     ],
     status: 'available',
     category: 'build',
-    bento: { order: 2 },
+    bento: { order: 6 },
     mcp: ['convert_model'],
+    api: { endpoint: 'POST /api/v1/3d/convert', vsCommand: 'Send to AssetBench convert model to GLB' },
   },
   {
     id: 'glb-builder',
@@ -531,12 +566,11 @@ export const TOOLS = [
   {
     // 14 Nov (user: "add this new tool as 2nd tool on homepage"): src/tools/motion-forge frames the built app.
     id: 'motion-forge',
-    name: 'MotionForge',
+    name: 'GLB Spin',
     route: '/motion-forge',
     description: 'Add simple bounce, spin, pulse and sway animations to any part of a GLB or FBX model, then export an animated GLB.',
     isNew: true, // its card pulses gold (bento.css .bento-card--new) under a "New tool" sticker
     sticker: 'New tool',
-    cardVideo: { src: '/media/cards/motion-forge.mp4', after: 4000 }, // 14 Nov: the spinning gold coin (Kling), after 4 s of the thumbnail
     keywords: ['animate', 'animation', 'animator', 'spin', 'bounce', 'pulse', 'sway', 'wobble', 'orbit', 'keyframes', 'idle animation', 'rotate', 'loop', 'animated glb', 'fbx', 'motion'],
     icon: 'play-circle',
     thumbnail: '/thumbnails/motion-forge.webp',
@@ -553,7 +587,7 @@ export const TOOLS = [
     ],
     status: 'available',
     category: 'build',
-    bento: { order: 5 },
+    bento: { order: 2 },
   },
   {
     id: 'model-splitter',
@@ -627,6 +661,7 @@ export const TOOLS = [
     category: 'inspect',
     bento: { order: 1 },
     mcp: ['check_model'],
+    api: { endpoint: 'POST /api/v1/check', vsCommand: 'Send to AssetBench check mobile ready', free: true },
   },
   {
     id: 'asset-compare',
@@ -743,7 +778,56 @@ export const TOOLS = [
     ],
     status: 'beta',
     category: 'build',
-    bento: { order: 8 },
+    bento: { order: 11 },
+  },
+  {
+    id: 'palm-bake',
+    fbxInput: true,
+    name: 'Weapon Bake', // 21 Nov: was Palm Bake (same address, /palm-bake)
+    route: '/palm-bake',
+    description: 'Attach weapons and props to character bone sockets with gizmo precision, verify the bake round-trip and export a binary GLB or ZIP bundle.',
+    keywords: ['weapon bake', 'palm bake', 'weapon', 'sword', 'shield', 'socket', 'palm', 'hand bone', 'equip', 'character', 'glb', 'attach', 'bake', 'gizmo', 'verify'],
+    icon: 'swords',
+    thumbnail: '/thumbnails/palm-bake.webp',
+    banner: '/thumbnails/palm-bake-wide.webp',
+    seo: {
+      title: 'Weapon Bake — Attach Props to Bone Sockets & Bake GLB | Asset Bench',
+      description:
+        'Rig a GLB character, attach starter or custom weapons to bone sockets with grip presets and gizmo alignment, verify the baked GLB round-trip, and export GLB or a ZIP with manifest — all in your browser.',
+    },
+    features: [
+      { icon: 'bone', label: 'Bone sockets' },
+      { icon: 'swords', label: 'Gizmo grip presets' },
+      { icon: 'package-open', label: 'GLB + ZIP out' },
+    ],
+    status: 'beta',
+    category: 'build',
+    bento: { order: 1 },
+  },
+  {
+    // 👕 21 Nov (user: "other places to put the merch tool" -> its own page): the merch mockup app (source in
+    // mockup-studio/, built into public/tools/mockup-studio/). Free to use - it sells the merch, it doesn't gate it.
+    id: 'merch-studio',
+    name: 'Merch Studio',
+    route: '/merch-studio',
+    description: 'Put your art on tees, hoodies, caps, totes, mugs and phone cases. Spin the mockup in 3D and save a PNG.',
+    keywords: ['merch', 'mockup', 't-shirt', 'tee', 'hoodie', 'mug', 'tote', 'cap', 'phone case', 'print on demand', 'pod', 'shirt mockup', 'apparel'],
+    icon: 'shirt',
+    thumbnail: '/thumbnails/merch-studio.webp',
+    banner: '/thumbnails/merch-studio-wide.webp',
+    seo: {
+      title: 'Free T-Shirt & Merch Mockup Generator in 3D | Asset Bench Merch Studio',
+      description:
+        'Free merch mockup generator: drop your art on a t-shirt, hoodie, cap, tote, mug or phone case, change the colour and placement, spin it in 3D and save a PNG. Runs in your browser.',
+    },
+    features: [
+      { icon: 'shirt', label: '7 products' },
+      { icon: 'refresh-cw', label: '360° 3D mockups' },
+      { icon: 'camera', label: 'PNG export' },
+    ],
+    status: 'available',
+    free: true,
+    category: 'build',
   },
   {
     id: 'thumbnail-maker',
@@ -764,10 +848,33 @@ export const TOOLS = [
       { icon: 'grid', label: 'Batch' },
     ],
     status: 'available',
-    // Free for everyone: no paywall or 99p offer, and a "Free tool" ribbon on its card.
+    // Free for everyone: no paywall or £3 offer, and a "Free tool" ribbon on its card.
     free: true,
     category: 'inspect',
     bento: { order: 4 },
+  },
+  {
+    id: 'retarget-baker',
+    name: 'Retarget Baker',
+    route: '/retarget-baker',
+    description: 'Put animations from Mixamo, BVH, VRM, AccuRig or Unreal onto your own rigged character and bake them into its existing bones.',
+    keywords: ['retarget', 'animation retargeting', 'mixamo', 'bvh', 'vrm', 'vrma', 'accurig', 'character creator', 'unreal', 'meshy', 'tripo', 't-pose', 'a-pose', 'foot ik', 'bake animations', 'glb', 'fbx'],
+    icon: 'bone',
+    thumbnail: '/thumbnails/retarget-baker.webp',
+    seo: {
+      title: 'Retarget Baker — Retarget Mixamo, BVH & VRM Animations to Any Rig | Asset Bench',
+      description:
+        'Drop any rigged character (GLB, FBX, VRM, Collada) and any animation (FBX, GLB, BVH, VRMA, ZIP) and bake retargeted clips straight onto its existing bones in the browser.',
+    },
+    cardTheme: 'amber',
+    features: [
+      { icon: 'bone', label: 'Shape + Name Mapping' },
+      { icon: 'activity', label: 'T-Pose ↔ A-Pose & IK' },
+      { icon: 'play-circle', label: 'GLB, FBX & Motion Out' },
+    ],
+    status: 'available',
+    category: 'build',
+    bento: { order: 3 },
   },
 ];
 
@@ -789,18 +896,32 @@ export function getToolsByCategory(categoryId) {
  * first one gets the full-width headline card. Every other tool follows by usage.
  */
 export const PINNED_ORDER = [
-  'glb-builder',
-  'motion-forge', // 14 Nov: the 2nd tool on the homepage, beside the GLB Builder feature card
-  'mobile-ready-checker',
-  'line-studio',
-  'ktx2-texture-encoder',
-  'convert-files',
-  'thumbnail-maker',
-  'alpha-cutout',
-  'generate-lods',
-  'model-to-isometric',
-  'asset-report',
+  'palm-bake',
+  'motion-forge', // sits beside Weapon Bake on Row 1 of the homepage grid
+  'retarget-baker', // Row 2 of the top grid
   'model-splitter',
+  'glb-builder',
+  'line-studio',
+  'convert-files',
+  'model-to-isometric',
+  'alpha-cutout',
+  'model-to-iso-sprites',
+  'iso-scene-builder',
+  'character-workshop',
+  'app-icon-generator',
+  'app-store-screenshot-generator',
+  'xcassets-generator',
+  'reduce-polys',
+  'optimise-glb',
+  'asset-pipeline',
+  'compress-textures',
+  'ktx2-texture-encoder',
+  'generate-lods',
+  'strip-animations',
+  'texture-resizer',
+  'mobile-ready-checker',
+  'thumbnail-maker',
+  'asset-report',
   'inspect-glb',
 ];
 
@@ -814,23 +935,13 @@ export const PINNED_ORDER = [
 export const POPULARITY_ORDER = [
   // The pinned tools first, then site-wide open counts as of 2026-10-13.
   ...PINNED_ORDER,
-  'model-to-iso-sprites',
-  'iso-scene-builder',
-  'optimise-glb',
-  'reduce-polys',
-  'strip-animations',
   'animation-optimiser',
+  'pack-pbr',
   'animation-inspector',
-  'compress-textures',
   'rig-inspector',
   'asset-compare',
-  'pack-pbr',
-  'texture-resizer',
-  'app-icon-generator',
-  'app-store-screenshot-generator',
-  'xcassets-generator',
-  'asset-pipeline',
-  'character-workshop',
+  'merch-studio', // 21 Nov, new
+  'image-to-vector', // 22 Nov, VectorForge
 ];
 
 /**
@@ -841,7 +952,7 @@ export const POPULARITY_ORDER = [
  */
 export const DIMENSIONS = [
   { id: '3d', label: '3D', title: 'Works on 3D models' },
-  { id: '2d', label: '2D', title: 'Works on 2D images', tools: ['alpha-cutout', 'line-studio', 'iso-scene-builder', 'texture-resizer', 'app-icon-generator', 'app-store-screenshot-generator', 'xcassets-generator'] },
+  { id: '2d', label: '2D', title: 'Works on 2D images', tools: ['image-to-vector', 'merch-studio', 'alpha-cutout', 'line-studio', 'iso-scene-builder', 'texture-resizer', 'app-icon-generator', 'app-store-screenshot-generator', 'xcassets-generator'] },
   { id: '3d-2d', label: '3D → 2D', title: 'Takes a 3D model, gives back 2D images', tools: ['model-to-iso-sprites', 'model-to-isometric', 'thumbnail-maker'] },
 ];
 

@@ -4,6 +4,8 @@ import { iconSvg } from '../utils/icons.js';
 import { toolClip } from '../config/toolClips.js';
 import { TOOL_PRICE_LABEL, toolProduct } from '../config/toolProducts.js';
 import { isToolWidgetOpen, onToolWidgetChange, openToolWidget } from './ToolWidget.js';
+import { cachedUsageRuns } from '../../services/UsageService.js';
+import { runDataIllustrationHtml } from './ToolRunsBadge.js';
 
 /**
  * Renders a single tool card from a tool registry entry
@@ -38,7 +40,7 @@ import { isToolWidgetOpen, onToolWidgetChange, openToolWidget } from './ToolWidg
  * using the tool's wide `banner` artwork. `headline` renders a full-row
  * card with the artwork (wide `banner` when the tool has one, else the
  * square thumbnail) beside the body, for the most-used tool at the top of a grid.
- * `price` puts the tool's one-off price on the artwork (99p, or nothing for a free tool).
+ * `price` puts the tool's one-off price on the artwork (£3, or nothing for a free tool).
  *
  * @param {import('../config/tools.js').TOOLS[number]} tool
  * @param {{ index?: number, featured?: boolean, headline?: boolean, price?: boolean }} [options]
@@ -120,6 +122,7 @@ export function ToolCard(tool, { index: displayIndex, featured = false, headline
     });
     footer.appendChild(popBtn);
   }
+  footer.insertAdjacentHTML('beforeend', runDataIllustrationHtml(tool.id, cachedUsageRuns()[tool.id] ?? 0));
 
   attachHoverClip(card, toolClip(tool.id));
 
@@ -146,6 +149,7 @@ function attachHoverClip(card, clip) {
       video.muted = true;
       video.loop = true;
       video.playsInline = true;
+      video.preload = 'auto';
       video.setAttribute('aria-hidden', 'true');
       video.addEventListener('playing', () => card.classList.add('is-playing'));
       visual.appendChild(video);

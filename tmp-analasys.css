@@ -1,0 +1,429 @@
+/* 23 Nov · Analasys (analasysPanel.js): the MCP & Advert desk's panel, black and white.
+   Same approach as vaultArtistMono.css: scoped to .an-app only, so the other Website Office agents
+   that share showrunner.css / social.css keep their colours. Loaded last so it wins. */
+
+/* ── 1. Reset: colour, glow, gradient and animation go, pictures keep their own look ── */
+.an-app :where(div, section, nav, header, article, aside, ul, ol, li, p, span, b, strong, small, label, dl, dt, dd,
+  figure, figcaption, details, summary, h1, h2, h3, h4, pre, time, em, i, button, a, input, select, textarea, code, kbd) {
+  background-color: transparent !important;
+  background-image: none !important;
+  border-color: #2a2a2a !important;
+  color: inherit !important;
+  box-shadow: none !important;
+  text-shadow: none !important;
+  filter: none !important;
+  animation: none !important;
+  -webkit-text-fill-color: currentColor !important;
+}
+
+/* ── 2. The frame ── */
+.an-app.an-app {
+  --c: #ffffff !important;
+  background: #0a0a0a !important;
+  border: 1px solid #2e2e2e !important;
+  border-radius: 14px !important;
+  box-shadow: 0 24px 70px rgba(0, 0, 0, 0.65) !important;
+  color: #f2f2f2 !important;
+  font-family: 'Inter', system-ui, -apple-system, 'Segoe UI', sans-serif !important;
+}
+
+.an-app::before,
+.an-app::after,
+.an-app .so-head::before,
+.an-app .so-head::after {
+  display: none !important;
+}
+
+.an-app .so-corner,
+.an-app .holo__scan,
+.an-app .so-scan {
+  display: none !important;
+}
+
+.an-app .so-head {
+  background: #0a0a0a !important;
+  border-bottom: 1px solid #222 !important;
+  padding-bottom: 10px !important;
+}
+
+.an-app .so-avatar,
+.an-app .an-icon {
+  color: #fff !important;
+  background: #111 !important;
+  border: 1px solid #333 !important;
+}
+
+.an-app .so-title {
+  color: #fff !important;
+  letter-spacing: 0.18em !important;
+  font-weight: 700 !important;
+}
+
+.an-app .so-titles small {
+  color: #8a8a8a !important;
+  letter-spacing: 0.12em !important;
+}
+
+.an-app .so-pill {
+  color: #cfcfcf !important;
+  border: 1px solid #444 !important;
+  background-color: transparent !important;
+}
+
+.an-app .so-pill::before {
+  background-color: currentColor !important;
+  box-shadow: none !important;
+}
+
+.an-app .so-x {
+  color: #bbb !important;
+  border: 1px solid #333 !important;
+  border-radius: 8px !important;
+}
+
+.an-app .so-x:hover {
+  color: #000 !important;
+  background-color: #fff !important;
+}
+
+.an-app .ca-body {
+  padding: 0 !important;
+  display: flex !important;
+  min-height: 0 !important;
+  overflow: hidden !important;
+}
+
+/* ── 3. Left tab rail (showrunner.css layout, greyed to black and white) ── */
+.an-app .sr-nav {
+  background-color: #000 !important;
+  border-right: 1px solid #1f1f1f !important;
+}
+
+.an-app .sr-name {
+  color: #fff !important;
+  letter-spacing: 0.16em !important;
+}
+
+.an-app .sr-voice,
+.an-app .sr-note,
+.an-app small,
+.an-app .sr-used,
+.an-app time,
+.an-app .sr-conn {
+  color: #8f8f8f !important;
+}
+
+.an-app .sr-navbtn {
+  color: #a8a8a8 !important;
+  border: 1px solid transparent !important;
+  border-radius: 8px !important;
+}
+
+.an-app .sr-navbtn:hover {
+  color: #fff !important;
+  background-color: #161616 !important;
+}
+
+.an-app .sr-navbtn.is-on {
+  color: #000 !important;
+  background-color: #fff !important;
+}
+
+.an-app .sr-navbtn.is-on small {
+  color: #555 !important;
+}
+
+.an-app .sr-navbtn small {
+  color: #d4d4d4 !important;
+  background: transparent !important;
+  font-weight: 700 !important;
+}
+
+.an-app .sr-navbtn:not(.is-on) small {
+  color: #fff !important;
+}
+
+.an-app .sr-stats b {
+  color: #fff !important;
+}
+
+.an-app .sr-agent.is-busy .sr-voice {
+  color: #fff !important;
+}
+
+/* ── 4. Main area, cards and findings (siteAgent.css re-inked) ── */
+.an-app .sr-main {
+  background-color: #0a0a0a !important;
+}
+
+.an-app .sr-card {
+  background-color: #111 !important;
+  border: 1px solid #242424 !important;
+  border-radius: 12px !important;
+}
+
+.an-app .sr-head {
+  border-bottom-color: #222 !important;
+}
+
+.an-app .sr-head>span,
+.an-app .sr-head>b {
+  color: #fff !important;
+}
+
+.an-app .sa-run,
+.an-app .sr-mini {
+  color: #f2f2f2 !important;
+  background-color: #1a1a1a !important;
+  border: 1px solid #383838 !important;
+  border-radius: 8px !important;
+}
+
+.an-app .sa-run:hover:not(:disabled),
+.an-app .sr-mini:hover:not(:disabled) {
+  background-color: #262626 !important;
+  border-color: #555 !important;
+}
+
+.an-app .sa-run:disabled,
+.an-app .sr-mini:disabled {
+  opacity: 0.4 !important;
+}
+
+.an-app .sa-fig {
+  border: 1px solid #262626 !important;
+  background: #141414 !important;
+}
+
+.an-app .sa-fig small {
+  color: #8a8a8a !important;
+}
+
+.an-app .sa-fig b {
+  color: #fff !important;
+  text-shadow: none !important;
+}
+
+.an-app .sa-step h4 {
+  color: #9a9a9a !important;
+}
+
+.an-app .sa-step h4 small {
+  color: #6f6f6f !important;
+}
+
+.an-app .sa-find {
+  border: 1px solid #262626 !important;
+  background: #141414 !important;
+  border-left-width: 3px !important;
+}
+
+.an-app .sa-find p {
+  color: #a8a8a8 !important;
+}
+
+.an-app .sa-find .sa-fix {
+  color: #cfcfcf !important;
+}
+
+.an-app .sa-find.is-bad {
+  border-left-color: #fff !important;
+}
+
+.an-app .sa-find.is-warn {
+  border-left-color: #a8a8a8 !important;
+}
+
+.an-app .sa-find.is-info {
+  border-left-color: #555 !important;
+}
+
+.an-app .sa-find.is-ok {
+  border-left-color: #2e2e2e !important;
+}
+
+.an-app .sa-mark {
+  color: #000 !important;
+}
+
+.an-app .sa-find.is-bad .sa-mark {
+  background: #fff !important;
+}
+
+.an-app .sa-find.is-warn .sa-mark {
+  background: #a8a8a8 !important;
+}
+
+.an-app .sa-find.is-info .sa-mark {
+  background: #555 !important;
+}
+
+.an-app .sa-find.is-ok .sa-mark {
+  background: #2e2e2e !important;
+}
+
+.an-app .sa-hist.is-bad,
+.an-app .sa-hist.is-warn {
+  border-left: 3px solid #fff !important;
+}
+
+.an-app .sa-hist.is-ok,
+.an-app .sa-hist.is-info {
+  border-left: 3px solid #2e2e2e !important;
+}
+
+.an-app .op-dim {
+  color: #6f6f6f !important;
+}
+
+.an-app .op-actions .sr-mini {
+  margin: 4px 0;
+}
+
+/* The decorative pseudo-elements the shared stylesheets draw behind cards and tabs. */
+.an-app .sr-card::before,
+.an-app .sr-card::after,
+.an-app .sr-navbtn::before,
+.an-app .sr-stagebar::before,
+.an-app .sr-stagebar::after {
+  display: none !important;
+}
+
+.an-app .sr-voice::before {
+  color: #777 !important;
+  background: none !important;
+  border-color: #777 !important;
+  box-shadow: none !important;
+}
+
+@media (max-width: 760px) {
+  .an-app .sr-nav {
+    flex-direction: row;
+    align-items: center;
+    padding: 8px;
+    border-right: 0 !important;
+    border-bottom: 1px solid #1f1f1f !important;
+  }
+
+  .an-app .sr-navfoot {
+    display: none !important;
+  }
+}
+
+/* ── Cloudflare API telemetry bars & key input (monochrome B&W) ── */
+.an-app .an-bars {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 10px 12px 12px;
+}
+
+.an-app .an-bar-row {
+  display: grid;
+  grid-template-columns: minmax(120px, 160px) minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 10px;
+  font-size: 12px;
+}
+
+.an-app .an-bar-id {
+  color: #e5e5e5 !important;
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.an-app .an-bar-track {
+  display: block;
+  height: 6px;
+  background-color: #1c1c1c !important;
+  overflow: hidden;
+}
+
+.an-app .an-bar-track i {
+  display: block;
+  height: 100%;
+  background-color: #ffffff !important;
+}
+
+.an-app .an-bar-num {
+  color: #9a9a9a !important;
+  font-size: 11px;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.an-app .an-key-form {
+  display: flex;
+  gap: 8px;
+  padding: 10px 12px;
+}
+
+.an-app .an-key-form input {
+  flex: 1;
+  padding: 6px 10px;
+  border: 1px solid #333 !important;
+  background-color: #050505 !important;
+  color: #f2f2f2 !important;
+  font-size: 12px;
+}
+
+/* ── Cloudflare API telemetry bars & key input (monochrome B&W) ── */
+.an-app .an-bars {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 10px 12px 12px;
+}
+
+.an-app .an-bar-row {
+  display: grid;
+  grid-template-columns: minmax(120px, 160px) minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 10px;
+  font-size: 12px;
+}
+
+.an-app .an-bar-id {
+  color: #e5e5e5 !important;
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.an-app .an-bar-track {
+  display: block;
+  height: 6px;
+  background-color: #1c1c1c !important;
+  overflow: hidden;
+}
+
+.an-app .an-bar-track i {
+  display: block;
+  height: 100%;
+  background-color: #ffffff !important;
+}
+
+.an-app .an-bar-num {
+  color: #9a9a9a !important;
+  font-size: 11px;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.an-app .an-key-form {
+  display: flex;
+  gap: 8px;
+  padding: 10px 12px;
+}
+
+.an-app .an-key-form input {
+  flex: 1;
+  padding: 6px 10px;
+  border: 1px solid #333 !important;
+  background-color: #050505 !important;
+  color: #f2f2f2 !important;
+  font-size: 12px;
+}
