@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <!-- Embedded at /model-to-iso-sprites: index its content as part of that page, not as a page of its own. -->
 <meta name="robots" content="noindex, indexifembedded">
-<title>Model to Iso Sprites</title>
+<title>Model → Isometric Sprites</title>
 <script>
   if (window.top === window.self && !window.location.search.includes('standalone=true') && !window.location.search.includes('widget=1')) {
     const h = window.location.hostname;
@@ -29,27 +29,73 @@
 </head>
 <body>
 <div class="mis" id="app">
+  <!-- 23 Nov: Model → Isometric Sprites (Model to Isometric merged in). Two modes, one stage. -->
   <header class="top">
-    <div class="brand">
-      <img src="/branding/asset-bench-logo.png" width="22" height="22" alt="" style="border-radius:5px">
-      <h1>Model to Iso Sprites</h1>
-      <span class="tag">BETA</span>
+    <div class="modes" role="tablist" aria-label="Mode">
+      <button type="button" role="tab" id="tabAnim" data-mode="anim" aria-selected="true" aria-controls="setupView">🎬 Animation Frames</button>
+      <button type="button" role="tab" id="tabSingle" data-mode="single" aria-selected="false" aria-controls="setupView">🖼️ Single Image</button>
     </div>
-    <nav class="steps" aria-label="Steps">
-      <span class="step" data-step="model">1 Model</span>
-      <span class="step" data-step="setup">2 Set up</span>
-      <span class="step" data-step="export">3 Export</span>
-    </nav>
+    <span class="keys" aria-hidden="true"><kbd>Space</kbd> play <kbd>←</kbd><kbd>→</kbd> frame <kbd>Ctrl</kbd>+<kbd>S</kbd> export <kbd>Esc</kbd> reset view</span>
   </header>
 
   <!-- ============ SET UP ============ -->
-  <div class="layout" id="setupView">
-    <aside class="col">
+  <div class="layout" id="setupView" data-mode="anim">
+    <!-- STAGE (left) -->
+    <main class="col stagecol">
+      <section class="card stagecard">
+        <div class="viewport" id="viewport">
+          <canvas id="previewCanvas" aria-label="Isometric preview"></canvas>
+          <div class="cellbox" id="cellBox" hidden><i class="basepoint"></i></div>
+          <img class="exact" id="exactImg" alt="Exact sprite as exported" hidden>
+          <div class="vp-chips">
+            <span class="mono" id="chipModel">No model</span>
+            <span class="mono" id="chipPolys" hidden></span>
+            <span class="mono anim-only" id="chipFrame" hidden></span>
+          </div>
+          <div class="vp-tags"><span class="mono" id="tileTag">tile 128 × 64</span><span class="mono" id="baseTag">base —</span></div>
+          <div class="zoom">
+            <button type="button" id="zoomOut" aria-label="Zoom out">−</button>
+            <button type="button" id="zoomIn" aria-label="Zoom in">+</button>
+          </div>
+          <div class="empty-msg" id="emptyMsg">Drop a model anywhere here, or try the sample robot.</div>
+        </div>
+        <div class="dock">
+          <div class="seg" role="group" aria-label="Preview mode" id="dockMode">
+            <button type="button" data-v="single" aria-pressed="false">Single Frame</button>
+            <button type="button" data-v="anim" aria-pressed="true">Animation Loop</button>
+          </div>
+          <button class="play anim-only" id="playBtn" type="button" aria-label="Play">
+            <svg class="i-play" width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><path d="M4 2l10 6-10 6z" fill="#fff"/></svg>
+            <svg class="i-pause" width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><rect x="3" y="2" width="3.5" height="12" fill="#fff"/><rect x="9.5" y="2" width="3.5" height="12" fill="#fff"/></svg>
+          </button>
+          <div class="frames anim-only" id="frameStrip" aria-label="Frame scrubber"></div>
+          <span class="mono dim anim-only" id="timeOut">0.00 s</span>
+          <div class="dock-right">
+            <button class="btn small" id="dockBg" type="button" aria-pressed="false" title="Transparent or solid background">Background: clear</button>
+            <button class="btn small" id="snapBtn" type="button" disabled title="Save this view as a PNG">Snapshot PNG</button>
+            <button class="btn small" id="resetView" type="button" title="Reset the view (Esc)">Reset view</button>
+          </div>
+        </div>
+        <div class="toggles">
+          <label class="chip"><input type="checkbox" id="showRefs" checked> Person + crate</label>
+          <label class="chip"><input type="checkbox" id="showCell" checked> Cell + base point</label>
+          <label class="chip"><input type="checkbox" id="showSprite"> Exact sprite</label>
+          <span class="mono dim" id="previewInfo">No model yet</span>
+        </div>
+      </section>
+      <section class="card dirstrip">
+        <span class="dim small-label">Directions</span>
+        <div class="thumbs" id="thumbs"></div>
+      </section>
+    </main>
+
+    <!-- INPUTS (middle) -->
+    <section class="col inputs" aria-label="Inputs">
       <section class="card">
-        <h2>Model</h2>
+        <h2>Source &amp; animation</h2>
         <div class="drop" id="drop" tabindex="0" role="button" aria-label="Choose a 3D model">
           <div class="drop-empty" id="dropEmpty">
-            <strong>Drop a 3D model</strong>
+            <strong>Drop your .glb model here</strong>
             <span>GLB, glTF, FBX, OBJ, DAE and more. Add texture or .bin files at the same time.</span>
           </div>
           <div class="model-row" id="modelRow" hidden>
@@ -62,6 +108,39 @@
           <button class="btn ghost" id="sampleBtn" type="button">Try the sample robot</button>
         </div>
         <input type="file" id="fileInput" multiple hidden>
+        <label>Animation
+          <select id="previewClip" aria-label="Animation to render"></select>
+        </label>
+        <div class="anim-only">
+          <label class="range">
+            <span>Frame count <b class="mono" id="frameCountOut">10</b></span>
+            <input type="range" id="frameCount" min="4" max="30" step="1" value="10" aria-label="Frames per animation">
+          </label>
+          <details class="more">
+            <summary>More clips &amp; timing</summary>
+            <div class="clips" id="clipList"><p class="note">No animations yet. A model without clips makes one still frame per direction.</p></div>
+            <div class="sub">
+              <label class="line">Loop-safe start and end <input type="checkbox" id="loopSafe" checked></label>
+              <label class="line">Play in place <input type="checkbox" id="inPlace" checked></label>
+              <div class="line">Playback speed
+                <div class="seg" role="group" aria-label="Frames per second" id="fpsSeg">
+                  <button type="button" data-v="8" aria-pressed="false">8</button>
+                  <button type="button" data-v="12" aria-pressed="true">12 fps</button>
+                  <button type="button" data-v="24" aria-pressed="false">24</button>
+                </div>
+              </div>
+            </div>
+          </details>
+        </div>
+        <div class="fpreview">
+          <span class="dim small-label" id="fthumbsLabel">Frames · click one to jump</span>
+          <div class="fthumbs" id="frameThumbs"></div>
+        </div>
+        <p class="note single-only">Single Image renders the frame and direction on the stage as one clean PNG. Pick them with the scrubber and the direction thumbnails.</p>
+      </section>
+
+      <details class="card fold" id="modelFold">
+        <summary><h2>Model · size, rotation &amp; position</h2></summary>
         <div class="field-grid">
           <label>Units
             <select id="units">
@@ -74,42 +153,18 @@
           <label id="heightWrap" hidden>Height (m)
             <input id="heightM" type="number" min="0.05" max="50" step="0.05" value="1.75">
           </label>
-          <label>Model faces
-            <select id="facing">
-              <option value="0">Forward (+Z)</option>
-              <option value="180">Backward (−Z)</option>
-              <option value="90">Right (+X)</option>
-              <option value="270">Left (−X)</option>
-            </select>
-          </label>
         </div>
         <p class="note" id="unitsNote"></p>
-      </section>
-
-      <section class="card">
-        <h2>Camera &amp; scale</h2>
-        <label>Project preset
-          <select id="tilePreset"></select>
+        <label class="range">
+          <span>Rotation <b class="mono" id="rotationOut">0°</b></span>
+          <input type="range" id="rotation" min="0" max="359" step="1" value="0" aria-label="Model rotation in degrees">
         </label>
-        <div class="stats">
-          <div><span>Angle</span><b>True 2:1</b></div>
-          <div><span>1 metre</span><b id="ppmOut">90 px</b></div>
-          <div><span>Cell</span><b id="cellOut">256 px</b></div>
+        <div class="row">
+          <button class="btn small" type="button" data-rot="-90">↺ 90°</button>
+          <button class="btn small" type="button" data-rot="90">↻ 90°</button>
+          <button class="btn small" type="button" data-rot="reset">Face forward</button>
         </div>
-        <label>Cell size
-          <select id="cellMode">
-            <option value="auto">Auto fit</option>
-            <option value="64">64 px</option>
-            <option value="128">128 px</option>
-            <option value="256">256 px</option>
-            <option value="512">512 px</option>
-          </select>
-        </label>
-        <p class="note">Every model made with the same preset shares one camera and scale, so props and people always match.</p>
-      </section>
-
-      <section class="card">
-        <div class="head"><h2>Base point</h2><span class="pill" id="baseState">Auto</span></div>
+        <div class="head"><span class="dim small-label">Position (base point)</span><span class="pill" id="baseState">Auto</span></div>
         <div class="base">
           <label>X <input id="baseX" type="number" step="1"></label>
           <label>Y <input id="baseY" type="number" step="1"></label>
@@ -120,11 +175,28 @@
         </div>
         <div class="row"><button class="btn ghost small" id="baseAuto" type="button">Reset to feet</button></div>
         <p class="note" id="baseNote">The pixel in each cell that lands on the tile centre.</p>
-      </section>
+      </details>
 
-      <section class="card">
+      <details class="card fold" id="cameraFold">
+        <summary><h2>Camera &amp; directions</h2></summary>
+        <label>Project preset
+          <select id="tilePreset"></select>
+        </label>
+        <label>Camera angle
+          <select id="anglePreset"></select>
+        </label>
+        <div class="angle-row">
+          <input type="range" id="angleRange" aria-label="Camera angle in degrees" />
+          <output id="angleOut" for="angleRange">30°</output>
+        </div>
+        <p class="note" id="angleNote"></p>
+        <div class="stats">
+          <div><span>Angle</span><b id="angleStat">30°</b></div>
+          <div><span>1 metre</span><b id="ppmOut">90 px</b></div>
+          <div><span>Cell</span><b id="cellOut">256 px</b></div>
+        </div>
         <div class="head">
-          <h2>Directions</h2>
+          <span class="dim small-label">Directions</span>
           <div class="seg" role="group" aria-label="Direction count" id="dirCount">
             <button type="button" data-v="8" aria-pressed="true">8</button>
             <button type="button" data-v="4" aria-pressed="false">4</button>
@@ -139,83 +211,65 @@
           <button type="button" data-dir="sw">SW</button><button type="button" data-dir="s">S</button><button type="button" data-dir="se">SE</button>
         </div>
         <p class="note" id="dirNote">All 8 render. Click one to preview it.</p>
-      </section>
-    </aside>
+      </details>
+    </section>
 
-    <main class="col mid">
-      <section class="card stagecard">
-        <div class="head">
-          <h2>Preview on the grid</h2>
-          <span class="mono dim" id="previewInfo">No model yet</span>
-          <div class="toggles">
-            <label class="chip"><input type="checkbox" id="showRefs" checked> Person + crate</label>
-            <label class="chip"><input type="checkbox" id="showCell" checked> Cell + base point</label>
-            <label class="chip"><input type="checkbox" id="showSprite"> Exact sprite</label>
+    <!-- CONFIGURE & EXPORT (right) -->
+    <aside class="col config" aria-label="Configure and export">
+      <section class="card export">
+        <h2>Style &amp; output</h2>
+        <button class="cta" id="makeBtn" type="button" disabled>Download ZIP — All Frames</button>
+        <div class="progress" id="progress" hidden><i id="progressBar"></i><span id="progressText"></span></div>
+        <div class="summary anim-only">
+          <div>
+            <strong id="sumFrames">—</strong>
+            <span id="sumParts"></span>
+            <span id="sumSheet"></span>
           </div>
         </div>
-        <div class="viewport" id="viewport">
-          <canvas id="previewCanvas" aria-label="Iso preview"></canvas>
-          <div class="cellbox" id="cellBox" hidden><i class="basepoint"></i></div>
-          <img class="exact" id="exactImg" alt="Exact sprite as exported" hidden>
-          <div class="vp-tags"><span class="mono" id="tileTag">tile 128 × 64</span><span class="mono" id="baseTag">base —</span></div>
-          <div class="zoom">
-            <button type="button" id="zoomOut" aria-label="Zoom out">−</button>
-            <button type="button" id="zoomIn" aria-label="Zoom in">+</button>
-          </div>
-          <div class="empty-msg" id="emptyMsg">Drop a model, or try the sample robot.</div>
-        </div>
-        <div class="transport">
-          <button class="play" id="playBtn" type="button" aria-label="Play">
-            <svg class="i-play" width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><path d="M4 2l10 6-10 6z" fill="#1a1206"/></svg>
-            <svg class="i-pause" width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><rect x="3" y="2" width="3.5" height="12" fill="#1a1206"/><rect x="9.5" y="2" width="3.5" height="12" fill="#1a1206"/></svg>
-          </button>
-          <select id="previewClip" aria-label="Clip to preview"></select>
-          <div class="frames" id="frameStrip" aria-label="Frames"></div>
-          <span class="mono dim" id="timeOut">0.00 s</span>
-        </div>
-      </section>
-      <section class="card dirstrip">
-        <span class="dim small-label">All directions</span>
-        <div class="thumbs" id="thumbs"></div>
-      </section>
-    </main>
-
-    <aside class="col">
-      <section class="card">
-        <div class="head">
-          <h2>Animations</h2>
-          <div class="seg" role="group" aria-label="Frames per second" id="fpsSeg">
-            <button type="button" data-v="8" aria-pressed="false">8</button>
-            <button type="button" data-v="12" aria-pressed="true">12 fps</button>
-            <button type="button" data-v="24" aria-pressed="false">24</button>
-          </div>
-        </div>
-        <div class="clips" id="clipList"><p class="note">No animations yet. A model without clips makes one still frame per direction.</p></div>
-        <div class="sub">
-          <label class="line">Loop-safe start and end <input type="checkbox" id="loopSafe" checked></label>
-          <label class="line">Play in place <input type="checkbox" id="inPlace" checked></label>
-        </div>
-      </section>
-
-      <section class="card">
-        <h2>Style</h2>
-        <div class="seg wide" role="group" aria-label="Style preset" id="styleSeg">
-          <button type="button" data-v="clean" aria-pressed="true">Clean</button>
-          <button type="button" data-v="soft" aria-pressed="false">Soft</button>
-          <button type="button" data-v="pixel" aria-pressed="false">Pixel art</button>
-        </div>
-        <label class="range">
-          <span>Outline <b class="mono" id="outlineOut">2 px</b></span>
-          <input type="range" id="outline" min="0" max="6" step="1" value="2">
+        <label>Isometric style
+          <select id="styleSel">
+            <option value="clean">Standard</option>
+            <option value="pixel">Pixel-Aligned</option>
+            <option value="soft">Soft</option>
+          </select>
         </label>
-        <label class="line">Soft shadow under sprite <input type="checkbox" id="shadow" checked></label>
-        <div class="line">Lighting
-          <div class="seg" role="group" aria-label="Lighting" id="lightSeg">
-            <button type="button" data-v="flat" aria-pressed="false">Flat</button>
-            <button type="button" data-v="soft" aria-pressed="true">Soft</button>
+        <div class="reswrap">
+          <span class="lbl" id="resLabel">Frame size</span>
+          <div class="chips" role="group" aria-labelledby="resLabel" id="resChips"></div>
+          <input type="number" id="resCustom" min="32" max="4096" step="16" placeholder="Custom px" aria-label="Custom size in pixels" hidden>
+        </div>
+        <div class="line">Background
+          <div class="seg" role="group" aria-label="Background" id="bgSeg">
+            <button type="button" data-v="transparent" aria-pressed="true">Transparent</button>
+            <button type="button" data-v="solid" aria-pressed="false">Solid</button>
           </div>
         </div>
-        <div class="sub">
+        <label id="bgColourWrap" hidden>Background colour <input type="color" id="bgColour" value="#111827"></label>
+        <label>Lighting
+          <select id="lighting">
+            <option value="soft">Soft</option>
+            <option value="neutral">Neutral</option>
+            <option value="dramatic">Dramatic</option>
+            <option value="flat">Flat</option>
+            <option value="custom">Custom</option>
+          </select>
+        </label>
+        <label class="range" id="brightnessWrap" hidden>
+          <span>Brightness <b class="mono" id="brightnessOut">100%</b></span>
+          <input type="range" id="brightness" min="0.4" max="2" step="0.05" value="1">
+        </label>
+        <label>File naming
+          <input type="text" id="pattern" value="{model}_iso_{anim}_{dir}_{num}" spellcheck="false">
+          <span class="note mono" id="patternEx"></span>
+        </label>
+        <details class="more">
+          <summary>Outline, shadow &amp; pixel options</summary>
+          <label class="range">
+            <span>Outline <b class="mono" id="outlineOut">2 px</b></span>
+            <input type="range" id="outline" min="0" max="6" step="1" value="2">
+          </label>
+          <label class="line">Soft shadow under sprite <input type="checkbox" id="shadow" checked></label>
           <label class="line">Pixel-art mode <input type="checkbox" id="pixel"></label>
           <div class="field-grid" id="pixelOpts" hidden>
             <label>Scale up
@@ -225,31 +279,15 @@
               <select id="levels"><option value="4">4</option><option value="6" selected>6</option><option value="8">8</option><option value="12">12</option></select>
             </label>
           </div>
-          <span class="note">Renders small, scales up with crisp pixels and limits colours.</span>
-        </div>
-      </section>
-
-      <section class="card export">
-        <h2>Export</h2>
-        <div class="summary">
-          <svg width="18" height="18" viewBox="0 0 24 24" aria-hidden="true"><path d="M10 2l1.8 5.2L17 9l-5.2 1.8L10 16l-1.8-5.2L3 9l5.2-1.8zM18 13l.9 2.6 2.6.9-2.6.9L18 20l-.9-2.6-2.6-.9 2.6-.9z" fill="#1a1206"/></svg>
-          <div>
-            <strong id="sumFrames">—</strong>
-            <span id="sumParts"></span>
-            <span id="sumSheet"></span>
-          </div>
-        </div>
-        <label>Max sheet width
-          <select id="maxWidth"><option>2048</option><option selected>4096</option><option>8192</option></select>
-        </label>
-        <label class="line left"><input type="checkbox" id="wantSheet" checked disabled> Sprite sheet PNG + JSON</label>
-        <label class="line left"><input type="checkbox" id="wantZip" checked> Single PNGs in a ZIP</label>
-        <label>File names
-          <input type="text" id="pattern" value="{model}_{anim}_{dir}_{frame}" spellcheck="false">
-          <span class="note mono" id="patternEx"></span>
-        </label>
-        <button class="cta" id="makeBtn" type="button" disabled>Make iso sprites</button>
-        <div class="progress" id="progress" hidden><i id="progressBar"></i><span id="progressText"></span></div>
+        </details>
+        <details class="more anim-only">
+          <summary>Sprite sheet options</summary>
+          <label>Max sheet width
+            <select id="maxWidth"><option>2048</option><option selected>4096</option><option>8192</option></select>
+          </label>
+          <label class="line left"><input type="checkbox" id="wantSheet" checked disabled> Sprite sheet PNG + JSON</label>
+          <label class="line left"><input type="checkbox" id="wantZip" checked disabled> Single PNGs in a ZIP</label>
+        </details>
         <span class="note center">Runs in your browser. Your model is never uploaded.</span>
       </section>
     </aside>

@@ -1,8 +1,8 @@
 // Pure-logic tests for Model to Iso Sprites: projection presets, frame planning, sheet layout, atlas.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { pxPerMetre, facingRotation, DIRECTION_SETS, autoCell, ELEVATION, tilePreset } from '../public/tools/model-to-iso-sprites/js/presets.js';
-import { sampleTimes, frameName, planFrames, layoutSheet, buildAtlas, countFrames, slug } from '../public/tools/model-to-iso-sprites/js/frames.js';
+import { pxPerMetre, facingRotation, DIRECTION_SETS, autoCell, ELEVATION, tilePreset, DEFAULT_ANGLE, ANGLE_PRESETS, clampAngle, tileHeight, toRadians, cameraPosition } from '../public/tools/model-to-iso-sprites/js/presets.js';
+import { sampleTimes, frameName, planFrames, layoutSheet, buildAtlas, countFrames, slug, countTimes, clipTimes } from '../public/tools/model-to-iso-sprites/js/frames.js';
 
 test('2:1 tile: 1 m is tileW/√2 px and the camera tilt is atan(1/2)', () => {
   assert.equal(Math.round(pxPerMetre(128) * 100) / 100, 90.51);
@@ -65,4 +65,45 @@ test('sheet layout wraps long clips and the atlas indexes every frame', () => {
   const f = atlas.frames[atlas.animations.Idle.directions.sw[0]];
   assert.deepEqual(f.frame, { x: 0, y: 5 * 128, w: 128, h: 128 });
   assert.equal(f.pivot.y, 0.7813);
+});
+
+// 22 Nov: the camera angle is the user's choice (most iso games sit at 25-30°).
+test('camera angle: 30° default gives true 2:1 tiles, others scale the tile height', () => {
+  assert.equal(DEFAULT_ANGLE, 30);
+  assert.ok(Math.abs(tileHeight(128, 30) - 64) < 1e-9, '30° -> 128 x 64');
+  assert.ok(tileHeight(128, 25) < 64 && tileHeight(128, 35.26) > 64);
+  assert.ok(ANGLE_PRESETS.some((p) => p.deg === 25) && ANGLE_PRESETS.some((p) => p.deg === 30));
+  assert.equal(clampAngle(5), 15);
+  assert.equal(clampAngle(80), 45);
+  assert.equal(clampAngle('nope'), 30);
+  const [x, y, z] = cameraPosition(toRadians(30), 10);
+  assert.ok(Math.abs(Math.atan2(y, Math.hypot(x, z)) - toRadians(30)) < 1e-12, 'the camera looks down at 30°');
+});
+
+test('autoCell takes the camera angle: a steeper camera needs less height above the base point', () => {
+  const low = autoCell({ height: 1.75, reach: 0.4, tileW: 128, elevation: toRadians(20) });
+  const high = autoCell({ height: 1.75, reach: 0.4, tileW: 128, elevation: toRadians(45) });
+  assert.ok(high.anchor.y <= low.anchor.y + 32 && low.cell > 0 && high.cell > 0);
+});
+
+test('the atlas JSON records the camera angle and the real tile height', () => {
+  const rows = planFrames({ model: 'a', clips: [], dirs: ['se'], fps: 12 });
+  const layout = layoutSheet(rows, 64, 2048);
+  const atlas = buildAtlas({ image: 'a.png', layout, rows, cell: 64, anchor: { x: 32, y: 50 }, fps: 12, loopSafe: true, tileW: 128, model: 'a.glb', angle: 25 });
+  assert.equal(atlas.meta.cameraAngle, 25);
+  assert.ok(Math.abs(atlas.meta.tile.h - 54.09) < 0.01);
+  assert.match(atlas.meta.projection, /25°/);
+});
+
+// 23 Nov: Model → Isometric Sprites (merged tool) - a fixed frame count per clip and 1-based file numbers.
+test('frame count: N frames spread evenly over the clip, loop-safe leaves the end out', () => {
+  assert.deepEqual(countTimes(1, 4, true), [0, 0.25, 0.5, 0.75]);
+  assert.deepEqual(countTimes(1, 3, false), [0, 0.5, 1]);
+  assert.deepEqual(countTimes(0, 10), [0]);
+  assert.equal(clipTimes(2, { fps: 12, frameCount: 10 }).length, 10, 'frame count wins over fps');
+  assert.equal(clipTimes(2, { fps: 12 }).length, 24, 'no frame count: by fps as before');
+  const rows = planFrames({ model: 'Robot', clips: [{ name: 'Walk', duration: 1 }], dirs: ['se', 'sw'], fps: 12, frameCount: 6, pattern: '{model}_iso_{anim}_{dir}_{num}' });
+  assert.equal(countFrames(rows), 12);
+  assert.equal(rows[0].frames[0].name, 'robot_iso_walk_se_001');
+  assert.equal(rows[1].frames[5].name, 'robot_iso_walk_sw_006');
 });

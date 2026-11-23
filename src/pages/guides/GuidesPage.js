@@ -48,7 +48,7 @@ function renderSectionInner(sec) {
 function openGuidePopout(guide) {
   document.querySelector('.guide-popout-overlay')?.remove();
 
-  const tools = (guide.tools ?? []).map(getToolById).filter(Boolean);
+  const tools = (guide.tools ?? []).map(getToolById).filter((t) => t && t.status !== 'paused');
   const gallery = guide.gallery ?? [];
 
   const overlay = document.createElement('div');
@@ -235,7 +235,7 @@ function renderArticle(guide) {
   const section = document.createElement('section');
   section.className = 'section container guides-page';
 
-  const tools = (guide.tools ?? []).map(getToolById).filter(Boolean);
+  const tools = (guide.tools ?? []).map(getToolById).filter((t) => t && t.status !== 'paused');
   const others = GUIDES.filter((g) => g.slug !== guide.slug);
   const gallery = guide.gallery ?? [];
 

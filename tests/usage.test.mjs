@@ -22,13 +22,13 @@ const post = (tool) => new Request('https://x.test/api/usage', { method: 'POST',
 
 test('usage endpoint counts opens per tool and rejects unknown ids', async () => {
   const env = { TRIALS: memoryKv() };
-  for (const tool of ['line-studio', 'line-studio', 'pack-pbr']) {
+  for (const tool of ['alpha-cutout', 'alpha-cutout', 'pack-pbr']) {
     assert.equal((await worker.fetch(post(tool), env)).status, 200);
   }
   assert.equal((await worker.fetch(post('not-a-tool'), env)).status, 400);
 
   const res = await worker.fetch(new Request('https://x.test/api/usage'), env);
-  assert.deepEqual((await res.json()).counts, { 'line-studio': 2, 'pack-pbr': 1 });
+  assert.deepEqual((await res.json()).counts, { 'alpha-cutout': 2, 'pack-pbr': 1 });
 });
 
 test('rankByUsage keeps pins first, sorts by count, ties keep input order', () => {
@@ -71,11 +71,11 @@ test('POPULARITY_ORDER lists every tool exactly once', () => {
 
 test('the most-used tool leads the grid, and a new leader takes over', () => {
   const ids = (counts) => rankByUsage(getOrderedTools(), counts).map((t) => t.id);
-  const before = ids({ 'line-studio': 21, 'glb-builder': 14, 'pack-pbr': 3 });
-  assert.deepEqual(before.slice(0, 3), ['line-studio', 'glb-builder', 'pack-pbr']);
+  const before = ids({ 'alpha-cutout': 21, 'glb-builder': 14, 'pack-pbr': 3 });
+  assert.deepEqual(before.slice(0, 3), ['alpha-cutout', 'glb-builder', 'pack-pbr']);
   // Pack PBR overtakes: it moves to the top and everything else shifts down one.
-  const after = ids({ 'line-studio': 21, 'glb-builder': 14, 'pack-pbr': 30 });
-  assert.deepEqual(after.slice(0, 3), ['pack-pbr', 'line-studio', 'glb-builder']);
+  const after = ids({ 'alpha-cutout': 21, 'glb-builder': 14, 'pack-pbr': 30 });
+  assert.deepEqual(after.slice(0, 3), ['pack-pbr', 'alpha-cutout', 'glb-builder']);
   assert.deepEqual(after.filter((id) => id !== 'pack-pbr'), before.filter((id) => id !== 'pack-pbr'));
 });
 
@@ -117,13 +117,13 @@ const hit = (tool, kind, headers = UA) => new Request('https://x.test/api/usage'
 
 test('the Durable Object counter keeps opens and runs, starting from the old KV opens', async () => {
   const env = { TRIALS: memoryKv() };
-  await worker.fetch(post('line-studio'), env); // an old KV count from before the counter
+  await worker.fetch(post('alpha-cutout'), env); // an old KV count from before the counter
   env.USAGE = memoryUsage(env);
-  await Promise.all([hit('line-studio', 'open'), hit('line-studio', 'open'), hit('line-studio', 'run'), hit('pack-pbr', 'run')].map((r) => worker.fetch(r, env)));
-  assert.equal((await worker.fetch(hit('line-studio', 'sneeze'), env)).status, 400);
+  await Promise.all([hit('alpha-cutout', 'open'), hit('alpha-cutout', 'open'), hit('alpha-cutout', 'run'), hit('pack-pbr', 'run')].map((r) => worker.fetch(r, env)));
+  assert.equal((await worker.fetch(hit('alpha-cutout', 'sneeze'), env)).status, 400);
   const body = await (await worker.fetch(new Request('https://x.test/api/usage'), env)).json();
-  assert.deepEqual(body.opens, { 'line-studio': 3 }, 'the old KV count plus two new opens - none lost');
-  assert.deepEqual(body.runs, { 'line-studio': 1, 'pack-pbr': 1 });
+  assert.deepEqual(body.opens, { 'alpha-cutout': 3 }, 'the old KV count plus two new opens - none lost');
+  assert.deepEqual(body.runs, { 'alpha-cutout': 1, 'pack-pbr': 1 });
   assert.deepEqual(body.counts, body.opens, 'the grids still rank by opens');
   assert.ok(body.since);
 });
@@ -141,4 +141,11 @@ test('bots are not counted, and one visitor counts once per open window', async 
   const body = await (await worker.fetch(new Request('https://x.test/api/usage'), env)).json();
   assert.deepEqual(body.opens, { 'pack-pbr': 2 });
   assert.deepEqual(body.runs, { 'pack-pbr': 1 });
+});
+
+test('a paused tool is left out of the grids and lists', () => {
+  const paused = TOOLS.filter((t) => t.status === 'paused').map((t) => t.id);
+  const listed = getOrderedTools().map((t) => t.id);
+  for (const id of paused) assert.ok(!listed.includes(id), id);
+  assert.equal(listed.length, TOOLS.length - paused.length);
 });

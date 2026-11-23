@@ -18,7 +18,7 @@ export function ToolNews(tool) {
 
   const related = (news.relatedTools || [])
     .map((id) => getToolById(id))
-    .filter(Boolean);
+    .filter((t) => t && t.status !== 'paused');
 
   section.innerHTML = `
     <div class="tool-news__header">

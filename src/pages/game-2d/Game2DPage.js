@@ -18,7 +18,7 @@ export function render(container) {
 
   const groups = GAME_2D_GROUPS.map((group) => ({
     ...group,
-    tools: group.tools.map(getToolById).filter(Boolean),
+    tools: group.tools.map(getToolById).filter((t) => t && t.status !== 'paused'),
   })).filter((group) => group.tools.length);
 
   const section = document.createElement('section');

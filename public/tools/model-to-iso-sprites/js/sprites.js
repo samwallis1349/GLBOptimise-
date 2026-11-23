@@ -1,11 +1,11 @@
 /**
- * Draws one sprite cell from the shared stage with the fixed 2:1 iso camera.
+ * Draws one sprite cell from the shared stage with the iso camera (45° turn, the chosen camera angle).
  * The base point (anchor) is the pixel where the world origin lands, so every
  * frame of every direction shares it. Pixel mode renders small, posterizes,
  * hardens the alpha and scales up with nearest-neighbour.
  */
 import * as THREE from 'three';
-import { ELEVATION, pxPerMetre } from './presets.js';
+import { ELEVATION, pxPerMetre, cameraPosition } from './presets.js';
 
 export class SpriteRenderer {
   constructor(stage) {
@@ -16,16 +16,22 @@ export class SpriteRenderer {
     this.renderer.setClearColor(0x000000, 0);
     this.renderer.outputColorSpace = THREE.SRGBColorSpace;
     this.camera = new THREE.OrthographicCamera(-1, 1, 1, -1, 0.01, 200);
-    const d = 40;
-    this.camera.position.set((Math.cos(ELEVATION) / Math.SQRT2) * d, Math.sin(ELEVATION) * d, (Math.cos(ELEVATION) / Math.SQRT2) * d);
-    this.camera.lookAt(0, 0, 0);
+    this.setElevation(ELEVATION);
     this.camera.layers.set(0);
     this.out = document.createElement('canvas');
     this.small = document.createElement('canvas');
     this.cfg = null;
   }
 
-  configure({ tileW, cell, anchor, pixel = false, pixelScale = 2, levels = 6 }) {
+  /** Points the camera down at `elevation` radians (the user's camera angle). */
+  setElevation(elevation) {
+    this.camera.position.set(...cameraPosition(elevation));
+    this.camera.lookAt(0, 0, 0);
+    this.camera.updateMatrixWorld();
+  }
+
+  configure({ tileW, cell, anchor, pixel = false, pixelScale = 2, levels = 6, elevation }) {
+    if (elevation != null) this.setElevation(elevation);
     const k = pixel ? Math.max(1, pixelScale) : 1;
     const size = Math.max(8, Math.round(cell / k));
     this.cfg = { tileW, cell, anchor, pixel, k, size, levels, ppm: pxPerMetre(tileW) };

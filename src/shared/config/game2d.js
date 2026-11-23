@@ -31,7 +31,6 @@ export const ENGINE_NOTES = [
 /** What each tool gives you, in one line, for the "what you get" list. */
 export const EXPORTS = [
   { tool: 'model-to-iso-sprites', gives: 'Sprite sheet PNG + JSON (frames, animations, directions, anchor), or a ZIP of every frame' },
-  { tool: 'model-to-isometric', gives: '8 isometric PNGs, a sheet and a JSON in one ZIP' },
   { tool: 'iso-scene-builder', gives: 'Scene PNG (0.5–2×), layout.json with draw order and grid positions, or a ZIP of both' },
   { tool: 'alpha-cutout', gives: 'Clean transparent frames cut from a sprite sheet' },
   { tool: 'line-studio', gives: 'Transparent PNG, traced SVG, or both in a ZIP' },

@@ -90,7 +90,7 @@ const toolText = (t) => `${t.name}. ${t.description ?? ''} ${(t.keywords ?? []).
 const cosine = (a, b) => { let d = 0, x = 0, y = 0; for (let i = 0; i < a.length; i++) { d += a[i] * b[i]; x += a[i] * a[i]; y += b[i] * b[i]; } return d / (Math.sqrt(x * y) || 1); };
 
 async function toolVectors(env) {
-  const list = TOOLS.filter((t) => t.route);
+  const list = TOOLS.filter((t) => t.route && t.status !== 'paused');
   const key = `ai:tools:${(await sha(list.map(toolText).join('|'))).slice(0, 16)}`; // new tools or wording = new vectors
   const cached = env.TRIALS && (await env.TRIALS.get(key, 'json'));
   if (cached) return cached;

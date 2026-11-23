@@ -54,7 +54,7 @@ export function Paywall({ tool, onUnlock, fromDownload = false }) {
     badge: 'API',
     lede: 'Every Asset Bench tool plus the Cloud API',
     head: 'Every tool + 1,000 API operations/month',
-    lines: [`= ${TOOLS.length} browser tools, unrestricted`, `= one key on ${LICENSE_MACHINE_LIMIT} machines`],
+    lines: [`= ${TOOLS.filter((t) => t.status !== 'paused').length} browser tools, unrestricted`, `= one key on ${LICENSE_MACHINE_LIMIT} machines`],
     price: PRICE_HTML,
     cta: 'Get All Access',
     ctaHref: CHECKOUT_URL,
@@ -62,7 +62,7 @@ export function Paywall({ tool, onUnlock, fromDownload = false }) {
     features: [`Unlocks ${tool.name} and every other tool, for good`, '1,000 Cloud API operations/month', 'No subscription'],
     tone: 'amber',
   });
-  all.querySelector('.plan-card__title').insertAdjacentHTML('beforeend', `<span class="plan-card__badge plan-card__badge--star">★ Best value${single ? ` · all ${TOOLS.length} tools` : ''}</span>`);
+  all.querySelector('.plan-card__title').insertAdjacentHTML('beforeend', `<span class="plan-card__badge plan-card__badge--star">★ Best value${single ? ` · all ${TOOLS.filter((t) => t.status !== 'paused').length} tools` : ''}</span>`);
   // Trust strip under the button: how much the tools are used, and that the key comes at once.
   const runs = Object.values(cachedUsageRuns()).reduce((t, n) => t + (Number(n) || 0), 0);
   const cta = all.querySelector('.plan-card__renews, .plan-card__cta');

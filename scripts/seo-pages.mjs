@@ -255,7 +255,7 @@ function renderGuidesHtml(path) {
   }
   const guide = getGuideBySlug(path.slice('/guides/'.length));
   if (!guide) return '';
-  const tools = (guide.tools ?? []).map(getToolById).filter(Boolean);
+  const tools = (guide.tools ?? []).map(getToolById).filter((t) => t && t.status !== 'paused');
   return `<article>
     <p><a href="/guides">Guides</a> / ${esc(guide.category)} · ${esc(guide.readTime)} · Updated ${esc(guide.updated)}</p>
     <h1>${esc(guide.title)}</h1>
@@ -648,7 +648,8 @@ export function seoPages() {
           : path.startsWith('/guides/')
             ? join(outDir, 'guides', `${path.slice('/guides/'.length)}.html`)
             : join(outDir, `${path.slice(1)}.html`);
-        await writeFile(file, renderPage(indexHtml, path, preRendered));
+        const paused = TOOLS.find((t) => t.route === path && t.status === 'paused');
+        await writeFile(file, paused ? renderNoindexPage(indexHtml, `${paused.name} - temporarily unavailable | ${SITE_NAME}`) : renderPage(indexHtml, path, preRendered));
       }
       for (const path of UNLISTED_ROUTES) {
         await writeFile(join(outDir, `${path.slice(1)}.html`), renderNoindexPage(indexHtml, `${SITE_NAME}`));

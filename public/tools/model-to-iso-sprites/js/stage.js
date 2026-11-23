@@ -40,6 +40,9 @@ function outlineMaterial(thickness) {
   return mat;
 }
 
+/** Light set-ups: [sky, sun, rim]. soft and flat are the originals. */
+export const LIGHTING = { soft: [1.5, 2.2, 0.6], flat: [2.6, 0.55, 0.2], neutral: [2.0, 1.5, 0.35], dramatic: [0.55, 3.2, 1.6], custom: [1.5, 2.2, 0.6] };
+
 export class Stage {
   constructor() {
     this.scene = new THREE.Scene();
@@ -155,10 +158,12 @@ export class Stage {
 
   setStyle(style) {
     Object.assign(this.style, style);
-    const flat = this.style.lighting === 'flat';
-    this.hemi.intensity = flat ? 2.6 : 1.5;
-    this.sun.intensity = flat ? 0.55 : 2.2;
-    this.rim.intensity = flat ? 0.2 : 0.6;
+    // [sky, sun, rim] intensities; 'custom' is Soft scaled by brightness (23 Nov: lighting presets).
+    const preset = LIGHTING[this.style.lighting] ?? LIGHTING.soft;
+    const k = this.style.lighting === 'custom' ? Math.max(0.2, Number(this.style.brightness) || 1) : 1;
+    this.hemi.intensity = preset[0] * k;
+    this.sun.intensity = preset[1] * k;
+    this.rim.intensity = preset[2] * k;
     this.updateShadow();
     this.updateOutlineThickness();
   }

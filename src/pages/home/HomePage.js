@@ -189,7 +189,7 @@ function ToolsBlock() {
     <span class="home-cat-nav__label">Categories:</span>
     <button type="button" class="home-cat-nav__pill" data-cat="" aria-pressed="true">All Tools <span class="home-cat-nav__count">${TOOLS.length}</span></button>
     ${CATEGORIES.map((c) => {
-      const cnt = TOOLS.filter((t) => t.category === c.id).length;
+      const cnt = TOOLS.filter((t) => t.category === c.id && t.status !== 'paused').length;
       return `<button type="button" class="home-cat-nav__pill" data-cat="${c.id}" aria-pressed="false">${iconSvg(c.icon, { class: 'home-cat-nav__icon' })}<span>${c.label}</span><span class="home-cat-nav__count">${cnt}</span></button>`;
     }).join('')}
     <a class="home-cat-nav__pill" href="#home-iso">${iconSvg('grid', { class: 'home-cat-nav__icon' })}<span>Isometric &amp; 2D</span></a>

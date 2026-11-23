@@ -1,13 +1,15 @@
 /**
- * Model to Iso Sprites: wires the page to the stage, the live preview, the sprite
- * renderer and the exporter. One state object; `refresh()` derives the rest.
+ * Model → Isometric Sprites (Model to Iso Sprites; Model to Isometric merged in on 23 Nov): wires the page to the
+ * stage, the live preview, the sprite renderer and the exporter. One state object; `refresh()` derives the rest.
+ * Two modes share every setting: Animation Frames (sheet + JSON + ZIP of every frame) and Single Image (one PNG of
+ * the frame and direction on the stage).
  */
 import { Stage } from './stage.js';
 import { Preview } from './preview.js';
 import { SpriteRenderer } from './sprites.js';
 import { makeSprites } from './export.js';
-import { planFrames, countFrames, layoutSheet, sampleTimes, frameName, slug } from './frames.js';
-import { TILE_PRESETS, tilePreset, pxPerMetre, DIRECTION_SETS, STYLE_PRESETS, autoCell } from './presets.js';
+import { planFrames, countFrames, layoutSheet, clipTimes, frameName, slug } from './frames.js';
+import { TILE_PRESETS, tilePreset, pxPerMetre, DIRECTION_SETS, STYLE_PRESETS, autoCell, DEFAULT_ANGLE, ANGLE_PRESETS, ANGLE_MIN, ANGLE_MAX, clampAngle, toRadians, tileHeight } from './presets.js';
 import { loadFiles, ACCEPT, UserError } from '../../character-workshop/js/formats.js';
 import { suggestCategories } from '../../character-workshop/js/animation.js';
 import { disposeObject } from '../../character-workshop/js/dispose.js';
@@ -18,12 +20,13 @@ const DIR_LABEL = { n: 'N', ne: 'NE', e: 'E', se: 'SE', s: 'S', sw: 'SW', w: 'W'
 
 const state = {
   loaded: null, modelName: '', clips: [], selected: new Set(), travel: new Map(),
-  units: 'auto', heightM: 1.75, facing: 0,
-  tile: 'standard', cellMode: 'auto', base: null, baseManual: false, fit: null,
+  units: 'auto', heightM: 1.75, facing: 0, polys: 0,
+  tile: 'standard', angle: DEFAULT_ANGLE, cellMode: 'auto', base: null, baseManual: false, fit: null,
   dirCount: 8, dir: 'se',
-  fps: 12, loopSafe: true, inPlace: true,
+  fps: 12, frameCount: 10, loopSafe: true, inPlace: true,
+  mode: 'anim', singleRes: 1024, background: 'transparent', bgColour: '#111827',
   stylePreset: 'clean', style: { ...STYLE_PRESETS.clean },
-  maxWidth: 4096, wantZip: true, pattern: '{model}_{anim}_{dir}_{frame}',
+  maxWidth: 4096, wantZip: true, pattern: '{model}_iso_{anim}_{dir}_{num}',
   previewClip: null, frame: 0, playing: true, busy: false, result: null,
 };
 
@@ -46,6 +49,10 @@ function setPressed(group, value) {
 function debounce(fn, ms) { let t; return (...a) => { clearTimeout(t); t = setTimeout(() => fn(...a), ms); }; }
 const selectedClips = () => state.clips.filter((c) => state.selected.has(c));
 const pixelK = () => (state.style.pixel ? state.style.pixelScale : 1);
+const timesFor = (clip) => clipTimes(clip.duration, { fps: state.fps, frameCount: state.frameCount, loopSafe: state.loopSafe });
+const bgFill = () => (state.background === 'solid' ? state.bgColour : null);
+const ANIM_SIZES = ['auto', '128', '256', '512'];
+const SINGLE_SIZES = ['512', '1024', '2048', '4096'];
 
 function unitScale() {
   const raw = stage.rawHeight || 1;
@@ -60,7 +67,8 @@ function geometry() {
   const { tileW } = tilePreset(state.tile);
   const ppm = pxPerMetre(tileW);
   const fit = state.fit ?? stage.metrics();
-  const auto = autoCell({ height: fit.height, reach: fit.reach, tileW, margin: 1.08 });
+  const elev = toRadians(state.angle);
+  const auto = autoCell({ height: fit.height, reach: fit.reach, tileW, margin: 1.08, elevation: elev });
   const k = pixelK();
   let cell = auto.cell;
   let anchor = { ...auto.anchor };
@@ -72,11 +80,11 @@ function geometry() {
   if (state.baseManual && state.base) anchor = { x: state.base.x, y: state.base.y };
   anchor = { x: Math.round(anchor.x / k) * k, y: Math.round(anchor.y / k) * k };
   anchor.x = Math.min(Math.max(0, anchor.x), cell); anchor.y = Math.min(Math.max(0, anchor.y), cell);
-  return { tileW, ppm, cell, anchor, autoCell: auto.cell };
+  return { tileW, ppm, cell, anchor, autoCell: auto.cell, elev, angle: state.angle };
 }
 
 function rows() {
-  return planFrames({ model: state.modelName || 'model', clips: selectedClips(), dirs: DIRECTION_SETS[state.dirCount], fps: state.fps, loopSafe: state.loopSafe, pattern: state.pattern });
+  return planFrames({ model: state.modelName || 'model', clips: selectedClips(), dirs: DIRECTION_SETS[state.dirCount], fps: state.fps, frameCount: state.frameCount, loopSafe: state.loopSafe, pattern: state.pattern });
 }
 
 // ---------------------------------------------------------------- model loading
@@ -94,7 +102,9 @@ async function openFiles(files, opts = {}) {
     state.units = opts.height ? 'height' : 'auto';
     if (opts.height) state.heightM = opts.height;
     $('units').value = state.units; $('heightM').value = state.heightM;
-    state.facing = 0; $('facing').value = '0';
+    state.facing = 0; $('rotation').value = '0';
+    state.polys = 0;
+    loaded.root.traverse((o) => { if (o.isMesh && o.geometry) { const g = o.geometry; state.polys += g.index ? g.index.count / 3 : (g.attributes.position?.count ?? 0) / 3; } });
     state.baseManual = false;
     stage.setUnits(unitScale(), state.facing);
     pickDefaultClips();
@@ -175,7 +185,7 @@ function renderClipList() {
     cb.onchange = () => { cb.checked ? state.selected.add(clip) : state.selected.delete(clip); if (cb.checked) state.previewClip = clip; onClipsChanged(); };
     const n = document.createElement('span'); n.className = 'name'; n.textContent = clip.name || 'Unnamed'; n.title = clip.name;
     const f = document.createElement('span'); f.className = 'n'; f.dataset.clipFrames = '';
-    f.textContent = `${sampleTimes(clip.duration, state.fps, state.loopSafe).length} frames`;
+    f.textContent = `${timesFor(clip).length} frames`;
     l.append(cb, n, f);
     box.append(l);
   }
@@ -191,15 +201,18 @@ function onClipsChanged() {
 
 function renderPreviewClipSelect() {
   const sel = $('previewClip');
-  const clips = selectedClips();
   sel.textContent = '';
-  if (!clips.length) { const o = new Option('Still pose', ''); sel.append(o); sel.disabled = true; return; }
+  if (!state.clips.length) { const o = new Option(state.loaded ? 'No animations: still pose' : 'Load a model first', ''); sel.append(o); sel.disabled = true; return; }
   sel.disabled = false;
-  clips.forEach((c, i) => { const o = new Option(c.name || `Clip ${i + 1}`, String(state.clips.indexOf(c))); o.selected = c === state.previewClip; sel.append(o); });
+  const extra = selectedClips().length - 1;
+  state.clips.forEach((c, i) => {
+    const o = new Option(`${c.name || `Clip ${i + 1}`}${c === state.previewClip && extra > 0 ? ` (+${extra} more)` : ''}`, String(i));
+    o.selected = c === state.previewClip; sel.append(o);
+  });
 }
 
 function previewTimes() {
-  return state.previewClip ? sampleTimes(state.previewClip.duration, state.fps, state.loopSafe) : [0];
+  return state.previewClip ? timesFor(state.previewClip) : [0];
 }
 
 function renderFrameStrip() {
@@ -227,15 +240,44 @@ function refresh() {
   lastGeom = g;
   const has = !!stage.model;
   const k = pixelK();
-  stage.setStyle({ outline: state.style.outline, ppm: g.ppm / k, lighting: state.style.lighting, shadow: state.style.shadow });
+  stage.setStyle({ outline: state.style.outline, ppm: g.ppm / k, lighting: state.style.lighting, brightness: state.style.brightness ?? 1, shadow: state.style.shadow });
+  preview.setElevation(g.elev);
 
-  // steps
-  const now = state.result ? 'export' : has ? 'setup' : 'model';
-  const order = ['model', 'setup', 'export'];
-  document.querySelectorAll('.step').forEach((s) => {
-    const i = order.indexOf(s.dataset.step), j = order.indexOf(now);
-    s.classList.toggle('done', i < j); s.classList.toggle('now', i === j);
-  });
+  // mode (tabs + dock toggle); every setting persists across modes
+  const single = state.mode === 'single';
+  $('setupView').dataset.mode = state.mode;
+  for (const t of [$('tabAnim'), $('tabSingle')]) t.setAttribute('aria-selected', String(t.dataset.mode === state.mode));
+  setPressed($('dockMode'), state.mode);
+  $('makeBtn').textContent = single ? 'Download PNG' : 'Download ZIP — All Frames';
+  $('snapBtn').disabled = !has || state.busy;
+
+  // stage chips
+  $('chipModel').textContent = has ? state.loaded.source.fileName : 'No model';
+  $('chipPolys').hidden = !has; $('chipPolys').textContent = `${Math.round(state.polys).toLocaleString()} tris`;
+  $('chipFrame').hidden = !has || !state.previewClip;
+
+  // size chips: frame size for animation (tile scale by default), image size for a single PNG
+  const sizes = single ? SINGLE_SIZES : ANIM_SIZES;
+  const current = single ? String(state.singleRes) : String(state.cellMode);
+  const chips = $('resChips');
+  if (chips.dataset.mode !== state.mode) {
+    chips.dataset.mode = state.mode; chips.textContent = '';
+    for (const v of [...sizes, 'custom']) {
+      const b = document.createElement('button'); b.type = 'button'; b.dataset.v = v;
+      b.textContent = v === 'auto' ? 'Auto' : v === 'custom' ? 'Custom' : v; chips.append(b);
+    }
+  }
+  const isCustom = !sizes.includes(current) || $('resCustom').dataset.on === '1';
+  chips.querySelectorAll('button').forEach((b) => b.setAttribute('aria-pressed', String(isCustom ? b.dataset.v === 'custom' : b.dataset.v === current)));
+  $('resCustom').hidden = !isCustom;
+  $('resLabel').textContent = single ? 'Image size (px)' : 'Frame size (px) · Auto = tile scale';
+  setPressed($('bgSeg'), state.background);
+  $('bgColourWrap').hidden = state.background !== 'solid';
+  $('dockBg').setAttribute('aria-pressed', String(state.background === 'solid'));
+  $('dockBg').textContent = state.background === 'solid' ? 'Background: solid' : 'Background: clear';
+  $('viewport').style.background = state.background === 'solid' ? state.bgColour : '';
+  $('frameCount').value = state.frameCount; $('frameCountOut').textContent = String(state.frameCount);
+  $('fthumbsLabel').textContent = single ? 'Pose · click a frame to render it' : 'Frames · click one to jump';
 
   // units note
   const scale = unitScale();
@@ -249,10 +291,23 @@ function refresh() {
     if (state.units === 'auto' && (h > 4 || h < 0.2)) { note.textContent += ' That looks off: use "Set height…" to fix it.'; note.classList.add('warn'); }
   }
 
+  // rotation
+  $('rotationOut').textContent = `${Math.round(state.facing)}°`;
+  if (document.activeElement !== $('rotation')) $('rotation').value = String(Math.round(state.facing));
+
   // camera & scale
   $('ppmOut').textContent = `${g.ppm.toFixed(1)} px`;
   $('cellOut').textContent = `${g.cell} px`;
-  $('tileTag').textContent = `tile ${g.tileW} × ${g.tileW / 2}`;
+  const th = tileHeight(g.tileW, g.angle);
+  $('tileTag').textContent = `tile ${g.tileW} × ${Math.abs(th - Math.round(th)) < 0.01 ? Math.round(th) : th.toFixed(1)}`;
+  $('angleOut').textContent = `${+g.angle.toFixed(2)}°`;
+  $('angleStat').textContent = `${+g.angle.toFixed(1)}°`;
+  if (document.activeElement !== $('angleRange')) $('angleRange').value = g.angle;
+  const anglePreset = ANGLE_PRESETS.find((p) => Math.abs(p.deg - g.angle) < 0.01);
+  $('anglePreset').value = anglePreset ? String(anglePreset.deg) : 'custom';
+  $('angleNote').textContent = Math.abs(g.angle - 30) < 0.01
+    ? 'True 2:1: tiles come out exactly twice as wide as they are tall.'
+    : `Tiles come out ${g.tileW} × ${th.toFixed(1)} px (${(g.tileW / th).toFixed(2)}:1). Use the same angle for every model in one game.`;
 
   // base point
   if (document.activeElement !== $('baseX')) $('baseX').value = g.anchor.x;
@@ -276,9 +331,12 @@ function refresh() {
 
   // animations + style controls
   setPressed($('fpsSeg'), state.fps);
-  document.querySelectorAll('[data-clip-frames]').forEach((el, i) => { el.textContent = `${sampleTimes(state.clips[i].duration, state.fps, state.loopSafe).length} frames`; });
-  setPressed($('styleSeg'), state.stylePreset);
-  setPressed($('lightSeg'), state.style.lighting);
+  document.querySelectorAll('[data-clip-frames]').forEach((el, i) => { el.textContent = `${timesFor(state.clips[i]).length} frames`; });
+  $('styleSel').value = state.stylePreset ?? $('styleSel').value;
+  $('lighting').value = state.style.lighting;
+  $('brightnessWrap').hidden = state.style.lighting !== 'custom';
+  $('brightness').value = String(state.style.brightness ?? 1);
+  $('brightnessOut').textContent = `${Math.round((state.style.brightness ?? 1) * 100)}%`;
   $('outline').value = state.style.outline;
   $('outlineOut').textContent = `${state.style.outline} px`;
   $('shadow').checked = state.style.shadow;
@@ -294,18 +352,19 @@ function refresh() {
   const layout = layoutSheet(r, g.cell, state.maxWidth);
   const clips = selectedClips();
   $('sumFrames').textContent = has ? `${total} frame${total === 1 ? '' : 's'} · ${state.dirCount} direction${state.dirCount === 1 ? '' : 's'}` : 'Load a model first';
-  $('sumParts').textContent = has ? (clips.length ? '= ' + clips.map((c) => `${c.name} ${sampleTimes(c.duration, state.fps, state.loopSafe).length}`).join(' + ') + `, each from ${state.dirCount} side${state.dirCount === 1 ? '' : 's'}` : '= one still frame per direction') : '';
+  $('sumParts').textContent = has ? (clips.length ? '= ' + clips.map((c) => `${c.name} ${timesFor(c).length}`).join(' + ') + `, each from ${state.dirCount} side${state.dirCount === 1 ? '' : 's'}` : '= one still frame per direction') : '';
   $('sumSheet').textContent = has ? `= sheet ${layout.width} × ${layout.height} px, ${g.cell} px cells` : '';
   const ex = r[0]?.frames[Math.min(3, (r[0]?.frames.length ?? 1) - 1)];
   $('patternEx').textContent = (ex ? ex.name : frameName(state.pattern, { model: 'guard', anim: 'walk', dir: 'se', frame: 3 })) + '.png';
   const tooBig = layout.width > 16384 || layout.height > 16384;
-  $('makeBtn').disabled = !has || state.busy || tooBig;
-  $('makeBtn').title = tooBig ? 'The sheet is too big for a browser. Pick fewer clips or directions.' : '';
+  $('makeBtn').disabled = !has || state.busy || (!single && tooBig);
+  $('makeBtn').title = !single && tooBig ? 'The sheet is too big for a browser. Pick fewer clips, directions or frames.' : '';
 
   renderFrameStrip();
   syncPlay();
   drawPreview(true);
   updateThumbs();
+  updateFrameThumbs();
 }
 
 // ---------------------------------------------------------------- preview loop
@@ -335,7 +394,7 @@ function drawPreview(force = false) {
   const img = $('exactImg');
   img.hidden = !showExact;
   if (showExact && (force || exactDirty)) {
-    sprites.configure({ tileW: g.tileW, cell: g.cell, anchor: g.anchor, pixel: state.style.pixel, pixelScale: state.style.pixelScale, levels: state.style.levels });
+    sprites.configure({ tileW: g.tileW, cell: g.cell, anchor: g.anchor, pixel: state.style.pixel, pixelScale: state.style.pixelScale, levels: state.style.levels, elevation: g.elev });
     img.src = sprites.render().toDataURL('image/png');
     Object.assign(img.style, { left: `${box.left}px`, top: `${box.top}px`, width: `${box.size}px`, height: `${box.size}px` });
     exactDirty = false;
@@ -344,13 +403,15 @@ function drawPreview(force = false) {
     ? `${state.previewClip?.name ?? 'Still'} · ${DIR_LABEL[state.dir]} · frame ${state.frame + 1} of ${times.length}`
     : 'No model yet';
   $('timeOut').textContent = `${times[state.frame].toFixed(2)} / ${(state.previewClip?.duration ?? 0).toFixed(2)} s`;
+  $('chipFrame').textContent = `frame ${state.frame + 1} / ${times.length}`;
+  [...$('frameThumbs').children].forEach((b, i) => b.setAttribute('aria-pressed', String(i === state.frame)));
   [...$('frameStrip').children].forEach((b, i) => b.classList.toggle('on', i === state.frame));
 }
 
 function loop(t) {
   requestAnimationFrame(loop);
   if (document.hidden || $('setupView').hidden || state.busy) return;
-  if (state.playing && stage.model && state.previewClip) {
+  if (state.playing && state.mode === 'anim' && stage.model && state.previewClip) {
     if (t - lastStep >= 1000 / state.fps) {
       lastStep = t;
       state.frame = (state.frame + 1) % previewTimes().length;
@@ -368,7 +429,7 @@ const updateThumbs = debounce(() => {
   box.textContent = '';
   if (!stage.model || state.busy) return;
   const g = lastGeom ?? geometry();
-  sprites.configure({ tileW: g.tileW, cell: g.cell, anchor: g.anchor, pixel: state.style.pixel, pixelScale: state.style.pixelScale, levels: state.style.levels });
+  sprites.configure({ tileW: g.tileW, cell: g.cell, anchor: g.anchor, pixel: state.style.pixel, pixelScale: state.style.pixelScale, levels: state.style.levels, elevation: g.elev });
   const t = previewTimes()[0];
   for (const dir of DIRECTION_SETS[state.dirCount]) {
     stage.setDirection(dir);
@@ -386,6 +447,82 @@ const updateThumbs = debounce(() => {
   drawPreview(true);
 }, 250);
 
+// ---------------------------------------------------------------- frame thumbnails (every sampled frame, this direction)
+const updateFrameThumbs = debounce(() => {
+  const box = $('frameThumbs');
+  box.textContent = '';
+  if (!stage.model || state.busy) return;
+  const g = lastGeom ?? geometry();
+  sprites.configure({ tileW: g.tileW, cell: g.cell, anchor: g.anchor, pixel: state.style.pixel, pixelScale: state.style.pixelScale, levels: state.style.levels, elevation: g.elev });
+  stage.setDirection(state.dir);
+  previewTimes().forEach((t, i) => {
+    stage.pose(state.previewClip, t, state.inPlace);
+    const b = document.createElement('button');
+    b.type = 'button'; b.setAttribute('aria-label', `Frame ${i + 1}`); b.setAttribute('aria-pressed', String(i === state.frame));
+    const img = new Image(); img.alt = ''; img.src = sprites.render().toDataURL('image/png');
+    if (state.style.pixel) img.style.imageRendering = 'pixelated';
+    const n = document.createElement('span'); n.textContent = String(i + 1);
+    b.append(img, n);
+    b.onclick = () => { state.playing = false; state.frame = i; syncPlay(); drawPreview(true); };
+    box.append(b);
+  });
+  drawPreview(true);
+}, 300);
+
+// ---------------------------------------------------------------- single image (one PNG of the stage's frame and direction)
+const nextFrame = () => new Promise((r) => requestAnimationFrame(() => r()));
+async function downloadSingle() {
+  if (!stage.model || state.busy) return;
+  state.busy = true; refresh();
+  try {
+    await nextFrame();
+    const g = geometry();
+    const k = pixelK();
+    // Same camera and framing as the sprites, scaled so the sprite cell fills the chosen image size.
+    const res = Math.max(32, Math.min(4096, Math.round(Number(state.singleRes) || 1024)));
+    const f = res / g.cell;
+    sprites.configure({ tileW: g.tileW * f, cell: res, anchor: { x: g.anchor.x * f, y: g.anchor.y * f }, pixel: state.style.pixel, pixelScale: state.style.pixelScale, levels: state.style.levels, elevation: g.elev });
+    stage.setStyle({ ppm: (g.ppm * f) / k });
+    stage.setDirection(state.dir);
+    stage.pose(state.previewClip, previewTimes()[state.frame], state.inPlace);
+    const img = sprites.render();
+    const out = document.createElement('canvas'); out.width = out.height = res;
+    const ctx = out.getContext('2d');
+    if (bgFill()) { ctx.fillStyle = bgFill(); ctx.fillRect(0, 0, res, res); }
+    ctx.drawImage(img, 0, 0);
+    const blob = await new Promise((r) => out.toBlob(r, 'image/png'));
+    if (!blob) throw new Error('The browser could not encode the PNG.');
+    const name = frameName(state.pattern, { model: state.modelName || 'model', anim: state.previewClip?.name ?? 'still', dir: state.dir, frame: state.frame }) + '.png';
+    saveBlob(blob, name);
+    toast(`Saved ${name}`, `${res} × ${res} px`);
+  } catch (error) {
+    console.error(error);
+    toast('Could not save the image', error.message, 'error');
+  } finally {
+    state.busy = false;
+    refresh(); // back to the sprite framing
+  }
+}
+
+function saveBlob(blob, name) {
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob); a.download = name;
+  document.body.append(a); a.click(); a.remove();
+  setTimeout(() => URL.revokeObjectURL(a.href), 4000);
+}
+
+const primary = () => (state.mode === 'single' ? downloadSingle() : make());
+
+function setMode(mode) {
+  if (mode !== 'anim' && mode !== 'single') return;
+  state.mode = mode;
+  if (mode === 'single') state.playing = false;
+  $('resCustom').dataset.on = '';
+  refresh();
+}
+
+function resetView() { state.zoom = 1; drawPreview(true); }
+
 // ---------------------------------------------------------------- export
 let urls = [];
 async function make() {
@@ -402,10 +539,11 @@ async function make() {
     for (const c of selectedClips()) travel[c.name] = state.travel.get(c) ?? 0;
     const result = await makeSprites({
       stage, sprites, rows: r, onProgress: setP,
-      cfg: { cell: g.cell, anchor: g.anchor, tileW: g.tileW, fps: state.fps, loopSafe: state.loopSafe, inPlace: state.inPlace, maxWidth: state.maxWidth, model: state.modelName, pixel: state.style.pixel, pixelScale: state.style.pixelScale, levels: state.style.levels, wantZip: state.wantZip, travel },
+      cfg: { cell: g.cell, anchor: g.anchor, tileW: g.tileW, fps: state.fps, loopSafe: state.loopSafe, inPlace: state.inPlace, maxWidth: state.maxWidth, model: state.modelName, pixel: state.style.pixel, pixelScale: state.style.pixelScale, levels: state.style.levels, wantZip: true, travel, elevation: g.elev, angle: g.angle, background: bgFill() },
     });
     state.result = result;
     showResult(result);
+    if (result.zipBlob) saveBlob(result.zipBlob, slug(state.modelName) + '-iso-frames.zip'); // the primary button downloads the ZIP
   } catch (error) {
     console.error(error);
     toast('Could not make the sprites', error.message, 'error');
@@ -447,6 +585,12 @@ function showResult(res) {
 
 // ---------------------------------------------------------------- events
 $('tilePreset').append(...TILE_PRESETS.map((p) => new Option(p.label, p.id)));
+// Camera angle (22 Nov): a preset, or any angle between ANGLE_MIN and ANGLE_MAX on the slider.
+$('anglePreset').append(...ANGLE_PRESETS.map((p) => new Option(p.label, String(p.deg))), new Option('Custom (use the slider)', 'custom'));
+Object.assign($('angleRange'), { min: ANGLE_MIN, max: ANGLE_MAX, step: 0.5, value: DEFAULT_ANGLE });
+const setAngle = (deg) => { state.angle = clampAngle(deg); state.baseManual = false; refresh(); };
+$('anglePreset').onchange = (e) => { if (e.target.value !== 'custom') setAngle(Number(e.target.value)); else $('angleRange').focus(); };
+$('angleRange').oninput = (e) => setAngle(Number(e.target.value));
 $('fileInput').accept = ACCEPT;
 $('browseBtn').onclick = () => $('fileInput').click();
 $('drop').onclick = () => $('fileInput').click();
@@ -461,11 +605,55 @@ for (const t of [$('drop'), $('viewport')]) {
 $('units').onchange = (e) => { state.units = e.target.value; if (state.units === 'height' && stage.model) $('heightM').value = state.heightM = +(stage.rawHeight * unitScaleFor('auto')).toFixed(2) || 1.75; applyUnits(); };
 function unitScaleFor(u) { const keep = state.units; state.units = u; const s = unitScale(); state.units = keep; return s; }
 $('heightM').oninput = (e) => { const v = parseFloat(e.target.value); if (v > 0) { state.heightM = v; applyUnits(); } };
-$('facing').onchange = (e) => { state.facing = Number(e.target.value); applyUnits(); };
+$('rotation').oninput = (e) => { state.facing = Number(e.target.value); applyUnits(); };
+document.querySelectorAll('[data-rot]').forEach((b) => b.addEventListener('click', () => {
+  state.facing = b.dataset.rot === 'reset' ? 0 : (((state.facing + Number(b.dataset.rot)) % 360) + 360) % 360;
+  applyUnits();
+}));
 function applyUnits() { stage.setUnits(unitScale(), state.facing); state.baseManual = false; remeasure(); refresh(); }
 
 $('tilePreset').onchange = (e) => { state.tile = e.target.value; state.baseManual = false; refresh(); };
-$('cellMode').onchange = (e) => { state.cellMode = e.target.value; state.baseManual = false; refresh(); };
+const setSize = (v) => {
+  if (state.mode === 'single') state.singleRes = Math.max(32, Math.min(4096, Number(v) || 1024));
+  else { state.cellMode = v === 'auto' ? 'auto' : String(Math.max(32, Math.min(1024, Number(v) || 256))); state.baseManual = false; }
+  refresh();
+};
+$('resChips').onclick = (e) => {
+  const v = e.target.closest('button')?.dataset.v; if (!v) return;
+  if (v === 'custom') { $('resCustom').dataset.on = '1'; $('resCustom').hidden = false; $('resCustom').focus(); refresh(); return; }
+  $('resCustom').dataset.on = ''; setSize(v);
+};
+$('resCustom').onchange = (e) => { const n = Math.round(Number(e.target.value)); if (n > 0) setSize(String(n)); };
+$('bgSeg').onclick = (e) => { const v = e.target.closest('button')?.dataset.v; if (v) { state.background = v; refresh(); } };
+$('bgColour').oninput = (e) => { state.bgColour = e.target.value; refresh(); };
+$('dockBg').onclick = () => { state.background = state.background === 'solid' ? 'transparent' : 'solid'; refresh(); };
+$('frameCount').oninput = (e) => { state.frameCount = Number(e.target.value); state.frame = 0; renderClipList(); refresh(); };
+for (const t of [$('tabAnim'), $('tabSingle')]) t.onclick = () => setMode(t.dataset.mode);
+$('dockMode').onclick = (e) => { const v = e.target.closest('button')?.dataset.v; if (v) setMode(v); };
+$('snapBtn').onclick = downloadSingle;
+$('resetView').onclick = resetView;
+// Drop a model anywhere on the stage card, not just the drop zone.
+for (const t of [document.querySelector('.stagecard')]) {
+  t.addEventListener('dragover', (e) => { e.preventDefault(); t.classList.add('over'); });
+  t.addEventListener('dragleave', () => t.classList.remove('over'));
+  t.addEventListener('drop', (e) => { e.preventDefault(); t.classList.remove('over'); if (e.target.closest('#viewport')) return; openFiles([...e.dataTransfer.files]); });
+}
+// Keys: Space play/pause · ←/→ previous/next frame · Ctrl+S export · Esc reset view.
+document.addEventListener('keydown', (e) => {
+  const typing = e.target.closest?.('input, select, textarea, [contenteditable]');
+  if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 's') { e.preventDefault(); if (!$('makeBtn').disabled) primary(); return; }
+  if (typing || $('setupView').hidden) return;
+  if (e.key === 'Escape') { resetView(); return; }
+  if (!stage.model) return;
+  if (e.key === ' ' && !e.target.closest?.('button')) { e.preventDefault(); if (state.mode === 'anim') { state.playing = !state.playing; syncPlay(); } return; }
+  if (e.key === 'ArrowRight' || e.key === 'ArrowLeft') {
+    e.preventDefault();
+    const n = previewTimes().length;
+    state.playing = false; syncPlay();
+    state.frame = (state.frame + (e.key === 'ArrowRight' ? 1 : -1) + n) % n;
+    drawPreview(true);
+  }
+});
 const setBase = (x, y) => { const g = geometry(); state.base = { x: Math.round(x), y: Math.round(y) }; state.baseManual = true; void g; refresh(); };
 $('baseX').onchange = () => setBase(+$('baseX').value, +$('baseY').value);
 $('baseY').onchange = () => setBase(+$('baseX').value, +$('baseY').value);
@@ -481,25 +669,30 @@ $('compass').onclick = (e) => { const d = e.target.closest('button')?.dataset.di
 $('fpsSeg').onclick = (e) => { const v = e.target.closest('button')?.dataset.v; if (v) { state.fps = Number(v); state.frame = 0; refresh(); } };
 $('loopSafe').onchange = (e) => { state.loopSafe = e.target.checked; state.frame = 0; refresh(); };
 $('inPlace').onchange = (e) => { state.inPlace = e.target.checked; remeasure(); refresh(); };
-$('previewClip').onchange = (e) => { state.previewClip = state.clips[Number(e.target.value)] ?? null; state.frame = 0; refresh(); };
+$('previewClip').onchange = (e) => {
+  const clip = state.clips[Number(e.target.value)] ?? null;
+  if (clip && !state.selected.has(clip)) { state.selected.clear(); state.selected.add(clip); } // one clip; "More clips" adds others
+  state.previewClip = clip; state.frame = 0; renderClipList(); remeasure(); refresh();
+};
 $('playBtn').onclick = () => { state.playing = !state.playing; syncPlay(); };
 
-$('styleSeg').onclick = (e) => {
-  const v = e.target.closest('button')?.dataset.v; if (!v) return;
-  state.stylePreset = v; state.style = { ...STYLE_PRESETS[v] }; state.baseManual = false; refresh();
+$('styleSel').onchange = (e) => {
+  const v = e.target.value; if (!STYLE_PRESETS[v]) return;
+  const keepLight = state.style.lighting !== 'soft' && state.style.lighting !== 'flat' ? { lighting: state.style.lighting, brightness: state.style.brightness } : {};
+  state.stylePreset = v; state.style = { ...STYLE_PRESETS[v], ...keepLight }; state.baseManual = false; refresh();
 };
 const custom = () => { state.stylePreset = null; };
 $('outline').oninput = (e) => { state.style.outline = Number(e.target.value); custom(); refresh(); };
 $('shadow').onchange = (e) => { state.style.shadow = e.target.checked; custom(); refresh(); };
-$('lightSeg').onclick = (e) => { const v = e.target.closest('button')?.dataset.v; if (v) { state.style.lighting = v; custom(); refresh(); } };
+$('lighting').onchange = (e) => { state.style.lighting = e.target.value; refresh(); };
+$('brightness').oninput = (e) => { state.style.brightness = Number(e.target.value); refresh(); };
 $('pixel').onchange = (e) => { state.style.pixel = e.target.checked; custom(); refresh(); };
 $('pixelScale').onchange = (e) => { state.style.pixelScale = Number(e.target.value); custom(); refresh(); };
 $('levels').onchange = (e) => { state.style.levels = Number(e.target.value); custom(); refresh(); };
 
 $('maxWidth').onchange = (e) => { state.maxWidth = Number(e.target.value); refresh(); };
-$('wantZip').onchange = (e) => { state.wantZip = e.target.checked; };
-$('pattern').oninput = (e) => { state.pattern = e.target.value || '{model}_{anim}_{dir}_{frame}'; refresh(); };
-$('makeBtn').onclick = make;
+$('pattern').oninput = (e) => { state.pattern = e.target.value || '{model}_iso_{anim}_{dir}_{num}'; refresh(); };
+$('makeBtn').onclick = primary;
 $('backBtn').onclick = () => { $('resultView').hidden = true; $('setupView').hidden = false; state.result = null; refresh(); };
 for (const id of ['showRefs', 'showCell', 'showSprite']) $(id).onchange = () => drawPreview(true);
 $('zoomIn').onclick = () => { state.zoom = Math.min(4, (state.zoom ?? 1) * 1.25); drawPreview(true); };
@@ -515,7 +708,7 @@ requestAnimationFrame(loop);
 
 // Read-only hooks for automated tests.
 window.__modelToIsoSprites = {
-  state, stage, geometry, rows, loadSample, make,
+  state, stage, geometry, rows, loadSample, make, downloadSingle, setMode,
   openFiles,
   get result() { return state.result; },
 };

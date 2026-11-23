@@ -1,4 +1,4 @@
-import { TOOLS } from '../shared/config/tools.js';
+import { TOOLS, getOrderedTools } from '../shared/config/tools.js';
 import { hasAccess } from '../shared/config/billing.js';
 import { Paywall } from '../shared/components/Paywall.js';
 import { ToolOffer } from '../shared/components/ToolOffer.js';
@@ -204,10 +204,13 @@ export const routes = [
       return IllustrationApp(container);
     },
   },
+  // 23 Nov 2026: Model to Isometric merged into Model → Isometric Sprites (public/_redirects does the same for visitors).
+  { path: '/model-to-isometric', handler: async () => { location.replace('/model-to-iso-sprites'); } },
   ...TOOLS.map((tool) => ({
     path: tool.route,
     handler: async (params, container) => {
       applyHead(tool.route);
+      if (tool.status === 'paused') return pausedTool(tool, container); // taken down for now (tools.js)
       if (GATED_STATUSES.has(tool.status)) await initUses(); // its free downloads left, from this browser and the Worker
       if (GATED_STATUSES.has(tool.status) && !hasAccess(tool.id)) {
         container.innerHTML = '';
@@ -232,6 +235,23 @@ export const routes = [
     },
   })),
 ];
+
+/** A paused tool's page: it's temporarily unavailable, with links to similar live tools. Not indexed meanwhile. */
+function pausedTool(tool, container) {
+  document.querySelector('meta[name="robots"]')?.setAttribute('content', 'noindex, follow');
+  const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
+  const similar = getOrderedTools().filter((t) => t.category === tool.category && t.id !== tool.id).slice(0, 3);
+  container.innerHTML = `
+    <section class="container tool-paused">
+      <p class="tool-paused__eyebrow">Temporarily unavailable</p>
+      <h1>${esc(tool.name)} is taking a short break</h1>
+      <p class="tool-paused__lede">We've taken ${esc(tool.name)} down for a little while. It'll be back soon - in the meantime these tools might help.</p>
+      <div class="tool-paused__links">
+        ${similar.map((t) => `<a class="btn btn--secondary" href="${t.route}">${esc(t.name)}</a>`).join('')}
+        <a class="btn btn--primary" href="/tools">See all tools</a>
+      </div>
+    </section>`;
+}
 
 export async function notFound(container) {
   return (await import('../pages/not-found/NotFoundPage.js')).render(container);

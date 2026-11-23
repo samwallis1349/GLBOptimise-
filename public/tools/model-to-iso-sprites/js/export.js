@@ -9,8 +9,8 @@ const nextFrame = () => new Promise((r) => requestAnimationFrame(() => r()));
 const toBlob = (canvas) => new Promise((res, rej) => canvas.toBlob((b) => (b ? res(b) : rej(new Error('The browser could not encode the PNG.'))), 'image/png'));
 
 export async function makeSprites({ stage, sprites, rows, cfg, onProgress = () => {}, signal }) {
-  const { cell, anchor, tileW, fps, loopSafe, inPlace, maxWidth, model, pixel, pixelScale, levels, wantZip } = cfg;
-  sprites.configure({ tileW, cell, anchor, pixel, pixelScale, levels });
+  const { cell, anchor, tileW, fps, loopSafe, inPlace, maxWidth, model, pixel, pixelScale, levels, wantZip, elevation, angle, background = null } = cfg;
+  sprites.configure({ tileW, cell, anchor, pixel, pixelScale, levels, elevation });
   const layout = layoutSheet(rows, cell, maxWidth);
   const total = countFrames(rows);
   if (layout.width > 16384 || layout.height > 16384) {
@@ -19,6 +19,11 @@ export async function makeSprites({ stage, sprites, rows, cfg, onProgress = () =
   const sheet = document.createElement('canvas');
   sheet.width = layout.width; sheet.height = layout.height;
   const ctx = sheet.getContext('2d');
+  if (background) { ctx.fillStyle = background; ctx.fillRect(0, 0, sheet.width, sheet.height); }
+  // The single PNGs get the same background; the edge check below still reads the transparent render.
+  const out = document.createElement('canvas');
+  out.width = out.height = cell;
+  const octx = out.getContext('2d');
   const probe = document.createElement('canvas');
   probe.width = probe.height = cell;
   const pctx = probe.getContext('2d', { willReadFrequently: true });
@@ -38,7 +43,12 @@ export async function makeSprites({ stage, sprites, rows, cfg, onProgress = () =
       pctx.clearRect(0, 0, cell, cell);
       pctx.drawImage(img, 0, 0);
       if (touchesEdge(pctx, cell)) clipped.push(f.name);
-      if (singles) singles.push({ name: f.name, blob: await toBlob(probe) });
+      if (singles) {
+        octx.clearRect(0, 0, cell, cell);
+        if (background) { octx.fillStyle = background; octx.fillRect(0, 0, cell, cell); }
+        octx.drawImage(img, 0, 0);
+        singles.push({ name: f.name, blob: await toBlob(out) });
+      }
       done++;
       if (done % 6 === 0) { onProgress(done / total, `Drawing ${done} of ${total}`); await nextFrame(); }
     }
@@ -46,7 +56,7 @@ export async function makeSprites({ stage, sprites, rows, cfg, onProgress = () =
   onProgress(1, 'Packing the sheet');
   await nextFrame();
   const base = slug(model) + '-sprites';
-  const atlas = buildAtlas({ image: base + '.png', layout, rows, cell, anchor, fps, loopSafe, tileW, model });
+  const atlas = buildAtlas({ image: base + '.png', layout, rows, cell, anchor, fps, loopSafe, tileW, model, angle });
   const sheetBlob = await toBlob(sheet);
   const json = JSON.stringify(atlas, null, 2);
 

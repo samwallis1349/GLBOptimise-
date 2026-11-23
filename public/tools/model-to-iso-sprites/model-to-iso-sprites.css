@@ -194,3 +194,77 @@ pre { margin: 0; padding: 12px; border-radius: 10px; background: #0c0c0c; color:
   .vp-tags { right: 82px; flex-wrap: wrap; }
   .vp-tags span { font-size: 11px; padding: 3px 6px; }
 }
+
+/* 22 Nov: camera angle slider */
+.angle-row { display: flex; align-items: center; gap: 10px; margin: 6px 0 4px; }
+.angle-row input[type=range] { flex: 1; }
+.angle-row output { min-width: 52px; text-align: right; font: 600 12px var(--mono); color: var(--amber-soft); }
+
+/* ============ 23 Nov: Model → Isometric Sprites (Model to Isometric merged in) ============ */
+/* Mode tabs */
+.modes { display: inline-flex; gap: 4px; padding: 4px; border-radius: 12px; background: #0a1120; border: 1px solid var(--line); }
+.modes button { border: 0; background: transparent; padding: 8px 14px; border-radius: 9px; font-weight: 700; font-size: 13px; color: var(--dim); }
+.modes button[aria-selected=true] { background: var(--amber); color: #fff; }
+.keys { margin-left: auto; color: var(--dim); font-size: 11px; }
+.keys kbd { font: 600 10px var(--mono); padding: 1px 5px; margin: 0 2px; border-radius: 4px; border: 1px solid var(--line-2); background: #0a1120; color: var(--text); }
+
+/* Stage left, inputs middle, configure & export right */
+.layout { grid-template-columns: minmax(0, 1.6fr) minmax(250px, 0.82fr) minmax(260px, 0.82fr); max-width: none; padding: 16px 16px 24px; }
+.top { padding: 12px 16px; }
+.stagecol .viewport { height: 390px; } /* stage + export button on screen at 1440 × 900 */
+.vp-chips { position: absolute; left: 10px; top: 10px; display: flex; flex-wrap: wrap; gap: 6px; max-width: calc(100% - 20px); pointer-events: none; }
+.vp-chips span { background: rgba(6, 10, 19, .78); padding: 4px 8px; border-radius: 6px; color: var(--text); }
+.dock { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+.dock .seg button { padding: 6px 10px; }
+.dock-right { display: flex; gap: 6px; margin-left: auto; flex-wrap: wrap; }
+.dock .frames { min-width: 100px; }
+#dockBg[aria-pressed=true] { border-color: var(--amber); color: var(--amber-soft); }
+.stagecard .toggles { align-items: center; }
+.stagecard .toggles #previewInfo { margin-left: auto; }
+
+/* Inputs */
+.small-label { font-size: 11px; font-weight: 600; letter-spacing: .04em; }
+.fpreview { display: flex; flex-direction: column; gap: 6px; }
+.fthumbs { display: grid; grid-template-columns: repeat(auto-fill, minmax(42px, 1fr)); gap: 5px; }
+.fthumbs button { aspect-ratio: 1; border: 1px solid var(--line-2); border-radius: 8px; background: #0a1120; padding: 0; overflow: hidden; position: relative; }
+.fthumbs button img { width: 100%; height: 100%; object-fit: contain; display: block; }
+.fthumbs button[aria-pressed=true] { border: 2px solid var(--amber); }
+.fthumbs button span { position: absolute; right: 2px; bottom: 1px; font: 600 8px var(--mono); color: var(--dim); }
+details.more > summary, details.fold > summary { cursor: pointer; list-style: none; display: flex; align-items: center; gap: 8px; color: var(--text); font-weight: 600; font-size: 12px; }
+details.more > summary::-webkit-details-marker, details.fold > summary::-webkit-details-marker { display: none; }
+details.more > summary::before, details.fold > summary::before { content: '▸'; color: var(--amber); transition: transform .15s; }
+details[open].more > summary::before, details[open].fold > summary::before { transform: rotate(90deg); }
+details.more { border-top: 1px solid var(--line); padding-top: 10px; display: flex; flex-direction: column; gap: 8px; }
+details.more[open] > :not(summary) { margin-top: 8px; }
+details.fold { gap: 10px; }
+details.fold > summary h2 { margin: 0; }
+details.fold[open] > summary { margin-bottom: 6px; }
+
+/* Configure & export */
+.config .cta { width: 100%; }
+.config .summary { background: rgba(239, 68, 68, .14); color: var(--text); padding: 10px 12px; }
+.config .summary span { color: var(--dim); opacity: 1; }
+.reswrap { display: flex; flex-direction: column; gap: 6px; }
+.reswrap .lbl { font-size: 12px; color: var(--dim); font-weight: 600; }
+.chips { display: flex; flex-wrap: wrap; gap: 5px; }
+.chips button { border: 1px solid var(--line-2); background: #0a1120; border-radius: 999px; padding: 5px 11px; font: 600 12px var(--mono); color: var(--text); }
+.chips button[aria-pressed=true] { background: var(--amber); border-color: var(--amber); color: #fff; }
+input[type=color] { width: 100%; height: 34px; padding: 2px; border: 1px solid var(--line-2); border-radius: 10px; background: #0a1120; }
+
+/* Mode switching: settings persist, only what's relevant shows */
+#setupView[data-mode="single"] .anim-only { display: none !important; }
+#setupView[data-mode="anim"] .single-only { display: none !important; }
+
+@media (max-width: 1100px) {
+  .layout { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
+  .layout .stagecol { grid-column: 1 / -1; order: -1; }
+  .keys { display: none; }
+}
+@media (max-width: 680px) {
+  .layout { grid-template-columns: 1fr; padding: 12px 12px 20px; }
+  .stagecol .viewport { height: 320px; }
+  .dock-right { margin-left: 0; width: 100%; }
+  .dock-right .btn { flex: 1; }
+  .modes { width: 100%; }
+  .modes button { flex: 1; padding: 8px 6px; }
+}

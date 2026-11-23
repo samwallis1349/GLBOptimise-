@@ -82,7 +82,7 @@ function search(query) {
     if (recents.length) return recents;
     return TOOLS.filter((t) => t.status === 'available').slice(0, MAX_RESULTS);
   }
-  return TOOLS.filter((tool) => searchableText(tool).includes(q)).slice(0, MAX_RESULTS);
+  return TOOLS.filter((tool) => tool.status !== 'paused' && searchableText(tool).includes(q)).slice(0, MAX_RESULTS);
 }
 
 function build() {

@@ -22,7 +22,6 @@ export const TOOL_PRODUCTS = {
   'xcassets-generator': { productId: null, checkoutUrl: null },
   'alpha-cutout': { productId: null, checkoutUrl: null },
   'line-studio': { productId: null, checkoutUrl: null },
-  'model-to-isometric': { productId: null, checkoutUrl: null },
   'iso-scene-builder': { productId: null, checkoutUrl: null },
   'optimise-glb': { productId: null, checkoutUrl: null },
   'asset-pipeline': { productId: null, checkoutUrl: null },

@@ -25,7 +25,7 @@ export const TRIPO_GUIDE_PATH = '/tripo-to-game-ready';
  */
 export const TRIPO_TOOLS = new Set([
   'mobile-ready-checker', 'thumbnail-maker', 'optimise-glb', 'reduce-polys', 'generate-lods',
-  'compress-textures', 'asset-pipeline', 'model-to-isometric', 'model-to-iso-sprites', 'character-workshop',
+  'compress-textures', 'asset-pipeline', 'model-to-iso-sprites', 'character-workshop',
 ]);
 
 /** Attributes for every link out to Tripo: our /go/tripo, checked for a blocker on click (services/TripoLinks.js). */

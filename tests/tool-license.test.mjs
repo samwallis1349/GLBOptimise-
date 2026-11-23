@@ -58,8 +58,8 @@ test('a variant-based tool key unlocks the matching tool', async () => {
 
 test('a universal single-tool key binds to the activated tool', async () => {
   setup(() => ({ activated: true, instance: { id: 'i1' }, meta: meta(SINGLE_TOOL_PRODUCT_ID) }));
-  assert.deepEqual(await activateLicense('UNIVERSAL-KEY', 'model-to-isometric'), { ok: true, toolId: 'model-to-isometric' });
-  assert.equal(hasToolLicense('model-to-isometric'), true);
+  assert.deepEqual(await activateLicense('UNIVERSAL-KEY', 'model-to-iso-sprites'), { ok: true, toolId: 'model-to-iso-sprites' });
+  assert.equal(hasToolLicense('model-to-iso-sprites'), true);
   assert.equal(hasToolLicense('reduce-polys'), false);
 });
 

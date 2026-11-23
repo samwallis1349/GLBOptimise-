@@ -11,7 +11,7 @@ const CLIP_IDS = new Set([
   'app-store-screenshot-generator', 'asset-compare', 'asset-pipeline', 'asset-report',
   'character-workshop', 'compress-textures', 'convert-files', 'generate-lods', 'glb-builder',
   'inspect-glb', 'iso-scene-builder', 'ktx2-texture-encoder', 'line-studio', 'model-to-iso-sprites',
-  'mobile-ready-checker', 'model-splitter', 'model-to-isometric', 'motion-forge', 'optimise-glb', 'pack-pbr', 'palm-bake',
+  'mobile-ready-checker', 'model-splitter', 'motion-forge', 'optimise-glb', 'pack-pbr', 'palm-bake',
   'reduce-polys', 'rig-inspector', 'strip-animations', 'texture-resizer', 'thumbnail-maker',
   'xcassets-generator',
 ]);
@@ -26,7 +26,6 @@ const CUSTOM_POSTERS = new Set([
   'glb-builder',
   'line-studio',
   'convert-files',
-  'model-to-isometric',
   'alpha-cutout',
   'model-to-iso-sprites',
   'iso-scene-builder',

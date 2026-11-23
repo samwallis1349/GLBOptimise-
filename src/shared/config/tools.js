@@ -4,12 +4,14 @@
  * navigation, and any future tool switcher must all read from this list
  * rather than hardcoding tool metadata themselves.
  *
- * status: 'available' | 'beta' | 'foundation-ready' | 'coming-soon'
+ * status: 'available' | 'beta' | 'foundation-ready' | 'coming-soon' | 'paused'
  *   - 'available' tools render their real, working page module.
  *   - 'beta' tools are real and working but not yet fully hardened.
  *   - 'foundation-ready' tools have a page shell built but no processing
  *     engine wired up yet (e.g. Optimise GLB).
  *   - 'coming-soon' tools render only the shared placeholder shell.
+ *   - 'paused' tools are taken down for now: left out of every list, search, sitemap and llms.txt, and their page
+ *     says "temporarily unavailable" (noindex). Set the status back to bring the tool back.
  *
  * category: one of CATEGORIES[number].id below — groups tools on the
  * homepage into scannable families instead of one flat grid.
@@ -166,23 +168,25 @@ export const TOOLS = [
       { icon: 'activity', label: 'Line weight' },
       { icon: 'image-down', label: 'PNG + SVG' },
     ],
-    status: 'available',
+    // 22 Nov 2026 (user: "temporarily take line studio the tool down"): back with status: 'available'.
+    status: 'paused',
     category: 'build',
     bento: { order: 5 },
   },
   {
     id: 'model-to-iso-sprites',
     fbxInput: true,
-    name: 'Model to Iso Sprites',
+    // 23 Nov 2026: Model to Isometric merged in (its /model-to-isometric address redirects here, public/_redirects).
+    name: 'Model → Isometric Sprites',
     route: '/model-to-iso-sprites',
-    description: 'Turn a 3D model into a finished isometric sprite set: fixed camera and scale, 8, 4 or 1 directions, animation frames, sheet + JSON.',
-    keywords: ['isometric', 'iso sprites', 'sprite sheet', '2:1', 'eight directions', 'animation frames', 'pixel art', 'base point', 'pivot', 'atlas json', 'glb to sprites', 'fbx to sprites'],
+    description: 'Turn a 3D model into isometric animation frames or a single isometric image: one fixed camera angle for every frame, 8, 4 or 1 directions, sheet + JSON + ZIP.',
+    keywords: ['isometric', 'iso sprites', 'sprite sheet', '2:1', 'eight directions', 'animation frames', 'pixel art', 'base point', 'pivot', 'atlas json', 'glb to sprites', 'fbx to sprites', 'model to isometric', 'isometric render', 'orthographic', 'single image'],
     icon: 'grid',
     thumbnail: '/thumbnails/model-to-iso-sprites.webp',
     seo: {
-      title: 'Model to Iso Sprites — GLB/FBX to 2:1 Isometric Sprite Sheet + JSON | Asset Bench',
+      title: 'Model → Isometric Sprites — GLB/FBX to Isometric Animation Frames & PNG | Asset Bench',
       description:
-        'Render a GLB or FBX model as a finished 2:1 isometric sprite set: one camera and scale for every asset, a fixed base point, 8/4/1 directions, loop-safe animation frames, outline and pixel-art styles, and a sprite sheet with JSON. Runs in your browser.',
+        'Render a GLB or FBX model as isometric animation frames or one clean isometric PNG: a fixed camera angle for every frame, 8/4/1 directions, 4-30 frames per clip, transparent or solid background, lighting presets, and a sprite sheet with JSON plus a ZIP of every frame. Runs in your browser.',
     },
     features: [
       { icon: 'camera', label: '8 views' },
@@ -192,28 +196,6 @@ export const TOOLS = [
     status: 'beta',
     category: 'build',
     bento: { order: 9 },
-  },
-  {
-    id: 'model-to-isometric',
-    name: 'Model to Isometric',
-    route: '/model-to-isometric',
-    description: 'Turn a 3D model into eight consistent isometric sprites.',
-    keywords: ['isometric', 'sprite sheet', 'eight directions', 'orthographic'],
-    icon: 'camera',
-    thumbnail: '/thumbnails/model-to-isometric.webp',
-    seo: {
-      title: '3D Model to Isometric Sprites — 8 Directions | Asset Bench',
-      description:
-        'Render a GLB or FBX model as eight consistent isometric sprites, with animation frames per direction, lighting and transparent backgrounds. Download PNGs or a sprite sheet ZIP.',
-    },
-    features: [
-      { icon: 'camera', label: '8 views' },
-      { icon: 'image-down', label: 'PNG + ZIP' },
-      { icon: 'grid', label: 'Sprite sheet' },
-    ],
-    status: 'available',
-    category: 'build',
-    bento: { order: 7 },
   },
   {
     id: 'iso-scene-builder',
@@ -886,8 +868,18 @@ export function getToolByRoute(route) {
   return TOOLS.find((tool) => tool.route === route) ?? null;
 }
 
+/** Whether a tool shows in lists, search and links: false for a 'paused' tool (and for a missing one). */
+export function isListed(tool) {
+  return !!tool && tool.status !== 'paused';
+}
+
+/** Every tool that's listed (not paused). */
+export function listedTools() {
+  return TOOLS.filter(isListed);
+}
+
 export function getToolsByCategory(categoryId) {
-  return TOOLS.filter((tool) => tool.category === categoryId);
+  return TOOLS.filter((tool) => tool.category === categoryId && isListed(tool));
 }
 
 /**
@@ -903,7 +895,6 @@ export const PINNED_ORDER = [
   'glb-builder',
   'line-studio',
   'convert-files',
-  'model-to-isometric',
   'alpha-cutout',
   'model-to-iso-sprites',
   'iso-scene-builder',
@@ -953,7 +944,7 @@ export const POPULARITY_ORDER = [
 export const DIMENSIONS = [
   { id: '3d', label: '3D', title: 'Works on 3D models' },
   { id: '2d', label: '2D', title: 'Works on 2D images', tools: ['image-to-vector', 'merch-studio', 'alpha-cutout', 'line-studio', 'iso-scene-builder', 'texture-resizer', 'app-icon-generator', 'app-store-screenshot-generator', 'xcassets-generator'] },
-  { id: '3d-2d', label: '3D → 2D', title: 'Takes a 3D model, gives back 2D images', tools: ['model-to-iso-sprites', 'model-to-isometric', 'thumbnail-maker'] },
+  { id: '3d-2d', label: '3D → 2D', title: 'Takes a 3D model, gives back 2D images', tools: ['model-to-iso-sprites', 'thumbnail-maker'] },
 ];
 
 export function getToolDimension(tool) {
@@ -974,7 +965,7 @@ export function getOrderedTools() {
     const i = POPULARITY_ORDER.indexOf(tool.id);
     return (tool.status === 'coming-soon' ? 1000 : 0) + (i === -1 ? POPULARITY_ORDER.length : i);
   };
-  return [...TOOLS].sort((a, b) => rank(a) - rank(b));
+  return TOOLS.filter(isListed).sort((a, b) => rank(a) - rank(b));
 }
 
 
@@ -987,7 +978,7 @@ export const GAME_2D_GROUPS = [
     id: 'isometric',
     label: 'Isometric game assets',
     description: 'Turn 3D models into matching 2:1 iso sprite sets, eight directions and animated, then lay them out on an isometric grid.',
-    tools: ['model-to-iso-sprites', 'model-to-isometric', 'iso-scene-builder'],
+    tools: ['model-to-iso-sprites', 'iso-scene-builder'],
   },
   {
     id: '2d',

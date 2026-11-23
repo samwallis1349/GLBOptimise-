@@ -4,7 +4,7 @@
  * crate for scale (helpers live on layer 1, so they never reach the sprites).
  */
 import * as THREE from 'three';
-import { ELEVATION, pxPerMetre } from './presets.js';
+import { ELEVATION, pxPerMetre, cameraPosition } from './presets.js';
 
 const ORIGIN_Y = 0.68; // where the base point sits, as a share of the view height
 
@@ -45,9 +45,7 @@ export class Preview {
     this.renderer.setClearColor(0x000000, 0);
     this.renderer.outputColorSpace = THREE.SRGBColorSpace;
     this.camera = new THREE.OrthographicCamera(-1, 1, 1, -1, 0.01, 200);
-    const d = 40;
-    this.camera.position.set((Math.cos(ELEVATION) / Math.SQRT2) * d, Math.sin(ELEVATION) * d, (Math.cos(ELEVATION) / Math.SQRT2) * d);
-    this.camera.lookAt(0, 0, 0);
+    this.setElevation(ELEVATION);
     this.camera.layers.enable(0); this.camera.layers.enable(1);
     this.zoom = 1;
     this.W = 1; this.H = 1; this.ppm = 100;
@@ -67,6 +65,15 @@ export class Preview {
     this.helpers.add(grid, tileFill, tile, this.person, this.crate);
     onLayer1(this.helpers);
     stage.scene.add(this.helpers);
+  }
+
+  /** The same camera angle as the sprites (radians). */
+  setElevation(elevation) {
+    if (elevation === this.elevation) return;
+    this.elevation = elevation;
+    this.camera.position.set(...cameraPosition(elevation));
+    this.camera.lookAt(0, 0, 0);
+    this.camera.updateMatrixWorld();
   }
 
   setHelpers({ grid = true, refs = true } = {}) {

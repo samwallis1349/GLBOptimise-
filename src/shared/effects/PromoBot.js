@@ -79,6 +79,7 @@ function matchTools(text) {
 
   const words = text.split(/[^a-z0-9]+/).filter((w) => w.length > 2);
   for (const tool of TOOLS) {
+    if (tool.status === 'paused') continue;
     const haystack = [tool.name, tool.description, ...(tool.keywords || [])].join(' ').toLowerCase();
     for (const word of words) if (haystack.includes(word)) bump(tool.id, 1);
   }

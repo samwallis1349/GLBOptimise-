@@ -57,7 +57,7 @@ export const TOOL_NEWS = {
     proTipTitle: 'Crisp Vector Cleanliness',
     proTip:
       'Scan or photograph line art with even lighting. Line Studio’s contrast thresholding works best when line weights are at least 2 pixels wide before smoothing.',
-    relatedTools: ['alpha-cutout', 'xcassets-generator', 'model-to-isometric'],
+    relatedTools: ['alpha-cutout', 'xcassets-generator', 'model-to-iso-sprites'],
   },
   'glb-builder': {
     version: 'v2.5 Update',
@@ -145,7 +145,7 @@ export const TOOL_NEWS = {
     proTipTitle: 'Transparent PNG Shadows',
     proTip:
       'Enable the soft ground shadow plane for realistic depth without rendering a solid floor, ensuring thumbnails composite seamlessly onto any dark or light UI.',
-    relatedTools: ['model-to-isometric', 'alpha-cutout', 'inspect-glb'],
+    relatedTools: ['model-to-iso-sprites', 'alpha-cutout', 'inspect-glb'],
   },
   'inspect-glb': {
     version: 'v2.0 Update',
@@ -168,17 +168,6 @@ export const TOOL_NEWS = {
     proTip:
       'Include 1–2 pixels of padding around sprite edges when packing into sprite sheets to prevent bilinear texture filtering from bleeding adjacent frames together.',
     relatedTools: ['line-studio', 'xcassets-generator', 'thumbnail-maker'],
-  },
-  'model-to-isometric': {
-    version: 'v1.9 Update',
-    date: 'October 2026',
-    title: 'True Orthographic 30-Degree Dimetric & Isometric Renders',
-    content:
-      'Convert 3D GLBs into clean pixel-perfect isometric 2.5D sprite sheets and illustrations with true affine orthographic cameras. Compatible with classic RPG, strategy, and city builder grids.',
-    proTipTitle: '2:1 Isometric Ratio Alignment',
-    proTip:
-      'Classic 2:1 isometric projection uses a 30° camera pitch and 45° yaw. This aligns diagonal pixels exactly along a 2-pixel-wide by 1-pixel-high stair-step grid.',
-    relatedTools: ['thumbnail-maker', 'alpha-cutout', 'glb-builder'],
   },
   'compress-textures': {
     version: 'v2.2 Update',

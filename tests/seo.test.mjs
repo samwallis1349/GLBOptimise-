@@ -33,7 +33,8 @@ test('every tool renders without missing tags', () => {
 
 test('sitemap lists every live tool', () => {
   const xml = renderSitemap();
-  for (const tool of TOOLS) assert.ok(xml.includes(`<loc>https://www.assetbench.co.uk${tool.route}</loc>`), tool.id);
+  // A paused tool (taken down for now) is left out; every other tool is listed.
+  for (const tool of TOOLS) assert.equal(xml.includes(`<loc>https://www.assetbench.co.uk${tool.route}</loc>`), tool.status !== 'paused', tool.id);
   assert.ok(xml.includes('<loc>https://www.assetbench.co.uk/pricing</loc>'));
 });
 

@@ -381,34 +381,6 @@ export const TOOL_GUIDES = {
       },
     ],
   },
-  'model-to-isometric': {
-    heading: 'How to render a 3D model as eight isometric sprites',
-    intro: [
-      'Model to Isometric renders a GLB or self-contained FBX with a fixed orthographic camera from eight directions, 45° apart, so every view of the model is framed the same way. It suits buildings, props and characters for isometric and top-down 2D games.',
-      'Animated models render 4 to 16 frames per direction, one sheet row per direction. Everything runs in your browser and your model never leaves your device.',
-    ],
-    steps: [
-      'Drop a GLB or FBX (up to 200 MB), or try the sample building.',
-      'Drag the preview left or right to set the starting rotation, and up or down to set the camera elevation. 35.3° is true isometric.',
-      'Pick a resolution from 256 to 2048 px and a background. For an animated model, pick the clip and the frames per direction.',
-      'Lock the scale if you are rendering a set of models that must stay in proportion, then press Generate 8 Views.',
-      'Download the eight PNGs, the sprite sheet and the JSON together in one ZIP.',
-    ],
-    faqs: [
-      {
-        q: 'How is this different from Model to Iso Sprites?',
-        a: 'Model to Isometric gives you eight views at the camera angle you choose, which suits props, buildings and concept work. Model to Iso Sprites locks the camera to true 2:1 isometric and the scale to a tile preset, and builds a full sprite sheet and atlas for a game engine.',
-      },
-      {
-        q: 'Why are sprites from different models different sizes?',
-        a: 'By default each model fills its frame. Lock the scale and set the pixels per metre, and every model you render keeps the same size and stands on the same ground point.',
-      },
-      {
-        q: 'Does it work with FBX files?',
-        a: 'Yes, when the textures are embedded in the FBX. Textures kept as separate files are not loaded, so convert the model to GLB first if they come out missing.',
-      },
-    ],
-  },
   'iso-scene-builder': {
     heading: 'How to build an isometric scene from PNG sprites',
     intro: [

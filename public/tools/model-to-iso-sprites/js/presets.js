@@ -2,11 +2,36 @@
  * Fixed camera, scale, direction and style presets. Pure data and maths, so
  * Node tests can import it.
  *
- * Projection: true 2:1 isometric (dimetric). The camera turns 45° and looks
- * down at atan(1/2) ≈ 26.57°, so a 1 × 1 m floor square becomes a diamond
- * exactly twice as wide as it is tall.
+ * Projection: the camera turns 45° and looks down at the chosen camera angle (22 Nov: the user picks it; most
+ * isometric games sit around 25-30°). A 1 × 1 m floor square becomes a diamond tileW wide and tileW·sin(angle) tall,
+ * so 30° gives true 2:1 tiles (the classic pixel-art iso, whose tile edges slope at atan(1/2) ≈ 26.57° on screen).
+ * ELEVATION is the old fixed camera (atan(1/2) ≈ 26.57°), kept for callers and tests.
  */
 export const ELEVATION = Math.atan(0.5);
+
+/** Camera angle (degrees above the ground) choices; DEFAULT_ANGLE makes true 2:1 tiles. */
+export const DEFAULT_ANGLE = 30;
+export const ANGLE_MIN = 15;
+export const ANGLE_MAX = 45;
+export const ANGLE_PRESETS = [
+  { deg: 25, label: '25° · flatter, wider view' },
+  { deg: 26.57, label: '26.6° · the old setting' },
+  { deg: 30, label: '30° · true 2:1 pixel iso (default)' },
+  { deg: 35.26, label: '35.3° · true isometric' },
+];
+export const toRadians = (deg) => (deg * Math.PI) / 180;
+export function clampAngle(deg) {
+  const n = Number(deg);
+  return Number.isFinite(n) ? Math.min(ANGLE_MAX, Math.max(ANGLE_MIN, n)) : DEFAULT_ANGLE;
+}
+/** Screen height of a 1 m tile (px) at this camera angle; tileW is its width. */
+export function tileHeight(tileW, deg = DEFAULT_ANGLE) {
+  return tileW * Math.sin(toRadians(deg));
+}
+/** Camera position (distance d) looking at the origin from the 45° corner, angle in radians. */
+export function cameraPosition(elevation, d = 40) {
+  return [(Math.cos(elevation) / Math.SQRT2) * d, Math.sin(elevation) * d, (Math.cos(elevation) / Math.SQRT2) * d];
+}
 
 /** One tile is 1 × 1 m. tileW is the diamond's width in pixels. */
 export const TILE_PRESETS = [
@@ -62,10 +87,10 @@ export const SHEET_WIDTHS = [2048, 4096, 8192];
  * reach r (m, from the base point) in every direction.
  * margin grows the box for limbs that swing out while animating.
  */
-export function autoCell({ height, reach, tileW, margin = 1.2 }) {
+export function autoCell({ height, reach, tileW, margin = 1.2, elevation = ELEVATION }) {
   const s = pxPerMetre(tileW);
-  const up = (height * Math.cos(ELEVATION) + reach * Math.sin(ELEVATION)) * s * margin;
-  const down = reach * Math.sin(ELEVATION) * s * margin;
+  const up = (height * Math.cos(elevation) + reach * Math.sin(elevation)) * s * margin;
+  const down = reach * Math.sin(elevation) * s * margin;
   const half = reach * s * margin;
   const pad = 6;
   const need = Math.max(2 * half, up + down) + pad * 2;

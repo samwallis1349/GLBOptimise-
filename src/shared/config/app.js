@@ -15,6 +15,7 @@ export const TOOL_STATUS_LABELS = {
   beta: 'Beta',
   'foundation-ready': 'Foundation ready',
   'coming-soon': 'Coming soon',
+  paused: 'Temporarily unavailable',
 };
 
 /**

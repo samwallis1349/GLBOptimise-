@@ -14,7 +14,6 @@ export const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '
 const source = path.join(root, 'src');
 
 const toolDependencies = {
-  'model-to-isometric': ['thumbnail-maker', 'rig-inspector'],
   'thumbnail-maker': ['rig-inspector'],
   'glb-builder': ['convert-files'],
 };

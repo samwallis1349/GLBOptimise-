@@ -348,7 +348,7 @@ export const GUIDES = [
     ],
     summary:
       'Rendering 3D models into 2D isometric sprites gives you consistent lighting, proportions and 8-direction walk cycles without hand-drawing hundreds of frames. Here is how to lock camera angle, scale and pivot points cleanly.',
-    tools: ['model-to-iso-sprites', 'model-to-isometric', 'alpha-cutout', 'iso-scene-builder', 'line-studio'],
+    tools: ['model-to-iso-sprites', 'alpha-cutout', 'iso-scene-builder', 'line-studio'],
     sections: [
       {
         heading: 'Why 2:1 isometric needs exact camera math',
@@ -374,7 +374,7 @@ export const GUIDES = [
         heading: 'Step 3: Loop-safe animation sampling and style passes',
         paragraphs: [
           'When rendering looping clips like Idle, Walk or Run, sampling both t = 0 and t = duration produces a duplicate frame that causes a visible stutter on every loop. Model to Iso Sprites uses loop-safe sampling (omitting the duplicate end frame) so cycles play smoothly out of the box.',
-          'You can also enable crisp outlines or pixel-art styling directly during the render pass so 3D models blend naturally into stylized or retro 2D worlds. For quick 8-angle static renders with custom studio lighting, Model to Isometric (/model-to-isometric) gives you fast PNGs and ZIP packs.',
+          'You can also enable crisp outlines or pixel-art styling directly during the render pass so 3D models blend naturally into stylized or retro 2D worlds. For a single still render, switch to the Single Image tab: one clean isometric PNG at up to 4096 px, with your choice of lighting and background.',
         ],
       },
       {
