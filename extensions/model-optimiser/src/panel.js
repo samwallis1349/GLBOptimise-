@@ -1,6 +1,6 @@
 import { CHECKOUT_URL, PRICE_LABEL } from '../../../src/shared/config/billing.js';
 import { SINGLE_TOOL_CHECKOUT_URL, TOOL_PRICE_LABEL } from '../../../src/shared/config/toolProducts.js';
-import { activateKey, isUnlocked, revalidate } from './licensing.js';
+import { activateKey, isUnlocked, revalidate, SITE_TOOL } from './licensing.js';
 import { QUOTA_KEY, runsUsed, spendRun } from './quota.js';
 import { IMAGE_ACCEPT, IMAGE_TOOLS, MODEL_ACCEPT } from './kinds.js';
 
@@ -9,6 +9,7 @@ const EDITION = __EDITION__;
 
 const FREE = new Set(EDITION.free);
 const PRICE = TOOL_PRICE_LABEL;
+const SITE = 'https://www.assetbench.co.uk';
 const FREE_RUNS = EDITION.freeRuns || 0;
 // New £3 keys are bound to this site tool; any of the edition's tools' keys unlock it all.
 const BIND_TOOL = EDITION.tools.find((t) => !FREE.has(t)) || EDITION.firstTool;
@@ -112,10 +113,12 @@ function render() {
   if (!unlocked) {
     $('lockTitle').textContent = !FREE_RUNS ? `Unlock ${EDITION.shortName}`
       : left ? `Unlimited ${EDITION.shortName}` : `You've used your ${FREE_RUNS} free uses`;
-    $('buyTool').textContent = `Unlock ${EDITION.shortName} for ${PRICE}, one payment`;
-    $('buyTool').href = SINGLE_TOOL_CHECKOUT_URL;
+    // 23 Nov: £3 once = unlimited use of everything in this extension. The links are the website's checkout (an
+    // extension page can't use the site's relative /checkout links) and name the tool the key is bound to.
+    $('buyTool').textContent = `Unlimited ${EDITION.shortName} for ${PRICE}, one payment`;
+    $('buyTool').href = `${SITE}${SINGLE_TOOL_CHECKOUT_URL}&tool=${encodeURIComponent(SITE_TOOL[BIND_TOOL] || BIND_TOOL)}&from=extension`;
     $('buyAll').textContent = `Every tool with All Access, ${PRICE_LABEL}`;
-    $('buyAll').href = CHECKOUT_URL;
+    $('buyAll').href = `${SITE}${CHECKOUT_URL}`;
   }
 
   const run = $('run');
@@ -622,6 +625,13 @@ render();
 // Free runs spent in another window's panel (or reset from DevTools).
 chrome.storage.onChanged.addListener((changes, area) => {
   if ((area === 'local' || area === 'sync') && changes[QUOTA_KEY]) loadQuota().then(render);
+  // A key saved by the thanks-page claim script (auto-unlock on purchase) unlocks an open panel straight away.
+  if (area === 'local' && changes[LICENSES]) {
+    const before = licenses.length;
+    licenses = changes[LICENSES].newValue || [];
+    if (licenses.length > before && owned(tool)) status(`${EDITION.shortName} unlocked: unlimited use.`, 'ok');
+    render();
+  }
 });
 
 // Drop refunded or cancelled keys in the background; offline keeps them.

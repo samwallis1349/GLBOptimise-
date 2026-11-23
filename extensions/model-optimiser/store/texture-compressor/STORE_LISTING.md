@@ -8,7 +8,7 @@ Build the upload folder with `node extensions/model-optimiser/make-upload-folder
 GLB Texture Compressor – KTX2 & Resize by AssetBench
 
 **Summary** (from the manifest, 122/132)
-Shrink the textures in GLB models: free texture check, KTX2 compression and resizing. 10 free, then 99p. Files stay on your PC.
+Shrink GLB textures: free texture check, KTX2 compression and resizing. 10 free runs, then £3 once for unlimited use.
 
 **Category:** Developer Tools  
 **Language:** English (United Kingdom)
@@ -32,7 +32,7 @@ Shrink the textures in GLB models: free texture check, KTX2 compression and resi
 > Your models are processed on your own computer. Nothing is uploaded. It works offline once unlocked.
 >
 > PRICE
-> The texture check is free, and you get 10 free compress or resize runs. After that, one 99p payment unlocks both for good, no subscription. Already have AssetBench All Access? Your key unlocks everything.
+> The texture check is free, and you get 10 free compress or resize runs. After that, one £3 payment unlocks unlimited use of both for good, no subscription. Already have AssetBench All Access? Your key unlocks everything.
 >
 > GOOD FOR
 > Getting 3D models under the memory limits of phones, VR headsets and the web.
@@ -63,12 +63,12 @@ Reduce the size and memory use of the textures inside GLB 3D models, with a free
 - `sidePanel`: the tool's interface is a side panel, so it stays open while the user picks a file.
 - `storage`: remembers the user's licence key, last settings and how many free runs they've used, on their computer (the count also goes in the browser's own sync storage, so a reinstall doesn't reset it).
 - `downloads`: saves the processed .glb to the user's Downloads folder.
-- Host `api.lemonsqueezy.com`: checks the licence key the user enters with our payment provider.
-- Host `www.assetbench.co.uk`: links a 99p key to the tool it was bought for (same as our website).
+- Host `www.assetbench.co.uk`: links a £3 key to the tool it was bought for (same as our website).
+- Content script on `www.assetbench.co.uk/thanks` (our own thank-you page) only: after a purchase it reads the new licence key shown there and unlocks the extension automatically, so nothing has to be copied and pasted.
 
 **Remote code:** No. All code ships in the package. WebAssembly (the Basis Universal KTX2 encoder) is bundled, which is why the CSP has `wasm-unsafe-eval`.
 
-**Data usage:** tick **Authentication information** only (the licence key the user types, sent to Lemon Squeezy and assetbench.co.uk to check it). Tick all three certifications: not sold, not used for unrelated purposes, not used for creditworthiness or lending.
+**Data usage:** tick **Authentication information** only (the licence key the user types, sent to assetbench.co.uk to check it). Tick all three certifications: not sold, not used for unrelated purposes, not used for creditworthiness or lending.
 
 The 3D models never leave the computer, so no "website content" or "user activity" is collected.
 
@@ -76,4 +76,4 @@ The 3D models never leave the computer, so no "website content" or "user activit
 
 ## Distribution tab
 
-Payments: **Contains in-app purchases** (the 99p and All Access unlock buttons; checkout is on Lemon Squeezy, and installing is free). Visibility: Public. Regions: All regions.
+Payments: **Contains in-app purchases** (the £3 and All Access unlock buttons; checkout is on assetbench.co.uk, paid through Stripe, and installing is free). Visibility: Public. Regions: All regions.

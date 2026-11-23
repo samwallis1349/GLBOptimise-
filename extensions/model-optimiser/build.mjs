@@ -104,6 +104,8 @@ manifest.description = EDITION.description;
 manifest.action.default_title = EDITION.shortName;
 // Nothing to unlock means no licence checks, so no host permissions to ask for.
 if (allFree(EDITION)) delete manifest.host_permissions;
+// Auto-unlock on purchase (23 Nov): claim.js reads the new key on assetbench.co.uk's /thanks page (src/claim.js).
+else manifest.content_scripts = [{ matches: ['https://www.assetbench.co.uk/thanks*', 'https://assetbench.co.uk/thanks*'], js: ['claim.js'], run_at: 'document_idle' }];
 // The store rejects permissions an extension never uses.
 if (!savesFiles(EDITION)) manifest.permissions = manifest.permissions.filter((p) => p !== 'downloads');
 if (manifest.description.length > 132) throw new Error('Store descriptions are limited to 132 characters.');
@@ -128,6 +130,21 @@ await build({
   define: { __EDITION__: JSON.stringify({ id: EDITION_ID, ...EDITION }) },
   logLevel: 'warning',
 });
+// The thanks-page claim script: a classic script (content scripts can't be ES modules), only for paid editions.
+if (!allFree(EDITION)) {
+  await build({
+    entryPoints: { claim: join(HERE, 'src/claim.js') },
+    outdir: DIST,
+    bundle: true,
+    format: 'iife',
+    platform: 'browser',
+    target: 'chrome116',
+    minify: true,
+    legalComments: 'none',
+    define: { __EDITION__: JSON.stringify({ id: EDITION_ID, ...EDITION }) },
+    logLevel: 'warning',
+  });
+}
 
 const { version } = manifest;
 console.log(`built ${relative(ROOT, DIST)} — ${EDITION.name} v${version}`);

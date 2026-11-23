@@ -115,7 +115,7 @@ export function openExtensionLaunchModal() {
           <p><strong>Downloaded.</strong> To install it in ${browser.name}:</p>
           <ol>${steps(browser)}</ol>
         </div>
-        <p class="ext-launch__price">Free health check, always. Then 10 free rig, animation and compare runs, and £3 once to unlock the rest.</p>
+        <p class="ext-launch__price">Free health check, always. Then 10 free rig, animation and compare runs, and £3 once for unlimited use.</p>
         <div class="ext-launch__foot">
           <button class="ext-launch__all" type="button">See all ${others + 1} extensions</button>
           <button class="ext-launch__later" type="button">Maybe later</button>
