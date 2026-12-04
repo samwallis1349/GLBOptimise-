@@ -27,7 +27,8 @@ const LAIR_FREE_OPENAI_DAILY_CAP = 5;
 // Roughly 2k tokens in + ~10-25k out (thinking + a detailed SVG): ~20-45p a page on Opus 5.5 at low effort.
 const CLAUDE_COLOURING_MODEL = 'claude-opus-5-5';
 const LAIR_FREE_CLAUDE_DAILY_CAP = 5;
-// the colouring page brief (user, 4 Dec 2026: "use that prompt with claude"), then how to hand it back as SVG
+// the Christmas colouring page brief (user, 4 Dec 2026): the free AI's 'xmas' style uses it as is; Claude gets it
+// with how to hand the drawing back as SVG
 const CLAUDE_BRIEF = `Create a clean black-and-white children's colouring book page based on the uploaded character reference. Show the character in a heroic, joyful action pose—wide stance, arms flung out, leaping straight toward the viewer—bursting right through the open "25" door of a giant tilted Christmas advent calendar.
 Character: Keep the exact likeness, hair, and recognizable features of the uploaded character, translated into friendly, bold comic-book line art (optionally wearing a Santa hat and chunky winter boots).
 Scene & Props: Behind the character is an oversized advent calendar with clearly numbered square doors (21, 22, 23, 24, and a shattered open 25) and a big ribbon bow on top. Surrounding the character in mid-air are crisp, un-blurred wrapped gift boxes of various sizes with big bows, stripes, and polka dots, plus swirling ribbons, snowflakes, stars, and dynamic comic-style starburst action lines. The character's boots are planted in simple, wavy snowdrifts along the bottom.
@@ -60,7 +61,24 @@ const PRO_MONTHLY_CREDITS = { allaccess: 50, team: 100, tool: 20, default: 30 };
 const SAFE_FALLBACK_PROMPT =
   'Black and white line art illustration on a pure solid white background. Clean confident black ink outlines only, fillable white shapes, zero colour, zero grey shading, zero gradients, colouring book page style.';
 
+// The free AI misspells titles ("CHRSTMAS", "DCCMBER"), so its version of the brief has no title text: it leaves the
+// top and bottom of the page empty and the lair stamps "ULTIMATE CHRISTMAS DELIVERY" / "DECEMBER 25" on in outline
+// letters (user, 4 Dec 2026: "do the text fix").
+const XMAS_FREE_PROMPT = CLAUDE_BRIEF
+  .replace(/\nOptional Text:[^\n]*/, '')
+  + '\nLayout: leave the top 20% and the bottom 12% of the page completely empty pure white (titles are added later). '
+  + 'No words, letters or captions anywhere; the only writing is the numbers on the calendar doors.';
+// if the safety filter trips on the action wording, a gentler Christmas version before the plain line-art one
+const XMAS_GENTLE_PROMPT =
+  'A cheerful black-and-white children\'s colouring book page of the character from the reference picture, happily ' +
+  'jumping out of the open number 25 door of a big Christmas advent calendar with a ribbon bow on top, surrounded by ' +
+  'wrapped gift boxes with bows, ribbons, snowflakes and stars, standing on soft snowdrifts. Keep the character\'s ' +
+  'likeness and features as friendly comic line art. Clean thick black outlines on pure white, closed shapes for ' +
+  'crayons, no shading, no grey, no gradients. Leave the top 20% and bottom 12% of the page empty white, no words.';
+
 const STYLE_PROMPTS = {
+  // the Robot Lair's Christmas page (user, 4 Dec 2026: "use the free AI with that christmas prompt instead")
+  xmas: XMAS_FREE_PROMPT,
   clean:
     'Create a clean, commercial-grade black-and-white colouring book page from this illustration. ' +
     'Preserve the exact subject proportions, pose, silhouette, outfit details, emblems, and folds with high fidelity. ' +
@@ -465,15 +483,19 @@ export async function colouringPage(request, env) {
 
   try {
     let out;
-    try {
-      out = await runCf(prompt);
-    } catch (firstErr) {
-      const msg = String(firstErr?.message || firstErr || '');
-      if (/3030|flagged|safety/i.test(msg)) {
-        // Automatic retry with neutral safe line-art prompt when FLUX.2 false-flags
-        out = await runCf(SAFE_FALLBACK_PROMPT);
-      } else {
-        throw firstErr;
+    // FLUX.2's safety filter (error 3030) sometimes trips on a prompt: retry with gentler ones; if it still says no,
+    // it's the picture itself, and the visitor gets a plain message instead of "3030"
+    const flagged = (e) => /3030|flagged|safety|nsfw/i.test(String(e?.message || e || ''));
+    const tries = [prompt, ...(style === 'xmas' ? [XMAS_GENTLE_PROMPT] : []), SAFE_FALLBACK_PROMPT];
+    for (let i = 0; i < tries.length; i++) {
+      try {
+        out = await runCf(tries[i]);
+        break;
+      } catch (e) {
+        if (!flagged(e)) throw e;
+        if (i === tries.length - 1) {
+          return json({ ok: false, flagged: true, error: "The free AI's safety filter turned this picture down - please try a different picture." }, 422);
+        }
       }
     }
 

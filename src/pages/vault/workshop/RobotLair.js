@@ -361,7 +361,7 @@ export function mountRobotLair(host, { onOrder = () => {} } = {}) {
     <div class="sws-lair__free" data-free-colouring>
       <span class="sws-lair__panel-title">Free Gift</span>
       <span class="sws-lair__free-ico" aria-hidden="true">🎨</span>
-      <span class="sws-lair__free-txt"><b>Free Christmas colouring page</b><small>Your picture, drawn by Claude</small></span>
+      <span class="sws-lair__free-txt"><b>Free Christmas colouring page</b><small>Your picture as a Christmas colouring page</small></span>
       <span class="sws-lair__free-tag">FREE</span>
       <div class="sws-lair__engine" role="group" aria-label="Which AI makes the page" hidden>
         <button type="button" class="sws-lair__eng" data-engine="free" aria-pressed="true" title="ColouringStudio's free AI">Free AI</button>
@@ -372,7 +372,7 @@ export function mountRobotLair(host, { onOrder = () => {} } = {}) {
       <label class="sws-lair__drop" data-free-drop>
         <input type="file" accept="image/png,image/jpeg,image/webp" class="sws-lair__drop-input">
         <img class="sws-lair__drop-thumb" alt="" hidden>
-        <span class="sws-lair__drop-txt">⬆ Drop a picture: Claude draws your Christmas colouring page</span>
+        <span class="sws-lair__drop-txt">⬆ Drop a picture: get your Christmas colouring page</span>
       </label>
     </div>`);
   wrap.querySelector('[data-lair-nav="down"]').addEventListener('click', onOrder);
@@ -468,7 +468,9 @@ export function mountRobotLair(host, { onOrder = () => {} } = {}) {
   // ★ Pro AI (user, 4 Dec 2026: "a button to use the paid AI ... licence only"): ColouringStudio's OpenAI converter,
   // the same request its own Pro AI button makes; the Worker checks the licence and counts the Pro credit, so it costs
   // the site nothing unless a paying customer runs it (~3p a page, gpt-image-1.5 at medium quality)
-  let engine = 'claude'; // user, 4 Dec 2026: "hide the choice of AI, go with claude" - the free AI is only the fallback
+  // user, 4 Dec 2026: "hide the choice of AI" then "use the free AI with that christmas prompt instead": every page is
+  // made by the free AI (Workers AI FLUX.2) with the Christmas brief (style 'xmas'), as a 2:3 portrait
+  let engine = 'free';
   const licenceKey = () => {
     try {
       const main = JSON.parse(localStorage.getItem('assetbench_license_v1') || 'null');
@@ -495,6 +497,42 @@ export function mountRobotLair(host, { onOrder = () => {} } = {}) {
       : engine === 'claude' ? '✳ Claude draws it as line art (SVG) - drop a picture'
         : '⬆ Drop an image here, or click to choose', needKey);
   }));
+  // the Christmas titles, stamped on in hollow bubble letters the free AI can't misspell (user: "do the text fix"):
+  // a white halo knocks out any lines under them, then a thick black outline, white inside to colour in
+  const addTitles = async (blob) => {
+    const bmp = await createImageBitmap(blob);
+    const c = document.createElement('canvas');
+    c.width = bmp.width;
+    c.height = bmp.height;
+    const g = c.getContext('2d');
+    g.fillStyle = '#fff';
+    g.fillRect(0, 0, c.width, c.height);
+    g.drawImage(bmp, 0, 0);
+    const W = c.width;
+    const stamp = (text, cy, maxH) => {
+      let size = maxH;
+      const font = (n) => `900 ${n}px "Arial Black", "Arial Rounded MT Bold", Impact, sans-serif`;
+      g.font = font(size);
+      const fit = (W * 0.9) / g.measureText(text).width;
+      if (fit < 1) { size *= fit; g.font = font(size); }
+      g.textAlign = 'center';
+      g.textBaseline = 'middle';
+      g.lineJoin = 'round';
+      g.strokeStyle = '#fff';
+      g.lineWidth = size * 0.5;
+      g.strokeText(text, W / 2, cy);
+      g.strokeStyle = '#000';
+      g.lineWidth = Math.max(3, size * 0.13);
+      g.strokeText(text, W / 2, cy);
+      g.fillStyle = '#fff';
+      g.fillText(text, W / 2, cy);
+    };
+    const H = c.height;
+    stamp('ULTIMATE CHRISTMAS', H * 0.065, H * 0.085);
+    stamp('DELIVERY', H * 0.155, H * 0.095);
+    stamp('DECEMBER 25', H * 0.935, H * 0.085);
+    return new Promise((r) => c.toBlob(r, 'image/png'));
+  };
   const startColouring = async (file) => {
     if (!file) return;
     if (job && job.status !== 'ready') { say('The robots are busy - try again in a moment', true); return; }
@@ -536,10 +574,10 @@ export function mountRobotLair(host, { onOrder = () => {} } = {}) {
         const paid = via !== 'cf';
         const img = paid ? blob : await new Promise((r) => up.toBlob(r, 'image/jpeg', 0.92));
         fd.append('image', img, paid ? 'artwork.png' : 'artwork.jpg');
-        fd.append('width', String(side(up.width)));
-        fd.append('height', String(side(up.height)));
+        fd.append('width', '688');
+        fd.append('height', '1024');
         fd.append('provider', via);
-        fd.append('style', 'clean');
+        fd.append('style', 'xmas');
         if (paid) {
           fd.append('source', 'lair');
           if (key) fd.append('license_key', key);
@@ -568,7 +606,8 @@ export function mountRobotLair(host, { onOrder = () => {} } = {}) {
       if (pro && data.provider === 'openai') logPush(data.credits?.admin ? '★ Pro page · owner, free' : '★ Pro page · free', '#f59e0b');
       if (data.provider === 'claude') logPush('✳ Claude drew it', '#d97757');
       if (job !== mine) return;
-      const out = await (await fetch(data.image)).blob();
+      let out = await (await fetch(data.image)).blob();
+      if (data.format !== 'svg') out = await addTitles(out).catch(() => out);
       if (pageUrl) URL.revokeObjectURL(pageUrl);
       pageUrl = URL.createObjectURL(out);
       colourImg.setAttribute('href', pageUrl);
