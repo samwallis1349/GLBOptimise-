@@ -2,15 +2,18 @@ import JSZip from 'jszip';
 import stylesUrl from './texture-resizer.css?url';
 import { TextureResizerPage } from './TextureResizerPage.js';
 import { FORMAT_OPTIONS, TEXTURE_RESIZER_CONFIG } from './config.js';
+import { fetchSample2DImageFile } from '../../shared/config/sampleImage.js';
 
 let items = [];
 let nextId = 1;
 let activeSize = 2048;
 let styleLink;
 let el = {};
+let mountToken = 0;
 
 export function mount(container) {
   resetState();
+  const token = ++mountToken;
   styleLink = document.createElement('link');
   styleLink.rel = 'stylesheet';
   styleLink.href = stylesUrl;
@@ -20,7 +23,12 @@ export function mount(container) {
   cacheElements();
   wireEvents();
   updateUi();
-  return () => { revokeAll(); styleLink?.remove(); };
+  fetchSample2DImageFile()
+    .then((file) => {
+      if (token === mountToken && file && !items.length) addFiles([file]);
+    })
+    .catch(() => {});
+  return () => { mountToken++; revokeAll(); styleLink?.remove(); };
 }
 
 function resetState() { revokeAll(); items = []; nextId = 1; activeSize = 2048; }
@@ -53,6 +61,12 @@ function wireEvents() {
   for (const type of ['dragleave', 'dragend']) el.drop.addEventListener(type, () => el.drop.classList.remove('is-dragging'));
   el.drop.addEventListener('drop', (event) => {
     event.preventDefault(); el.drop.classList.remove('is-dragging'); addFiles([...event.dataTransfer.files]);
+  });
+  for (const type of ['dragenter', 'dragover']) el.workspace.addEventListener(type, (event) => {
+    event.preventDefault();
+  });
+  el.workspace.addEventListener('drop', (event) => {
+    event.preventDefault(); if (event.dataTransfer?.files?.length) addFiles([...event.dataTransfer.files]);
   });
 
   document.querySelectorAll('.tr-size').forEach((button) => button.addEventListener('click', () => {

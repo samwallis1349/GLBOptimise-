@@ -2,7 +2,7 @@ import { StatusBadge } from './StatusBadge.js';
 import { iconSvg } from '../utils/icons.js';
 import { toolClip } from '../config/toolClips.js';
 import { getCategoryById, getToolDimension } from '../config/tools.js';
-import { accentTitle, dimensionTag, escapeHtml, featureChips } from './ToolCard.js';
+import { accentTitle, dimensionTag, escapeHtml, featureChips, formatsLine } from './ToolCard.js';
 import { isToolWidgetOpen, onToolWidgetChange, openToolWidget } from './ToolWidget.js';
 import { openToolApiModal } from './ToolApiModal.js';
 import { cachedUsageRuns } from '../../services/UsageService.js';
@@ -43,7 +43,6 @@ export function BentoCard(tool, { runs } = {}) {
   card.dataset.dim = getToolDimension(tool).id;
   if (category) card.dataset.category = category.id;
 
-  const mcp = tool.mcp?.length ? `<span class="bento-card__mcp" title="Also in the AssetBench MCP server: ${escapeHtml(tool.mcp.join(', '))}">MCP</span>` : '';
   const cta = isAvailable
     ? `<span class="bento-card__cta"><span>Open Tool</span><span aria-hidden="true">→</span></span>`
     : '<span class="bento-card__cta bento-card__cta--soon"><span>Coming soon</span></span>';
@@ -52,7 +51,7 @@ export function BentoCard(tool, { runs } = {}) {
     <div class="bento-card__art">
       ${
         still
-          ? `<img class="bento-card__still" src="${still}" alt="" width="640" height="360" loading="lazy" decoding="async" />`
+          ? `<img class="bento-card__still" src="${still}" alt="" width="640" height="360" loading="lazy" decoding="async"${tool.thumbPosition ? ` style="object-position:${escapeHtml(tool.thumbPosition)}"` : ''} />`
           : iconSvg(tool.icon, { class: 'bento-card__art-icon' })
       }
       ${dimensionTag(tool)}
@@ -65,13 +64,25 @@ export function BentoCard(tool, { runs } = {}) {
       <div class="bento-card__top">
         <span class="bento-card__tab" aria-hidden="true">${iconSvg(tool.icon, { class: 'bento-card__tab-icon' })}</span>
         <h3 class="bento-card__name">${accentTitle(tool.name)}</h3>
-        <span class="bento-card__badges">${mcp}</span>
+        <span class="bento-card__badges"></span>
       </div>
       ${featureChips(tool)}
+      ${formatsLine(tool)}
       <p class="bento-card__description" title="${escapeHtml(tool.description).replace(/"/g, '&quot;')}">${escapeHtml(tool.description)}</p>
       ${
-        tool.api
-          ? `<button type="button" class="bento-card__aicmd" title="Click to copy VS Code AI command &amp; get your free API key">${iconSvg('terminal', { class: 'bento-card__aicmd-icon' })}<span class="bento-card__aicmd-label">VS / AI:</span> <code class="bento-card__aicmd-text">&ldquo;${escapeHtml(tool.api.vsCommand)}&rdquo;</code></button>`
+        tool.cardDemo
+          ? `<div class="bento-demo-box">
+              <div class="bento-demo-box__meta">
+                <span class="bento-demo-box__eyebrow">${escapeHtml(tool.cardDemo.eyebrow)}</span>
+                <strong class="bento-demo-box__title">${escapeHtml(tool.cardDemo.title)}</strong>
+                <small class="bento-demo-box__sub">${escapeHtml(tool.cardDemo.sub)}</small>
+              </div>
+              <button type="button" class="bento-demo-box__btn" data-demo-href="${escapeHtml(tool.cardDemo.href)}">
+                ${iconSvg('zap', { class: 'bento-demo-box__icon' })}
+                <span>${escapeHtml(tool.cardDemo.cta)}</span>
+                <span aria-hidden="true">→</span>
+              </button>
+            </div>`
           : ''
       }
       <div class="bento-card__footer">
@@ -84,7 +95,7 @@ export function BentoCard(tool, { runs } = {}) {
           }
           ${
             tool.api
-              ? `<button type="button" class="bento-card__api" title="Use ${escapeHtml(tool.name)} via AI / API in VS Code (${escapeHtml(tool.api.endpoint)})">${iconSvg('sparkles', { class: 'bento-card__api-icon' })}<span>API Call</span></button>`
+              ? `<button type="button" class="bento-card__api" title="Use ${escapeHtml(tool.name)} via the Cloud API (${escapeHtml(tool.api.endpoint)})">${iconSvg('sparkles', { class: 'bento-card__api-icon' })}<span>API Call</span></button>`
               : ''
           }
         </div>
@@ -93,6 +104,16 @@ export function BentoCard(tool, { runs } = {}) {
     </div>
   `;
 
+  if (tool.liveViewer) mountLiveViewer(card);
+
+  if (tool.cardDemo) {
+    card.querySelector('.bento-demo-box__btn')?.addEventListener('click', (e) => {
+      e.preventDefault();
+      e.stopPropagation();
+      window.location.assign(tool.cardDemo.href);
+    });
+  }
+
   if (tool.api) {
     const openApi = (e) => {
       e.preventDefault();
@@ -100,8 +121,6 @@ export function BentoCard(tool, { runs } = {}) {
       openToolApiModal(tool);
     };
     card.querySelector('.bento-card__api')?.addEventListener('click', openApi);
-    card.querySelector('.bento-card__aicmd')?.addEventListener('click', openApi);
-    card.querySelector('.bento-card__mcp')?.addEventListener('click', openApi);
   }
 
   const popoutBtn = card.querySelector('.bento-card__popout');
@@ -208,5 +227,99 @@ function playOnHover(card, src) {
     if (!video) return;
     video.pause();
     card.classList.remove('is-playing');
+  });
+}
+
+/**
+ * 1 Dec 2026 (user: "put the viewer in the tool card thumbnail on the home page so they can drag and view their glb
+ * straight away"): the 3D Model Viewer's card holds the real viewer (pages/vault/fileViewer.js) over its thumbnail.
+ * The card is a link, so clicks inside the viewer never navigate: the drop box and "Open another" open the file
+ * picker by hand, and the toggles work through the viewer's own listeners. three.js loads only when a file arrives.
+ */
+function mountLiveViewer(card) {
+  const art = card.querySelector('.bento-card__art');
+  if (!art) return;
+  const slot = document.createElement('div');
+  slot.className = 'bento-live';
+  art.append(slot);
+  // 3 Dec 2026 (user: "put a free sticker on the drag and drop viewport on homepage"): sits above the viewer
+  const free = document.createElement('span');
+  free.className = 'bento-live__free';
+  free.setAttribute('aria-label', 'Free');
+  free.textContent = 'FREE';
+  art.append(free);
+  card.classList.add('bento-card--live');
+  // a drag on the model must turn it, not pick up the card's link (the browser drags the <a>, not the canvas)
+  card.draggable = false;
+  card.addEventListener('dragstart', (e) => { if (e.target === card || slot.contains(e.target)) e.preventDefault(); });
+  import('../../pages/vault/fileViewer.js').then(({ mountFileViewer }) => {
+    mountFileViewer(slot, {
+      title: 'Drop your GLB, FBX or OBJ here to view it',
+      initialModel: { url: '/vault/models/benchbot-viewer.glb?v=4', name: 'AssetBench Bot · rigged', clip: 'Samba Dance' },
+      compactInfo: true,
+      spin: false, // 3 Dec 2026 (user: "stop the camera rotating on robot ... just a 0 degree view")
+      front: true,
+    });
+    card.classList.add('is-viewing');
+    const small = slot.querySelector('.vfv__drop small');
+    if (small) small.textContent = 'Free, private model viewer. Drop a file or click to choose one.';
+  }).catch(() => slot.remove());
+  slot.addEventListener('click', (e) => {
+    // A file input's own click opens the picker - cancelling it (as below) would stop the picker opening, and it
+    // doesn't follow the card's link anyway. Every other click in the viewer is cancelled so the card doesn't navigate.
+    if (e.target.matches?.('input[type="file"]')) return;
+    e.preventDefault(); // stay on the page
+    const picker = e.target.closest('label')?.querySelector('input[type="file"]');
+    if (picker && e.target !== picker) picker.click();
+  });
+  // a model in the card makes it the stage: keep it open, and let the card grow to show it
+  slot.addEventListener('change', () => card.classList.add('is-viewing'), true);
+  slot.addEventListener('drop', () => card.classList.add('is-viewing'), true);
+  mountCardDropBox(card, slot);
+}
+
+/**
+ * 1 Dec 2026 (user: "put a drag and drop your model box on the card right side"): a drop box in the card's text side.
+ * A file dropped on it (or picked after a click) goes to the viewer on the left through the viewer's own file input,
+ * exactly as if it had been dropped on the viewer. The card is a link, so the box never lets a click or drop navigate.
+ */
+function mountCardDropBox(card, slot) {
+  const body = card.querySelector('.bento-card__body');
+  if (!body) return;
+  const box = document.createElement('div');
+  box.className = 'bento-dropbox';
+  box.setAttribute('role', 'button');
+  box.tabIndex = 0;
+  box.setAttribute('aria-label', 'Drag and drop your 3D model here, or click to choose a file');
+  box.innerHTML = `
+    ${iconSvg('layers-3', { class: 'bento-dropbox__icon' })}
+    <span class="bento-dropbox__text"><b>Drag &amp; drop your model</b><small>GLB · glTF · FBX · OBJ · STL · ZIP, or click to choose. It stays on your device.</small></span>`;
+  body.querySelector('.bento-card__footer')?.before(box);
+
+  const viewerInput = () => slot.querySelector('input[type="file"][data-file]');
+  const feed = (files) => {
+    if (!files?.length) return;
+    const input = viewerInput();
+    if (!input) return; // viewer still loading; it's quick, and the box stays ready
+    const dt = new DataTransfer();
+    for (const f of files) dt.items.add(f);
+    input.files = dt.files;
+    input.dispatchEvent(new Event('change', { bubbles: true }));
+    card.querySelector('.bento-card__art')?.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+  };
+  const pick = (e) => {
+    e.preventDefault();
+    e.stopPropagation();
+    viewerInput()?.click();
+  };
+  box.addEventListener('click', pick);
+  box.addEventListener('keydown', (e) => { if (e.key === 'Enter' || e.key === ' ') pick(e); });
+  for (const type of ['dragenter', 'dragover']) box.addEventListener(type, (e) => { e.preventDefault(); e.stopPropagation(); box.classList.add('is-over'); });
+  box.addEventListener('dragleave', (e) => { if (!box.contains(e.relatedTarget)) box.classList.remove('is-over'); });
+  box.addEventListener('drop', (e) => {
+    e.preventDefault();
+    e.stopPropagation();
+    box.classList.remove('is-over');
+    feed([...(e.dataTransfer?.files ?? [])]);
   });
 }

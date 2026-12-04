@@ -27,15 +27,17 @@
  */
 
 import { TOOLS, getOrderedTools } from '../src/shared/config/tools.js';
-import { groupByCategory, advertPlaces, advertName } from '../src/shared/config/homeLayout.js';
+import { homeSections, advertPlaces, advertName } from '../src/shared/config/homeLayout.js';
 import { TRIPO_URL } from '../src/shared/config/tripo.js';
 import { bump } from './api/stats.js';
-import { fixPlan, routeQuery } from './api/ai.js';
+import { fixPlan, routeQuery, colouringPage, pipelineConfig, pbrTexture, boneMap, iconGenerate, screenshotCopy, bookCover, aiSegment } from './api/ai.js';
 import { handleApiV1 } from './api/index.js';
 import { handleCheckout, handleCheckoutResult, handleStripeWebhook, handleLicenses, handleResendKeys, sha256 as sha256Hex2 } from './stripe.js';
+import { handleShopOrdersApi, markShopOrderPaid } from './shopOrders.js';
 import { handleApiBillingEvent, isApiProduct } from './api/billing.js';
 import { handleVaultApi, serveVault } from './vault.js';
 import { handleMerchApi } from './merch.js'; // 👕 Merch Studio designs from the Vault Artist (20 Nov)
+import { handleColouringApi } from './colouring.js'; // 🎨 ColouringStudio live gallery from Vault Artist automation
 
 const TOOL_IDS = new Set(TOOLS.map((tool) => tool.id));
 const USES_IDS = new Set([...TOOL_IDS, 'api-sandbox']);
@@ -212,7 +214,15 @@ async function handleUsage(request, env, ctx) {
     const opens = await kvUsageCounts(env);
     data = { opens, runs: {}, since: null };
   }
-  const response = new Response(JSON.stringify({ counts: data.opens, opens: data.opens, runs: data.runs, since: data.since }), {
+  const response = new Response(JSON.stringify({
+    counts: data.opens,
+    opens: data.opens,
+    runs: data.runs,
+    byDay: data.byDay ?? [],
+    byHour: data.byHour ?? [],
+    last24h: data.last24h ?? null,
+    since: data.since,
+  }), {
     headers: { 'Content-Type': 'application/json', 'Cache-Control': `public, max-age=${USAGE_CACHE_SECONDS}` },
   });
   if (cache) ctx?.waitUntil?.(cache.put(cacheKey, response.clone()));
@@ -285,19 +295,68 @@ export class UsageCounter {
       if (!TOOL_IDS.has(tool) || !USAGE_KINDS.has(kind)) return json({ error: 'Unknown tool' }, 400);
       if (this.seenRecently(kind, tool, visitor)) return json({ ok: true });
       const key = `${kind}:${tool}`;
-      await this.storage.put(key, ((await this.storage.get(key)) ?? 0) + 1);
+      const nowIso = new Date().toISOString();
+      const dayKey = `day:${nowIso.slice(0, 10)}:${kind}`;
+      const hourKey = `hour:${nowIso.slice(0, 13)}:${kind}`;
+      await Promise.all([
+        this.storage.put(key, ((await this.storage.get(key)) ?? 0) + 1),
+        this.storage.put(dayKey, ((await this.storage.get(dayKey)) ?? 0) + 1),
+        this.storage.put(hourKey, ((await this.storage.get(hourKey)) ?? 0) + 1),
+      ]);
       return json({ ok: true });
     }
     if (pathname === '/counts') {
       const all = await this.storage.list();
       const opens = {};
       const runs = {};
+      const dayMap = new Map();
+      const hourMap = new Map();
+      const cutoff24h = Date.now() - 24 * 3600e3;
+      const staleHourKeys = [];
       for (const [key, n] of all) {
+        if (key.startsWith('day:')) {
+          const [, date, kind] = key.split(':');
+          if (date && (kind === 'open' || kind === 'run')) {
+            const row = dayMap.get(date) ?? { date, opens: 0, runs: 0 };
+            if (kind === 'open') row.opens = Number(n) || 0;
+            if (kind === 'run') row.runs = Number(n) || 0;
+            dayMap.set(date, row);
+          }
+          continue;
+        }
+        if (key.startsWith('hour:')) {
+          const rest = key.slice(5);
+          const sep = rest.lastIndexOf(':');
+          const hour = sep > 0 ? rest.slice(0, sep) : '';
+          const kind = sep > 0 ? rest.slice(sep + 1) : '';
+          const ts = Date.parse(`${hour}:00:00Z`);
+          if (Number.isFinite(ts) && ts < cutoff24h - 48 * 3600e3) {
+            staleHourKeys.push(key);
+            continue;
+          }
+          if (hour && Number.isFinite(ts) && ts >= cutoff24h && (kind === 'open' || kind === 'run')) {
+            const row = hourMap.get(hour) ?? { hour, opens: 0, runs: 0 };
+            if (kind === 'open') row.opens = Number(n) || 0;
+            if (kind === 'run') row.runs = Number(n) || 0;
+            hourMap.set(hour, row);
+          }
+          continue;
+        }
         const [kind, id] = key.split(/:(.+)/);
         if (kind === 'open' && TOOL_IDS.has(id)) opens[id] = n;
         if (kind === 'run' && TOOL_IDS.has(id)) runs[id] = n;
       }
-      return json({ opens, runs, since: all.get('since') ?? null });
+      if (staleHourKeys.length) this.storage.delete(staleHourKeys).catch(() => {});
+      const byDay = [...dayMap.values()].sort((a, b) => a.date.localeCompare(b.date)).slice(-90);
+      const byHour = [...hourMap.values()].sort((a, b) => a.hour.localeCompare(b.hour));
+      const last24h = byHour.length
+        ? {
+            opens: byHour.reduce((s, r) => s + r.opens, 0),
+            runs: byHour.reduce((s, r) => s + r.runs, 0),
+            hoursCount: byHour.length,
+          }
+        : null;
+      return json({ opens, runs, byDay, byHour, last24h, since: all.get('since') ?? null });
     }
     return json({ error: 'Not found' }, 404);
   }
@@ -545,26 +604,50 @@ async function handleBannerMedia(request, env, url) {
   return new Response(request.method === 'HEAD' ? null : value, { headers: { ...headers, 'Content-Length': String(size) } });
 }
 
+const HOME_SLOT_SPEC = {
+  card: { width: 1180, height: 200 },
+  media: { width: 1280, height: 720, aspect: '16:9', minAspect: 1.5, maxAspect: 2.0 },
+  fullCard: { width: 2360, height: 400, aspect: '5.9:1' },
+  safeCopy: { maxTitleChars: 65, maxTextChars: 140 },
+};
+
+const TOOL_SLOT_SPEC = {
+  card: { width: 1132, height: 126 },
+  media: { width: 1280, height: 720, aspect: '16:9', minAspect: 1.5, maxAspect: 2.0 },
+  fullCard: { width: 2264, height: 252, aspect: '9:1' },
+  safeCopy: { maxTitleChars: 55, maxTextChars: 100 },
+};
+
+const VAULT_SLOT_SPEC = {
+  card: { width: 1132, height: 200 },
+  media: { width: 1280, height: 720, aspect: '16:9', minAspect: 1.5, maxAspect: 2.0 },
+  fullCard: { width: 2264, height: 400, aspect: '5.66:1' },
+  safeCopy: { maxTitleChars: 65, maxTextChars: 140 },
+};
+
 /**
  * GET /api/banner/slots - every advert card's reference name, as a shortlist for other programs: the homepage's
  * (advert, advert-2... one every 3 rows of tools, pages/home/HomePage.js) and one per tool page (ad-<tool id>,
- * app/routes.js), each with what's in it now. Public, like GET /api/banner.
+ * app/routes.js), each with what's in it now plus exact boundary specs for Showrunner. Public, like GET /api/banner.
  */
 async function bannerSlots(env) {
   const home = [];
   // The same banners the homepage draws (shared/config/homeLayout.js): one every 6 tools, at a row end, sections by category.
-  const groups = groupByCategory(getOrderedTools());
-  for (const [k, p] of advertPlaces(groups.map((g) => g.tools.length)).entries()) home.push({ name: advertName(k), page: '/', where: `homepage, after ${p.afterTools} tools (${groups[p.group].category.label})` });
-  const tools = TOOLS.filter((t) => t.route).map((t) => ({ name: `ad-${t.id}`, page: t.route, where: `bottom of ${t.name}` }));
+  const groups = homeSections(getOrderedTools());
+  home.push({ name: 'advert-row-3', page: '/', where: 'homepage, after 3rd tool row', spec: HOME_SLOT_SPEC });
+  for (const [k, p] of advertPlaces(groups.map((g) => g.tools.length)).entries()) {
+    home.push({ name: advertName(k), page: '/', where: `homepage, after ${p.afterTools} tools (${groups[p.group].category.label})`, spec: HOME_SLOT_SPEC });
+  }
+  const tools = TOOLS.filter((t) => t.route).map((t) => ({ name: `ad-${t.id}`, page: t.route, where: `bottom of ${t.name}`, spec: TOOL_SLOT_SPEC }));
   // Other pages' slots ride in `tools` too, so Showrunner (which reads home + tools) books them with no change on its side.
   tools.push(
-    { name: 'ad-vault', page: '/vault', where: 'Vault, between the gallery and merch' },
-    { name: 'ad-vault-2', page: '/vault', where: 'Vault, after the libraries' },
+    { name: 'ad-vault', page: '/vault', where: 'Vault, between the gallery and merch', spec: VAULT_SLOT_SPEC },
+    { name: 'ad-vault-2', page: '/vault', where: 'Vault, after the libraries', spec: VAULT_SLOT_SPEC },
   );
   const filled = async (slot) => ({ ...slot, filled: !!(env.TRIALS && (await env.TRIALS.get(`${BANNER_PREFIX}${slot.name}`))) });
   return {
     ok: true,
-    update: `POST /api/banner (Authorization: Bearer <API_ADMIN_KEY>) { name, active: false, text, title?, badge?, mediaUrl?, mediaType?, linkUrl?, linkText? }`,
+    update: `POST /api/banner (Authorization: Bearer <API_ADMIN_KEY>) { name, active: false, text, title?, badge?, style?, mediaUrl?, mediaType?, mediaWidth?, mediaHeight?, linkUrl?, linkText? }`,
     home: await Promise.all(home.map(filled)),
     tools: await Promise.all(tools.map(filled)),
   };
@@ -679,14 +762,22 @@ async function handleBanner(request, env) {
       'center-neon',
     ]);
     const rawStyle = String(body?.style || body?.template || 'classic').trim().toLowerCase();
+    const mediaWidth = Number(body?.mediaWidth) > 0 ? Math.round(Number(body.mediaWidth)) : null;
+    const mediaHeight = Number(body?.mediaHeight) > 0 ? Math.round(Number(body.mediaHeight)) : null;
+    let resolvedStyle = VALID_STYLES.has(rawStyle) ? rawStyle : 'classic';
+    // Prevent non-panoramic creatives from being stretched/cropped in ultra-wide full-card slots.
+    if (resolvedStyle === 'full-card' && mediaWidth && mediaHeight && (mediaWidth / mediaHeight) < 3.0) {
+      resolvedStyle = 'full-card-fit';
+    }
     const record = {
       name: cleanName,
       title: String(body?.title ?? '').trim().slice(0, 200),
       text: String(body?.text || body?.description || '').trim().slice(0, 1000),
       badge: String(body?.badge ?? '').trim().slice(0, 40),
-      style: VALID_STYLES.has(rawStyle) ? rawStyle : 'classic',
+      style: resolvedStyle,
       mediaUrl,
       mediaType,
+      ...(mediaWidth && mediaHeight ? { mediaWidth, mediaHeight } : {}),
       linkUrl: sanitizeBannerUrl(body?.linkUrl || body?.url || ''),
       linkText: String(body?.linkText || body?.ctaText || 'Learn More →').trim().slice(0, 80),
       updatedAt: Date.now(),
@@ -814,16 +905,27 @@ async function route(request, env, ctx) {
   // 💳 Stripe (16 Nov 2026, replaces Lemon Squeezy): /checkout sends the buyer to Stripe; keys are ours (stripe.js).
   if (pathname === '/checkout') return handleCheckout(request, env, TOOL_IDS);
   if (pathname === '/api/checkout/result') return handleCheckoutResult(request, env);
-  if (pathname === '/api/stripe/webhook') return handleStripeWebhook(request, env);
+  if (pathname === '/api/stripe/webhook') return handleStripeWebhook(request, env, { onShopOrderPaid: markShopOrderPaid });
   if (pathname === '/api/licence/resend') return handleResendKeys(request, env);
-  { const m = pathname.match(/^\/api\/licenses\/(activate|validate|deactivate)$/); if (m) return handleLicenses(request, env, m[1]); }
+  { const m = pathname.match(/^\/api\/licenses\/(activate|validate|deactivate|spend)$/); if (m) return handleLicenses(request, env, m[1]); }
   if (pathname === '/go/tripo') {
     ctx.waitUntil(bump(env, 'tripo_go'));
     return new Response(null, { status: 302, headers: { Location: TRIPO_URL, 'Cache-Control': 'no-store', 'X-Robots-Tag': 'noindex' } });
   }
-  // Cheap AI (worker/api/ai.js): a fix plan after a check, plain-English tool search
+  // Cheap AI (worker/api/ai.js): fix plan, plain-English tool search, ColouringStudio, and free pipeline AI addons
+  if ((pathname.startsWith('/api/ai/') || pathname === '/api/ai-segment') && request.method === 'OPTIONS') {
+    return new Response(null, { status: 204, headers: { 'Access-Control-Allow-Origin': '*', 'Access-Control-Allow-Methods': 'POST, OPTIONS', 'Access-Control-Allow-Headers': 'Content-Type, Authorization' } });
+  }
+  if (pathname === '/api/ai-segment' && request.method === 'POST') return aiSegment(request, env);
   if (pathname === '/api/ai/fixplan' && request.method === 'POST') return fixPlan(request, env);
   if (pathname === '/api/ai/route' && request.method === 'POST') return routeQuery(request, env);
+  if (pathname === '/api/ai/colouring-page' && request.method === 'POST') return colouringPage(request, env);
+  if (pathname === '/api/ai/pipeline-config' && request.method === 'POST') return pipelineConfig(request, env);
+  if (pathname === '/api/ai/pbr-texture' && request.method === 'POST') return pbrTexture(request, env);
+  if (pathname === '/api/ai/bone-map' && request.method === 'POST') return boneMap(request, env);
+  if (pathname === '/api/ai/icon-generate' && request.method === 'POST') return iconGenerate(request, env);
+  if (pathname === '/api/ai/screenshot-copy' && request.method === 'POST') return screenshotCopy(request, env);
+  if (pathname === '/api/ai/book-cover' && request.method === 'POST') return bookCover(request, env);
   if (pathname === '/api/trial') return handleTrial(request, env);
   if (pathname === '/api/uses') return handleUses(request, env);
   if (pathname === '/api/usage') return handleUsage(request, env, ctx);
@@ -838,8 +940,10 @@ async function route(request, env, ctx) {
   }
   if (pathname === '/api/v1' || pathname.startsWith('/api/v1/')) return handleApiV1(request, env, ctx);
   // 🏪 Live Vault listings (worker/vault.js): published by the Vault Keeper, no deploy needed.
+  if (pathname.startsWith('/api/shop-orders/')) return handleShopOrdersApi(request, env, new URL(request.url));
   if (pathname.startsWith('/api/vault/')) return handleVaultApi(request, env, new URL(request.url));
   if (pathname.startsWith('/api/merch/')) return handleMerchApi(request, env, new URL(request.url));
+  if (pathname.startsWith('/api/colouring/')) return handleColouringApi(request, env, new URL(request.url));
   if (pathname.startsWith('/vault/')) return serveVault(request, env, new URL(request.url));
   if (pathname.startsWith('/api/')) return json({ error: 'Not found' }, 404);
   return env.ASSETS.fetch(request);

@@ -1,14 +1,14 @@
 import { APP_NAME, OPERATOR_NAME } from '../../shared/config/app.js';
-import { ALL_TOOLS_FREE, PRICE_LABEL, LICENSE_MACHINE_LIMIT, FREE_USES } from '../../shared/config/billing.js';
-import { TOOL_DEVICE_LIMIT, TOOL_PRICE_LABEL, TOOL_PRODUCTS } from '../../shared/config/toolProducts.js';
+import { ALL_TOOLS_FREE, FREE_USES, PRICE_LABEL, LICENSE_MACHINE_LIMIT, SITE_PACK_DEVICE_LIMIT, SITE_PACK_DOWNLOADS_LIMIT, SITE_PACK_PRICE_LABEL } from '../../shared/config/billing.js';
+import { SINGLE_TOOL_PRODUCT_ID, TOOL_DEVICE_LIMIT, TOOL_PRICE_LABEL, TOOL_PRODUCTS } from '../../shared/config/toolProducts.js';
 
-const UPDATED = '16 November 2026'; // payments moved from Lemon Squeezy to Stripe
+const UPDATED = '25 November 2026';
 
 export function render(container) {
   container.innerHTML = '';
 
-  // Single-tool keys are only described once at least one is actually on sale.
-  const singleToolKeys = Object.values(TOOL_PRODUCTS).some((p) => p.productId && p.checkoutUrl);
+  // Single-tool packs are described whenever single-tool checkout is active.
+  const singleToolKeys = Boolean(SINGLE_TOOL_PRODUCT_ID) || Object.values(TOOL_PRODUCTS).some((p) => p.productId && p.checkoutUrl);
 
   const section = document.createElement('section');
   section.className = 'section container';
@@ -51,11 +51,11 @@ export function render(container) {
 
       <h2>Free downloads and licences</h2>
       <p>
-        Every tool gives each visitor ${FREE_USES} free downloads without requiring a
-        payment card, account, or registration. Saving a file from a tool uses one of that
-        tool's free downloads; files saved together count as one. Free downloads are counted
-        per visitor and are not reset by clearing your browser. When a tool's ${FREE_USES}
-        are used, it is locked until you purchase a licence that covers it.
+        Every tool remains open and usable without requiring a payment card, account, or registration.
+        Visitors get ${FREE_USES} free downloads per tool;
+        files saved together count as one. Free downloads are counted per visitor and are not reset by
+        clearing your browser. Once a tool's free downloads are used,
+        tools remain usable and clicking download opens the pricing popup to purchase a licence or download pack.
         ${ALL_TOOLS_FREE ? 'At the moment, every tool is temporarily unlocked for everyone; this may end at any time, after which the free download and licence rules apply.' : ''}
       </p>
       <p>
@@ -70,8 +70,8 @@ export function render(container) {
       </p>
       ${
         singleToolKeys
-          ? `<p>Some tools are also sold on their own for ${TOOL_PRICE_LABEL}, as a one-time purchase. A single-tool key unlocks just that tool, on up to ${TOOL_DEVICE_LIMIT} devices.</p>`
-          : ''
+          ? `<p>Single-tool licences are also sold for ${TOOL_PRICE_LABEL} as a one-time purchase (unlimited downloads on that tool forever, up to ${TOOL_DEVICE_LIMIT} devices), and a Site Pack is sold for ${SITE_PACK_PRICE_LABEL} as a one-time purchase (${SITE_PACK_DOWNLOADS_LIMIT} downloads shared across every tool, up to ${SITE_PACK_DEVICE_LIMIT} devices).</p>`
+          : `<p>A Site Pack is also sold for ${SITE_PACK_PRICE_LABEL} as a one-time purchase (${SITE_PACK_DOWNLOADS_LIMIT} downloads shared across every tool, up to ${SITE_PACK_DEVICE_LIMIT} devices).</p>`
       }
       <p>
         Licence keys are checked with our payment provider from time to time.

@@ -15,7 +15,7 @@
  */
 
 import { execFileSync } from 'node:child_process';
-import { existsSync } from 'node:fs';
+import { existsSync, readdirSync, statSync } from 'node:fs';
 import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { parseHTML } from 'linkedom';
@@ -121,8 +121,6 @@ const STATIC_RENDERERS = {
   '/contact': () => import('../src/pages/contact/ContactPage.js'),
   '/refunds': () => import('../src/pages/refunds/RefundsPage.js'),
   '/pricing': () => import('../src/pages/pricing/PricingPage.js'),
-  '/media': () => import('../src/pages/media/MediaPage.js'),
-  '/2d-games': () => import('../src/pages/game-2d/Game2DPage.js'),
   '/tripo-to-game-ready': () => import('../src/pages/tripo/TripoPage.js'),
   '/tools': () => import('../src/pages/tools/ToolsPage.js'),
 };
@@ -166,15 +164,15 @@ function renderVaultIndexHtml() {
     )
     .join('');
   return `<section>
-    <h1>Asset Bench Vault — Game-Ready 3D Characters &amp; Isometric Asset Libraries</h1>
-    <p>Curated in-house isometric game art libraries, rigged 3D characters with embedded animation clips, PBR texture sets and free CC0 starter packs by Kenney. Every Asset Bench library is built to consistent camera angles (25–30° isometric, 2:1 pixel isometric, front and top-down) and metric scale so assets drop straight into Unity, Unreal Engine, Godot and Three.js.</p>
-    <h2>3D Rigged &amp; Animated Characters</h2>
+    <h1>Asset Bench Shop — Game-Ready 3D Models, Free Colouring Pages &amp; Merch Studio</h1>
+    <p>Curated in-house 3D characters with embedded animation clips, static GLB models with Visual Studio / VS Code &amp; game engine compatibility, free print-ready colouring pages, isometric game art libraries and 3D Merch Studio mockups. Assets drop straight into Unity, Unreal Engine 5, Godot 4, Blender, Visual Studio and Three.js.</p>
+    <h2>3D Rigged &amp; Static Models</h2>
     <ul>${modelList}</ul>
-    <h2>Asset Libraries</h2>
+    <h2>Asset Libraries &amp; Free Colouring Pages</h2>
     <ul>${packList}</ul>
     <h2>Categories</h2>
     <ul>${catList}</ul>
-    <p>Need to optimise, convert or turn your own 3D models into isometric sprites? Explore <a href="/tools">all browser tools</a> or read our <a href="/guides">3D &amp; game asset guides</a>.</p>
+    <p>Need to optimise, convert or turn your own 3D models into isometric sprites? Explore <a href="/tools">all browser tools</a>, open <a href="/merch-studio">Merch Studio</a>, or read our <a href="/guides">3D &amp; game asset guides</a>.</p>
   </section>`;
 }
 
@@ -187,7 +185,7 @@ function renderStaticModelHtml(model) {
     <h1>${esc(model.name)}</h1>
     <p>${esc(model.tagline || '')} ${esc(model.name)} is a free, game-ready static 3D model in GLB format from the Asset Bench Vault: ${tris} triangles, ${esc(s.textures || 'PBR textures')}, Meshopt-compressed geometry and no rig or animations, so it drops straight into a scene as a prop.</p>
     <h2>Specifications</h2>
-    <ul><li>Triangles: ${tris}</li><li>Textures: ${esc(s.textures || 'PBR')}</li><li>Format: ${esc(s.formats || 'GLB')}</li><li>Rig: none (static model)</li><li>Licence: commercial use, royalty-free</li></ul>
+    <ul><li>Triangles: ${tris}</li><li>Textures: ${esc(s.textures || 'PBR')}</li><li>Format: ${esc(s.formats || 'GLB')}</li><li>Rig: none (static model)</li><li>Licence: ${esc(s.licenceTerms || 'Commercial use, royalty-free')}</li></ul>
     <h2>Using it in your engine</h2>
     <p>Import the GLB into Unity (with glTFast), Unreal Engine 5 (glTF importer), Godot 4, Blender or three.js. Need FBX? <a href="/convert-files">Convert Files</a> turns the GLB into one in your browser, and <a href="/reduce-polys">Reduce Polys</a> lowers the triangle count further for mobile.</p>
     ${model.tags?.length ? `<p>Tags: ${model.tags.map(esc).join(', ')}</p>` : ''}
@@ -202,6 +200,10 @@ function renderVaultModelHtml(model) {
   const features = model.features ?? [];
   const includes = model.includes ?? [];
   const desc = model.description || model.hook || model.tagline || '';
+  const hasFbx = /\bFBX\b/i.test(specs.formats || 'GLB, FBX, PNG');
+  const importSteps = hasFbx
+    ? 'In <strong>Unity</strong>, drag the FBX (or GLB with glTFast) into your Assets folder, set the Rig tab to Humanoid (or Generic), and tick Loop Time on looping locomotion clips such as Idle, Walk and Run. In <strong>Unreal Engine 5</strong>, import the FBX as a Skeletal Mesh with Import Animations enabled and assign the linear Roughness, Metallic and Normal maps in your material instance. In <strong>Godot 4</strong>, drop the GLB straight into your project to import the scene, skeleton and AnimationPlayer clips automatically. In <strong>Three.js</strong> or WebGL, load the GLB via GLTFLoader and drive the embedded clips with THREE.AnimationMixer.'
+    : 'Import the GLB into <strong>Unity</strong> with a glTF importer, into <strong>Unreal Engine 5</strong> with a glTF importer, or directly into <strong>Godot 4</strong> and <strong>Blender</strong>. In <strong>Three.js</strong> or WebGL, load the file through GLTFLoader and play its embedded clips with THREE.AnimationMixer.';
 
   return `<article>
     <h1>${esc(model.name)}</h1>
@@ -230,7 +232,7 @@ function renderVaultModelHtml(model) {
       <li><strong>Animation clips (${clips.length}):</strong> ${esc(clips.join(', ') || 'Included in GLB/FBX')}</li>
     </ul>
     <h2>How to use ${esc(model.name)} in Unity, Unreal Engine, Godot &amp; Three.js</h2>
-    <p>In <strong>Unity</strong>, drag the FBX (or GLB with glTFast) into your Assets folder, set the Rig tab to Humanoid (or Generic), and tick Loop Time on looping locomotion clips such as Idle, Walk and Run. In <strong>Unreal Engine 5</strong>, import the FBX as a Skeletal Mesh with Import Animations enabled and assign the linear Roughness, Metallic and Normal maps in your material instance. In <strong>Godot 4</strong>, drop the GLB straight into your project to import the scene, skeleton and AnimationPlayer clips automatically. In <strong>Three.js</strong> or WebGL, load the GLB via GLTFLoader and drive the embedded clips with THREE.AnimationMixer.</p>
+    <p>${importSteps}</p>
     <p>Before shipping to mobile or standalone VR, you can inspect the skeleton in <a href="/rig-inspector">Rig Inspector</a>, preview or trim animation curves in <a href="/animation-inspector">Animation Inspector</a>, attach custom hand weapons in <a href="/palm-bake">Weapon Bake</a>, or compress textures for phones in <a href="/compress-textures">Compress Textures</a>.</p>
     <h2>Licence</h2>
     <p>${esc(specs.licenceTerms || 'Commercial and non-commercial use in unlimited games, apps, films and renders — royalty-free with no attribution required. You may modify the character for your projects, but you may not resell or redistribute the raw asset files on their own.')}</p>
@@ -375,8 +377,10 @@ export async function preRenderStaticPages() {
     rendered.set('/tools', renderToolsDirectoryHtml());
   }
 
-  // Vault index, Vault 3D model sheets, and Guides (which import CSS in the browser bundle)
-  rendered.set('/vault', renderVaultIndexHtml());
+  // Shop/Vault index, Vault 3D model sheets, and Guides (which import CSS in the browser bundle)
+  const vaultHtml = renderVaultIndexHtml();
+  rendered.set('/shop', vaultHtml);
+  rendered.set('/vault', vaultHtml);
   for (const model of ASSETS.filter((a) => a.model)) {
     rendered.set(`/vault/models/${model.id}`, renderVaultModelHtml(model));
   }
@@ -403,6 +407,10 @@ export function renderPage(indexHtml, path, preRendered = null) {
   html = setMeta(html, 'name', 'twitter:description', seo.description);
   html = setMeta(html, 'name', 'twitter:image', seo.image);
   if (tool?.thumbnail) html = setMeta(html, 'name', 'twitter:card', 'summary_large_image');
+  if (tool?.keywords?.length && !/<meta name="keywords"/.test(html)) {
+    html = html.replace('</title>', () => `</title>
+    <meta name="keywords" content="${esc(tool.keywords.join(', '))}" />`);
+  }
   if (tool) {
     html = setToolJsonLd(html, tool, seo);
     const faq = faqJsonLd(tool);
@@ -427,7 +435,7 @@ export function renderPage(indexHtml, path, preRendered = null) {
     ? `<div id="app"><main>${ssrHtml}</main></div>`
     : path === '/guides' || path.startsWith('/guides/')
       ? `<div id="app"><main>${renderGuidesHtml(path)}</main></div>`
-    : path === '/vault'
+    : path === '/vault' || path === '/shop'
       ? `<div id="app"><main>${renderVaultIndexHtml()}</main></div>`
     : modelAsset
       ? `<div id="app"><main>${renderVaultModelHtml(modelAsset)}</main></div>`
@@ -443,7 +451,7 @@ export function renderPage(indexHtml, path, preRendered = null) {
           <ul>
             <li>Nothing is uploaded — every tool processes files on your device, so unreleased work stays private.</li>
             <li>No account or install — open a tool and drop a file in.</li>
-            <li>3 free downloads per tool, then All Access unlocks every current and future tool for £15 once.</li>
+            <li>3 free downloads on every tool, then £3 once unlocks any single tool unlimited, £5 gets 100 site-wide downloads, or All Access unlocks every current and future tool for £15 once.</li>
             <li>A free Cloud API for checks, plus paid API operations for pipeline automation.</li>
           </ul>
           <h2>Start here</h2>
@@ -451,7 +459,6 @@ export function renderPage(indexHtml, path, preRendered = null) {
             <li><a href="/tools">All ${TOOLS.filter((t) => LIVE.has(t.status)).length} tools</a></li>
             <li><a href="/guides">3D &amp; game asset guides</a></li>
             <li><a href="/pricing">Pricing — All Access</a></li>
-            <li><a href="/2d-games">2D &amp; isometric game tools</a></li>
           </ul>
         </main>
       </div>`
@@ -473,34 +480,56 @@ export function renderPage(indexHtml, path, preRendered = null) {
   return path === '/' ? setHomeJsonLd(html) : html;
 }
 
+function newestMtimeIso(paths) {
+  let latest = 0;
+  const walk = (p) => {
+    if (!existsSync(p)) return;
+    let st;
+    try { st = statSync(p); } catch { return; }
+    if (st.isDirectory()) {
+      for (const entry of readdirSync(p)) walk(join(p, entry));
+    } else if (st.mtimeMs > latest) {
+      latest = st.mtimeMs;
+    }
+  };
+  for (const p of paths) walk(p);
+  return latest ? new Date(latest).toISOString().slice(0, 10) : null;
+}
+
 /**
- * Last real change to a page, as YYYY-MM-DD from git history of the files
- * behind it. Google uses <lastmod> to pick what to re-crawl, and ignores it
- * if it's always "today", so it must track actual edits. Null (no lastmod)
- * when git isn't available, e.g. a build from a downloaded copy.
+ * Last real change to a page, as YYYY-MM-DD from the newest of git history or
+ * local file mtime (so freshly edited pages get updated <lastmod> on deploy).
  */
 function lastModified(paths) {
+  let gitDate = null;
   try {
     const out = execFileSync('git', ['log', '-1', '--format=%cs', '--', ...paths], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] }).trim();
-    return /^\d{4}-\d{2}-\d{2}$/.test(out) ? out : null;
-  } catch {
-    return null;
-  }
+    if (/^\d{4}-\d{2}-\d{2}$/.test(out)) gitDate = out;
+  } catch {}
+  const fsDate = newestMtimeIso(paths);
+  if (gitDate && fsDate) return fsDate > gitDate ? fsDate : gitDate;
+  return fsDate || gitDate;
 }
 
 /** Source files behind each sitemap URL. */
 const PAGE_SOURCES = {
-  '/': ['src/pages/home'],
+  '/': ['src/pages/home', 'src/shared/config/tools.js'],
+  '/tools': ['src/pages/tools', 'src/shared/config/tools.js'],
+  '/tripo-to-game-ready': ['src/pages/tripo', 'src/shared/config/tripo.js'],
+  '/shop': ['src/pages/vault'],
+  '/vault': ['src/pages/vault'],
   '/pricing': ['src/pages/pricing', 'src/shared/config/billing.js'],
   '/docs/': ['public/docs', 'worker/api/plans.js'],
   '/guides': ['src/pages/guides', 'src/shared/config/guides.js'],
 };
 const sourcesFor = (path, tool) =>
   tool
-    ? [`src/tools/${tool.id}`, `public/tools/${tool.id}`, `public/thumbnails/${tool.id}.webp`, `public/thumbnails/${tool.id}-wide.webp`]
+    ? [`src/tools/${tool.id}`, `public/tools/${tool.id}`, `public/thumbnails/${tool.id}.webp`, `public/thumbnails/${tool.id}-wide.webp`, 'src/shared/config/tools.js']
     : path.startsWith('/guides/')
       ? ['src/shared/config/guides.js', 'src/pages/guides']
-      : PAGE_SOURCES[path] ?? [`src/pages${path}`];
+      : path.startsWith('/vault/models/')
+        ? ['src/pages/vault/ModelPage.js', 'src/pages/vault/vaultCatalog.js']
+        : PAGE_SOURCES[path] ?? [`src/pages${path}`];
 
 /**
  * The page served with a real 404 status for unknown URLs (wrangler.jsonc:
@@ -566,7 +595,7 @@ export function renderLlmsTxt() {
     out.push('');
   }
   out.push('## Pages', '');
-  for (const p of pagesFor(['/tools', '/2d-games', '/pricing', '/about', '/contact'])) {
+  for (const p of pagesFor(['/tools', '/pricing', '/about', '/contact'])) {
     out.push(`- [${md(p.name)}](${SITE_URL}${p.path}): ${md(p.description)}`);
   }
   out.push(

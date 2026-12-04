@@ -268,3 +268,371 @@ input[type=color] { width: 100%; height: 34px; padding: 2px; border: 1px solid v
   .modes { width: 100%; }
   .modes button { flex: 1; padding: 8px 6px; }
 }
+
+/* ============================================================================
+   MERCH STUDIO VISUAL PASS + SQUARE CARD MODEL CHOOSER (3 Dec 2026)
+   Matches mockup-studio/src/index.css + HomePage tool-carousel.css
+   ============================================================================ */
+body.ab-stage-bg {
+  font-family: "Plus Jakarta Sans", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  background-color: #060a13;
+  background-image:
+    radial-gradient(ellipse 62% 55% at 14% 16%, rgba(255, 176, 32, 0.16) 0%, rgba(255, 138, 0, 0.05) 42%, transparent 72%),
+    radial-gradient(ellipse 58% 54% at 86% 32%, rgba(238, 62, 56, 0.22) 0%, rgba(185, 36, 32, 0.07) 40%, transparent 72%),
+    radial-gradient(ellipse 48% 42% at 50% 96%, rgba(255, 166, 30, 0.12) 0%, transparent 70%),
+    linear-gradient(to right, rgba(255, 176, 32, 0.022) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(255, 176, 32, 0.022) 1px, transparent 1px);
+  background-size: 100% 100%, 100% 100%, 100% 100%, 30px 30px, 30px 30px;
+  color: #eef3fa;
+  padding: 8px 10px;
+}
+
+.mis.ab-unified-card {
+  position: relative;
+  max-width: 1392px;
+  min-height: auto;
+  margin: 0 auto;
+  border-radius: 16px;
+  overflow: hidden;
+  background:
+    radial-gradient(ellipse 68% 58% at 10% 0%, rgba(255, 176, 32, 0.11) 0%, transparent 64%),
+    radial-gradient(ellipse 64% 62% at 92% 16%, rgba(239, 68, 68, 0.14) 0%, transparent 66%),
+    radial-gradient(ellipse 60% 48% at 86% 100%, rgba(255, 140, 0, 0.09) 0%, transparent 64%),
+    linear-gradient(172deg, rgba(21, 29, 48, 0.98) 0%, rgba(12, 18, 32, 0.99) 100%);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 240, 214, 0.16),
+    inset 0 -1px 0 rgba(239, 68, 68, 0.22),
+    0 0 0 1px rgba(255, 240, 214, 0.12),
+    0 24px 64px rgba(0, 0, 0, 0.85);
+}
+
+/* Corner reticles (exact Merch Studio signature) */
+.mis.ab-unified-card::before {
+  content: "";
+  pointer-events: none;
+  position: absolute;
+  inset: 7px;
+  z-index: 4;
+  opacity: 0.45;
+  background-image:
+    linear-gradient(to right, #ef4444 0 100%),
+    linear-gradient(to bottom, #ef4444 0 100%),
+    linear-gradient(to right, #ffb020 0 100%),
+    linear-gradient(to bottom, #ffb020 0 100%),
+    linear-gradient(to right, #ffb020 0 100%),
+    linear-gradient(to bottom, #ffb020 0 100%),
+    linear-gradient(to right, #ef4444 0 100%),
+    linear-gradient(to bottom, #ef4444 0 100%);
+  background-position: 0 0, 0 0, 100% 0, 100% 0, 0 100%, 0 100%, 100% 100%, 100% 100%;
+  background-repeat: no-repeat;
+  background-size: 9px 1px, 1px 9px, 9px 1px, 1px 9px, 9px 1px, 1px 9px, 9px 1px, 1px 9px;
+}
+
+.top {
+  padding: 8px 14px;
+  border-bottom: 1px solid rgba(255, 240, 214, 0.09);
+  background: rgba(8, 12, 22, 0.48);
+}
+/* Tight single-screen Merch Studio grid so ALL cards + 3D viewport sit in view together */
+.layout {
+  grid-template-columns: minmax(0, 1.48fr) minmax(275px, 0.92fr) minmax(270px, 0.85fr);
+  gap: 10px;
+  padding: 10px 12px 12px;
+}
+.col { gap: 8px; }
+.card { padding: 11px 12px; gap: 7px; border-radius: 13px; }
+.stagecard { gap: 8px; }
+.stagecol .viewport { height: clamp(275px, 43vh, 360px); }
+.dirstrip { padding: 8px 11px; gap: 8px; }
+.thumbs { gap: 6px; flex-wrap: nowrap; overflow-x: auto; }
+.thumb { width: 48px; height: 48px; flex: none; border-radius: 8px; }
+.fthumbs { grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 4px; }
+.fthumbs button { border-radius: 6px; }
+.config .cta { padding: 11px 14px; font-size: 14px; }
+.config .summary { padding: 7px 10px; }
+input[type=text], input[type=number], select { padding: 6px 8px; font-size: 12.5px; }
+.modes button { padding: 6px 11px; font-size: 12.5px; }
+.play { width: 32px; height: 32px; }
+.dock { gap: 7px; }
+.dock .btn.small { padding: 5px 8px; font-size: 11.5px; }
+.toggles { gap: 5px; }
+.chip { padding: 3px 8px; font-size: 10.5px; }
+
+/* Inline Square Card Model Chooser inside Middle Column (zero vertical bloat) */
+.mc-card { gap: 8px; }
+.mc-head {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+.mc-head h2 { margin-right: auto; }
+.mc-stage {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-width: 0;
+  padding: 2px 0;
+}
+.mc-nav {
+  flex: none;
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
+  border: 1px solid rgba(255, 240, 214, 0.18);
+  background: rgba(15, 23, 42, 0.85);
+  color: #eef3fa;
+  font-size: 17px;
+  line-height: 1;
+  display: grid;
+  place-items: center;
+  transition: background .15s, border-color .15s, transform .15s;
+}
+.mc-nav:hover {
+  background: #ef4444;
+  border-color: #f87171;
+  transform: scale(1.06);
+}
+.mc-track {
+  --mc-size: 98px;
+  position: relative;
+  flex: 1 1 auto;
+  min-width: calc(var(--mc-size) * 1.45);
+  max-width: calc(var(--mc-size) * 2.15);
+  height: var(--mc-size);
+}
+.mc-inline-meta {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.mc-inline-name {
+  font-size: 13.5px;
+  font-weight: 800;
+  color: #fff;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.mc-select {
+  width: auto;
+  max-width: 145px;
+  padding: 4px 7px;
+  border-radius: 8px;
+  background: rgba(8, 12, 22, 0.9);
+  border: 1px solid rgba(255, 240, 214, 0.18);
+  font-size: 11.5px;
+}
+.drop--compact {
+  padding: 7px 9px;
+  border-radius: 10px;
+}
+.drop--compact .model-icon { width: 30px; height: 30px; border-radius: 7px; }
+.drop--compact .model-icon svg { width: 17px; height: 17px; }
+.drop--compact .model-meta strong { font-size: 12px; }
+.drop--compact .model-meta span { font-size: 10.5px; }
+.mc-upload-inline {
+  margin-left: auto;
+  flex: none;
+  padding: 5px 9px;
+  font-size: 11px;
+}
+.brand-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 5px 11px;
+  border-radius: 999px;
+  border: 1px solid rgba(255, 176, 32, 0.32);
+  background: rgba(255, 176, 32, 0.08);
+}
+.brand-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: #ffb020;
+  box-shadow: 0 0 10px rgba(255, 176, 32, 0.85);
+}
+.brand-eyebrow {
+  font: 700 10.5px var(--mono);
+  letter-spacing: 0.14em;
+  color: #fde68a;
+}
+
+/* Merch Studio cinematic gunmetal cards */
+.card {
+  background:
+    radial-gradient(ellipse 90% 55% at 50% 100%, rgba(255, 176, 32, 0.08) 0%, transparent 76%),
+    linear-gradient(180deg, rgba(14, 19, 31, 0.94) 0%, rgba(9, 13, 22, 0.98) 100%);
+  border: 1px solid rgba(255, 240, 214, 0.10);
+  box-shadow: inset 0 1px 0 rgba(255, 240, 214, 0.07);
+}
+.stagecard .viewport {
+  border: 1px solid rgba(255, 176, 32, 0.20);
+  background:
+    radial-gradient(ellipse 68% 58% at 50% 72%, rgba(255, 176, 32, 0.14) 0%, rgba(16, 22, 36, 0.85) 55%, #070b14 100%),
+    linear-gradient(to right, rgba(255, 176, 32, 0.03) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(255, 176, 32, 0.03) 1px, transparent 1px);
+  background-size: 100% 100%, 24px 24px, 24px 24px;
+}
+
+.ab-orange-btn {
+  background: #ef4444;
+  border: 1px solid rgba(255, 255, 255, 0.15);
+  color: #fff;
+  font-weight: 700;
+  border-radius: 10px;
+}
+.ab-orange-btn:hover { background: #f87171; }
+
+.thumb[aria-pressed=true],
+.fthumbs button[aria-pressed=true],
+.chips button[aria-pressed=true],
+.compass button[aria-pressed=true],
+.modes button[aria-selected=true] {
+  border-color: rgba(255, 176, 32, 0.88);
+  box-shadow: 0 0 16px rgba(255, 152, 20, 0.30), inset 0 1px 0 rgba(255, 232, 160, 0.45);
+}
+
+/* ── Square Card Model Chooser tiles (Main Chooser style, replacing fisheye orb) ── */
+.mc-tile {
+  position: absolute;
+  top: 50%;
+  display: block;
+  aspect-ratio: 1;
+  padding: 0;
+  border: 1px solid rgba(255, 240, 214, 0.22);
+  border-radius: 10px;
+  overflow: hidden;
+  background: #070b15;
+  cursor: pointer;
+  transition: transform 260ms cubic-bezier(0.2, 0.9, 0.3, 1), opacity 260ms ease, box-shadow 260ms ease, border-color 200ms ease;
+}
+.mc-tile img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.mc-tile--current {
+  left: 50%;
+  width: var(--mc-size);
+  z-index: 3;
+  transform: translate(-50%, -50%);
+  border-color: rgba(255, 176, 32, 0.78);
+  box-shadow: 0 18px 42px rgba(0, 0, 0, 0.72), 0 0 0 1px rgba(255, 206, 92, 0.35), 0 0 28px rgba(239, 68, 68, 0.22);
+}
+.mc-tile--current:hover {
+  transform: translate(-50%, calc(-50% - 2px)) scale(1.025);
+  border-color: #ef4444;
+}
+.mc-tile__badge {
+  position: absolute;
+  left: 6px;
+  bottom: 6px;
+  padding: 2px 6px;
+  border-radius: 5px;
+  background: rgba(6, 10, 19, 0.86);
+  border: 1px solid rgba(255, 176, 32, 0.55);
+  color: #fde68a;
+  font: 700 9px var(--mono);
+  letter-spacing: 0.08em;
+}
+.mc-tile--side {
+  width: calc(var(--mc-size) * 0.72);
+  z-index: 1;
+  opacity: 0.55;
+  filter: saturate(0.75) brightness(0.82);
+}
+.mc-tile--prev {
+  left: 0;
+  transform: translateY(-50%);
+  -webkit-mask-image: linear-gradient(90deg, transparent 0%, #000 55%);
+  mask-image: linear-gradient(90deg, transparent 0%, #000 55%);
+}
+.mc-tile--next {
+  right: 0;
+  transform: translateY(-50%);
+  -webkit-mask-image: linear-gradient(270deg, transparent 0%, #000 55%);
+  mask-image: linear-gradient(270deg, transparent 0%, #000 55%);
+}
+.mc-tile--side:hover {
+  opacity: 0.9;
+  filter: none;
+}
+.mc-track.is-from-right .mc-tile--current { animation: mc-in-right 280ms cubic-bezier(0.2, 0.9, 0.3, 1); }
+.mc-track.is-from-left .mc-tile--current { animation: mc-in-left 280ms cubic-bezier(0.2, 0.9, 0.3, 1); }
+@keyframes mc-in-right {
+  from { opacity: 0.3; transform: translate(-28%, -50%) scale(0.86); }
+  to { opacity: 1; transform: translate(-50%, -50%) scale(1); }
+}
+@keyframes mc-in-left {
+  from { opacity: 0.3; transform: translate(-72%, -50%) scale(0.86); }
+  to { opacity: 1; transform: translate(-50%, -50%) scale(1); }
+}
+.mc-meta {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-width: 0;
+}
+.mc-meta__eyebrow {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  font: 700 10.5px var(--mono);
+  letter-spacing: 0.1em;
+  color: #f87171;
+}
+.mc-meta__count {
+  padding: 2px 7px;
+  border-radius: 5px;
+  background: rgba(239, 68, 68, 0.16);
+  border: 1px solid rgba(239, 68, 68, 0.38);
+  color: #fca5a5;
+}
+.mc-meta__tag {
+  padding: 2px 7px;
+  border-radius: 5px;
+  background: rgba(255, 176, 32, 0.12);
+  border: 1px solid rgba(255, 176, 32, 0.34);
+  color: #fde68a;
+  font-weight: 600;
+}
+.mc-meta__name {
+  margin: 0;
+  font-size: 21px;
+  font-weight: 800;
+  letter-spacing: -0.02em;
+  color: #fff;
+}
+.mc-meta__desc {
+  margin: 0;
+  font-size: 13px;
+  color: #9fb0c8;
+  max-width: 58ch;
+}
+.mc-meta__actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin-top: 4px;
+}
+.mc-select {
+  width: auto;
+  min-width: 170px;
+  padding: 8px 10px;
+  border-radius: 10px;
+  background: rgba(8, 12, 22, 0.9);
+  border: 1px solid rgba(255, 240, 214, 0.18);
+  font-size: 12.5px;
+}
+@media (max-width: 860px) {
+  body.ab-stage-bg { padding: 6px; }
+  .mc-band { grid-template-columns: 1fr; padding: 14px; }
+  .mc-track { --mc-size: 118px; }
+}

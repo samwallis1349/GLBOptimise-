@@ -57,14 +57,14 @@ export function initFileQueue() {
 
     if (models.length <= 1) {
       container.classList.add('hidden');
-      dropzoneTitle.textContent = 'Drop your GLB file here';
-      dropzoneHint.textContent = `Supports .glb files · max ${MAX_SIZE_MB}MB`;
-      chooseBtnLabel.textContent = 'Choose GLB File';
+      dropzoneTitle.textContent = 'Drag & drop your own model';
+      dropzoneHint.textContent = `Accepts .glb, .gltf, .fbx & .obj (+ .mtl / .zip) · max ${MAX_SIZE_MB}MB`;
+      chooseBtnLabel.textContent = 'Choose 3D File';
     } else {
       container.classList.remove('hidden');
-      dropzoneTitle.textContent = 'Drop more GLB files here';
-      dropzoneHint.textContent = `Supports multiple .glb files · max ${MAX_SIZE_MB}MB each`;
-      chooseBtnLabel.textContent = 'Choose GLB Files';
+      dropzoneTitle.textContent = 'Drag & drop more of your own models';
+      dropzoneHint.textContent = `Accepts multiple .glb, .gltf, .fbx & .obj files · max ${MAX_SIZE_MB}MB each`;
+      chooseBtnLabel.textContent = 'Choose 3D Files';
     }
 
     const totalBytes = models.reduce((sum, m) => sum + m.bytes, 0);

@@ -90,8 +90,8 @@ export const EXTENSIONS = [
   {
     id: 'app-assets',
     name: 'App Assets',
-    blurb: 'Free icon check, plus 10 free icon sets, Xcode image sets and store screenshots, then £3 once for unlimited use.',
-    tools: ['app-icon-generator', 'xcassets-generator', 'app-store-screenshot-generator'],
+    blurb: 'Free icon check, plus 10 free icon sets and Xcode image sets, then £3 once for unlimited use.',
+    tools: ['app-icon-generator', 'xcassets-generator'],
     url: null,
     status: 'planned',
     download: true,

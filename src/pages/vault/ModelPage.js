@@ -374,11 +374,14 @@ function characterArt(a) {
       <a class="vmp-tee-btn" href="${esc(tee)}">👕 Put it on a tee</a>
     </div>
     <div class="vmp-charart${art.length === 1 ? ' is-single' : ''}">
-      ${art.map((x, i) => `
-        <figure class="vmp-charart__item${i === 0 ? ' is-lead' : ''}" data-lightbox-src="${esc(x.src)}" data-lightbox-title="${esc(`${a.name} — ${x.label || 'Character art'}`)}" role="button" tabindex="0">
+      ${art.map((x, i) => {
+        const isCol = /colou?ring/i.test(x.label || '');
+        return `
+        <figure class="vmp-charart__item${i === 0 ? ' is-lead' : ''}${isCol ? ' is-colouring' : ''}" data-lightbox-src="${esc(x.src)}" data-lightbox-title="${esc(`${a.name} — ${x.label || 'Character art'}`)}" role="button" tabindex="0">
           <img src="${esc(x.src)}" alt="${esc(a.name)} — ${esc(x.label || 'character art')}" loading="${i === 0 ? 'eager' : 'lazy'}" />
-          <figcaption>${esc(x.label || 'Character art')}</figcaption>
-        </figure>`).join('')}
+          <figcaption>${isCol ? '🖍 ' : ''}${esc(x.label || 'Character art')}${isCol ? ` · <a href="${esc(x.src)}" download="${esc(a.id)}-colouring-page.webp" onclick="event.stopPropagation()">⬇ Download</a>` : ''}</figcaption>
+        </figure>`;
+      }).join('')}
     </div>`;
 }
 
@@ -391,6 +394,9 @@ function animationsSection(a) {
     combat: (a.clips ?? []).filter((c) => /attack|hit|death|special/i.test(c)).map((c) => ({ id: c, label: c, duration: 'Action', loop: false, note: 'Combat' })),
     expressive: (a.clips ?? []).filter((c) => /victory|talk/i.test(c)).map((c) => ({ id: c, label: c, duration: 'Emote', loop: false, note: 'Expressive' })),
   };
+  // 2 Dec 2026 (user: vault artist must accept models with any number of animations): clips that fit no group are listed too, so every clip shows.
+  const grouped = new Set([...(groups.movement ?? []), ...(groups.combat ?? []), ...(groups.expressive ?? []), ...(groups.other ?? [])].map((c) => c.id));
+  const other = (a.clips ?? []).filter((c) => !grouped.has(c)).map((c) => ({ id: c, label: c, duration: 'Clip', loop: false, note: 'Other' }));
 
   const renderGroup = (title, badge, list) => `
     <div class="vmp-anim-group">
@@ -413,6 +419,16 @@ function animationsSection(a) {
     </div>
   `;
 
+  // 2 Dec 2026 (user: vault artist must accept models with any number of animations): a rigged model with no clips.
+  if (!clipCount && !a.clipGroups) return `
+    <div class="vmp-sec-head vmp-sec-head--compact">
+      <div>
+        <span class="vmp-sec-num">05 · Animations Included (0)</span>
+        <h2 class="vmp-h2">Rigged, no animation clips</h2>
+        <p class="vmp-hint">The skeleton and skin weights are ready for your own or library animations (Mixamo, Unity, Unreal).</p>
+      </div>
+    </div>`;
+
   return `
     <div class="vmp-sec-head vmp-sec-head--compact">
       <div>
@@ -426,6 +442,7 @@ function animationsSection(a) {
       ${renderGroup('Movement', 'Locomotion', groups.movement ?? [])}
       ${renderGroup('Combat', 'Action & Damage', groups.combat ?? [])}
       ${renderGroup('Expressive', 'Dialogue & Emotes', groups.expressive ?? [])}
+      ${other.length || groups.other?.length ? renderGroup('Other', 'More clips', [...(groups.other ?? []), ...other]) : ''}
     </div>
     ${thumbs.length ? `
       <div class="vmp-action-wrap">
@@ -486,10 +503,10 @@ function fullSpecsSection(a) {
     ['UV mapping', s.uvMapping ?? 'Yes — non-overlapping 0–1 UV channel (TEXCOORD_0)'],
     ['Textures (resolution & maps)', s.textures ?? '1024 × 1024 px PBR (Base Colour, Normal, Metallic, Roughness)'],
     ['Rig details', s.rigDetails ?? (s.bones ? `${s.bones} bones, humanoid rig, full skin weights` : 'Humanoid rig')],
-    ['Animations', s.animationsSpec ?? `${a.clips?.length ?? 0} skeletal animations (${(a.clips ?? []).join(', ')})`],
+    ['Animations', s.animationsSpec ?? (a.clips?.length ? `${a.clips.length} skeletal animation${a.clips.length === 1 ? '' : 's'} (${a.clips.join(', ')})` : 'None (rigged, no clips)')],
     ['File formats', s.fileFormatsSpec ?? (s.formats ?? 'GLB, FBX, PNG, PDF, JSON')],
     ['Scale / units', s.scaleUnits ?? `${s.height ?? '1.80 m tall'} · Metres (1 unit = 1 m) · +Y up`],
-    ['Software compatibility', s.compatibility ?? 'Unity, Unreal Engine 5, Godot 4, Blender, Three.js'],
+    ['Software compatibility', s.compatibility ?? 'Unity, Unreal Engine 5, Godot 4, Blender, Visual Studio, Three.js'],
     ['Licence terms', s.licenceTerms ?? (s.licence ?? 'Commercial & non-commercial use, royalty-free forever, no attribution required')],
     ['Price', s.priceSpec ?? ((a.price ?? 2.5) === 0 ? 'Free download' : (buyLink(a) ? `£${price} GBP · one-off payment · the full ZIP downloads straight after paying` : `£${price} GBP (one-off payment · full pack coming soon)`))],
   ];
@@ -499,7 +516,7 @@ function fullSpecsSection(a) {
       <div>
         <span class="vmp-sec-num">07 · Full Specifications</span>
         <h2 class="vmp-h2">Technical Specifications Sheet</h2>
-        <p class="vmp-hint">Measured directly from the production GLB &amp; FBX files by Asset Bench's automated quality inspector.</p>
+        <p class="vmp-hint">Specifications are based on the listed source model and available file details.</p>
       </div>
     </div>
     <dl class="vmp-specs">
@@ -548,7 +565,7 @@ function renderStatic(container, root, a) {
   const viewName = (id) => ({ front: 'Front', side: 'Side', back: 'Back', 'three-quarter': 'Three-quarter' })[id.slice(a.id.length + 1)] ?? 'View';
   document.title = `${a.name} — free 3D model (GLB) · Asset Bench`;
   root.innerHTML = `
-    <nav class="container vsm-crumbs" aria-label="Breadcrumb"><a href="/vault">← Vault</a> › <a href="/vault#vlt-characters">3D models</a> › <span>${esc(a.name)}</span></nav>
+    <nav class="container vsm-crumbs" aria-label="Breadcrumb"><a href="/shop">← Shop</a> › <a href="/shop#vlt-characters">3D models</a> › <span>${esc(a.name)}</span></nav>
     <section class="container vsm">
       <div class="vsm__view">
         <div class="vmp-viewer" data-viewer data-mode="loading">
@@ -571,14 +588,15 @@ function renderStatic(container, root, a) {
           <div><dt>Textures</dt><dd>${esc(s.textures ?? 'PBR, up to 2048 px (WebP)')}</dd></div>
           <div><dt>Format</dt><dd>${esc(s.formats ?? 'GLB (Meshopt compressed)')}</dd></div>
           <div><dt>Rig</dt><dd>None - a static model</dd></div>
-          <div><dt>Licence</dt><dd>Commercial use, royalty-free</dd></div>
+          <div><dt>Engines</dt><dd>Unity, Unreal 5, Godot 4, Blender, Visual Studio</dd></div>
+          <div><dt>Licence</dt><dd>${esc(s.licenceTerms ?? 'Commercial use, royalty-free')}</dd></div>
         </dl>
         ${isFree
           ? `<a class="vmp-paladin-cta vsm__cta" href="${esc(a.model)}" download="${esc(a.id)}.glb">⬇ Download Free GLB</a>`
           : buy
             ? `<a class="vmp-paladin-cta vsm__cta" href="${esc(buy)}" rel="noopener">£${PACK_PRICE} — Buy the model</a>`
             : `<button type="button" class="vmp-paladin-cta vsm__cta" disabled>Coming soon</button>`}
-        <p class="vsm__small">Game-ready: drops into Unity, Unreal, Godot, Blender and three.js. Need an FBX? <a href="/convert-files">Convert Files</a> turns the GLB into one.</p>
+        <p class="vsm__small">Game-ready: drops into Unity, Unreal, Godot, Blender, Visual Studio and three.js. Need an FBX? <a href="/convert-files">Convert Files</a> turns the GLB into one.</p>
       </aside>
     </section>
     ${views.length ? `<section class="container vsm-views"><h2>Turnaround</h2><div class="vsm-views__grid">${views.map((id) => `
@@ -620,7 +638,7 @@ export function render(container, params = {}) {
     root.innerHTML = `
       <section class="container vmp-missing">
         <h1>Model not found</h1>
-        <p>This listing isn't in the Vault (or isn't a 3D model). <a href="/vault">Back to the Vault</a>.</p>
+        <p>This listing isn't in the Shop (or isn't a 3D model). <a href="/shop">Back to the Shop</a>.</p>
       </section>`;
     container.appendChild(root);
     document.title = 'Model not found — Asset Bench';
@@ -641,9 +659,9 @@ export function render(container, params = {}) {
   root.innerHTML = `
     <header class="vmp-top">
       <div class="container vmp-top__inner">
-        <a class="vmp-crumb" href="/vault">← Vault</a>
+        <a class="vmp-crumb" href="/shop">← Shop</a>
         <nav class="vmp-crumb" aria-label="Breadcrumb">
-          <a href="/vault">Libraries</a><span aria-hidden="true">›</span><a href="/vault">${esc(p.name)}</a><span aria-hidden="true">›</span><span aria-current="page">${esc(a.name)}</span>
+          <a href="/shop">Libraries</a><span aria-hidden="true">›</span><a href="/shop">${esc(p.name)}</a><span aria-hidden="true">›</span><span aria-current="page">${esc(a.name)}</span>
         </nav>
         <nav class="vmp-jump" aria-label="Listing sections">
           <a href="#vmp-3d-stage">3D Turntable</a>

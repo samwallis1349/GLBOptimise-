@@ -17,7 +17,7 @@ import './colossus-hero.css';
 const MODEL_URL = '/hero/director-walker.glb';
 const DOWNLOAD_URL = '/hero/director-walker.glb';
 const DOWNLOAD_NAME = 'assetbench-director.glb';
-const DOWNLOAD_NOTE = 'Download is the full rigged character: 7.3 MB · 102k triangles · Rigged + 10 Mixamo animations · Free to use';
+const DOWNLOAD_NOTE = 'Download is the full rigged character: 1.1 MB · 15k triangles · Rigged + 10 Mixamo animations · Mobile-ready · Free to use';
 /** Turntable speed, radians per second. */
 const SPIN_SPEED = 0.32;
 /** Seconds each animation plays before crossfading to the next in auto-cycle mode. */
@@ -122,7 +122,7 @@ export function ColossusHero() {
       <button type="button" class="colossus-hero__play" data-el="play" hidden><span aria-hidden="true">▶</span> View in 3D</button>
     </div>
     <p class="colossus-hero__caption">The Director <span>·</span> cycling animations (<b data-el="clip-name">Walk</b>) <span>·</span> drag to turn</p>
-    <p class="colossus-hero__proof">Shrunk for the web with our own tools: <b>36.5 MB → 7.3 MB</b>, <b>309k → 102k triangles</b>, <b>10 animations</b> kept. <a href="/optimise-glb">Try it on yours →</a></p>
+    <p class="colossus-hero__proof">Shrunk for web &amp; mobile with our own tools: <b>36.5 MB → 1.1 MB</b>, <b>309k → 15k triangles</b>, <b>10 animations</b> kept. <a href="/optimise-glb">Try it on yours →</a></p>
     <form class="colossus-hero__download" id="free-model" data-el="download">
       <input type="email" name="email" placeholder="Email for more free models (optional)" autocomplete="email" aria-label="Email address, optional">
       <button type="submit" class="btn btn--secondary">Download free GLB ↓</button>

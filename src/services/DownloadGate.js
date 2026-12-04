@@ -1,7 +1,9 @@
 import { TOOLS } from '../shared/config/tools.js';
 import { CHECKOUT_URL, PRICE_LABEL, isUnlocked } from '../shared/config/billing.js';
-import { spendUse, usesLeft, onUsesChange } from './UsesService.js';
+import { freeUsesLeft, freeUsesLeftTotal, spendUse, usesLeft, onUsesChange } from './UsesService.js';
+import { hasSitePackLicense } from './LicenseService.js';
 import { trackFunnel, watchCheckoutClicks } from './FunnelService.js';
+import { emitSitePulse } from './SitePulseBus.js';
 
 /**
  * Every download from a tool spends one of its free uses (services/UsesService.js; 14 Nov 2026). Rather than edit
@@ -41,20 +43,22 @@ function allow() {
   return true;
 }
 
-/** One free download let through: count it, and tell the visitor while they're pleased with the result. */
+/** One counted download let through: count it, and tell the visitor while they're pleased with the result. */
 function spent(tool) {
+  emitSitePulse({ type: 'download', label: `Saved from ${tool.name}`, toolId: tool.id, category: tool.category, intensity: 1.0 });
+  const usingSitePack = freeUsesLeft(tool.id) <= 0 && hasSitePackLicense();
   spendUse(tool.id);
-  trackFunnel('free_download');
-  showSavedToast(tool);
+  if (!usingSitePack) trackFunnel('free_download');
+  showSavedToast(tool, usingSitePack ? 'sitepack' : null);
 }
 
 /**
  * 20 Nov (sales review: "people convert better at peak satisfaction than only when blocked"): a small bar, bottom
- * right, the moment a free download goes through. It never blocks the tool and goes away by itself.
+ * right, the moment a counted download goes through. It never blocks the tool and goes away by itself.
  */
 let toast = null;
 let toastTimer = 0;
-function showSavedToast(tool) {
+function showSavedToast(tool, packKind = null) {
   if (typeof document === 'undefined') return;
   const left = usesLeft(tool.id);
   const tools = TOOLS.filter((t) => GATED.has(t.status)).length;
@@ -63,9 +67,13 @@ function showSavedToast(tool) {
   toast = document.createElement('div');
   toast.className = 'uses-toast';
   toast.setAttribute('role', 'status');
-  const status = left > 0
-    ? `<b>${left}</b> free download${left === 1 ? '' : 's'} left from ${tool.name}`
-    : `That was your last free download from ${tool.name}`;
+  const status = packKind === 'sitepack'
+    ? (left > 0
+      ? `<b>${left}</b> download${left === 1 ? '' : 's'} left on your Site Pack`
+      : `That was your last download on your Site Pack`)
+    : (left > 0
+      ? `<b>${left}</b> free download${left === 1 ? '' : 's'} left on ${tool.name}`
+      : `Free download used on ${tool.name} · £3 unlocks ${tool.name} unlimited, or 100 site-wide for £5`);
   toast.innerHTML = `
     <span class="uses-toast__text"><strong>Saved!</strong> ${status}.</span>
     <a class="uses-toast__cta" href="${CHECKOUT_URL}" target="_blank" rel="noopener">Unlock all ${tools} tools + API forever, ${PRICE_LABEL} →</a>
@@ -89,7 +97,7 @@ async function showPricing(tool) {
   overlay.className = 'uses-paywall';
   overlay.setAttribute('role', 'dialog');
   overlay.setAttribute('aria-modal', 'true');
-  overlay.setAttribute('aria-label', `${tool.name}: free downloads used`);
+  overlay.setAttribute('aria-label', `${tool.name}: downloads used`);
   const box = document.createElement('div');
   box.className = 'uses-paywall__box';
   const close = document.createElement('button');
@@ -97,13 +105,22 @@ async function showPricing(tool) {
   close.className = 'uses-paywall__close';
   close.setAttribute('aria-label', 'Close');
   close.textContent = '×';
-  const done = () => { overlay.remove(); open = null; document.removeEventListener('keydown', onKey); };
+  const done = () => {
+    overlay.remove();
+    open = null;
+    document.removeEventListener('keydown', onKey);
+    // Refresh embedded tool frames immediately after a key is activated in the pricing popup
+    const activeTool = currentTool();
+    const left = !activeTool || isUnlocked(activeTool.id) ? -1 : usesLeft(activeTool.id);
+    document.querySelectorAll('iframe').forEach((f) => f.contentWindow?.postMessage({ type: 'assetbench:uses', left }, '*'));
+  };
   const onKey = (e) => { if (e.key === 'Escape') done(); };
   close.addEventListener('click', done);
   overlay.addEventListener('click', (e) => { if (e.target === overlay) done(); });
   document.addEventListener('keydown', onKey);
   box.append(close, Paywall({ tool, onUnlock: done, fromDownload: true }));
   overlay.append(box);
+  document.querySelector('.ab-alltools-pop')?.remove();
   document.body.append(overlay);
   open = overlay;
   close.focus();

@@ -1,6 +1,6 @@
 import type * as THREE from 'three';
 
-export type DockTab = 'files' | 'socket' | 'transform' | 'preview' | 'export';
+export type DockTab = 'files' | 'socket' | 'transform' | 'fingers' | 'preview' | 'export';
 
 export type GizmoMode = 'translate' | 'rotate' | 'scale';
 
@@ -8,9 +8,17 @@ export type GizmoSpace = 'local' | 'world';
 
 export type LightingPreset = 'studio' | 'warm-rim' | 'technical';
 
-export type CharacterPresetId = 'runestone' | 'sentinel' | 'vanguard';
+export type CharacterPresetId = 'brass-knight' | 'runestone' | 'sentinel' | 'vanguard';
 
-export type ItemPresetId = 'longsword' | 'staff' | 'torch' | 'lantern' | 'buckler';
+export type ItemPresetId =
+  | 'runic-battle-axe'
+  | 'ornate-handaxe'
+  | 'gilded-guardian-shield'
+  | 'longsword'
+  | 'staff'
+  | 'torch'
+  | 'lantern'
+  | 'buckler';
 
 export type GripPresetId = 'palm-center' | 'sword-grip' | 'staff-grip' | 'tool-grip' | 'shield-mount';
 
@@ -27,7 +35,9 @@ export interface BoneInfo {
   depth: number;
   isBone: boolean;
   matchScore: number;
+  leftMatchScore: number;
   isRightPalmCandidate: boolean;
+  isLeftPalmCandidate: boolean;
 }
 
 export interface SocketItemEntry {
@@ -36,6 +46,8 @@ export interface SocketItemEntry {
   source: 'preset' | 'upload';
   presetId?: ItemPresetId;
   object3D: THREE.Object3D;
+  boneUuid?: string;
+  handSide?: 'right' | 'left' | 'custom';
   visible: boolean;
   transform: SocketTransform;
   meshCount: number;
@@ -71,3 +83,21 @@ export interface VerificationReport {
   timestamp: number;
   error?: string;
 }
+
+export type FingerId = 'thumb' | 'index' | 'middle' | 'ring' | 'pinky';
+
+/** Curl per finger, 0 = as rigged/animated, 1 = full fist. */
+export type FingerCurls = Record<FingerId, number>;
+
+/** A hand that holds a prop and the finger joints found on it (joint count per finger, 0 = missing). */
+export interface HandFingerInfo {
+  handUuid: string;
+  handName: string;
+  side: 'right' | 'left' | 'custom';
+  counts: Record<FingerId, number>;
+}
+
+/** What a click in the viewport landed on (2 Dec 2026, user: "select the elements in viewport"). */
+export type ViewportPick =
+  | { kind: 'item'; itemId: string }
+  | { kind: 'bone'; boneUuid: string; boneName: string };

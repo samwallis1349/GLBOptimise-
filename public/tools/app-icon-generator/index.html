@@ -1010,6 +1010,7 @@ input[type="color"] {
 #masterCanvas { display: none; }
 </style>
 <script src="../run-beacon.js"></script>
+<style data-ab-sharp>*,*::before,*::after{border-radius:0!important}input[type=range]::-webkit-slider-thumb,input[type=range]::-moz-range-thumb,.spinner,.split-knob,.dot,.status-dot,.pill::before{border-radius:50%!important}</style>
 </head>
 <body>
 
@@ -1662,6 +1663,7 @@ function setupEventListeners() {
     for (const item of items) {
       if (item.type.indexOf('image') === 0) {
         const file = item.getAsFile();
+        e.preventDefault(); // handled here, so the site's page-wide paste leaves it
         handleUploadedFile(file);
         break;
       }

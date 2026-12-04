@@ -9,14 +9,17 @@ import { iconSvg } from '../../shared/utils/icons.js';
  */
 const ACCEPT = '.glb,.gltf,.fbx,.obj,.mtl,.stl,.zip,.bin,.png,.jpg,.jpeg,.webp,.tga';
 
-export function mountFileViewer(slot) {
+export function mountFileViewer(slot, { title = 'Drop a 3D model here, or click to choose', initialModel = null, compactInfo = false, spin = true, front = false } = {}) {
+  // 2 Dec 2026 (user: "start the view port robot on home page with a dance or funny move"): initialModel.clip names
+  // the animation the default model opens with (else its first clip); a dropped-in model still starts on its first
+  let startClip = initialModel?.clip ?? null;
   if (!slot) return;
   slot.innerHTML = `
-    <div class="vfv" data-mode="empty">
+    <div class="vfv${compactInfo ? ' vfv--compact' : ''}" data-mode="empty">
       <label class="vfv__drop" data-drop>
         <input type="file" accept="${ACCEPT}" multiple data-file hidden>
         <span class="vfv__icon" aria-hidden="true">${iconSvg('layers-3')}</span>
-        <b>Drop a 3D model here, or click to choose</b>
+        <b>${title}</b>
         <small>GLB · glTF · FBX · OBJ · STL · or a ZIP with its textures. It stays on your device.</small>
       </label>
       <div class="vfv__stage" data-stage hidden>
@@ -26,14 +29,21 @@ export function mountFileViewer(slot) {
           <span class="vfv__tools">
             <button type="button" class="vfv__btn" data-toggle="wire" aria-pressed="false">Wireframe</button>
             <button type="button" class="vfv__btn is-on" data-toggle="grid" aria-pressed="true">Grid</button>
-            <button type="button" class="vfv__btn is-on" data-toggle="spin" aria-pressed="true">Spin</button>
+            <button type="button" class="vfv__btn${spin ? ' is-on' : ''}" data-toggle="spin" aria-pressed="${spin}">Spin</button>
+            <button type="button" class="vfv__btn" data-toggle="bones" aria-pressed="false" hidden>Bones</button>
             <select class="vfv__clips" data-clips hidden aria-label="Animation"></select>
             <label class="vfv__btn vfv__btn--load">Open another<input type="file" accept="${ACCEPT}" multiple data-file hidden></label>
           </span>
         </div>
+        <div class="vfv__zoom" role="group" aria-label="Zoom">
+          <button type="button" class="vfv__zbtn" data-zoom="in" aria-label="Zoom in" title="Zoom in">+</button>
+          <button type="button" class="vfv__zbtn" data-zoom="out" aria-label="Zoom out" title="Zoom out">−</button>
+          <button type="button" class="vfv__zbtn" data-zoom="reset" aria-label="Reset view" title="Reset view">⟲</button>
+        </div>
+        <p class="vfv__hint">Drag to rotate · Right-drag to move · Scroll to zoom</p>
         <p class="vfv__busy" data-busy hidden>Loading…</p>
       </div>
-      <dl class="vfv__stats" data-stats hidden></dl>
+      <aside class="vfv__info-card" data-info-card ${compactInfo ? '' : 'hidden'}><b data-info-title>MODEL INFO</b><dl class="vfv__stats" data-stats hidden></dl></aside>
       <p class="vfv__note" data-note hidden></p>
     </div>`;
   const root = slot.querySelector('.vfv');
@@ -60,8 +70,21 @@ export function mountFileViewer(slot) {
     const camera = new THREE.PerspectiveCamera(40, 1, 0.01, 5000);
     const controls = new OrbitControls(camera, canvas);
     controls.enableDamping = true;
-    controls.autoRotate = true;
+    controls.autoRotate = spin; // 3 Dec 2026: the home card passes spin: false (user: "stop the camera rotating")
     controls.autoRotateSpeed = 1.2;
+    // 1 Dec 2026 (user: "ability to drag around all of model and zoom in and out"): rotate all the way round, move it
+    // (right-drag, or two fingers), zoom where you point; the auto-spin stops as soon as you take hold of it
+    controls.screenSpacePanning = true;
+    controls.zoomToCursor = true;
+    controls.addEventListener('start', () => {
+      if (!controls.autoRotate) return;
+      controls.autoRotate = false;
+      const spin = $('[data-toggle="spin"]');
+      spin?.classList.remove('is-on'); spin?.setAttribute('aria-pressed', 'false');
+    });
+    // inside a link (the home page card) a drag would pick the link up instead of turning the model
+    canvas.addEventListener('dragstart', (e) => e.preventDefault());
+    canvas.draggable = false;
     const grid = new THREE.GridHelper(10, 20, 0x3b4b66, 0x1e293b);
     scene.add(grid);
     const clock = new THREE.Clock();
@@ -74,9 +97,17 @@ export function mountFileViewer(slot) {
     };
     new ResizeObserver(resize).observe(canvas);
     resize();
+    // Off the page: pause, and only tear down if it stays gone. The home grid re-ranks by moving its cards out and back
+    // (a category pill, usage counts arriving), which used to dispose the renderer and leave the card blank.
+    let detachedAt = 0;
     const loop = () => {
       view.raf = requestAnimationFrame(loop);
-      if (!root.isConnected) { cancelAnimationFrame(view.raf); renderer.dispose(); return; }
+      if (!root.isConnected) {
+        detachedAt ||= performance.now();
+        if (performance.now() - detachedAt > 30000) { cancelAnimationFrame(view.raf); renderer.dispose(); }
+        return;
+      }
+      detachedAt = 0;
       const dt = clock.getDelta();
       view.mixer?.update(dt);
       controls.update();
@@ -96,14 +127,39 @@ export function mountFileViewer(slot) {
     grid.scale.setScalar(r / 4);
     const target = new THREE.Vector3(0, size.y / 2, 0);
     camera.near = r / 200; camera.far = r * 100; camera.updateProjectionMatrix();
-    camera.position.set(r * 1.25, r * 0.85, r * 1.55);
+    controls.minDistance = r * 0.15; // close enough to see a hand or a buckle
+    controls.maxDistance = r * 8;
+    const fit = Math.max(1, 1.15 / (camera.aspect || 1)); // tall or narrow views (the home card) step back
+    // 3 Dec 2026 (user: "just a 0 degree view"): front = straight on from the front, level with the model's middle
+    if (front) camera.position.set(0, size.y / 2, r * 1.9 * fit);
+    else camera.position.set(r * 1.25 * fit, r * 0.85 * fit, r * 1.55 * fit);
+    if (compactInfo) {
+      const right = new THREE.Vector3().subVectors(target, camera.position).cross(new THREE.Vector3(0, 1, 0)).normalize();
+      target.addScaledVector(right, r * 0.42);
+    }
     controls.target.copy(target);
     controls.update();
     return size;
   }
 
+  // 1 Dec 2026: rigs - a Bones toggle (three's SkeletonHelper, drawn on top) and a joint count for skinned models.
+  function applyBones(v) {
+    if (v.bones) { v.scene.remove(v.bones); v.bones.dispose?.(); v.bones = null; }
+    const on = $('[data-toggle="bones"]').classList.contains('is-on');
+    if (!on || !v.model) return;
+    v.bones = new v.THREE.SkeletonHelper(v.model);
+    v.bones.material.vertexColors = false;
+    v.bones.material.color = new v.THREE.Color(0xf87171);
+    v.bones.material.depthTest = false;
+    v.bones.material.transparent = true;
+    v.bones.renderOrder = 999;
+    v.scene.add(v.bones);
+  }
+
   function stats(v, size, clips) {
     let tris = 0, meshes = 0;
+    const joints = new Set();
+    v.model.traverse((o) => { if (o.isSkinnedMesh) for (const b of o.skeleton.bones) joints.add(b); });
     const mats = new Set();
     v.model.traverse((o) => {
       if (!o.isMesh) return;
@@ -118,14 +174,18 @@ export function mountFileViewer(slot) {
       ['Meshes', meshes],
       ['Materials', mats.size],
       ['Size', `${unit(size.x)} × ${unit(size.y)} × ${unit(size.z)}`],
+      ['Rig', joints.size ? `${joints.size} bones` : 'none'],
       ['Animations', clips.length || 'none'],
     ];
     const dl = $('[data-stats]');
     dl.innerHTML = rows.map(([k, val]) => `<div><dt>${k}</dt><dd>${val}</dd></div>`).join('');
     dl.hidden = false;
+    const bonesBtn = $('[data-toggle="bones"]');
+    bonesBtn.hidden = !joints.size;
+    if (!joints.size) { bonesBtn.classList.remove('is-on'); bonesBtn.setAttribute('aria-pressed', 'false'); }
   }
 
-  async function open(files) {
+  async function open(files, label = '') {
     if (!files?.length) return;
     $('[data-stage]').hidden = false;
     $('[data-drop]').hidden = true;
@@ -147,11 +207,16 @@ export function mountFileViewer(slot) {
       const sel = $('[data-clips]');
       sel.hidden = !clips.length;
       sel.innerHTML = clips.map((c, i) => `<option value="${i}">${String(c.name || `Clip ${i + 1}`).replace(/[<>&"]/g, '')}</option>`).join('');
-      if (clips.length) v.mixer.clipAction(clips[0]).play();
+      let first = startClip ? clips.findIndex((c) => c.name === startClip) : -1;
+      startClip = null;
+      if (first < 0) first = 0;
+      sel.value = String(first);
+      if (clips.length) v.mixer.clipAction(clips[first]).play();
       sel.onchange = () => { v.mixer.stopAllAction(); v.mixer.clipAction(clips[Number(sel.value)]).play(); };
       applyWire(v);
-      $('[data-name]').textContent = got.name;
+      $('[data-name]').textContent = label || got.name;
       stats(v, size, clips);
+      applyBones(v);
       const notes = (got.notes ?? []).map((n) => n.text ?? n).filter(Boolean);
       if (notes.length) setNote(notes.join(' '));
       root.dataset.mode = 'ready';
@@ -171,6 +236,17 @@ export function mountFileViewer(slot) {
 
   root.addEventListener('change', (e) => { if (e.target.matches('[data-file]')) { const files = [...e.target.files]; e.target.value = ''; open(files); } }); // copied first: clearing the picker empties its FileList
   root.addEventListener('click', (e) => {
+    const z = e.target.closest('[data-zoom]');
+    if (z && view?.model) {
+      const { camera, controls } = view;
+      if (z.dataset.zoom === 'reset') { frame(view); return; }
+      const offset = camera.position.clone().sub(controls.target);
+      const dist = offset.length() * (z.dataset.zoom === 'in' ? 0.8 : 1.25);
+      offset.setLength(Math.min(controls.maxDistance, Math.max(controls.minDistance, dist)));
+      camera.position.copy(controls.target).add(offset);
+      controls.update();
+      return;
+    }
     const b = e.target.closest('[data-toggle]');
     if (!b || !view) return;
     const on = !b.classList.contains('is-on');
@@ -179,8 +255,21 @@ export function mountFileViewer(slot) {
     if (b.dataset.toggle === 'wire') applyWire(view);
     if (b.dataset.toggle === 'grid') view.grid.visible = on;
     if (b.dataset.toggle === 'spin') view.controls.autoRotate = on;
+    if (b.dataset.toggle === 'bones') applyBones(view);
   });
   root.addEventListener('dragover', (e) => { e.preventDefault(); root.classList.add('is-over'); });
   root.addEventListener('dragleave', (e) => { if (!root.contains(e.relatedTarget)) root.classList.remove('is-over'); });
   root.addEventListener('drop', (e) => { e.preventDefault(); root.classList.remove('is-over'); open([...(e.dataTransfer?.files ?? [])]); });
+  if (initialModel?.url) {
+    fetch(initialModel.url).then((res) => {
+      if (!res.ok) throw new Error(`Couldn't load ${initialModel.name || 'the default model'} (${res.status})`);
+      return res.arrayBuffer();
+    }).then((buffer) => {
+      // the loader picks the format from the file's extension, so the file keeps the URL's real name ("….glb");
+      // initialModel.name is only the label shown under the viewer
+      const fileName = initialModel.url.split(/[?#]/)[0].split('/').pop() || 'model.glb';
+      return open([new File([buffer], fileName, { type: 'model/gltf-binary' })], initialModel.name);
+    })
+      .catch((error) => setNote(error.message, true));
+  }
 }

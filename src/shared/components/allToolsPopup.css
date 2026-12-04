@@ -1,0 +1,188 @@
+/* Compact bottom-left All Access pop-up (src/shared/components/AllToolsPopup.js). */
+.ab-alltools-pop {
+  position: fixed;
+  left: 20px;
+  bottom: 20px;
+  z-index: 880;
+  width: 326px;
+  max-width: calc(100vw - 32px);
+  opacity: 0;
+  transform: translateY(18px) scale(0.97);
+  transition: opacity 240ms ease, transform 280ms cubic-bezier(0.22, 1, 0.36, 1);
+  pointer-events: none;
+}
+
+.ab-alltools-pop.is-open {
+  opacity: 1;
+  transform: translateY(0) scale(1);
+  pointer-events: auto;
+}
+
+.ab-alltools-pop__card {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 15px 16px 14px;
+  border-radius: 16px;
+  background:
+    radial-gradient(240px 120px at 0% 0%, rgba(251, 191, 36, 0.14), transparent 72%),
+    radial-gradient(220px 120px at 100% 100%, rgba(239, 68, 68, 0.12), transparent 72%),
+    rgba(9, 14, 26, 0.96);
+  border: 1px solid rgba(251, 191, 36, 0.42);
+  box-shadow:
+    0 18px 46px rgba(0, 0, 0, 0.58),
+    0 0 26px rgba(251, 191, 36, 0.14);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+  color: var(--text-primary, #f1f5f9);
+}
+
+.ab-alltools-pop__close {
+  position: absolute;
+  top: 10px;
+  right: 10px;
+  width: 26px;
+  height: 26px;
+  display: grid;
+  place-items: center;
+  border-radius: 999px;
+  border: 1px solid rgba(148, 163, 184, 0.22);
+  background: rgba(255, 255, 255, 0.04);
+  color: #94a3b8;
+  font-size: 12px;
+  line-height: 1;
+  cursor: pointer;
+  transition: color 150ms ease, background 150ms ease, border-color 150ms ease;
+}
+
+.ab-alltools-pop__close:hover {
+  color: #fff;
+  background: rgba(255, 255, 255, 0.12);
+  border-color: rgba(255, 255, 255, 0.35);
+}
+
+.ab-alltools-pop__head {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding-right: 24px;
+}
+
+.ab-alltools-pop__logo {
+  flex: none;
+  width: 34px;
+  height: 34px;
+  border-radius: 9px;
+  object-fit: contain;
+  background: #060a13;
+  border: 1px solid rgba(251, 191, 36, 0.38);
+  padding: 2px;
+}
+
+.ab-alltools-pop__eyebrow {
+  display: block;
+  font-size: 10px;
+  font-weight: 800;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: #fbbf24;
+  margin-bottom: 2px;
+}
+
+.ab-alltools-pop__title {
+  margin: 0;
+  font-size: 15.5px;
+  font-weight: 800;
+  line-height: 1.2;
+  color: #f8fafc;
+}
+
+.ab-alltools-pop__desc {
+  margin: 0;
+  font-size: 12.8px;
+  line-height: 1.48;
+  color: #cbd5e1;
+}
+
+.ab-alltools-pop__desc strong {
+  color: #fde68a;
+  font-weight: 700;
+}
+
+.ab-alltools-pop__actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-top: 2px;
+}
+
+.ab-alltools-pop__cta {
+  flex: 1 1 auto;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 36px;
+  padding: 0 13px;
+  border-radius: 10px;
+  background: linear-gradient(180deg, #fcd34d, #f59e0b);
+  color: #0b1120;
+  font-size: 12.8px;
+  font-weight: 800;
+  text-decoration: none;
+  box-shadow: 0 6px 18px rgba(245, 158, 11, 0.28);
+  transition: filter 150ms ease, transform 150ms ease;
+}
+
+.ab-alltools-pop__cta:hover {
+  filter: brightness(1.07);
+  transform: translateY(-1px);
+  color: #0b1120;
+}
+
+.ab-alltools-pop__more {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 36px;
+  padding: 0 11px;
+  border-radius: 10px;
+  border: 1px solid rgba(148, 163, 184, 0.28);
+  background: rgba(255, 255, 255, 0.04);
+  color: #e2e8f0;
+  font-size: 12.5px;
+  font-weight: 600;
+  text-decoration: none;
+  transition: border-color 150ms ease, background 150ms ease, color 150ms ease;
+}
+
+.ab-alltools-pop__more:hover {
+  border-color: rgba(251, 191, 36, 0.55);
+  background: rgba(251, 191, 36, 0.1);
+  color: #fff;
+}
+
+.ab-alltools-pop__trust {
+  margin: 0;
+  font-size: 11px;
+  color: #94a3b8;
+  text-align: center;
+}
+
+@media (max-width: 640px) {
+  .ab-alltools-pop {
+    left: 12px;
+    right: 12px;
+    bottom: 84px; /* stays clear above the bottom-right Bench Bot button on narrow phones */
+    width: auto;
+    max-width: none;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ab-alltools-pop {
+    transition: opacity 120ms ease;
+    transform: none;
+  }
+}

@@ -131,7 +131,8 @@ let good = 0;
 for (const f of clips.filter((x) => x.endsWith('.glb'))) { const r = await glb(`animations/${f}`, { needSkin: true, needAnim: true }); if (r?.anims && files[`animations/${f}`] !== 'bad') good += r.anims; }
 for (const f of clips.filter((x) => x.endsWith('.fbx'))) fbx(`animations/${f}`);
 figures.clips = good;
-add('animation', good >= 5 ? 'ok' : good ? 'warn' : 'bad', `${good} working animation${good === 1 ? '' : 's'}`, good >= 5 ? 'meets the 5-10 standard' : 'the standard is 5-10');
+// 2 Dec 2026 (user: vault artist must accept models with any number of animations): any count passes (was 'bad' at 0, 'warn' under 5).
+add('animation', 'ok', good ? `${good} working animation${good === 1 ? '' : 's'}` : 'No animation clips', good ? 'any number of clips is accepted' : 'rigged without clips - accepted');
 for (const t of fs.existsSync(path.join(dir, 'textures')) ? fs.readdirSync(path.join(dir, 'textures')) : []) {
   const size = fs.statSync(path.join(dir, 'textures', t)).size;
   add('textures', size > 1024 ? 'ok' : 'bad', `textures/${t}: ${(size / 1024).toFixed(0)} KB`, '', `textures/${t}`);

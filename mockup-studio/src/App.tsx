@@ -3,7 +3,9 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
+import { removeBackground } from './utils/removeBackground';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
+import { zipSync } from 'fflate';
 import { Download, KeyRound, Loader2, X } from 'lucide-react';
 import {
   ASSETBENCH_APP_ICON,
@@ -16,6 +18,7 @@ import {
   OWNER_DESIGNS_STORAGE_KEY,
   OWNER_PASSCODES,
   PRODUCT_MAP,
+  PRODUCTS,
 } from './data/catalog';
 import { BackdropId } from './data/backdrops';
 import { DesignAsset, PlacementConfig, ProductId } from './types';
@@ -30,6 +33,7 @@ import {
 import { StudioDockCard } from './components/StudioDockCard';
 import { CheckoutOverlay } from './components/CheckoutOverlay';
 import { PodOverlay } from './components/PodOverlay';
+import { TShirtBatchStudio } from './components/TShirtBatchStudio';
 
 const DEFAULT_PLACEMENT: PlacementConfig = {
   scale: 0.96,
@@ -118,6 +122,14 @@ export default function App() {
     return params.get('embed') === '1';
   }, []);
 
+  const isToolMode = useMemo(() => {
+    const params = new URLSearchParams(window.location.search);
+    return params.get('mode') === 'tool' || window.location.pathname.includes('/tshirt-tool');
+  }, []);
+
+  const [isExportingAll, setIsExportingAll] = useState(false);
+  const [exportAllProgress, setExportAllProgress] = useState<string>('');
+
   const [designs, setDesigns] = useState<DesignAsset[]>(() => {
     const saved = loadSavedOwnerDesigns();
     return [...saved, ...INITIAL_DESIGNS];
@@ -195,6 +207,56 @@ export default function App() {
     return () => window.removeEventListener('keydown', onKeyDown);
   }, [isOwnerMode]);
 
+  // Import individual transparent graphics handed off from Alpha Cutout (?import=cutout)
+  useEffect(() => {
+    const q = new URLSearchParams(window.location.search);
+    if (q.get('import') !== 'cutout') return;
+    try {
+      const raw = localStorage.getItem('ab_alpha_cutout_to_merch_v1');
+      if (!raw) return;
+      const parsed = JSON.parse(raw) as {
+        items?: Array<{ id?: string; name?: string; dataUrl?: string; width?: number; height?: number }>;
+        selectedIndex?: number;
+      };
+      if (!Array.isArray(parsed?.items) || parsed.items.length === 0) return;
+
+      const imported: DesignAsset[] = parsed.items
+        .filter(
+          (item): item is { id?: string; name?: string; dataUrl: string; width?: number; height?: number } =>
+            typeof item?.dataUrl === 'string' && item.dataUrl.startsWith('data:image/')
+        )
+        .slice(0, 10)
+        .map((item, idx) => ({
+          id: typeof item.id === 'string' && item.id.startsWith('cutout-import-')
+            ? item.id
+            : `cutout-import-${Date.now()}-${idx}`,
+          name: (item.name || `Cutout #${idx + 1}`).replace(/[<>]/g, '').slice(0, 40),
+          src: item.dataUrl,
+          dimensions:
+            item.width && item.height ? `${item.width} × ${item.height} px` : 'From SpriteSheet Forge',
+          collection: 'SpriteSheet Forge',
+          preferCutout: false,
+        }));
+
+      if (imported.length === 0) return;
+      const selIdx =
+        typeof parsed.selectedIndex === 'number' &&
+        parsed.selectedIndex >= 0 &&
+        parsed.selectedIndex < imported.length
+          ? parsed.selectedIndex
+          : 0;
+
+      setDesigns((prev) => [
+        ...imported,
+        ...prev.filter((p) => !p.id.startsWith('cutout-import-')),
+      ]);
+      setSelectedDesignId(imported[selIdx].id);
+      setPlacement((prev) => ({ ...prev, offsetX: 0, offsetY: 0, cutout: false }));
+    } catch {
+      // Ignore malformed handoff payload
+    }
+  }, []);
+
   // 21 Nov: ?art=/vault/<file>.webp&name=<name> opens a picture from the Vault (a character's art, a Vault sprite) as
   // the design - only pictures from this site's /vault/ folder.
   useEffect(() => {
@@ -228,7 +290,11 @@ export default function App() {
         // there"): the built-in designs now live on the site with the rest, so the site's list replaces them - delete one
         // in the Vault Artist and it's gone here. The built-in set only comes back if the site has no designs at all.
         const builtIn = new Set(INITIAL_DESIGNS.map((d) => d.id));
-        setDesigns((prev) => [...prev.filter((p) => p.id === 'vault-link'), ...live, ...prev.filter((p) => p.isUploaded)]);
+        setDesigns((prev) => [
+          ...prev.filter((p) => p.id.startsWith('cutout-import-') || p.id === 'vault-link'),
+          ...live,
+          ...prev.filter((p) => p.isUploaded),
+        ]);
         setSelectedDesignId((cur) => (builtIn.has(cur) ? (wanted && live.some((d) => d.id === `va-${wanted}`) ? `va-${wanted}` : live[0].id) : cur));
         const pick = wanted && live.find((d) => d.id === `va-${wanted}`);
         if (pick) {
@@ -311,7 +377,7 @@ export default function App() {
           name: cleanName || 'Custom Asset',
           src: dataUrl,
           dimensions: `${width} × ${height} px`,
-          collection: 'Owner Upload',
+          collection: isOwnerMode ? 'Owner Upload' : 'Your upload',
           isUploaded: true,
           preferCutout: true,
         });
@@ -329,6 +395,59 @@ export default function App() {
       setSelectedDesignId(added[0].id);
       setPlacement(DEFAULT_PLACEMENT);
     }
+  };
+
+  // 3 Dec 2026 (user: "add an upload image feature, include a remove background feature"): one click takes the
+  // backdrop off an uploaded picture (utils/removeBackground.ts, in the browser). The design gets a new id so the
+  // renderer's artwork cache can't show the old one; the upload as it was is kept for Undo.
+  const [bgBusy, setBgBusy] = useState(false);
+  const [bgNote, setBgNote] = useState('');
+  const handleRemoveBackground = async (id: string, strength = 1) => {
+    const d = designs.find((x) => x.id === id);
+    if (!d || bgBusy) return;
+    setBgBusy(true);
+    setBgNote('');
+    try {
+      const original = d.originalSrc ?? d.src;
+      const res = await removeBackground(original, strength);
+      if (!res.changed) {
+        setBgNote('This image already has a transparent background.');
+        return;
+      }
+      const next: DesignAsset = {
+        ...d,
+        id: `${d.id.replace(/-nobg\d*$/, '')}-nobg${strength}`,
+        src: res.dataUrl,
+        originalSrc: original,
+        bgRemoved: strength,
+        dimensions: `${res.width} × ${res.height} px`,
+        preferCutout: false,
+      };
+      setDesigns((prev) => {
+        const list = prev.map((x) => (x.id === id ? next : x));
+        saveOwnerDesigns(list);
+        return list;
+      });
+      setSelectedDesignId(next.id);
+      setPlacement((p) => ({ ...p, cutout: true }));
+      setBgNote(`Background removed (${Math.round(res.removed * 100)}% of the picture).`);
+    } catch (e) {
+      setBgNote(e instanceof Error ? e.message : 'Could not remove the background.');
+    } finally {
+      setBgBusy(false);
+    }
+  };
+  const handleRestoreBackground = (id: string) => {
+    const d = designs.find((x) => x.id === id);
+    if (!d?.originalSrc) return;
+    const back: DesignAsset = { ...d, id: d.id.replace(/-nobg\d*$/, ''), src: d.originalSrc, originalSrc: undefined, bgRemoved: undefined, preferCutout: true };
+    setDesigns((prev) => {
+      const list = prev.map((x) => (x.id === id ? back : x));
+      saveOwnerDesigns(list);
+      return list;
+    });
+    setSelectedDesignId(back.id);
+    setBgNote('Original image restored.');
   };
 
   const handleDeleteDesign = (id: string) => {
@@ -389,9 +508,58 @@ export default function App() {
     const dataUrl = stageRef.current?.captureSnapshot();
     if (!dataUrl) return;
     const link = document.createElement('a');
-    link.download = `assetbench-3d-${activeProduct.id}-${activeDesign.id}.png`;
+    link.download = `assetbench-mockup-${activeProduct.id}-${activeDesign.id}.png`;
     link.href = dataUrl;
     link.click();
+  };
+
+  const handleExportAllMockups = async () => {
+    if (isExportingAll || !stageRef.current) return;
+    setIsExportingAll(true);
+    const originalProduct = selectedProductId;
+    const originalSpin = autoSpin;
+    setAutoSpin(false);
+    const files: Record<string, Uint8Array> = {};
+    const waitFrame = () =>
+      new Promise<void>((resolve) =>
+        requestAnimationFrame(() => requestAnimationFrame(() => resolve()))
+      );
+    try {
+      for (let i = 0; i < PRODUCTS.length; i++) {
+        const prod = PRODUCTS[i];
+        setExportAllProgress(`${i + 1}/${PRODUCTS.length} · ${prod.shortName}`);
+        setSelectedProductId(prod.id);
+        await waitFrame();
+        await new Promise((r) => window.setTimeout(r, 280));
+        await waitFrame();
+        const dataUrl = stageRef.current?.captureSnapshot();
+        if (dataUrl && dataUrl.startsWith('data:image/png;base64,')) {
+          const b64 = dataUrl.slice('data:image/png;base64,'.length);
+          const bin = atob(b64);
+          const bytes = new Uint8Array(bin.length);
+          for (let j = 0; j < bin.length; j++) bytes[j] = bin.charCodeAt(j);
+          const safeDesign = activeDesign.id.replace(/[^a-z0-9-_]+/gi, '-').toLowerCase();
+          files[`${safeDesign}_${prod.id}.png`] = bytes;
+        }
+      }
+      if (Object.keys(files).length > 0) {
+        const zipped = zipSync(files, { level: 0 });
+        const blob = new Blob([zipped], { type: 'application/zip' });
+        const url = URL.createObjectURL(blob);
+        const link = document.createElement('a');
+        link.href = url;
+        link.download = `assetbench-all-mockups-${activeDesign.id.replace(/[^a-z0-9-_]+/gi, '-').toLowerCase()}.zip`;
+        document.body.appendChild(link);
+        link.click();
+        link.remove();
+        window.setTimeout(() => URL.revokeObjectURL(url), 5000);
+      }
+    } finally {
+      setSelectedProductId(originalProduct);
+      setAutoSpin(originalSpin);
+      setIsExportingAll(false);
+      setExportAllProgress('');
+    }
   };
 
   const handleDownloadAppZip = async () => {
@@ -420,6 +588,12 @@ export default function App() {
       setIsDownloadingZip(false);
     }
   };
+
+  // The local /tools/tshirt-tool/ duplicate is a focused batch colouring-page workflow.
+  // The main Merch Studio route keeps the original multi-product experience.
+  if (window.location.pathname.includes('/tshirt-tool/')) {
+    return <TShirtBatchStudio />;
+  }
 
   return (
     <main
@@ -461,6 +635,10 @@ export default function App() {
         backdropId={backdropId}
         onSelectBackdrop={setBackdropId}
         isTightEmbed={isTightEmbed}
+        isToolMode={isToolMode}
+        onExportAllMockups={handleExportAllMockups}
+        isExportingAll={isExportingAll}
+        exportAllProgress={exportAllProgress}
         movePrintMode={movePrintMode}
         onToggleMovePrint={() => setMovePrintMode((v) => !v)}
         activeCamera={activeCamera}
@@ -482,6 +660,10 @@ export default function App() {
         }}
         onUploadFiles={handleUploadFiles}
         onDeleteDesign={handleDeleteDesign}
+        onRemoveBackground={handleRemoveBackground}
+        onRestoreBackground={handleRestoreBackground}
+        bgBusy={bgBusy}
+        bgNote={bgNote}
         isOwnerMode={isOwnerMode}
         onRequestOwnerUnlock={() => setShowOwnerPinModal(true)}
         onExitOwnerMode={() => {

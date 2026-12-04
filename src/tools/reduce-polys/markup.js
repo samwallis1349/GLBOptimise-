@@ -51,14 +51,14 @@ export function reducePolysMarkup() {
           <!-- Upload -->
           <div class="dropzone rp-dropzone" id="rp-dropzone" tabindex="0" role="button" aria-label="Upload a 3D model">
             ${ICON('<path d="M7 18a4.5 4.5 0 0 1-1.2-8.84A5.5 5.5 0 0 1 16.3 8a4 4 0 0 1 .7 7.94"/><path d="M12 12v7"/><path d="m9 15 3-3 3 3"/>', 'class="dropzone-icon" stroke-width="1.5"')}
-            <p class="dropzone-title">Drop 3D model here</p>
-            <p class="dropzone-sub">GLB / GLTF</p>
+            <p class="dropzone-title">Drag &amp; drop your own model</p>
+            <p class="dropzone-sub">Accepts GLB · glTF · FBX · OBJ (+ .mtl &amp; textures / .zip)</p>
             <button class="rp-btn rp-btn-primary rp-btn-lg dropzone-btn" id="rp-choose" type="button">
               ${ICON('<path d="M4 20h16"/><path d="M4 20V8a2 2 0 0 1 2-2h3l2-2h2l2 2h3a2 2 0 0 1 2 2v12"/>')}
               Choose File
             </button>
             <p class="dropzone-hint">Max 500MB</p>
-            <input type="file" id="rp-file" accept=".glb,.gltf,model/gltf-binary,model/gltf+json" class="visually-hidden" />
+            <input type="file" id="rp-file" accept=".glb,.gltf,.fbx,.obj,.mtl,.zip,model/gltf-binary,model/gltf+json" class="visually-hidden" />
           </div>
 
           <!-- Viewer -->
@@ -93,6 +93,10 @@ export function reducePolysMarkup() {
                 <button class="rp-seg-btn" data-compare="split" type="button">Split</button>
               </div>
               <div class="rp-viewer-tools">
+                <button class="rp-btn rp-btn-ghost rp-upload-btn" id="rp-upload" type="button" title="Upload your own model (or drag & drop it onto the viewer)">
+                  ${ICON('<path d="M12 15V3"/><path d="m7 8 5-5 5 5"/><path d="M5 21h14"/>')}
+                  <span>Upload model</span>
+                </button>
                 <button class="rp-icon-btn" id="rp-grid" type="button" title="Toggle grid" aria-pressed="false">
                   ${ICON('<path d="M3 9h18M3 15h18M9 3v18M15 3v18"/>')}
                 </button>

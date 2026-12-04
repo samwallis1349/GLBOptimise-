@@ -8,17 +8,17 @@ export function InspectGLBPage() {
       <div>
         <p class="ig-eyebrow">Asset inspection utility</p>
         <h1>Inspect <span>GLB</span></h1>
-        <p class="ig-lede">Open any GLB or glTF and see exactly what's inside: where the bytes go, every mesh, material, texture, clip and joint, plus a health check with one-click fixes.</p>
+        <p class="ig-lede">Open any GLB, glTF, FBX or OBJ and see exactly what's inside: where the bytes go, every mesh, material, texture, clip and joint, plus a health check with one-click fixes.</p>
       </div>
       <span class="ig-pill">Private · browser-only processing</span>
     </header>
 
-    <section class="ig-drop" id="ig-drop" tabindex="0" role="button" aria-label="Choose a GLB or glTF file">
+    <section class="ig-drop" id="ig-drop" tabindex="0" role="button" aria-label="Choose a 3D model file">
       <input type="file" id="ig-file" multiple hidden accept="${INSPECT_GLB_CONFIG.accept}">
       <span class="ig-plus" aria-hidden="true">+</span>
-      <strong>Drop a GLB or glTF</strong>
-      <small>Include the .bin and textures with a .gltf, or drop everything as one .zip</small>
-      <span class="ig-exts">.glb .gltf .bin .zip</span>
+      <strong>Drag &amp; drop your own model</strong>
+      <small>Include .bin, .mtl &amp; textures alongside your model, or drop everything as one .zip</small>
+      <span class="ig-exts">.glb .gltf .fbx .obj .mtl .bin .zip</span>
     </section>
 
     <div class="ig-notice" id="ig-notice" role="status" hidden></div>

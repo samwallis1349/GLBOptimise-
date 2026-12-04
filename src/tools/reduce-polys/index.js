@@ -150,6 +150,21 @@ function wireUpload() {
     if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); open(); }
   });
   el.choose.addEventListener('click', open);
+  // 1 Dec 2026 (user: "restore Reduce Polys file uploads"): with a model loaded (the sample opens straight away) the
+  // drop zone is hidden, so the viewer bar has an Upload button and the viewport itself takes a dropped model.
+  byId('rp-upload')?.addEventListener('click', open);
+  ['dragenter', 'dragover'].forEach((type) =>
+    el.stage.addEventListener(type, (e) => { e.preventDefault(); el.stage.classList.add('drag-active'); })
+  );
+  ['dragleave', 'dragend'].forEach((type) =>
+    el.stage.addEventListener(type, (e) => { if (!el.stage.contains(e.relatedTarget)) el.stage.classList.remove('drag-active'); })
+  );
+  el.stage.addEventListener('drop', async (e) => {
+    e.preventDefault();
+    el.stage.classList.remove('drag-active');
+    const file = e.dataTransfer?.files?.[0];
+    if (file) await loadFile(file);
+  });
   el.file.addEventListener('change', async () => {
     const file = el.file.files?.[0];
     el.file.value = '';

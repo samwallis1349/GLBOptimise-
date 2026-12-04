@@ -7,12 +7,10 @@ import { openApiPanel } from './ApiLaunchModal.js';
 
 const NAV_LINKS = [
   { label: 'Tools', path: '/tools' },
-  { label: 'Vault', path: '/vault' },
-  { label: '2D & Iso', path: '/2d-games' },
+  { label: 'Shop', path: '/shop' },
   { label: 'Guides', path: '/guides' },
   { label: 'About', path: '/about' },
   { label: 'Pricing', path: '/pricing' },
-  { label: 'Media', path: '/media' },
 ];
 
 /** Renders the single shared Asset Bench header, kept in sync with the router. */
@@ -107,7 +105,7 @@ export function Header() {
   function updateActiveState(path) {
     [...links, ...menuLinks].forEach((link) => {
       const target = link.dataset.path;
-      const isMatch = path === target || (target === '/guides' && path.startsWith('/guides/'));
+      const isMatch = path === target || (target === '/guides' && path.startsWith('/guides/')) || (target === '/shop' && (path === '/vault' || path.startsWith('/vault/')));
       link.classList.toggle('is-active', isMatch);
     });
     setMenu(false);

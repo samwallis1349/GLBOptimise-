@@ -5,6 +5,27 @@ import { adsense } from './scripts/adsense.mjs';
 import { keepOldAssets } from './scripts/keep-old-assets.mjs';
 import { buildVersion } from './scripts/build-version.mjs';
 import { cpSync, existsSync, readFileSync, writeFileSync } from 'node:fs';
+import { build as esbuild } from 'esbuild';
+
+// Bundle Line Studio's shared Colouring Page Web Worker (reuses VectorForge's 3-stream engine).
+function lineStudioWorker() {
+  async function bundle() {
+    if (!existsSync('src/tools/line-studio/colouring-worker.js')) return;
+    await esbuild({
+      entryPoints: ['src/tools/line-studio/colouring-worker.js'],
+      outfile: 'public/tools/line-studio/colouring-worker.js',
+      bundle: true,
+      format: 'iife',
+      minify: true,
+      target: ['es2020'],
+    });
+  }
+  return {
+    name: 'asset-bench-line-studio-worker',
+    async buildStart() { await bundle(); },
+    async configureServer() { await bundle(); },
+  };
+}
 
 // Embedded React/Three.js standalone apps live under /tools/<id>/ so they NEVER collide with
 // the site's top-level SPA route (/<id>.html).
@@ -34,6 +55,9 @@ function modelSplitterApp() {
         if (!html.includes('noindex, indexifembedded')) {
           html = html.replace('<head>', '<head>\n    <meta name="robots" content="noindex, indexifembedded">');
         }
+        if (!html.includes('data-ab-sharp')) {
+          html = html.replace('</head>', '<style data-ab-sharp>*,*::before,*::after{border-radius:0!important}input[type=range]::-webkit-slider-thumb,input[type=range]::-moz-range-thumb{border-radius:50%!important}</style>\n</head>');
+        }
         writeFileSync(idx, html);
       }
     },
@@ -50,7 +74,7 @@ export default defineConfig({
   // adsense adds the AdSense verification tag and ads.txt (see src/shared/config/ads.js).
   // keepOldAssets keeps earlier builds' chunks online so open tabs survive a deploy.
   // buildVersion writes /version.json so open tabs can show the update notice.
-  plugins: [adsense(), seoPages(), layoutSave(), keepOldAssets(), buildVersion(), palmBakeApp(), modelSplitterApp()],
+  plugins: [adsense(), seoPages(), layoutSave(), keepOldAssets(), buildVersion(), lineStudioWorker(), palmBakeApp(), modelSplitterApp()],
   build: {
     outDir: 'dist',
     emptyOutDir: true,
@@ -60,7 +84,9 @@ export default defineConfig({
     // 16 Nov (user: "our news and banners have gone"): `npm run dev` has no Worker, so /api/banner fell through to
     // index.html and every advert card hid itself. Borrow the live site's banners (reading only needs no key).
     proxy: {
+      '/api/ai': { target: 'https://www.assetbench.co.uk', changeOrigin: true },
       '/api/banner': { target: 'https://www.assetbench.co.uk', changeOrigin: true },
+      '/api/stats': { target: 'https://www.assetbench.co.uk', changeOrigin: true },
       '/api/usage': { target: 'https://www.assetbench.co.uk', changeOrigin: true },
     },
   },

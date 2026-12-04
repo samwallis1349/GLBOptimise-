@@ -21,8 +21,6 @@
  *   category: 1 takes the big featured panel, 2 and 3 sit beside it, and the
  *   rest follow in even rows.
  *
- * mcp: the assetbench-mcp tools (mcp/index.js) that do this tool's job, if
- *   any. Marks the card with an MCP badge and feeds the /tools MCP filter.
  *
  * To add a new tool:
  *   1. Create src/tools/<id>/ with an index.js exporting a `mount(container)`
@@ -53,16 +51,16 @@ export function getCategoryById(id) {
 export const TOOLS = [
   {
     id: 'app-icon-generator',
-    name: 'iOS App Icon Generator',
+    name: 'Icon Generator',
     route: '/app-icon-generator',
-    description: 'Craft optimized AI prompts or upload icon → export Xcode AppIcon.appiconset, Android mipmaps, and Game UI sprite sheets.',
-    keywords: ['ios', 'app icon', 'icon generator', 'ai prompt', 'prompt crafter', 'midjourney', 'dalle', 'xcode', 'appiconset', 'contents.json', 'android', 'mipmap', 'play store', 'game ui', 'sprite sheet', 'unity', 'godot', 'squircle'],
+    description: 'Craft optimized AI prompts or upload artwork → remove backgrounds live with Alpha Cutout and export PNG, WebP, ICO, Xcode, Android & Game UI packs.',
+    keywords: ['ios', 'app icon', 'icon generator', 'ai prompt', 'prompt crafter', 'midjourney', 'dalle', 'xcode', 'appiconset', 'contents.json', 'android', 'mipmap', 'play store', 'game ui', 'sprite sheet', 'unity', 'godot', 'squircle', 'remove bg', 'alpha cutout'],
     icon: 'smartphone',
     thumbnail: '/thumbnails/app-icon-generator.webp',
     seo: {
-      title: 'App Icon Generator — iOS, Android & Game UI Icons | Asset Bench',
+      title: 'Icon Generator — iOS, Android, Web & Game UI Icons | Asset Bench',
       description:
-        'Make an app icon from your artwork or a built-in sample, or write an AI image prompt for Midjourney, DALL-E or Flux. Export an Xcode AppIcon.appiconset, Android mipmaps and game UI sprite sheets.',
+        'Design app and game icons from your artwork or built-in examples, remove backgrounds live with Alpha Cutout, and export PNG, WebP, ICO, Xcode AppIcon.appiconset, Android mipmaps, and sprite sheets.',
     },
     cardTheme: 'blue',
     features: [
@@ -73,33 +71,7 @@ export const TOOLS = [
     status: 'available',
     category: 'build',
     bento: { order: 12 },
-    mcp: ['make_app_assets'],
     api: { endpoint: 'POST /api/v1/app-assets', vsCommand: 'Send to AssetBench generate app icons' },
-  },
-  {
-    id: 'app-store-screenshot-generator',
-    name: 'App Store Screenshot Generator',
-    route: '/app-store-screenshot-generator',
-    description: 'Transform device captures into App Store Connect ready screenshots with titanium iPhone frames, gradients, and marketing copy.',
-    keywords: ['ios', 'app store', 'screenshots', 'screenshot generator', 'iphone 16', 'app store connect', 'mockup', 'marketing copy', 'retina'],
-    icon: 'smartphone',
-    thumbnail: '/thumbnails/app-store-screenshot-generator.webp',
-    seo: {
-      title: 'App Store Screenshot Generator — iPhone Frames, 6.9" | Asset Bench',
-      description:
-        'Turn app screenshots into App Store marketing slides: iPhone 16 Pro frames, gradient backgrounds and headlines. Export 6.9" (1320×2868) and 6.5" PNGs, up to 5 slides as a ZIP.',
-    },
-    cardTheme: 'blue',
-    features: [
-      { icon: 'smartphone', label: 'iPhone Mockups' },
-      { icon: 'camera', label: 'Marketing Slides' },
-      { icon: 'layers', label: 'Multi-Display ZIP' },
-    ],
-    status: 'available',
-    category: 'build',
-    bento: { order: 13 },
-    mcp: ['make_store_screenshots'],
-    api: { endpoint: 'POST /api/v1/app-assets/screenshots', vsCommand: 'Send to AssetBench make App Store screenshots' },
   },
   {
     id: 'xcassets-generator',
@@ -127,20 +99,33 @@ export const TOOLS = [
   },
   {
     id: 'alpha-cutout',
-    name: 'Alpha Cutout',
+    name: 'SpriteSheet Forge',
     route: '/alpha-cutout',
-    description: 'Cut sprite sheets, remove backgrounds and export clean transparent frames.',
-    keywords: ['sprites', 'alpha', 'cutout', 'background remover', 'sprite sheet cutter', 'trim'],
+    description: 'Split sprite sheets, remove backgrounds, clean alpha edges and export transparent PNG frames.',
+    keywords: [
+      'sprite sheet splitter',
+      'sprite sheet cutter',
+      'sprite sheet background remover',
+      'sprite sheet slicer',
+      'spritesheet forge',
+      'sprites',
+      'alpha',
+      'cutout',
+      'background remover',
+      'transparent png',
+      'json atlas',
+      'trim',
+    ],
     icon: 'image-down',
     thumbnail: '/thumbnails/alpha-cutout.webp',
     seo: {
-      title: 'Remove Background & Split Sprite Sheets — PNG | Asset Bench',
+      title: 'Sprite Sheet Splitter & Background Remover — SpriteSheet Forge | Asset Bench',
       description:
-        'Remove a solid or gradient background from sprites, icons and effects, clean up the edges, and split a sprite sheet into separate transparent PNG frames. Runs in your browser.',
+        'Remove backgrounds from sprite sheets, clean alpha edges, auto-slice or grid-cut frames, and export transparent PNGs, ZIP bundles, and JSON atlases locally in your browser.',
     },
     features: [
-      { icon: 'scan', label: 'Auto detect' },
-      { icon: 'grid', label: 'Sprite sheets' },
+      { icon: 'scan', label: 'Auto slice' },
+      { icon: 'grid', label: 'BG remover' },
       { icon: 'image-down', label: 'PNG + JSON' },
     ],
     status: 'available',
@@ -151,42 +136,43 @@ export const TOOLS = [
   },
   {
     id: 'line-studio',
-    name: 'Line Studio',
+    name: 'ColouringStudio',
     route: '/line-studio',
-    description: 'Cleans up fine line art, like colouring book pages. Rough lines in, smooth lines out.',
-    keywords: ['colouring', 'line art', 'smooth lines', 'colouring pages', 'rough to smooth', 'line weight', 'join breaks', 'remove white', 'svg', 'trace', 'vectorise', 'colouring book'],
+    description: 'Turn your artwork into beautiful, print-ready colouring pages.',
+    keywords: ['colouring', 'colouringstudio', 'colouring studio', 'line art', 'smooth lines', 'colouring pages', 'rough to smooth', 'line weight', 'join breaks', 'remove white', 'svg', 'trace', 'vectorise', 'colouring book'],
     icon: 'image-down',
     thumbnail: '/thumbnails/line-studio.webp',
     banner: '/thumbnails/line-studio-wide.webp',
     seo: {
-      title: 'Line Art Cleaner — Colouring Pages to PNG & SVG | Asset Bench',
+      title: 'ColouringStudio — Turn Artwork into Print-Ready Colouring Pages | Asset Bench',
       description:
-        'Clean up line art and colouring book pages: smooth rough lines to an even weight, join small gaps, remove the white background and export a transparent PNG or traced SVG.',
+        'Turn your artwork into beautiful, print-ready colouring pages. Upload any character, 3D render, or illustration and download clean black-and-white PNGs or SVGs.',
     },
     features: [
       { icon: 'wand-2', label: 'Smooth lines' },
       { icon: 'activity', label: 'Line weight' },
       { icon: 'image-down', label: 'PNG + SVG' },
     ],
-    // 22 Nov 2026 (user: "temporarily take line studio the tool down"): back with status: 'available'.
-    status: 'paused',
+    // 23 Nov 2026: reinstated and placed in the top row.
+    status: 'available',
     category: 'build',
-    bento: { order: 5 },
+    bento: { order: 3 },
   },
   {
     id: 'model-to-iso-sprites',
+    acceptedFormats: ['GLB', 'glTF', 'FBX', 'OBJ', 'DAE'],
     fbxInput: true,
     // 23 Nov 2026: Model to Isometric merged in (its /model-to-isometric address redirects here, public/_redirects).
     name: 'Model → Isometric Sprites',
     route: '/model-to-iso-sprites',
-    description: 'Turn a 3D model into isometric animation frames or a single isometric image: one fixed camera angle for every frame, 8, 4 or 1 directions, sheet + JSON + ZIP.',
-    keywords: ['isometric', 'iso sprites', 'sprite sheet', '2:1', 'eight directions', 'animation frames', 'pixel art', 'base point', 'pivot', 'atlas json', 'glb to sprites', 'fbx to sprites', 'model to isometric', 'isometric render', 'orthographic', 'single image'],
+    description: 'Turn a 3D model (GLB, glTF, FBX, OBJ or DAE) into isometric animation frames or a single isometric PNG: 8, 4 or 1 directions, sheet + JSON + ZIP.',
+    keywords: ['isometric', 'iso sprites', 'sprite sheet', '2:1', 'eight directions', 'animation frames', 'pixel art', 'base point', 'pivot', 'atlas json', 'glb to sprites', 'fbx to sprites', 'model to isometric', 'isometric render', 'orthographic', 'single image', 'obj', 'obj to sprites'],
     icon: 'grid',
     thumbnail: '/thumbnails/model-to-iso-sprites.webp',
     seo: {
-      title: 'Model → Isometric Sprites — GLB/FBX to Isometric Animation Frames & PNG | Asset Bench',
+      title: 'Model → Isometric Sprites — GLB/FBX/OBJ to Isometric Frames & PNG | Asset Bench',
       description:
-        'Render a GLB or FBX model as isometric animation frames or one clean isometric PNG: a fixed camera angle for every frame, 8/4/1 directions, 4-30 frames per clip, transparent or solid background, lighting presets, and a sprite sheet with JSON plus a ZIP of every frame. Runs in your browser.',
+        'Render a GLB, glTF, FBX, OBJ or DAE model as isometric animation frames or one clean isometric PNG with 8/4/1 directions, transparent or solid background, sprite sheet + JSON + ZIP.',
     },
     features: [
       { icon: 'camera', label: '8 views' },
@@ -238,24 +224,28 @@ export const TOOLS = [
       { icon: 'image-down', label: 'SVG · PNG · PDF' },
     ],
     status: 'available',
-    category: 'build',
-    bento: { order: 14 },
+    // 1 Dec 2026 (user: "move vector forge to 3rd grid"): sits in Optimise (3rd grid on homepage & /tools).
+    category: 'optimise',
+    bento: { order: 3 },
   },
   // ---------- Optimise (geometry, textures, animation) ----------
   {
     id: 'optimise-glb',
+    acceptedFormats: ['GLB', 'glTF', 'FBX', 'OBJ'],
+    objInput: true,
+    objOutput: true,
     fbxInput: true,
     fbxOutput: true,
     name: 'Optimise GLB',
     route: '/optimise-glb',
-    description: 'Reduce model size while preserving important content.',
-    keywords: ['compress', 'shrink', 'draco', 'meshopt', 'file size', 'fbx'],
+    description: 'Reduce GLB, glTF, FBX and OBJ model size while preserving quality, with Draco/Meshopt and texture optimisation.',
+    keywords: ['compress', 'shrink', 'draco', 'meshopt', 'file size', 'fbx', 'obj', 'mtl'],
     icon: 'package-open',
     thumbnail: '/thumbnails/optimise-glb.webp',
     seo: {
-      title: 'Compress GLB & FBX Online — Draco, Meshopt, Textures | Asset Bench',
+      title: 'Compress GLB, FBX & OBJ Online — Draco, Meshopt, Textures | Asset Bench',
       description:
-        'Compress GLB and glTF files in your browser: Draco or Meshopt geometry compression, texture downscaling and cleanup in one pass, with a before-and-after preview. Nothing is uploaded. Takes FBX too, converted to GLB in your browser.',
+        'Compress GLB, glTF, FBX and OBJ (+ .mtl & textures) files in your browser: Draco or Meshopt geometry compression, texture downscaling and cleanup in one pass, with a before-and-after preview. Nothing is uploaded.',
     },
     features: [
       { icon: 'shrink', label: 'Smaller' },
@@ -264,25 +254,33 @@ export const TOOLS = [
     ],
     status: 'available',
     category: 'optimise',
-    bento: { order: 3 },
-    mcp: ['optimize_model'],
+    bento: { order: 1 },
+    cardDemo: {
+      eyebrow: 'Try live pipeline',
+      title: 'Rusted Colossus · 327,946 tris',
+      sub: '7.4 MB high-poly GLB → Game-Ready + KTX2 + LODs',
+      cta: 'Reduce Our Model',
+      href: '/optimise-glb?demo=rusted-colossus',
+    },
     api: { endpoint: 'POST /api/v1/3d/optimize', vsCommand: 'Send to AssetBench optimise GLB' },
   },
   {
     id: 'asset-pipeline',
+    acceptedFormats: ['GLB', 'glTF', 'FBX', 'OBJ', 'ZIP'],
+    objInput: true,
     fbxInput: true,
     name: 'Asset Pipeline',
     route: '/asset-pipeline',
-    description: 'Batch-optimise a whole folder of GLB / glTF: geometry, textures, LODs, validation and one ZIP out.',
-    keywords: ['batch', 'pipeline', 'folder', 'bulk', 'automate', 'optimise', 'lod', 'ktx2', 'texture compression', 'polygon reduction', 'unity', 'unreal', 'godot', 'three.js', 'mobile', 'vr', 'zip', 'manifest', 'report', 'fbx'],
+    description: 'Batch-optimise a whole folder of GLB, glTF, FBX and OBJ models: geometry, textures, LODs, validation and one ZIP out.',
+    keywords: ['batch', 'pipeline', 'folder', 'bulk', 'automate', 'optimise', 'lod', 'ktx2', 'texture compression', 'polygon reduction', 'unity', 'unreal', 'godot', 'three.js', 'mobile', 'vr', 'zip', 'manifest', 'report', 'fbx', 'obj', 'mtl'],
     icon: 'layers',
     thumbnail: '/thumbnails/asset-pipeline.webp',
     // Wide art for the full-width headline card (2.5:1).
     banner: '/thumbnails/asset-pipeline-wide.webp',
     seo: {
-      title: 'Batch GLB & FBX Optimiser — LODs, KTX2, Validation | Asset Bench',
+      title: 'Batch GLB, FBX & OBJ Optimiser — LODs, KTX2, Validation | Asset Bench',
       description:
-        'Optimise a whole folder of GLB and glTF models at once: polygon reduction, texture resizing, KTX2 or WebP compression, LOD chains, budgets and validation, with one ZIP out. Takes FBX too, converted to GLB in your browser.',
+        'Optimise a whole folder of GLB, glTF, FBX and OBJ models at once: polygon reduction, texture resizing, KTX2 or WebP compression, LOD chains, budgets and validation, with one ZIP out.',
     },
     features: [
       { icon: 'layers', label: 'Whole folders' },
@@ -292,23 +290,25 @@ export const TOOLS = [
     status: 'available',
     category: 'optimise',
     bento: { order: 2 },
-    mcp: ['make_game_ready'],
     api: { endpoint: 'POST /api/v1/game-ready', vsCommand: 'Send to AssetBench make game-ready' },
   },
   {
     id: 'reduce-polys',
+    acceptedFormats: ['GLB', 'glTF', 'FBX', 'OBJ'],
+    objInput: true,
+    objOutput: true,
     fbxInput: true,
     fbxOutput: true,
     name: 'Reduce Polys',
     route: '/reduce-polys',
-    description: 'Reduce geometry for realtime use.',
-    keywords: ['decimate', 'simplify', 'triangles', 'polygons', 'lod', 'mesh', 'fbx'],
+    description: 'Decimate GLB, glTF, FBX and OBJ meshes for realtime use while keeping UVs, normals and edges intact.',
+    keywords: ['decimate', 'simplify', 'triangles', 'polygons', 'lod', 'mesh', 'fbx', 'obj', 'mtl'],
     icon: 'shrink',
     thumbnail: '/thumbnails/reduce-polys.webp',
     seo: {
-      title: 'Reduce Polygon Count of GLB & FBX Models Online | Asset Bench',
+      title: 'Reduce Polygon Count of GLB, FBX & OBJ Models Online | Asset Bench',
       description:
-        'Lower the triangle count of GLB and glTF models while keeping UVs, normals and material edges intact. Presets or a custom target, wireframe preview, and nothing is uploaded. Takes FBX too, converted to GLB in your browser.',
+        'Lower the triangle count of GLB, glTF, FBX and OBJ (+ .mtl & textures) models while keeping UVs, normals and material edges intact. Presets or a custom target, wireframe preview, and nothing is uploaded.',
     },
     features: [
       { icon: 'shrink', label: 'Low tris' },
@@ -318,22 +318,23 @@ export const TOOLS = [
     status: 'available',
     category: 'optimise',
     bento: { order: 1 },
-    mcp: ['reduce_model'],
     api: { endpoint: 'POST /api/v1/3d/reduce', vsCommand: 'Send to AssetBench reduce polygons', free: true },
   },
   {
     id: 'compress-textures',
+    acceptedFormats: ['GLB', 'glTF', 'FBX', 'OBJ'],
+    objInput: true,
     fbxInput: true,
     name: 'Compress Textures',
     route: '/compress-textures',
-    description: 'Resize and compress model textures.',
-    keywords: ['ktx2', 'basis', 'jpeg', 'png', 'webp', 'image', 'resolution', 'fbx'],
+    description: 'Resize and compress textures inside GLB, glTF, FBX and OBJ (+ .mtl) models.',
+    keywords: ['ktx2', 'basis', 'jpeg', 'png', 'webp', 'image', 'resolution', 'fbx', 'obj', 'mtl'],
     icon: 'image-down',
     thumbnail: '/thumbnails/compress-textures.webp',
     seo: {
-      title: 'Compress GLB & FBX Textures — KTX2, WebP, AVIF | Asset Bench',
+      title: 'Compress GLB, FBX & OBJ Textures — KTX2, WebP, AVIF | Asset Bench',
       description:
-        'Resize and re-encode the textures inside GLB and glTF models: 4K to 256, as KTX2 (ETC1S/UASTC), WebP, AVIF, JPEG or PNG. The quickest way to shrink a model, all in your browser. Takes FBX too, converted to GLB in your browser.',
+        'Resize and re-encode textures inside GLB, glTF, FBX and OBJ models: 4K to 256, as KTX2 (ETC1S/UASTC), WebP, AVIF, JPEG or PNG. Runs in your browser.',
     },
     features: [
       { icon: 'image-down', label: 'Smaller' },
@@ -343,11 +344,11 @@ export const TOOLS = [
     status: 'available',
     category: 'optimise',
     bento: { order: 4 },
-    mcp: ['compress_textures'],
     api: { endpoint: 'POST /api/v1/textures/ktx2', vsCommand: 'Send to AssetBench compress textures' },
   },
   {
     id: 'ktx2-texture-encoder',
+    acceptedFormats: ['GLB', 'PNG', 'JPG', 'WebP'],
     name: 'KTX2 Texture Encoder',
     route: '/ktx2-texture-encoder',
     description: 'Convert PNG, JPEG and WebP textures, or the textures inside a GLB, to GPU-compressed KTX2 for phones, VR and the web.',
@@ -370,23 +371,25 @@ export const TOOLS = [
     status: 'available',
     category: 'optimise',
     bento: { order: 5 },
-    mcp: ['compress_textures'],
     api: { endpoint: 'POST /api/v1/textures/ktx2', vsCommand: 'Send to AssetBench encode KTX2 textures' },
   },
   {
     id: 'generate-lods',
+    acceptedFormats: ['GLB', 'glTF', 'FBX', 'OBJ'],
+    objInput: true,
+    objOutput: true,
     fbxInput: true,
     fbxOutput: true,
     name: 'Generate LODs',
     route: '/generate-lods',
-    description: 'Create multiple Levels of Detail.',
-    keywords: ['lod', 'detail', 'distance', 'performance', 'mesh', 'fbx'],
+    description: 'Create LOD0–LOD3 Levels of Detail from GLB, glTF, FBX and OBJ models.',
+    keywords: ['lod', 'detail', 'distance', 'performance', 'mesh', 'fbx', 'obj', 'mtl'],
     icon: 'layers',
     thumbnail: '/thumbnails/generate-lods.webp',
     seo: {
-      title: 'Generate LODs for GLB & FBX Models Online | Asset Bench',
+      title: 'Generate LODs for GLB, FBX & OBJ Models Online | Asset Bench',
       description:
-        'Create LOD0–LOD3 levels of detail from one GLB or glTF model for Unity, Unreal and Three.js. Preview each level, then download one or all as a ZIP. Runs in your browser. Takes FBX too, converted to GLB in your browser.',
+        'Create LOD0–LOD3 levels of detail from one GLB, glTF, FBX or OBJ model for Unity, Unreal and Three.js. Preview each level, then download as GLB, FBX or OBJ+MTL ZIP.',
     },
     features: [
       { icon: 'layers', label: 'Multi-LOD' },
@@ -396,12 +399,12 @@ export const TOOLS = [
     status: 'available',
     category: 'optimise',
     bento: { order: 6 },
-    mcp: ['generate_lods'],
     api: { endpoint: 'POST /api/v1/3d/lods', vsCommand: 'Send to AssetBench generate LODs' },
   },
 
   {
     id: 'strip-animations',
+    acceptedFormats: ['GLB', 'glTF', 'FBX'],
     fbxInput: true,
     fbxOutput: true,
     name: 'Strip Animations',
@@ -421,11 +424,12 @@ export const TOOLS = [
       { icon: 'gamepad', label: 'Game ready' },
     ],
     status: 'available',
-    category: 'optimise',
+    category: 'animation',
     bento: { order: 7 },
   },
   {
     id: 'animation-optimiser',
+    acceptedFormats: ['GLB', 'glTF', 'FBX'],
     fbxInput: true,
     fbxOutput: true,
     name: 'Animation Optimiser',
@@ -445,7 +449,7 @@ export const TOOLS = [
       { icon: 'gamepad', label: 'Game ready' },
     ],
     status: 'available',
-    category: 'optimise',
+    category: 'animation',
     bento: { order: 8 },
   },
 
@@ -492,13 +496,13 @@ export const TOOLS = [
     status: 'available',
     category: 'optimise',
     bento: { order: 10 },
-    mcp: ['resize_texture'],
     api: { endpoint: 'POST /api/v1/textures/resize', vsCommand: 'Send to AssetBench resize textures' },
   },
 
   // ---------- Build & Convert ----------
   {
     id: 'convert-files',
+    acceptedFormats: ['GLB', 'glTF', 'FBX', 'OBJ', 'STL', 'PLY', 'DAE', '3MF', '24 formats'],
     name: 'Convert Files',
     route: '/convert-files',
     description: 'Open 24 model formats and save to 14, including FBX, GLB, OBJ, DAE and 3MF.',
@@ -517,22 +521,22 @@ export const TOOLS = [
     ],
     status: 'available',
     category: 'build',
-    bento: { order: 6 },
-    mcp: ['convert_model'],
+    bento: { order: 15 },
     api: { endpoint: 'POST /api/v1/3d/convert', vsCommand: 'Send to AssetBench convert model to GLB' },
   },
   {
     id: 'glb-builder',
+    acceptedFormats: ['GLB', 'glTF', 'FBX', 'OBJ'],
     name: 'GLB Builder & Merger',
     route: '/glb-builder',
-    description: 'Arrange GLB, glTF and FBX assets on a ground plane and export one merged scene.',
-    keywords: ['arranger', 'arrange', 'combine', 'join', 'assemble', 'scene build', 'layout', 'place', 'level', 'merge'],
+    description: 'Arrange GLB, glTF, FBX and OBJ assets on a ground plane and export one merged GLB, glTF, FBX or OBJ scene.',
+    keywords: ['arranger', 'arrange', 'combine', 'join', 'assemble', 'scene build', 'layout', 'place', 'level', 'merge', 'obj', 'mtl'],
     icon: 'package-plus',
     thumbnail: '/thumbnails/glb-builder.webp',
     seo: {
-      title: 'Merge GLB Files Online — Combine Models Into One | Asset Bench',
+      title: 'Merge GLB, FBX & OBJ Files Online — Combine Models Into One | Asset Bench',
       description:
-        'Place GLB, glTF and FBX models on a ground plane, move, rotate and scale them, and export one merged GLB scene. No Blender needed, and nothing is uploaded.',
+        'Place GLB, glTF, FBX and OBJ (+ .mtl & textures) models on a ground plane, move, rotate and scale them, and export one merged GLB, glTF, FBX or OBJ scene. Nothing is uploaded.',
     },
     // Double-width artwork for the featured slot on the All Tools page.
     banner: '/thumbnails/glb-builder-wide.webp',
@@ -543,24 +547,48 @@ export const TOOLS = [
     ],
     status: 'available',
     category: 'build',
-    bento: { order: 4 },
+    bento: { order: 5 },
+  },
+  {
+    id: 'texture-rewrapper',
+    acceptedFormats: ['GLB', 'glTF', 'FBX', 'OBJ'],
+    name: 'Texture Rewrapper',
+    route: '/texture-rewrapper',
+    description: 'Wrap seamless textures, multi-map PBR sets, or .ZIP material packs onto any 3D model (GLB, glTF, OBJ or FBX) per part, with UV/Triplanar projection and GLB or ZIP export.',
+    keywords: ['texture rewrapper', 'material changer', 'seamless', 'seamless texture', 'pbr material', 'pbr zip', 'zip texture', 'orm', 'rewrap', 'retexture', 'uv wrap', 'triplanar', 'cylindrical', 'normal map', 'roughness map', 'metallic map', 'ao map', 'bump map', 'auto split', 'carbon weave', 'damascus', 'glb', 'gltf', 'obj', 'fbx', '3d material'],
+    icon: 'layers-3',
+    thumbnail: '/thumbnails/texture-rewrapper.webp',
+    lensThumbnail: '/thumbnails/texture-rewrapper-lens.webp',
+    banner: '/thumbnails/texture-rewrapper-wide.webp',
+    seo: {
+      title: 'Texture Rewrapper — Seamless 3D Material & PBR ZIP Changer for GLB, OBJ & FBX | Asset Bench',
+      description:
+        'Change materials and wrap seamless textures, multi-map PBR sets, or .ZIP material packs (albedo, normal, roughness, metallic, AO, ORM, displacement, emissive) onto any GLB, glTF, OBJ or FBX 3D model in your browser. Auto-split parts, re-project UVs (UV, Triplanar, Cylindrical), and export a wrapped GLB or texture pack ZIP.',
+    },
+    features: [
+      { icon: 'layers', label: 'Seamless Wrap' },
+      { icon: 'sparkles', label: 'Per-Part PBR' },
+      { icon: 'package-open', label: 'GLB + ZIP Out' },
+    ],
+    status: 'available',
+    category: 'build',
+    bento: { order: 2 },
   },
   {
     // 14 Nov (user: "add this new tool as 2nd tool on homepage"): src/tools/motion-forge frames the built app.
     id: 'motion-forge',
+    acceptedFormats: ['GLB', 'glTF', 'FBX', 'OBJ'],
     name: 'GLB Spin',
     route: '/motion-forge',
-    description: 'Add simple bounce, spin, pulse and sway animations to any part of a GLB or FBX model, then export an animated GLB.',
-    isNew: true, // its card pulses gold (bento.css .bento-card--new) under a "New tool" sticker
-    sticker: 'New tool',
-    keywords: ['animate', 'animation', 'animator', 'spin', 'bounce', 'pulse', 'sway', 'wobble', 'orbit', 'keyframes', 'idle animation', 'rotate', 'loop', 'animated glb', 'fbx', 'motion'],
+    description: 'Add spin, bounce, pulse and sway animations to any part of a GLB, glTF, FBX or OBJ model, then export an animated GLB.',
+    keywords: ['animate', 'animation', 'animator', 'spin', 'bounce', 'pulse', 'sway', 'wobble', 'orbit', 'keyframes', 'idle animation', 'rotate', 'loop', 'animated glb', 'fbx', 'motion', 'obj', 'mtl'],
     icon: 'play-circle',
     thumbnail: '/thumbnails/motion-forge.webp',
     banner: '/thumbnails/motion-forge-wide.webp',
     seo: {
-      title: 'Animate GLB Models Online — Spin, Bounce & Keyframes | Asset Bench',
+      title: 'Animate GLB, FBX & OBJ Models Online — Spin, Bounce & Keyframes | Asset Bench',
       description:
-        'Pick any part of a GLB or FBX model and add spin, bounce, pulse, sway, orbit and more, or set your own keyframes, then export an animated GLB. Runs in your browser.',
+        'Pick any part of a GLB, glTF, FBX or OBJ (+ .mtl & textures) model and add spin, bounce, pulse, sway, orbit or custom keyframes, then export an animated GLB.',
     },
     features: [
       { icon: 'refresh-cw', label: 'Presets' },
@@ -568,11 +596,12 @@ export const TOOLS = [
       { icon: 'play-circle', label: 'Animated GLB' },
     ],
     status: 'available',
-    category: 'build',
-    bento: { order: 2 },
+    category: 'animation',
+    bento: { order: 4 },
   },
   {
     id: 'model-splitter',
+    acceptedFormats: ['GLB', 'glTF', 'FBX', 'OBJ'],
     name: 'Model Splitter',
     route: '/model-splitter',
     description: 'Split a model into loose parts, materials or objects and export each as its own GLB.',
@@ -596,18 +625,47 @@ export const TOOLS = [
 
   // ---------- Inspect & Preview ----------
   {
+    // 1 Dec 2026: the free viewer as a tool, first on the site (user: "put in the top row a viewer clearly labelled
+    // GLB, OBJ, FBX rig animation and other formats viewer"). Reads files itself (FBX/OBJ/STL), so no FbxBridge flags.
+    id: '3d-model-viewer',
+    hideFromToolsPage: true,
+    acceptedFormats: ['GLB', 'glTF', 'FBX', 'OBJ', 'STL', 'ZIP'],
+    name: '3D Model Viewer',
+    route: '/glb-viewer',
+    description: 'Open GLB, glTF, FBX, OBJ and STL files in your browser: orbit, play animations and see the rig. Free, nothing uploaded.',
+    keywords: ['glb viewer', 'gltf viewer', 'fbx viewer', 'obj viewer', 'stl viewer', '3d model viewer', 'online 3d viewer', '3d file viewer', 'view glb online', 'view fbx online', 'fbx animation viewer', 'rig viewer', 'skeleton viewer', 'animation preview', 'free 3d viewer'],
+    icon: 'eye',
+    thumbnail: '/thumbnails/3d-model-viewer.webp',
+    seo: {
+      title: 'GLB Viewer — Free Online 3D Model Viewer for GLB, FBX, OBJ & STL | Asset Bench',
+      description:
+        'Free online 3D viewer: open GLB, glTF, FBX, OBJ and STL files in your browser. Orbit and zoom, play animations, show the rig and bones, check triangles and materials. No upload, no sign-up.',
+    },
+    features: [
+      { icon: 'layers-3', label: 'GLB · FBX · OBJ · STL' },
+      { icon: 'bone', label: 'Rigs & bones' },
+      { icon: 'play-circle', label: 'Animations' },
+    ],
+    status: 'available',
+    category: 'build',
+    cardTheme: 'red',
+    liveViewer: true, // its card holds the real viewer: drop a model on the home page and it opens right there (BentoCard.js)
+  },
+  {
     id: 'inspect-glb',
+    acceptedFormats: ['GLB', 'glTF', 'FBX', 'OBJ', 'ZIP'],
+    objInput: true,
     fbxInput: true,
     name: 'Inspect GLB',
     route: '/inspect-glb',
-    description: 'Explore every mesh, material, texture and byte in a GLB.',
-    keywords: ['inspect', 'debug', 'structure', 'validate', 'json', 'scene graph', 'hierarchy', 'wireframe', 'uv', 'check', 'fbx'],
+    description: 'Explore every mesh, material, texture and byte in a GLB, glTF, FBX or OBJ model.',
+    keywords: ['inspect', 'debug', 'structure', 'validate', 'json', 'scene graph', 'hierarchy', 'wireframe', 'uv', 'check', 'fbx', 'obj', 'mtl'],
     icon: 'search',
     thumbnail: '/thumbnails/inspect-glb.webp',
     seo: {
-      title: 'GLB & FBX Viewer & Inspector — What Makes It Big | Asset Bench',
+      title: 'GLB, FBX & OBJ Viewer & Inspector — What Makes It Big | Asset Bench',
       description:
-        'Open a GLB or glTF and explore its scene tree, meshes, materials, textures, animations and size breakdown. Check Draco, Meshopt and KTX2 extensions. In your browser, no upload. Takes FBX too, converted to GLB in your browser.',
+        'Open a GLB, glTF, FBX or OBJ (+ .mtl & textures) and explore its scene tree, meshes, materials, textures, animations and size breakdown. Runs in your browser, no upload.',
     },
     features: [
       { icon: 'search', label: 'Structure' },
@@ -617,21 +675,23 @@ export const TOOLS = [
     status: 'available',
     category: 'inspect',
     bento: { order: 2 },
+    api: { endpoint: 'POST /api/v1/3d/audit', vsCommand: 'Send to AssetBench inspect GLB structure', free: true },
   },
   {
     id: 'mobile-ready-checker',
+    acceptedFormats: ['GLB', 'glTF', 'FBX', 'OBJ'],
     fbxInput: true,
     name: 'Mobile Ready Checker',
     route: '/mobile-ready-checker',
-    description: 'Check whether your GLB is phone-ready, and see which tool fixes each problem.',
-    keywords: ['mobile', 'phone', 'performance', 'budget', 'vr', 'quest', 'draw calls', 'triangles', 'texture memory', 'check', 'game ready', 'fbx'],
+    description: 'Check whether your GLB, glTF, FBX or OBJ is phone-ready, and see which tool fixes each problem.',
+    keywords: ['mobile', 'phone', 'performance', 'budget', 'vr', 'quest', 'draw calls', 'triangles', 'texture memory', 'check', 'game ready', 'fbx', 'obj', 'mtl'],
     icon: 'smartphone',
     thumbnail: '/thumbnails/mobile-ready-checker.webp',
     banner: '/thumbnails/mobile-ready-checker-wide.webp',
     seo: {
-      title: 'Mobile Ready Checker — GLB & FBX Poly Budgets | Asset Bench',
+      title: 'Mobile Ready Checker — GLB, FBX & OBJ Poly Budgets | Asset Bench',
       description:
-        'Check a GLB against budgets for mobile games, standalone VR and web 3D viewers: triangles, texture memory and draw calls, with a score and a link to the tool that fixes each problem. Takes FBX too, converted to GLB in your browser.',
+        'Check a GLB, glTF, FBX or OBJ model against budgets for mobile games, standalone VR and web 3D viewers: triangles, texture memory and draw calls, with fix links.',
     },
     cardTheme: 'blue',
     features: [
@@ -642,22 +702,23 @@ export const TOOLS = [
     status: 'available',
     category: 'inspect',
     bento: { order: 1 },
-    mcp: ['check_model'],
     api: { endpoint: 'POST /api/v1/check', vsCommand: 'Send to AssetBench check mobile ready', free: true },
   },
   {
     id: 'asset-compare',
+    acceptedFormats: ['GLB', 'glTF', 'FBX', 'OBJ', 'ZIP'],
+    objInput: true,
     fbxInput: true,
     name: 'Asset Compare',
     route: '/asset-compare',
-    description: 'Compare two models side by side, stat by stat.',
-    keywords: ['diff', 'before after', 'side by side', 'versus', 'regression', 'slider', 'fbx'],
+    description: 'Compare two GLB, glTF, FBX or OBJ models side by side, stat by stat.',
+    keywords: ['diff', 'before after', 'side by side', 'versus', 'regression', 'slider', 'fbx', 'obj', 'mtl'],
     icon: 'columns-2',
     thumbnail: '/thumbnails/asset-compare.webp',
     seo: {
-      title: 'Compare Two GLB or FBX Models — Side by Side | Asset Bench',
+      title: 'Compare Two GLB, FBX or OBJ Models — Side by Side | Asset Bench',
       description:
-        'Compare two 3D models side by side or with a slider, with a stat-by-stat diff of triangles, textures, materials and animations. Check an optimised model against the original. Takes FBX too, converted to GLB in your browser.',
+        'Compare two 3D models (GLB, glTF, FBX or OBJ) side by side or with a slider, with a stat-by-stat diff of triangles, textures, materials and animations.',
     },
     features: [
       { icon: 'columns-2', label: 'Compare' },
@@ -670,17 +731,19 @@ export const TOOLS = [
   },
   {
     id: 'asset-report',
+    acceptedFormats: ['GLB', 'glTF', 'FBX', 'OBJ', 'ZIP'],
+    objInput: true,
     fbxInput: true,
     name: 'Asset Report',
     route: '/asset-report',
-    description: 'Audit a whole asset library with scores, budgets and CSV export.',
-    keywords: ['audit', 'batch', 'summary', 'export csv', 'score', 'budget', 'library', 'pdf', 'fbx'],
+    description: 'Audit a whole folder of GLB, glTF, FBX and OBJ assets with scores, budgets and CSV export.',
+    keywords: ['audit', 'batch', 'summary', 'export csv', 'score', 'budget', 'library', 'pdf', 'fbx', 'obj', 'mtl'],
     icon: 'file-text',
     thumbnail: '/thumbnails/asset-report.webp',
     seo: {
-      title: '3D Asset Library Audit — Batch GLB & FBX Report | Asset Bench',
+      title: '3D Asset Library Audit — Batch GLB, FBX & OBJ Report | Asset Bench',
       description:
-        'Audit a whole folder of GLB and glTF models: scores, platform budgets, errors and thumbnails for every asset. Export the report as CSV or JSON, or print it as a PDF. Takes FBX too, converted to GLB in your browser.',
+        'Audit a whole folder of GLB, glTF, FBX and OBJ models: scores, platform budgets, errors and thumbnails for every asset. Export as CSV, JSON or printable PDF.',
     },
     features: [
       { icon: 'file-text', label: 'Audit' },
@@ -690,10 +753,12 @@ export const TOOLS = [
     status: 'available',
     category: 'inspect',
     bento: { order: 3 },
+    api: { endpoint: 'POST /api/v1/3d/audit', vsCommand: 'Send to AssetBench audit 3D asset library', free: true },
   },
 
   {
     id: 'rig-inspector',
+    acceptedFormats: ['GLB', 'glTF', 'FBX'],
     fbxInput: true,
     name: 'Rig Inspector',
     route: '/rig-inspector',
@@ -712,11 +777,12 @@ export const TOOLS = [
       { icon: 'shield', label: 'Validate' },
     ],
     status: 'available',
-    category: 'inspect',
+    category: 'animation',
     bento: { order: 6 },
   },
   {
     id: 'animation-inspector',
+    acceptedFormats: ['GLB', 'glTF', 'FBX'],
     fbxInput: true,
     name: 'Animation Inspector',
     route: '/animation-inspector',
@@ -735,11 +801,12 @@ export const TOOLS = [
       { icon: 'search', label: 'Issues' },
     ],
     status: 'available',
-    category: 'inspect',
+    category: 'animation',
     bento: { order: 7 },
   },
   {
     id: 'character-workshop',
+    acceptedFormats: ['GLB', 'glTF', 'FBX', 'OBJ'],
     fbxInput: true,
     name: 'Character Workshop',
     route: '/character-workshop',
@@ -764,6 +831,7 @@ export const TOOLS = [
   },
   {
     id: 'palm-bake',
+    acceptedFormats: ['GLB', 'glTF', 'FBX', 'OBJ'],
     fbxInput: true,
     name: 'Weapon Bake', // 21 Nov: was Palm Bake (same address, /palm-bake)
     route: '/palm-bake',
@@ -783,8 +851,8 @@ export const TOOLS = [
       { icon: 'package-open', label: 'GLB + ZIP out' },
     ],
     status: 'beta',
-    category: 'build',
-    bento: { order: 1 },
+    category: 'animation',
+    bento: { order: 11 },
   },
   {
     // 👕 21 Nov (user: "other places to put the merch tool" -> its own page): the merch mockup app (source in
@@ -796,6 +864,9 @@ export const TOOLS = [
     keywords: ['merch', 'mockup', 't-shirt', 'tee', 'hoodie', 'mug', 'tote', 'cap', 'phone case', 'print on demand', 'pod', 'shirt mockup', 'apparel'],
     icon: 'shirt',
     thumbnail: '/thumbnails/merch-studio.webp',
+    // 1 Dec 2026 (user: "move the merch tool thumbnail image down until all of top is visable"): cards crop to the top of
+    // the picture (the collar and the print), not its middle (BentoCard.js)
+    thumbPosition: '50% 0%',
     banner: '/thumbnails/merch-studio-wide.webp',
     seo: {
       title: 'Free T-Shirt & Merch Mockup Generator in 3D | Asset Bench Merch Studio',
@@ -810,19 +881,21 @@ export const TOOLS = [
     status: 'available',
     free: true,
     category: 'build',
+    bento: { order: 6 },
   },
   {
     id: 'thumbnail-maker',
+    acceptedFormats: ['GLB', 'glTF', 'FBX', 'OBJ'],
     name: 'Thumbnail Maker',
     route: '/thumbnail-maker',
-    description: 'Render thumbnails, sprite sheets and catalogues from GLB, glTF and FBX models.',
-    keywords: ['preview image', 'render', 'icon', 'snapshot'],
+    description: 'Render thumbnails, sprite sheets and catalogues from GLB, glTF, FBX and OBJ models.',
+    keywords: ['preview image', 'render', 'icon', 'snapshot', 'obj', 'mtl'],
     icon: 'camera',
     thumbnail: '/thumbnails/thumbnail-maker.webp',
     seo: {
-      title: '3D Model Thumbnail Generator — GLB & FBX to PNG | Asset Bench',
+      title: '3D Model Thumbnail Generator — GLB, FBX & OBJ to PNG | Asset Bench',
       description:
-        'Render thumbnails for a batch of GLB, glTF and FBX models, then download them as PNGs, a sprite sheet or a printable asset catalogue. Runs in your browser.',
+        'Render thumbnails for a single model or batch of GLB, glTF, FBX and OBJ (+ .mtl & textures) models, then download PNGs, a sprite sheet or a printable asset catalogue.',
     },
     features: [
       { icon: 'camera', label: 'Renders' },
@@ -836,27 +909,55 @@ export const TOOLS = [
     bento: { order: 4 },
   },
   {
-    id: 'retarget-baker',
-    name: 'Retarget Baker',
-    route: '/retarget-baker',
+    id: 'fbx-retarget-animation',
+    acceptedFormats: ['GLB', 'FBX', 'VRM', 'DAE', 'BVH'],
+    name: 'FBX Retarget Animation',
+    route: '/fbx-retarget-animation',
     description: 'Put animations from Mixamo, BVH, VRM, AccuRig or Unreal onto your own rigged character and bake them into its existing bones.',
-    keywords: ['retarget', 'animation retargeting', 'mixamo', 'bvh', 'vrm', 'vrma', 'accurig', 'character creator', 'unreal', 'meshy', 'tripo', 't-pose', 'a-pose', 'foot ik', 'bake animations', 'glb', 'fbx'],
+    keywords: ['retarget', 'fbx retarget', 'animation retargeting', 'mixamo', 'bvh', 'vrm', 'vrma', 'accurig', 'character creator', 'unreal', 'meshy', 'tripo', 't-pose', 'a-pose', 'foot ik', 'bake animations', 'glb', 'fbx'],
     icon: 'bone',
-    thumbnail: '/thumbnails/retarget-baker.webp',
+    thumbnail: '/thumbnails/fbx-retarget-animation.webp',
     seo: {
-      title: 'Retarget Baker — Retarget Mixamo, BVH & VRM Animations to Any Rig | Asset Bench',
+      title: 'FBX Retarget Animation — Retarget Mixamo, BVH & VRM Animations to Any Rig | Asset Bench',
       description:
         'Drop any rigged character (GLB, FBX, VRM, Collada) and any animation (FBX, GLB, BVH, VRMA, ZIP) and bake retargeted clips straight onto its existing bones in the browser.',
     },
-    cardTheme: 'amber',
     features: [
       { icon: 'bone', label: 'Shape + Name Mapping' },
       { icon: 'activity', label: 'T-Pose ↔ A-Pose & IK' },
       { icon: 'play-circle', label: 'GLB, FBX & Motion Out' },
     ],
     status: 'available',
+    // 3 Dec 2026: old /retarget-baker removed; latest studio baker FBX Retarget Animation is the one retarget tool.
     category: 'build',
-    bento: { order: 3 },
+    bento: { order: 1 },
+  },
+  {
+    id: 'variant-forge',
+    acceptedFormats: ['GLB', 'glTF', 'FBX', 'OBJ'],
+    fbxInput: true,
+    name: 'Variant Forge',
+    route: '/variant-forge',
+    description: 'Generate up to 50 colour & texture variations from one 3D model per part, lock materials, and batch-export GLB, glTF, OBJ+MTL and PNG renders in one ZIP.',
+    isNew: true,
+    sticker: 'New tool',
+    keywords: ['variant forge', 'variations generator', '3d variations', 'colour variations', 'recolour 3d', 'batch variants', 'material variants', 'texture pool', 'multi-part', 'auto-split', 'glb', 'gltf', 'fbx', 'obj', 'mtl', 'zip batch', 'game props'],
+    icon: 'sparkles',
+    thumbnail: '/thumbnails/variant-forge.webp',
+    seo: {
+      title: 'Variant Forge — 3D Model Colour & Texture Variation Generator | Asset Bench',
+      description:
+        'Turn one 3D model (GLB, glTF, FBX or OBJ) into up to 50 colour and texture variations per part in your browser. Lock objects, extract palettes from textures, and batch-export GLB, glTF, OBJ+MTL and PNG renders in one ZIP.',
+    },
+    cardTheme: 'amber',
+    features: [
+      { icon: 'sparkles', label: 'Up to 50 Variants' },
+      { icon: 'layers', label: 'Per-Part & Texture Pool' },
+      { icon: 'package-open', label: 'GLB · OBJ · ZIP' },
+    ],
+    status: 'available',
+    category: 'build',
+    bento: { order: 1 },
   },
 ];
 
@@ -883,56 +984,57 @@ export function getToolsByCategory(categoryId) {
 }
 
 /**
- * The order the homepage and /tools grids always show first (23 Oct 2026, the
- * user's list): these keep their places whatever the usage counts say, and the
- * first one gets the full-width headline card. Every other tool follows by usage.
+ * Tools pinned ahead of live run ranking on the homepage.
+ * Only the live interactive 3D Model Viewer stays pinned to slot 0 (the wide 8-col card on row 1);
+ * every other tool ranks purely by live site-wide runs (UsageService.js).
  */
 export const PINNED_ORDER = [
-  'palm-bake',
-  'motion-forge', // sits beside Weapon Bake on Row 1 of the homepage grid
-  'retarget-baker', // Row 2 of the top grid
-  'model-splitter',
-  'glb-builder',
-  'line-studio',
-  'convert-files',
-  'alpha-cutout',
-  'model-to-iso-sprites',
-  'iso-scene-builder',
-  'character-workshop',
-  'app-icon-generator',
-  'app-store-screenshot-generator',
-  'xcassets-generator',
-  'reduce-polys',
-  'optimise-glb',
-  'asset-pipeline',
-  'compress-textures',
-  'ktx2-texture-encoder',
-  'generate-lods',
-  'strip-animations',
-  'texture-resizer',
-  'mobile-ready-checker',
-  'thumbnail-maker',
-  'asset-report',
-  'inspect-glb',
+  // 3 Dec 2026 (user: "put optimise glb tool as 2nd tool" ... "behind view port"): viewer first, Optimise GLB 2nd
+  '3d-model-viewer', // Live 3D viewer card on row 1 (hidden on /tools)
+  'optimise-glb',    // 2nd, right after the viewer
 ];
 
 /**
- * Starting order for tool grids, used before any usage counts arrive and to
- * break ties between tools with the same count. Grids are ranked purely by
- * site-wide usage (services/UsageService.js), and the most-used tool gets
- * the full-width headline card, so this only decides the order on a first
- * visit and between equals.
+ * Starting order for tool grids, used before live run counts arrive and to
+ * break ties between tools with the same run count. Seeded from live
+ * site-wide runs (/api/usage, 1 Dec 2026) with Optimise GLB pinned 1st.
  */
 export const POPULARITY_ORDER = [
-  // The pinned tools first, then site-wide open counts as of 2026-10-13.
-  ...PINNED_ORDER,
-  'animation-optimiser',
-  'pack-pbr',
-  'animation-inspector',
-  'rig-inspector',
+  'optimise-glb',
+  '3d-model-viewer',
+  'fbx-retarget-animation', // 51 runs (top grid)
+  'glb-builder',           // 44 runs (top grid)
+  'line-studio',           // 22 runs
+  'rig-inspector',         // 22 runs
+  'reduce-polys',          // 17 runs
+  'strip-animations',      // 9 runs
+  'model-to-iso-sprites',  // 8 runs
+  'image-to-vector',       // 8 runs (3rd grid)
+  'pack-pbr',              // 7 runs
+  'alpha-cutout',          // 6 runs
+  'app-icon-generator',    // 6 runs
+  'motion-forge',          // 6 runs
+  'texture-rewrapper',     // 5 runs
+  'animation-optimiser',   // 3 runs
+  'character-workshop',    // 3 runs
+  'iso-scene-builder',     // 3 runs
+  'animation-inspector',   // 2 runs
+  'compress-textures',     // 1 run
+  'inspect-glb',           // 1 run
+  'texture-resizer',       // 1 run
+  'xcassets-generator',    // 1 run
+  'merch-studio',
+  'convert-files',
+  'model-splitter',
   'asset-compare',
-  'merch-studio', // 21 Nov, new
-  'image-to-vector', // 22 Nov, VectorForge
+  'generate-lods',
+  'thumbnail-maker',
+  'asset-report',
+  'ktx2-texture-encoder',
+  'palm-bake',
+  'variant-forge',
+  'asset-pipeline',
+  'mobile-ready-checker',
 ];
 
 /**
@@ -943,7 +1045,7 @@ export const POPULARITY_ORDER = [
  */
 export const DIMENSIONS = [
   { id: '3d', label: '3D', title: 'Works on 3D models' },
-  { id: '2d', label: '2D', title: 'Works on 2D images', tools: ['image-to-vector', 'merch-studio', 'alpha-cutout', 'line-studio', 'iso-scene-builder', 'texture-resizer', 'app-icon-generator', 'app-store-screenshot-generator', 'xcassets-generator'] },
+  { id: '2d', label: '2D', title: 'Works on 2D images', tools: ['image-to-vector', 'merch-studio', 'alpha-cutout', 'line-studio', 'iso-scene-builder', 'texture-resizer', 'app-icon-generator', 'xcassets-generator'] },
   { id: '3d-2d', label: '3D → 2D', title: 'Takes a 3D model, gives back 2D images', tools: ['model-to-iso-sprites', 'thumbnail-maker'] },
 ];
 
@@ -951,12 +1053,10 @@ export function getToolDimension(tool) {
   return DIMENSIONS.find((d) => d.tools?.includes(tool.id)) ?? DIMENSIONS[0];
 }
 
-/** The /tools bento grid's MCP banner sits after this category's section. */
-export const BENTO_BANNER_AFTER = 'build';
 
-/** A category's tools in their /tools bento order; a tool without `bento` goes last. */
+/** A category's tools in their /tools bento order (most runs first via POPULARITY_ORDER). */
 export function getBentoTools(categoryId) {
-  const order = (tool) => tool.bento?.order ?? Infinity;
+  const order = (tool) => { const i = POPULARITY_ORDER.indexOf(tool.id); return i === -1 ? POPULARITY_ORDER.length + (tool.bento?.order ?? 0) : i; };
   return getToolsByCategory(categoryId).sort((a, b) => order(a) - order(b));
 }
 
@@ -987,3 +1087,9 @@ export const GAME_2D_GROUPS = [
     tools: ['alpha-cutout', 'line-studio', 'app-icon-generator'],
   },
 ];
+
+// Sections ordered by their top-ranked (most-run) tool: Build & Convert (1st), Animation & Rigging (2nd), Optimise (3rd), Inspect & Preview (4th).
+{
+  const best = (c) => Math.min(...TOOLS.filter((t) => t.category === c.id).map((t) => { const i = POPULARITY_ORDER.indexOf(t.id); return i === -1 ? 999 : i; }));
+  CATEGORIES.sort((x, y) => best(x) - best(y));
+}

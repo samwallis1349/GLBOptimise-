@@ -17,6 +17,7 @@ const NAV_TABS: { id: DockTab; label: string }[] = [
   { id: 'files', label: 'Character' },
   { id: 'socket', label: 'Hand bone' },
   { id: 'transform', label: 'Position' },
+  { id: 'fingers', label: 'Fingers' },
   { id: 'preview', label: 'Preview' },
   { id: 'export', label: 'Export' },
 ];

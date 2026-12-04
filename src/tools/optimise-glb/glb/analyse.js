@@ -1,6 +1,7 @@
 import { Primitive } from '@gltf-transform/core';
 import { getGLPrimitiveCount, listTextureSlots } from '@gltf-transform/functions';
 import { readGlb } from './createIO.js';
+import { evaluatePerformance } from './performance.js';
 import { formatBytes, classifyTextureResolution } from '../utils/formatting.js';
 
 const TRIANGLE_MODES = new Set([
@@ -172,6 +173,7 @@ export async function analyseGlb(arrayBuffer, fileMeta) {
       extensionsUsed,
       extensionsRequired,
     },
+    performance: evaluatePerformance(document, fileMeta.bytes),
   };
 }
 

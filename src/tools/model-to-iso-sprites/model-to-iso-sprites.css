@@ -1,2 +1,2 @@
 /* 22 Nov tool-page pass: width and gutters from .tool-column (layout.css); the frame is a card like the other tools. */
-.model-to-iso-sprites-page{padding-bottom:24px}.model-to-iso-sprites-frame{display:block;width:100%;height:1100px;border:1px solid var(--border);background:#060a13;color-scheme:dark}
+.model-to-iso-sprites-page{padding-bottom:16px}.model-to-iso-sprites-frame{display:block;width:100%;height:680px;border:1px solid var(--border);background:#060a13;color-scheme:dark}

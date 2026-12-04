@@ -17,6 +17,7 @@
 
 import { hasConsent } from './ConsentService.js';
 import { isAdminLicense } from './LicenseService.js';
+import { emitSitePulse } from './SitePulseBus.js';
 
 const USAGE_API = '/api/usage';
 const LOCAL_KEY = 'assetbench_usage_v1';
@@ -85,6 +86,7 @@ export function recordToolOpen(toolId, route = location.pathname) {
 let lastRun = 0;
 /** Records one run of a tool: a file was given to it. Fire-and-forget. */
 export function recordToolRun(toolId) {
+  emitSitePulse({ type: 'tool_run', toolId });
   if (!shouldCount() || Date.now() - lastRun < RUN_GAP_MS) return;
   lastRun = Date.now();
   const localRuns = read(LOCAL_RUNS_KEY);
@@ -101,7 +103,8 @@ function installRunCounter() {
   installed = true;
   const onTool = () => current && location.pathname === current.route;
   document.addEventListener('change', (e) => {
-    if (onTool() && e.target?.type === 'file' && e.target.files?.length) recordToolRun(current.id);
+    // The Runestone Guardian sample a tool opens with isn't a visitor's run (shared/components/SampleModel.js).
+    if (onTool() && e.target?.type === 'file' && e.target.files?.length && !e.target.dataset?.abSample) recordToolRun(current.id);
   }, true);
   document.addEventListener('drop', (e) => {
     if (onTool() && e.dataTransfer?.files?.length) recordToolRun(current.id);
@@ -120,8 +123,11 @@ export function cachedUsageCounts() {
   return Object.keys(cached).length ? cached : read(LOCAL_KEY);
 }
 
+let lastFetchedRuns = null;
+
 /** The last run counts seen, available synchronously for tool cards. */
 export function cachedUsageRuns() {
+  if (lastFetchedRuns && Object.keys(lastFetchedRuns).length) return lastFetchedRuns;
   const cached = read(CACHE_RUNS_KEY);
   return Object.keys(cached).length ? cached : read(LOCAL_RUNS_KEY);
 }
@@ -140,7 +146,10 @@ export async function fetchUsageCounts() {
     const data = await response.json();
     if (!data?.counts || typeof data.counts !== 'object') throw new Error('bad payload');
     write(CACHE_KEY, data.counts);
-    if (data.runs && typeof data.runs === 'object') write(CACHE_RUNS_KEY, data.runs);
+    if (data.runs && typeof data.runs === 'object') {
+      lastFetchedRuns = data.runs;
+      write(CACHE_RUNS_KEY, data.runs);
+    }
     return data.counts;
   } catch {
     return read(LOCAL_KEY);

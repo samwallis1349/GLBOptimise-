@@ -71,7 +71,7 @@ export function ApiKeyCard({ compact = false } = {}) {
       ${
         compact
           ? '<p class="api-key-card__sub">Generate a free key in one click — checks &amp; polygon reduction are free.</p>'
-          : '<p class="api-key-card__sub">Use AssetBench from VS Code, Cursor or Claude — e.g. <code>"Send to AssetBench reduce polygons"</code>.</p>'
+          : '<p class="api-key-card__sub">Call the AssetBench Cloud API from your own code or any AI chat.</p>'
       }
     </div>
     <div class="api-key-card__controls">
@@ -176,8 +176,8 @@ export function ApiKeyCard({ compact = false } = {}) {
 
 /**
  * Per-tool AI / API modal opened from any API-capable tool card's "AI / API" button.
- * Shows the exact VS Code / AI command (e.g. "Send to AssetBench reduce polygons"),
- * an inline 1-click Free API Key generator, and the 1-line MCP setup snippet.
+ * Shows the plain-English AI command (e.g. "Send to AssetBench reduce polygons")
+ * and an inline 1-click Free API Key generator.
  */
 export function openToolApiModal(tool) {
   if (!tool?.api) return;
@@ -188,22 +188,6 @@ export function openToolApiModal(tool) {
   overlay.setAttribute('role', 'dialog');
   overlay.setAttribute('aria-modal', 'true');
   overlay.setAttribute('aria-labelledby', 'tool-api-title');
-
-  const buildSnippets = (apiKey) => {
-    const k = apiKey || 'YOUR_API_KEY';
-    return {
-      vscode: `{
-  "mcpServers": {
-    "assetbench": {
-      "command": "npx",
-      "args": ["-y", "assetbench-mcp"],
-      "env": { "ASSETBENCH_API_KEY": "${k}" }
-    }
-  }
-}`,
-      claude: `claude mcp add assetbench -e ASSETBENCH_API_KEY=${k} -- npx -y assetbench-mcp`,
-    };
-  };
 
   overlay.innerHTML = `
     <div class="welcome-modal tool-api-modal">
@@ -222,30 +206,16 @@ export function openToolApiModal(tool) {
 
       <div class="tool-api-modal__section">
         <div class="tool-api-modal__label">
-          <span>${iconSvg('terminal', { class: 'tool-api-modal__mini-icon' })} Command for AI in VS Code / Cursor / Claude</span>
+          <span>${iconSvg('terminal', { class: 'tool-api-modal__mini-icon' })} Command for your AI chat</span>
           <button type="button" class="tool-api-modal__copy-cmd">Copy command</button>
         </div>
         <div class="tool-api-modal__cmd-box">
           <code>${escapeHtml(tool.api.vsCommand)}</code>
         </div>
-        <p class="tool-api-modal__hint">Type or paste this in VS Code Copilot Chat, Cursor, or Claude Code once connected.</p>
+        <p class="tool-api-modal__hint">Paste the API prompt from the <a href="/docs/#ai-h">API docs</a> into your AI chat once, then type this.</p>
       </div>
 
       <div class="tool-api-modal__keyslot"></div>
-
-      <div class="tool-api-modal__section">
-        <div class="tool-api-modal__label">
-          <span>Connect in VS Code / Claude (1-time setup)</span>
-          <div class="tool-api-modal__tabs" role="tablist">
-            <button type="button" role="tab" class="tool-api-modal__tab" data-tab="vscode" aria-selected="true">VS Code / Cursor</button>
-            <button type="button" role="tab" class="tool-api-modal__tab" data-tab="claude" aria-selected="false">Claude Code</button>
-          </div>
-        </div>
-        <div class="tool-api-modal__codewrap">
-          <pre class="tool-api-modal__code"><code></code></pre>
-          <button type="button" class="tool-api-modal__copy-setup">Copy</button>
-        </div>
-      </div>
 
       <div class="tool-api-modal__footer">
         <a class="btn btn--primary tool-api-modal__open" href="${tool.route}">Open ${escapeHtml(tool.name)} →</a>
@@ -256,36 +226,7 @@ export function openToolApiModal(tool) {
 
   overlay.querySelector('.tool-api-modal__keyslot').appendChild(ApiKeyCard({ compact: true }));
 
-  let activeTab = 'vscode';
-  const setupCode = overlay.querySelector('.tool-api-modal__code code');
-  const copySetupBtn = overlay.querySelector('.tool-api-modal__copy-setup');
   const copyCmdBtn = overlay.querySelector('.tool-api-modal__copy-cmd');
-
-  const renderSnippet = () => {
-    const snippets = buildSnippets(getStoredApiKey());
-    setupCode.textContent = snippets[activeTab];
-  };
-  renderSnippet();
-
-  const onKeySync = () => {
-    if (!overlay.isConnected) {
-      window.removeEventListener(KEY_EVENT, onKeySync);
-      return;
-    }
-    renderSnippet();
-  };
-  window.addEventListener(KEY_EVENT, onKeySync);
-
-  overlay.querySelectorAll('.tool-api-modal__tab').forEach((btn) => {
-    btn.addEventListener('click', () => {
-      activeTab = btn.dataset.tab;
-      overlay.querySelectorAll('.tool-api-modal__tab').forEach((b) => {
-        b.setAttribute('aria-selected', String(b === btn));
-      });
-      renderSnippet();
-      copySetupBtn.textContent = 'Copy';
-    });
-  });
 
   copyCmdBtn.addEventListener('click', async () => {
     const ok = await copyText(tool.api.vsCommand);
@@ -296,16 +237,6 @@ export function openToolApiModal(tool) {
     }, 1800);
   });
 
-  copySetupBtn.addEventListener('click', async () => {
-    const snippets = buildSnippets(getStoredApiKey());
-    const ok = await copyText(snippets[activeTab]);
-    copySetupBtn.textContent = ok ? 'Copied ✓' : 'Select';
-    if (ok) trackApiEvent('mcp_copy');
-    setTimeout(() => {
-      copySetupBtn.textContent = 'Copy';
-    }, 1800);
-  });
-
   const previousFocus = document.activeElement;
   const onKeydown = (e) => {
     if (e.key === 'Escape') close();
@@ -313,7 +244,6 @@ export function openToolApiModal(tool) {
   const close = () => {
     overlay.classList.add('welcome-modal-overlay--closing');
     document.removeEventListener('keydown', onKeydown);
-    window.removeEventListener(KEY_EVENT, onKeySync);
     setTimeout(() => {
       overlay.remove();
       previousFocus?.focus?.();

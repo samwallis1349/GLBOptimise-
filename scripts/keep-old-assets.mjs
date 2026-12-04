@@ -6,7 +6,8 @@ import { join, resolve } from 'node:path';
 // reloads the page, losing whatever the person was doing in a tool. This keeps
 // each build's assets in .asset-archive/ and puts the ones from the last
 // KEEP_DAYS back into dist/assets, so old tabs carry on until they navigate.
-const KEEP_DAYS = 7;
+const KEEP_DAYS = 2;
+const MAX_ARCHIVED = 350;
 
 export function keepOldAssets() {
   let outDir = 'dist';
@@ -34,10 +35,12 @@ export function keepOldAssets() {
       }
 
       let restored = 0;
-      for (const [name, lastLive] of Object.entries(seen)) {
-        if (current.has(name)) continue;
+      const oldEntries = Object.entries(seen)
+        .filter(([name]) => !current.has(name))
+        .sort((a, b) => b[1] - a[1]);
+      for (const [name, lastLive] of oldEntries) {
         const file = join(archive, name);
-        if (now - lastLive > KEEP_DAYS * 86400000 || !existsSync(file)) {
+        if (restored >= MAX_ARCHIVED || now - lastLive > KEEP_DAYS * 86400000 || !existsSync(file)) {
           rmSync(file, { force: true });
           delete seen[name];
           continue;

@@ -79,13 +79,14 @@ export function ToolCard(tool, { index: displayIndex, featured = false, headline
       }
       <span class="tool-card__scan" aria-hidden="true"></span>
       ${tool.free ? '<span class="tool-card__free">Free tool</span>' : ''}
-      ${price && !tool.free && toolProduct(tool.id) ? `<span class="tool-card__price"><b>${TOOL_PRICE_LABEL}</b> yours to keep</span>` : ''}
+      ${price && !tool.free && toolProduct(tool.id) ? `<span class="tool-card__price"><b>${TOOL_PRICE_LABEL}</b> · unlimited</span>` : ''}
     </div>
 
     <div class="tool-card__body">
       <h3 class="tool-card__name">${accentTitle(tool.name)}</h3>
       ${specLine(tool) ? `<p class="tool-card__spec">${specLine(tool)}</p>` : ''}
       ${featureChips(tool)}
+      ${formatsLine(tool)}
       <p class="tool-card__description">${escapeHtml(tool.description)}</p>
       <div class="tool-card__footer"></div>
     </div>
@@ -232,6 +233,12 @@ export function featureChips(tool) {
         .join('')}
     </ul>
   `;
+}
+
+export function formatsLine(tool) {
+  const list = tool?.acceptedFormats;
+  if (!Array.isArray(list) || !list.length) return '';
+  return `<p class="tool-card__formats" aria-label="Accepted formats"><span class="tool-card__formats-label">Accepts</span> ${list.map((f) => `<span class="tool-card__fmt">${escapeHtml(f)}</span>`).join('')}</p>`;
 }
 
 export function escapeHtml(value) {

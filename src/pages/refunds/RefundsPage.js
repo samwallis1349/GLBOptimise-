@@ -22,7 +22,7 @@ export function render(container) {
         usable straight away. Because every tool gives you
         ${FREE_USES} free downloads before you buy, we don't offer refunds if you change
         your mind, no longer need the tools, or bought without trying them
-        first. This applies to All Access, lifetime licences, single-tool
+        first. This applies to All Access, lifetime licences, £5 Site Packs, single-tool
         licences and Team payments. You can cancel Team at any time to stop
         future payments; access continues until the end of the month you've
         paid for, and part-months aren't refunded.

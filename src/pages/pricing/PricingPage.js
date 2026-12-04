@@ -6,13 +6,17 @@ import {
   PRICE_LABEL,
   PRICE_HTML,
   MY_ORDERS_URL,
+  SITE_PACK_CHECKOUT_URL,
+  SITE_PACK_DEVICE_LIMIT,
+  SITE_PACK_DOWNLOADS_LIMIT,
+  SITE_PACK_PRICE_LABEL,
   TEAM_CHECKOUT_URL,
   TEAM_MACHINES,
   TEAM_PRICE_LABEL,
   FREE_USES,
 } from '../../shared/config/billing.js';
 import { initUses } from '../../services/UsesService.js';
-import { deactivateLicense, deactivateToolLicense, getStoredLicense, getToolLicenses } from '../../services/LicenseService.js';
+import { deactivateLicense, deactivateSitePackLicense, deactivateToolLicense, getSitePackLicenses, getStoredLicense, getToolLicenses } from '../../services/LicenseService.js';
 import { TOOLS } from '../../shared/config/tools.js';
 import { TOOL_DEVICE_LIMIT, TOOL_PRICE_LABEL, toolProduct } from '../../shared/config/toolProducts.js';
 import { LicenseActivationForm } from '../../shared/components/LicenseActivationForm.js';
@@ -74,7 +78,7 @@ function toolKeysPanel(licenses, onChange) {
     const row = document.createElement('div');
     row.className = 'pricing-tool-keys__row';
     row.innerHTML = `
-      <span>${name} <code>${maskKey(key)}</code></span>
+      <span>${name} <code>${maskKey(key)}</code> <small class="text-secondary">(unlimited)</small></span>
       <button type="button" class="btn btn--secondary">Remove from this browser</button>
       <p class="license-form__status" role="status"></p>
     `;
@@ -98,24 +102,82 @@ function toolKeysPanel(licenses, onChange) {
   return panel;
 }
 
-/** Single tool: pick a tool, buy just that one. Hidden until a single-tool checkout is set up. */
+/** Site-wide 30-download pack keys active in this browser, removable to move devices. */
+function sitePackKeysPanel(licenses, onChange) {
+  const panel = document.createElement('div');
+  panel.className = 'panel pricing-card pricing-tool-keys';
+  panel.innerHTML = '<p><strong>Site-wide download pack on this browser</strong></p>';
+
+  for (const { key, downloadsLeft, downloadsLimit } of licenses) {
+    const row = document.createElement('div');
+    row.className = 'pricing-tool-keys__row';
+    row.innerHTML = `
+      <span>Site Pack (all tools) <code>${maskKey(key)}</code> <small class="text-secondary">(${downloadsLeft} of ${downloadsLimit} downloads left)</small></span>
+      <button type="button" class="btn btn--secondary">Remove from this browser</button>
+      <p class="license-form__status" role="status"></p>
+    `;
+    const button = row.querySelector('button');
+    const status = row.querySelector('.license-form__status');
+    button.addEventListener('click', async () => {
+      button.disabled = true;
+      status.className = 'license-form__status';
+      status.textContent = 'Removing...';
+      const result = await deactivateSitePackLicense();
+      if (result.ok) {
+        onChange();
+      } else {
+        button.disabled = false;
+        status.classList.add('license-form__status--error');
+        status.textContent = result.error;
+      }
+    });
+    panel.appendChild(row);
+  }
+  return panel;
+}
+
+/** Site-wide 30-download pack: £5 once, usable on any tool across Asset Bench. */
+function sitePackCard() {
+  const toolCount = TOOLS.filter((t) => t.status !== 'paused').length;
+  return PlanCard({
+    title: 'Site Pack',
+    badge: 'All tools',
+    lede: 'Flexible downloads across every tool without committing to All Access',
+    head: `${SITE_PACK_DOWNLOADS_LIMIT} downloads site-wide`,
+    lines: [`= use across all ${toolCount} browser tools`, `= up to ${SITE_PACK_DEVICE_LIMIT} devices, phone included`],
+    price: `<b>${SITE_PACK_PRICE_LABEL}</b> for ${SITE_PACK_DOWNLOADS_LIMIT} downloads`,
+    cta: `Buy ${SITE_PACK_DOWNLOADS_LIMIT} downloads`,
+    ctaHref: SITE_PACK_CHECKOUT_URL,
+    renews: 'Pay once, no subscription, no expiry. Top up any time.',
+    features: [
+      `${SITE_PACK_DOWNLOADS_LIMIT} downloads shared across every tool`,
+      'No expiry, no subscription',
+      'Runs in your browser, files stay on your device',
+      'Stack another pack or upgrade to All Access any time',
+      { text: 'Cloud API operations', off: true },
+    ],
+    tone: 'plain',
+  });
+}
+
+/** Single tool: pick a tool, unlock it unlimited forever for £3 once. Hidden until a single-tool checkout is set up. */
 function singleToolCard() {
   const tools = TOOLS.filter((t) => t.status === 'available' || t.status === 'beta').filter((t) => toolProduct(t.id));
   if (!tools.length) return null;
   const card = PlanCard({
     title: 'Single tool',
-    lede: 'For when you only need one job done, again and again',
-    head: 'One tool, unlocked for good',
-    lines: ['= pick any tool', `= on your phone and computer (${TOOL_DEVICE_LIMIT} devices)`],
-    price: `<b>${TOOL_PRICE_LABEL}</b> once, no subscription`,
-    cta: 'Unlock this tool',
+    lede: 'For when you only need one tool — unlimited forever',
+    head: 'Unlimited downloads on one tool',
+    lines: ['= pick any tool, unlocked forever', `= use on phone and computer (${TOOL_DEVICE_LIMIT} devices)`],
+    price: `<b>${TOOL_PRICE_LABEL}</b> once, unlimited on that tool`,
+    cta: `Unlock tool · ${TOOL_PRICE_LABEL}`,
     ctaHref: toolProduct(tools[0].id).checkoutUrl,
-    renews: 'Pay once. Yours to keep.',
+    renews: 'Pay once, no subscription, no download cap.',
     features: [
-      'Unlimited use of that tool',
+      'Unlimited downloads on that tool forever',
+      'No expiry, no subscription',
       'Runs in your browser, files stay on your device',
-      'Unlocks its browser extension too, if it has one',
-      'Upgrade to All Access any time',
+      'Upgrade to All Access any time for every tool + API',
       { text: 'Every other tool', off: true },
       { text: 'Cloud API operations', off: true },
     ],
@@ -123,7 +185,7 @@ function singleToolCard() {
   });
   const select = document.createElement('select');
   select.className = 'plan-card__select';
-  select.setAttribute('aria-label', 'Tool to unlock');
+  select.setAttribute('aria-label', 'Tool to unlock unlimited');
   select.innerHTML = tools.map((t) => `<option value="${t.id}">${t.name}</option>`).join('');
   const cta = card.querySelector('.plan-card__cta');
   select.addEventListener('change', () => { cta.href = toolProduct(select.value).checkoutUrl; });
@@ -142,7 +204,7 @@ function allAccessCard() {
     price: PRICE_HTML,
     cta: 'Get All Access',
     ctaHref: CHECKOUT_URL,
-    renews: `Pay once, no subscription. Every tool's ${FREE_USES} free downloads first, no card needed.`,
+    renews: `Pay once, no subscription. Every tool works freely — ${FREE_USES} free downloads per tool, no card needed.`,
     features: [
       `Every current and future browser tool (${TOOLS.filter((t) => t.status !== 'paused').length} today)`,
       '1,000 Cloud API operations/month, same key',
@@ -188,8 +250,8 @@ function teamCard() {
 const FAQ = [
   ['Is All Access a subscription?', `No. All Access is ${PRICE_LABEL}: every tool stays unlocked for good, including tools added later, and its key keeps its 1,000 Cloud API operations every month. Only Team is billed monthly; cancel Team any time from <a href="${MY_ORDERS_URL}">Your keys and orders</a>.`],
   ['What happens to my files?', 'The browser tools run on your own device: your models and images are never uploaded. Only the Cloud API receives files, and only the ones you send it.'],
-  ['How do the free downloads work?', `Every tool gives you ${FREE_USES} free downloads, with no card and no time limit. Saving a file uses one (several files saved together count once). When a tool's ${FREE_USES} are used it asks you to subscribe or unlock that tool; the other tools keep their own ${FREE_USES}. Thumbnail Maker stays free for everyone.`],
-  ['Single tool or All Access?', `If you need up to four tools, buying them at ${TOOL_PRICE_LABEL} each is cheapest. From five tools, or if you want the API, All Access (${PRICE_LABEL.replace(" once", "")}) is better value.`],
+  ['How do the free downloads work?', `Every tool stays open and fully usable so you can test your files freely. You get ${FREE_USES} free downloads on every tool, with no card and no time limit (several files saved together count once). After that, clicking download opens a quick pricing popup where you can unlock that tool unlimited for ${TOOL_PRICE_LABEL} once, grab ${SITE_PACK_DOWNLOADS_LIMIT} site-wide downloads across every tool for ${SITE_PACK_PRICE_LABEL}, or get All Access (${PRICE_LABEL}) for every tool forever + Cloud API. Thumbnail Maker and Merch Studio stay free for everyone.`],
+  ['Single tool, Site Pack or All Access?', `A Single tool licence is ${TOOL_PRICE_LABEL} once for unlimited downloads on that tool forever. A Site Pack is ${SITE_PACK_PRICE_LABEL} for ${SITE_PACK_DOWNLOADS_LIMIT} downloads you can spend on any tool across the site. If you want unlimited downloads on every tool forever plus the Cloud API, All Access (${PRICE_LABEL.replace(" once", "")} once) is best value.`],
   ['Do the browser extensions need a separate payment?', `No. All Access unlocks every Asset Bench extension with the same key, and extensions don't use up any of your key's devices. Without it, each extension gives 10 free uses, then ${TOOL_PRICE_LABEL} once unlocks everything in that extension.`],
   ['Can my team share a key?', `One All Access key works on ${LICENSE_MACHINE_LIMIT} machines. The Team plan covers up to ${TEAM_MACHINES} machines on one key.`],
   ['I lost my key.', `It's printed on the receipt Stripe emailed you when you bought (search your inbox for Asset Bench). More help: <a href="${MY_ORDERS_URL}">Your keys and orders</a>.`],
@@ -202,7 +264,7 @@ function buyPanel(onChange) {
 
   const grid = document.createElement('div');
   grid.className = 'plan-grid';
-  grid.append(...[singleToolCard(), allAccessCard(), teamCard()].filter(Boolean));
+  grid.append(...[singleToolCard(), sitePackCard(), allAccessCard(), teamCard()].filter(Boolean));
   grid.style.setProperty('--plans', grid.children.length);
 
   const extra = document.createElement('div');
@@ -249,7 +311,7 @@ function buyPanel(onChange) {
 
   const note = document.createElement('p');
   note.className = 'plan-note';
-  note.innerHTML = `Note: every browser tool runs on your own device, so your files are never uploaded; only the Cloud API receives the files you send it. All Access and single-tool keys are one-time payments. Team renews monthly until you cancel from <a href="${MY_ORDERS_URL}">Your keys and orders</a>. Checkout is handled by Stripe: pay by card, Apple Pay, Google Pay or Link${PAYPAL_ON ? ', or PayPal' : ''}.`;
+  note.innerHTML = `Note: every browser tool runs on your own device, so your files are never uploaded; only the Cloud API receives the files you send it. Single-tool licences, Site Packs and All Access are one-time payments. Team renews monthly until you cancel from <a href="${MY_ORDERS_URL}">Your keys and orders</a>. Checkout is handled by Stripe: pay by card, Apple Pay, Google Pay or Link${PAYPAL_ON ? ', or PayPal' : ''}.`;
 
   // 💳 "Payments by Stripe" (16 Nov 2026, user: "boast stripe a bit").
   const trust = document.createElement('section');
@@ -283,7 +345,7 @@ export async function render(container) {
     <div class="pricing-page__header">
       <h1 class="pricing-page__title">${license ? 'You have All Access' : 'Start free, or unlock everything'}</h1>
       <p class="pricing-page__sub">
-        ${!license ? `Every tool gives you ${FREE_USES} free downloads. Then keep one tool, or get every tool and the Cloud API.` : 'One payment. Every tool, for good.'}
+        ${!license ? `Every tool is fully usable — get ${FREE_USES} free downloads on every tool, no card needed. Then unlock any tool unlimited for ${TOOL_PRICE_LABEL} once, grab ${SITE_PACK_DOWNLOADS_LIMIT} site-wide downloads for ${SITE_PACK_PRICE_LABEL}, or unlock everything forever with All Access.` : 'One payment. Every tool, for good.'}
       </p>
     </div>
   `;
@@ -291,7 +353,7 @@ export async function render(container) {
   // 💳 Back from /checkout without paying, or it couldn't start (worker/stripe.js handleCheckout).
   const why = new URLSearchParams(location.search).get('checkout');
   if (why) {
-    const say = { 'pick-a-tool': 'Pick the tool you want to unlock, then press its Unlock button.', 'unknown-plan': 'That checkout link is out of date. Pick a plan below.' }[why] ?? 'The checkout couldn\'t open just now. Please try again in a minute, or contact us.';
+    const say = { 'pick-a-tool': `Pick the tool you want, then press Unlock tool · ${TOOL_PRICE_LABEL}.`, 'unknown-plan': 'That checkout link is out of date. Pick a plan below.' }[why] ?? 'The checkout couldn\'t open just now. Please try again in a minute, or contact us.';
     section.insertAdjacentHTML('beforeend', `<p class="plan-note" role="status" style="border:1px solid var(--color-danger,#ff6b6b);border-radius:10px;padding:10px 14px">${say}</p>`);
   }
 
@@ -299,6 +361,8 @@ export async function render(container) {
   const card = license ? licensedPanel(license, rerender) : buyPanel(rerender);
   if (license) card.prepend(splashHero());
   section.appendChild(card);
+  const sitePackKeys = getSitePackLicenses();
+  if (sitePackKeys.length) section.appendChild(sitePackKeysPanel(sitePackKeys, rerender));
   const toolKeys = getToolLicenses();
   if (toolKeys.length) section.appendChild(toolKeysPanel(toolKeys, rerender));
   container.appendChild(section);

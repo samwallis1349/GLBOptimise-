@@ -3,6 +3,8 @@ import assert from 'node:assert/strict';
 
 import { TOOLS } from '../src/shared/config/tools.js';
 import { DEFAULT_SETTINGS, PRESETS, applyPreset } from '../src/tools/image-to-vector/modules/presets.js';
+import { AI_COLOURING_ENDPOINT, AI_COLOURING_MODELS, AI_COLOURING_STYLES } from '../src/tools/image-to-vector/modules/ai-colouring.js';
+import { applyRcasSharpen, runImageEnhancePipeline, upscaleFsrEasu } from '../src/tools/image-to-vector/modules/image-enhancer.js';
 import { runVectorizePipeline } from '../src/tools/image-to-vector/modules/processing-worker.js';
 import { buildSvg } from '../src/tools/image-to-vector/modules/svg-builder.js';
 import { validateSvg } from '../src/tools/image-to-vector/modules/svg-validator.js';
@@ -133,7 +135,17 @@ test('VectorForge is registered in AssetBench TOOLS at /image-to-vector', () => 
   assert.ok(tool, 'image-to-vector tool entry exists');
   assert.equal(tool.route, '/image-to-vector');
   assert.equal(tool.status, 'available');
-  assert.equal(PRESETS.length, 7);
+  assert.equal(PRESETS.length, 9);
+  assert.equal(PRESETS.some((p) => p.id === 'colouring-page'), false, 'old local colouring-page option is removed');
+  const aiPreset = PRESETS.find((p) => p.id === 'ai-colouring-page');
+  assert.ok(aiPreset, 'ai-colouring-page preset exists');
+  assert.equal(aiPreset.name, 'AI Colouring Page (Free)');
+  const enhancePreset = PRESETS.find((p) => p.id === 'upscale-sharpen');
+  assert.ok(enhancePreset, 'upscale-sharpen preset exists');
+  assert.equal(AI_COLOURING_ENDPOINT, '/api/ai/colouring-page');
+  assert.equal(AI_COLOURING_MODELS.cf.modelId, '@cf/black-forest-labs/flux-2-klein-4b');
+  assert.equal(AI_COLOURING_MODELS.openai.modelId, 'gpt-image-1.5');
+  assert.equal(AI_COLOURING_STYLES.length, 4);
 });
 
 const SUITE = [
@@ -233,5 +245,136 @@ test('Layer operations (recolor, hide, merge, split, single-layer export) update
   const singleVal = validateSvg(singleSvg);
   assert.equal(singleVal.valid, true, 'single-layer SVG is valid');
   assert.equal(singleVal.stats.layerCount, 1, 'single-layer SVG contains exactly 1 group');
+});
+
+test('VectorForge initial splash image exists in public/images/', async () => {
+  const { existsSync, statSync } = await import('node:fs');
+  assert.ok(existsSync('public/images/vectorforge-splash.png'), 'vectorforge-splash.png exists in public/images/');
+  assert.ok(statSync('public/images/vectorforge-splash.png').size > 10000, 'vectorforge-splash.png is a non-empty PNG');
+});
+
+test('AI Colouring Page clean-ink vectorization produces editable transparent #000000 SVG', () => {
+  // Synthetic black-on-white AI colouring page bitmap (outer ring + inner shape on pure white paper)
+  const w = 192;
+  const h = 192;
+  const buf = makeBuffer(w, h);
+  fillRect(buf, w, h, 0, 0, w, h, () => [255, 255, 255, 255]);
+  fillCircle(buf, w, h, 96, 96, 62, (_nx, _ny, d) => (d > 0.86 ? [0, 0, 0, 255] : [255, 255, 255, 255]));
+  fillCircle(buf, w, h, 76, 82, 10, (_nx, _ny, d) => (d > 0.55 ? [0, 0, 0, 255] : [255, 255, 255, 255]));
+  fillCircle(buf, w, h, 116, 82, 10, (_nx, _ny, d) => (d > 0.55 ? [0, 0, 0, 255] : [255, 255, 255, 255]));
+
+  const settings = applyPreset({ ...DEFAULT_SETTINGS }, 'ai-colouring-page');
+  const result = runVectorizePipeline({
+    rgba: buf,
+    workWidth: w,
+    workHeight: h,
+    outputWidth: 512,
+    outputHeight: 512,
+    settings,
+    title: 'Splash AI Colouring Page',
+    sourceIsAiLineArt: true,
+  });
+
+  assert.equal(result.validation.valid, true, `AI colouring SVG invalid: ${result.validation.errors.join(', ')}`);
+  assert.equal(result.layers.length, 1);
+  assert.equal(result.layers[0].color, '#000000');
+  assert.ok(result.stats.totalPaths > 0, 'produced vector paths');
+  assert.doesNotMatch(result.svg, /<image\b/i, 'contains no embedded raster <image>');
+  assert.doesNotMatch(result.svg, /id="vf-background"/, 'transparent background by default');
+});
+
+test('AI Colouring Page adaptive threshold handles delicate faint thin-line AI output', () => {
+  const w = 160;
+  const h = 160;
+  const buf = makeBuffer(w, h);
+  fillRect(buf, w, h, 0, 0, w, h, () => [255, 255, 255, 255]);
+  // Delicate grey 1px-ish thin ring (luma ~195, which old fixed threshold=160 missed!)
+  fillCircle(buf, w, h, 80, 80, 48, (_nx, _ny, d) => (d > 0.94 ? [195, 195, 195, 255] : [255, 255, 255, 255]));
+
+  const settings = applyPreset({ ...DEFAULT_SETTINGS }, 'ai-colouring-page');
+  const result = runVectorizePipeline({
+    rgba: buf,
+    workWidth: w,
+    workHeight: h,
+    outputWidth: 320,
+    outputHeight: 320,
+    settings,
+    title: 'Delicate AI Line Art',
+    sourceIsAiLineArt: true,
+  });
+
+  assert.equal(result.validation.valid, true, `Faint AI colouring SVG invalid: ${result.validation.errors.join(', ')}`);
+  assert.ok(result.stats.totalPaths > 0, 'adaptive threshold captured delicate thin lines');
+});
+
+test('AMD FSR 1.0 EASU Upscaler & RCAS Image Sharpener upscale cleanly and sharpen edges', () => {
+  const w = 64;
+  const h = 48;
+  const buf = makeBuffer(w, h);
+  // Soft diagonal edge + transparent corner
+  fillRect(buf, w, h, 0, 0, w, h, (u, v) => {
+    if (u < 0.15 && v < 0.15) return [0, 0, 0, 0];
+    const edge = u + v > 1.0 ? 210 : 60;
+    const soft = Math.abs(u + v - 1.0) < 0.08 ? 135 : edge;
+    return [soft, soft * 0.9, soft * 0.8, 255];
+  });
+
+  // 1. Standalone RCAS sharpen (1x)
+  const sharpened = applyRcasSharpen(buf, w, h, { strength: 0.8, clarity: 0.3, denoise: 0.1 });
+  assert.equal(sharpened.length, buf.length);
+  assert.equal(sharpened[3], 0, 'preserves transparent corner alpha');
+
+  // 2. 2x FSR EASU upscale
+  const up2 = upscaleFsrEasu(buf, w, h, w * 2, h * 2);
+  assert.equal(up2.length, w * 2 * h * 2 * 4);
+  assert.equal(up2[3], 0, 'preserves transparency after FSR EASU 2x upscale');
+
+  // 3. Full 4x progressive pipeline (2x -> 2x EASU + RCAS)
+  const res4 = runImageEnhancePipeline({
+    rgba: buf,
+    width: w,
+    height: h,
+    scale: 4,
+    sharpen: 70,
+    clarity: 25,
+    denoise: 15,
+  });
+  assert.equal(res4.width, w * 4);
+  assert.equal(res4.height, h * 4);
+  assert.equal(res4.effectiveScale, 4);
+  assert.equal(res4.rgba.length, w * 4 * h * 4 * 4);
+});
+
+test('4-colour Logo Simplification preserves vivid crimson hero hue instead of collapsing to sepia', () => {
+  const w = 160;
+  const h = 120;
+  const buf = makeBuffer(w, h);
+  // Warm tan/grey dusty backdrop (large area) + dark shadows + cream highlights + vivid red hero suit
+  fillRect(buf, w, h, 0, 0, w, h, (u, v) => [175 + u * 35, 148 + v * 28, 120 + v * 20, 255]);
+  fillRect(buf, w, h, 0, 0, w, 40, () => [52, 72, 82, 255]);
+  fillRect(buf, w, h, 18, 70, 32, 42, () => [28, 22, 20, 255]);
+  fillRect(buf, w, h, 110, 12, 36, 36, () => [252, 240, 210, 255]);
+  fillCircle(buf, w, h, 80, 68, 28, () => [195, 28, 28, 255]);
+
+  const settings = applyPreset({ ...DEFAULT_SETTINGS }, 'logo-simplification');
+  const result = runVectorizePipeline({
+    rgba: buf,
+    workWidth: w,
+    workHeight: h,
+    outputWidth: w,
+    outputHeight: h,
+    settings,
+    title: 'Red Hero Logo Test',
+  });
+
+  assert.equal(result.validation.valid, true);
+  assert.equal(result.layers.length, 4, `expected 4 distinct block colours, got ${result.layers.length}`);
+  const hasRed = result.layers.some((l) => {
+    const r = parseInt(l.color.slice(1, 3), 16);
+    const g = parseInt(l.color.slice(3, 5), 16);
+    const b = parseInt(l.color.slice(5, 7), 16);
+    return r > 140 && r - g > 60 && r - b > 60;
+  });
+  assert.equal(hasRed, true, `expected a vivid red block colour in 4-colour palette, got: ${result.layers.map((l) => l.color).join(', ')}`);
 });
 

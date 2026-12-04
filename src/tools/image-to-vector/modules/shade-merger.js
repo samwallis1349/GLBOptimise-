@@ -10,13 +10,22 @@ import { oklabToRgb, rgbToHex } from './colour-quantizer.js';
 
 function oklabDistance(c1, c2) {
   const dL = c1.L - c2.L;
-  const da = c1.a - c2.a;
-  const db = c1.bLab - c2.bLab;
+  const da = (c1.a - c2.a) * 1.85;
+  const db = (c1.bLab - c2.bLab) * 1.85;
   return Math.sqrt(dL * dL + da * da + db * db);
 }
 
+function hueAngleDiffDeg(a1, b1, a2, b2) {
+  const h1 = Math.atan2(b1, a1);
+  const h2 = Math.atan2(b2, a2);
+  let diff = Math.abs(h1 - h2) * (180 / Math.PI);
+  if (diff > 180) diff = 360 - diff;
+  return diff;
+}
+
 /**
- * Merge similar shades in OKLab space.
+ * Merge similar shades in OKLab space while strictly protecting distinct hues
+ * (e.g. never merge crimson red into brown/grey or teal into neutral).
  * @param {Int16Array} labels
  * @param {Array<object>} palette
  * @param {object} settings
@@ -27,8 +36,11 @@ export function mergeShades(labels, palette, settings) {
     return { labels, palette };
   }
 
-  // OKLab distance threshold: 0.015 (subtle) to 0.14 (aggressive)
-  const threshold = 0.015 + (strength / 100) * 0.125;
+  // At low colour counts (<= 6), only merge genuine near-duplicate shades so the user's
+  // requested 4-6 block colours stay vivid and distinct instead of collapsing to sepia/grey.
+  const lowKScale = palette.length <= 5 ? 0.48 : palette.length <= 8 ? 0.72 : 1.0;
+  // OKLab distance threshold: 0.015 (subtle) to 0.135 (aggressive)
+  const threshold = (0.015 + (strength / 100) * 0.12) * lowKScale;
 
   // Work on mutable copy of palette sorted by dominance when merging
   const clusters = palette.map((c, idx) => ({
@@ -38,6 +50,17 @@ export function mergeShades(labels, palette, settings) {
   }));
 
   const isProtected = (a, b) => {
+    const cA = Math.hypot(a.a, a.bLab);
+    const cB = Math.hypot(b.a, b.bLab);
+
+    // Protect distinct chromatic hues (e.g. red vs gold vs teal) from ever merging
+    if (cA > 0.045 && cB > 0.045) {
+      if (hueAngleDiffDeg(a.a, a.bLab, b.a, b.bLab) > 32) return true;
+    }
+    // Protect a vivid block colour from being muddied into a neutral grey/brown
+    if ((cA > 0.08 && cB < 0.035) || (cB > 0.08 && cA < 0.035)) {
+      return true;
+    }
     // Don't merge dark outlines into non-outline fills when preserveOutlines is on
     if (settings.preserveOutlines && a.isOutline !== b.isOutline) {
       if (Math.abs(a.L - b.L) > 0.08) return true;

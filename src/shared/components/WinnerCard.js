@@ -44,6 +44,22 @@ export function WinnerCard(tool, { badge = 'Most used tool' } = {}) {
       <h3 class="winner-card__title"><a href="${tool.route}">${accentTitle(tool.name)}</a></h3>
       <p class="winner-card__description">${escapeHtml(tool.description)}</p>
       ${featureChips(tool)}
+      ${
+        tool.cardDemo
+          ? `<div class="bento-demo-box bento-demo-box--winner">
+              <div class="bento-demo-box__meta">
+                <span class="bento-demo-box__eyebrow">${escapeHtml(tool.cardDemo.eyebrow)}</span>
+                <strong class="bento-demo-box__title">${escapeHtml(tool.cardDemo.title)}</strong>
+                <small class="bento-demo-box__sub">${escapeHtml(tool.cardDemo.sub)}</small>
+              </div>
+              <a class="bento-demo-box__btn" href="${escapeHtml(tool.cardDemo.href)}">
+                ${iconSvg('zap', { class: 'bento-demo-box__icon' })}
+                <span>${escapeHtml(tool.cardDemo.cta)}</span>
+                <span aria-hidden="true">→</span>
+              </a>
+            </div>`
+          : ''
+      }
       <div class="winner-card__actions">
         <a class="btn btn--primary winner-card__cta" href="${tool.route}">Open ${escapeHtml(tool.name)}<span aria-hidden="true">→</span></a>
         <div class="winner-card__widget-group">

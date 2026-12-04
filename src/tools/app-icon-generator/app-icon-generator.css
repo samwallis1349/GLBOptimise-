@@ -1,22 +1,549 @@
-.app-icon-generator-page {
+/**
+ * Icon Generator — preview canvas, bigger iPhone mockup, and multi-icon set strip styles ONLY.
+ * All page/card/3-column/control layout comes from src/shared/studio/studio.css.
+ */
+
+/* Live Split Stage: Hero Interactive Icon + Bigger Persistent Live iPhone Mockup */
+.aig-live-split {
   width: 100%;
-  max-width: none;
-  margin: 0;
-  padding: 0;
-  overflow: hidden;
-  background: #060a13;
+  height: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 14px;
+  padding-bottom: 26px;
 }
 
-.app-icon-generator-frame {
+.aig-hero-col {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-width: 0;
+  flex: 1 1 auto;
+}
+
+.aig-hero-wrap {
+  position: relative;
+  width: min(100%, 226px);
+  aspect-ratio: 1 / 1;
+  max-height: 226px;
+}
+
+.aig-stage-canvas {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
   display: block;
-  width: 100%;
-  height: max(960px, 100vh);
-  border: 0;
-  background: #060a13;
+  user-select: none;
+  cursor: grab;
+  touch-action: none;
 }
 
-@media (max-width: 650px) {
-  .app-icon-generator-frame {
-    height: max(1300px, 150vh);
+.aig-svg-stage-overlay {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 6%;
+  opacity: 0;
+  transition: opacity 140ms ease;
+}
+
+.aig-svg-stage-overlay.is-visible {
+  opacity: 1;
+}
+
+.aig-svg-stage-overlay svg {
+  width: 100%;
+  height: 100%;
+  display: block;
+}
+
+/* Floating SVG Vector Hover Preview Popover */
+.aig-svg-hover-card {
+  position: fixed;
+  z-index: 82;
+  width: 228px;
+  padding: 10px;
+  pointer-events: none;
+  background: linear-gradient(165deg, rgba(13, 22, 40, 0.98) 0%, rgba(6, 10, 19, 0.99) 100%);
+  border: 1px solid var(--accent, #ef4444);
+  box-shadow:
+    0 20px 52px rgba(0, 0, 0, 0.85),
+    0 0 24px rgba(239, 68, 68, 0.28);
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.aig-svg-hover-card[hidden] {
+  display: none !important;
+}
+
+.aig-svg-hover-card__head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+}
+
+.aig-svg-hover-card__canvas {
+  width: 100%;
+  aspect-ratio: 1 / 1;
+  padding: 8px;
+  border: 1px solid rgba(148, 163, 184, 0.2);
+  background-color: #0b1120;
+  background-image:
+    linear-gradient(45deg, rgba(148, 163, 184, 0.14) 25%, transparent 25%),
+    linear-gradient(-45deg, rgba(148, 163, 184, 0.14) 25%, transparent 25%),
+    linear-gradient(45deg, transparent 75%, rgba(148, 163, 184, 0.14) 75%),
+    linear-gradient(-45deg, transparent 75%, rgba(148, 163, 184, 0.14) 75%);
+  background-size: 14px 14px;
+  background-position: 0 0, 0 7px, 7px -7px, -7px 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+}
+
+.aig-svg-hover-card__canvas svg {
+  width: 100%;
+  height: 100%;
+  display: block;
+}
+
+.aig-svg-hover-card__meta {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+  font-variant-numeric: tabular-nums;
+  font-size: 9px;
+  color: #a5b4c8;
+}
+
+.aig-stage-canvas.is-panning {
+  cursor: grabbing;
+}
+
+.aig-drop-hint {
+  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+  font-size: 9px;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+  color: #6b7c94;
+  text-align: center;
+  user-select: none;
+}
+
+.aig-sim-wrap {
+  width: 100%;
+  height: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding-bottom: 26px;
+}
+
+.aig-sim-wrap[hidden],
+.aig-live-split[hidden] {
+  display: none !important;
+}
+
+/* Bigger, prominent live iPhone Home Screen mockup right inside the Stage */
+.aig-iphone-frame {
+  width: 214px;
+  flex-shrink: 0;
+  padding: 13px 12px 11px;
+  background: linear-gradient(165deg, #172238 0%, #090e1a 100%);
+  border: 2px solid rgba(148, 163, 184, 0.34);
+  box-shadow:
+    0 20px 44px rgba(0, 0, 0, 0.72),
+    inset 0 1px 0 rgba(255, 255, 255, 0.1);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 11px;
+}
+
+.aig-iphone-frame--large {
+  width: 256px;
+  padding: 15px 14px 13px;
+  gap: 13px;
+}
+
+.aig-iphone-top {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0 4px;
+}
+
+.aig-iphone-time {
+  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+  font-size: 9px;
+  font-weight: 700;
+  color: #e2e8f0;
+}
+
+.aig-iphone-notch {
+  width: 62px;
+  height: 13px;
+  background: #02040a;
+}
+
+.aig-iphone-grid {
+  width: 100%;
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 8px;
+}
+
+.aig-iphone-slot {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 3px;
+  min-width: 0;
+}
+
+.aig-iphone-tile {
+  width: 100%;
+  aspect-ratio: 1 / 1;
+  background: rgba(148, 163, 184, 0.14);
+  border: 1px solid rgba(148, 163, 184, 0.14);
+  overflow: hidden;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.aig-iphone-tile--hero {
+  background: transparent;
+  border-color: rgba(239, 68, 68, 0.72);
+  box-shadow: 0 0 14px rgba(239, 68, 68, 0.36);
+}
+
+.aig-iphone-tile img {
+  width: 100%;
+  height: 100%;
+  display: block;
+  object-fit: cover;
+}
+
+.aig-iphone-label {
+  font-size: 8px;
+  color: #cbd5e1;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  max-width: 100%;
+}
+
+.aig-iphone-dock {
+  width: 100%;
+  margin-top: 4px;
+  padding: 6px;
+  background: rgba(148, 163, 184, 0.13);
+  border: 1px solid rgba(148, 163, 184, 0.12);
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 8px;
+}
+
+.aig-iphone-bar {
+  width: 64px;
+  height: 3px;
+  background: rgba(226, 232, 240, 0.48);
+}
+
+/* Multi-icon 2-in-1 Set Strip inside Export Footer */
+.aig-set-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  padding: 5px 7px;
+  background: rgba(15, 23, 42, 0.72);
+  border: 1px solid rgba(148, 163, 184, 0.18);
+  min-width: 0;
+}
+
+.aig-set-thumbs {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  min-width: 0;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+
+.aig-set-thumbs::-webkit-scrollbar {
+  display: none;
+}
+
+.aig-set-item {
+  position: relative;
+  width: 26px;
+  height: 26px;
+  flex-shrink: 0;
+  border: 1px solid rgba(239, 68, 68, 0.5);
+  background: #060a13;
+  padding: 0;
+  cursor: pointer;
+  overflow: hidden;
+}
+
+.aig-set-item img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+
+.aig-set-item__rm {
+  position: absolute;
+  top: 0;
+  right: 0;
+  width: 12px;
+  height: 12px;
+  background: rgba(239, 68, 68, 0.92);
+  color: #ffffff;
+  font-size: 9px;
+  line-height: 12px;
+  text-align: center;
+  font-weight: 700;
+}
+
+.aig-set-actions {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  flex-shrink: 0;
+}
+
+.aig-set-btn {
+  appearance: none;
+  border: 1px solid rgba(148, 163, 184, 0.25);
+  background: #060a13;
+  color: #e6edf7;
+  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+  font-size: 9px;
+  font-weight: 700;
+  padding: 4px 6px;
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.aig-set-btn:hover {
+  border-color: var(--accent, #ef4444);
+  color: #ffffff;
+}
+
+.aig-set-btn.is-active {
+  background: rgba(239, 68, 68, 0.2);
+  border-color: var(--accent, #ef4444);
+  color: #ffffff;
+}
+
+/* App Store listing card mockup inside Stage */
+.aig-store-card {
+  width: min(100%, 340px);
+  padding: 16px;
+  background: rgba(11, 17, 32, 0.92);
+  border: 1px solid rgba(148, 163, 184, 0.18);
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.aig-store-row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.aig-store-icon {
+  width: 76px;
+  height: 76px;
+  flex-shrink: 0;
+  object-fit: cover;
+}
+
+.aig-store-meta {
+  min-width: 0;
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+
+.aig-store-title {
+  font-size: 14px;
+  font-weight: 700;
+  color: #ffffff;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.aig-store-sub {
+  font-size: 11px;
+  color: #94a3b8;
+}
+
+.aig-store-pill {
+  align-self: flex-start;
+  margin-top: 2px;
+  padding: 3px 12px;
+  background: var(--accent, #ef4444);
+  color: #ffffff;
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+
+.aig-store-sizes {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 8px;
+  padding-top: 10px;
+  border-top: 1px solid rgba(148, 163, 184, 0.14);
+}
+
+.aig-store-size-item {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+}
+
+.aig-store-size-item span {
+  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+  font-variant-numeric: tabular-nums;
+  font-size: 9px;
+  color: #94a3b8;
+}
+
+/* Game UI HUD mockup inside Stage */
+.aig-game-hud {
+  width: min(100%, 332px);
+  padding: 14px;
+  background: rgba(8, 13, 24, 0.92);
+  border: 1px solid rgba(148, 163, 184, 0.2);
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.aig-game-bar {
+  display: grid;
+  grid-template-columns: repeat(5, 1fr);
+  gap: 6px;
+}
+
+.aig-game-slot {
+  aspect-ratio: 1 / 1;
+  background: rgba(15, 23, 42, 0.9);
+  border: 1px solid rgba(148, 163, 184, 0.16);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 4px;
+  position: relative;
+}
+
+.aig-game-slot--active {
+  border-color: var(--accent, #ef4444);
+  box-shadow: 0 0 12px rgba(239, 68, 68, 0.3);
+}
+
+.aig-game-slot img {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+}
+
+.aig-game-slot__key {
+  position: absolute;
+  bottom: 2px;
+  right: 4px;
+  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+  font-size: 8px;
+  color: #94a3b8;
+}
+
+/* Compact 4-col example thumbnail grid when toggled from Lens */
+.aig-thumb-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 5px;
+}
+
+.aig-sheet-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(96px, 1fr));
+  gap: 10px;
+}
+
+.aig-sheet-cell {
+  padding: 10px 8px;
+  background: #060a13;
+  border: 1px solid rgba(148, 163, 184, 0.14);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+}
+
+.aig-sheet-cell img {
+  width: 56px;
+  height: 56px;
+  object-fit: contain;
+}
+
+.aig-sheet-cell span {
+  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+  font-variant-numeric: tabular-nums;
+  font-size: 10px;
+  color: #a5b4c8;
+  text-align: center;
+}
+
+@media (max-width: 1200px) {
+  .aig-live-split {
+    gap: 10px;
+  }
+
+  .aig-hero-wrap {
+    width: min(100%, 184px);
+    max-height: 184px;
+  }
+
+  .aig-iphone-frame {
+    width: 174px;
+    padding: 10px 9px 9px;
+    gap: 8px;
+  }
+}
+
+@media (max-width: 767px) {
+  .aig-hero-wrap {
+    width: min(100%, 158px);
+    max-height: 158px;
+  }
+
+  .aig-iphone-frame {
+    width: 156px;
+    padding: 9px 8px 8px;
+    gap: 7px;
   }
 }

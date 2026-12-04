@@ -1,6 +1,7 @@
 import './merch-studio.css';
 import '../../shared/components/toolIdentity.css';
 import { toolStrip } from '../../shared/components/ToolIdentity.js';
+import { SAMPLE_2D_IMAGE_LABEL, SAMPLE_2D_IMAGE_URL } from '../../shared/config/sampleImage.js';
 
 /**
  * 👕 Merch Studio (21 Nov, user: "other places to put the merch tool" -> its own page): the merch mockup app built
@@ -11,8 +12,12 @@ import { toolStrip } from '../../shared/components/ToolIdentity.js';
  */
 export function mount(container) {
   const q = new URLSearchParams(location.search);
-  const pass = new URLSearchParams({ embed: '1' });
-  for (const k of ['design', 'art', 'name']) if (q.get(k)) pass.set(k, q.get(k).slice(0, 200));
+  const pass = new URLSearchParams({ embed: '1', mode: 'tool' });
+  for (const k of ['design', 'art', 'name', 'import']) if (q.get(k)) pass.set(k, q.get(k).slice(0, 200));
+  if (!pass.has('design') && !pass.has('art') && !pass.has('import')) {
+    pass.set('art', SAMPLE_2D_IMAGE_URL);
+    pass.set('name', SAMPLE_2D_IMAGE_LABEL);
+  }
   container.innerHTML = `
     <section class="tool-column merch-studio-page">
       <iframe class="merch-studio-frame" src="/tools/mockup-studio/index.html?${pass}"

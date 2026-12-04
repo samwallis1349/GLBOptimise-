@@ -795,6 +795,7 @@ h1 em {
 }
 </style>
 <script src="../run-beacon.js"></script>
+<style data-ab-sharp>*,*::before,*::after{border-radius:0!important}input[type=range]::-webkit-slider-thumb,input[type=range]::-moz-range-thumb,.spinner,.split-knob,.dot,.status-dot,.pill::before{border-radius:50%!important}</style>
 </head>
 <body>
 
@@ -853,6 +854,7 @@ h1 em {
           <div class="sample-bar">
             <span class="sample-bar-lbl">Samples:</span>
             <div class="sample-chips">
+              <button type="button" class="chip-btn" onclick="loadVaultSample()">🪙 Greenfolk Coin</button>
               <button type="button" class="chip-btn" onclick="loadSample('compass')">🧭 Compass</button>
               <button type="button" class="chip-btn" onclick="loadSample('shield')">🛡️ Shield</button>
               <button type="button" class="chip-btn" onclick="loadSample('bookmark')">⭐ Bookmark</button>
@@ -1205,11 +1207,39 @@ const SAMPLE_SVGS = {
   bolt: `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128"><circle cx="64" cy="64" r="56" fill="#1c1917" stroke="#f59e0b" stroke-width="8"/><polygon points="70,16 34,70 62,70 58,112 94,58 66,58" fill="#fbbf24"/></svg>`
 };
 
-// Initialize with Default Sample Asset
+// Initialize with Default Sample Asset (0° Greenfolk Coin Vault generation)
 window.addEventListener('DOMContentLoaded', () => {
   setupDropzone();
-  loadSample('compass');
+  loadVaultSample();
 });
+
+function loadVaultSample() {
+  const img = new Image();
+  img.crossOrigin = 'anonymous';
+  img.onload = () => {
+    const w = img.naturalWidth || 1024;
+    const h = img.naturalHeight || 1024;
+    const asset = {
+      name: 'greenfolk_coin',
+      idiom: 'universal',
+      baseWidth: 44,
+      baseHeight: 44,
+      appearance: 'any',
+      vectorMode: 'raster',
+      lightImg: img,
+      darkImg: null,
+      rawBlob: null,
+      sourceWidth: w,
+      sourceHeight: h
+    };
+    catalogAssets = [asset];
+    currentAssetIdx = 0;
+    updateUIFromCurrentAsset();
+    setStatus('ok', 'Loaded 0° Greenfolk Coin sample (greenfolk_coin.imageset)!');
+  };
+  img.onerror = () => loadSample('compass');
+  img.src = '/vault/garden-coin.webp';
+}
 
 // Setup drag and drop
 function setupDropzone() {

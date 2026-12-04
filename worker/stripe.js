@@ -5,13 +5,13 @@
  *   GET  /checkout?plan=allaccess|team|tool[&tool=<id>]   -> 303 to a Stripe Checkout page
  *   GET  /api/checkout/result?session_id=cs_...           -> { key, plan, tool } for the thank-you page (/thanks)
  *   POST /api/stripe/webhook                              <- Stripe events (signature checked)
- *   POST /api/licenses/activate | validate | deactivate   <- the same form fields and answers as Lemon Squeezy's
- *                                                            License API, so LicenseService.js and the extensions
- *                                                            only change their URL
+ *   POST /api/licenses/activate | validate | deactivate | spend <- the same form fields and answers as Lemon Squeezy's
+ *                                                                   License API, plus `spend` for the £5 100-download Site Pack
  *
  * Plans: allaccess £15 once (2 machines, Cloud API 'allaccess'), team £50/month (25 machines, Cloud API 'all' =
- * Studio), tool £3 once (2 devices, one tool). Each is a Stripe product (STRIPE_PRODUCTS var); its default price is
- * looked up, so changing a price in the Stripe dashboard needs no code change.
+ * Studio), tool £3 once (unlimited on one tool, 2 devices), sitepack £5 once (100 site-wide downloads, 2 devices).
+ * Each is a Stripe product (STRIPE_PRODUCTS var); its default price is looked up, so changing a price in the Stripe
+ * dashboard needs no code change.
  *
  * Keys look like Lemon Squeezy's (8-4-4-4-12 hex, upper case), so the Cloud API's key check (api/keys.js) accepts
  * them unchanged. A key is an HMAC of a random reference made when the checkout starts (metadata.licence_ref), so
@@ -44,6 +44,7 @@ export const STRIPE_PLANS = {
   allaccess: { id: 'allaccess', name: 'All Access', mode: 'payment', limit: 2, apiPlan: 'allaccess' },
   team: { id: 'team', name: 'Team', mode: 'subscription', limit: 25, apiPlan: 'all' },
   tool: { id: 'tool', name: 'Single tool', mode: 'payment', limit: 2, apiPlan: null },
+  sitepack: { id: 'sitepack', name: 'Site Pack', mode: 'payment', limit: 2, downloads: 100, unitAmountPence: 500, currency: 'gbp', apiPlan: null },
 };
 const LIVE = new Set(['active', 'trialing', 'past_due']); // past_due: Stripe is still retrying the card
 
@@ -88,7 +89,7 @@ export async function stripe(env, method, path, params) {
 const priceCache = new Map();
 /** Product names in Stripe: when the STRIPE_PRODUCTS id isn't in this mode (e.g. test ids with a live key), the
  *  active product with this exact name is used, so going live only needs the 3 products made with these names. */
-export const PRODUCT_NAMES = { allaccess: 'Asset Bench All Access', team: 'Asset Bench Team', tool: 'Asset Bench Single Tool' };
+export const PRODUCT_NAMES = { allaccess: 'Asset Bench All Access', team: 'Asset Bench Team', tool: 'Asset Bench Single Tool', sitepack: 'Asset Bench Site Pack' };
 async function productFor(env, planId) {
   const productId = parseVar(env.STRIPE_PRODUCTS)[planId];
   if (productId) {
@@ -99,14 +100,32 @@ async function productFor(env, planId) {
   if (!found) throw new Error(`No active Stripe product named "${PRODUCT_NAMES[planId]}".`);
   return found;
 }
-async function priceFor(env, planId) {
-  const hit = priceCache.get(planId);
-  if (hit && Date.now() - hit.at < 3600e3) return hit.price;
-  const product = await productFor(env, planId);
-  const price = typeof product.default_price === 'string' ? product.default_price : product.default_price?.id;
-  if (!price) throw new Error(`The Stripe product for ${planId} has no default price.`);
-  priceCache.set(planId, { price, at: Date.now() });
-  return price;
+async function lineItemFor(env, plan) {
+  const hit = priceCache.get(plan.id);
+  if (hit && Date.now() - hit.at < 3600e3) return { price: hit.price, quantity: 1 };
+  try {
+    const product = await productFor(env, plan.id);
+    const price = typeof product.default_price === 'string' ? product.default_price : product.default_price?.id;
+    if (price) {
+      priceCache.set(plan.id, { price, at: Date.now() });
+      return { price, quantity: 1 };
+    }
+  } catch (err) {
+    // Allow plans with an explicit inline amount (e.g. £5 sitepack) to check out immediately even before a product is created in Stripe Dashboard.
+    if (!plan.unitAmountPence) throw err;
+  }
+  if (!plan.unitAmountPence) throw new Error(`The Stripe product for ${plan.id} has no default price.`);
+  return {
+    price_data: {
+      currency: plan.currency || 'gbp',
+      unit_amount: plan.unitAmountPence,
+      product_data: {
+        name: PRODUCT_NAMES[plan.id] || `Asset Bench ${plan.name}`,
+        description: plan.downloads ? `${plan.downloads} site-wide downloads across every Asset Bench tool` : undefined,
+      },
+    },
+    quantity: 1,
+  };
 }
 export const resetPriceCache = () => priceCache.clear();
 
@@ -154,6 +173,7 @@ export async function licenceForSession(env, session) {
     plan: plan.id,
     tool,
     limit: plan.limit,
+    ...(plan.downloads ? { downloadsLimit: plan.downloads, downloadsUsed: 0 } : {}),
     instances: [],
     status: 'active',
     sessionId: session.id,
@@ -193,14 +213,24 @@ async function setStatusByHash(env, hash, status) {
 const SITE = 'https://www.assetbench.co.uk';
 async function emailKey(env, to, key, record) {
   if (!env.RESEND_API_KEY || !to) return false;
-  const what = record.plan === 'tool' ? `your ${record.tool || 'Asset Bench tool'} unlock` : `Asset Bench ${STRIPE_PLANS[record.plan].name}`;
+  const dlLimit = record.plan === 'tool' ? null : (record.downloadsLimit ?? STRIPE_PLANS[record.plan]?.downloads ?? null);
+  const what = record.plan === 'tool'
+    ? `unlimited access to ${record.tool || 'your Asset Bench tool'}`
+    : record.plan === 'sitepack'
+      ? `your Asset Bench ${dlLimit || 100}-download Site Pack`
+      : `Asset Bench ${STRIPE_PLANS[record.plan].name}`;
   const machines = `${record.limit} ${record.plan === 'team' ? 'machines' : 'devices'}`;
-  const text = `Thanks for buying ${what}.\n\nYour licence key:\n${key}\n\nPaste it into any Asset Bench tool's licence box (or the Pricing page) to unlock it. It works on up to ${machines}; remove one from the Pricing page to move it.${STRIPE_PLANS[record.plan].apiPlan ? '\n\nIt is also your Cloud API key: ' + SITE + '/docs/' : ''}\n\nKeep this email. Questions: ${SITE}/contact`;
+  const packLine = record.plan === 'tool'
+    ? ' It unlocks unlimited downloads on that tool forever.'
+    : dlLimit
+      ? ` It includes ${dlLimit} downloads usable across every tool on Asset Bench.`
+      : '';
+  const text = `Thanks for buying ${what}.\n\nYour licence key:\n${key}\n\nPaste it into any Asset Bench tool's licence box (or the Pricing page) to activate it.${packLine} It works on up to ${machines}; remove one from the Pricing page to move it.${STRIPE_PLANS[record.plan].apiPlan ? '\n\nIt is also your Cloud API key: ' + SITE + '/docs/' : ''}\n\nKeep this email. Questions: ${SITE}/contact`;
   const html = `<div style="font-family:Segoe UI,Arial,sans-serif;max-width:520px;margin:auto;color:#15132b">
     <h2 style="margin:0 0 12px">Thanks for buying ${what}</h2>
     <p>Your licence key:</p>
     <p style="font:700 18px Consolas,monospace;background:#f3f0ff;padding:14px 16px;border-radius:10px;letter-spacing:.04em">${key}</p>
-    <p>Paste it into any Asset Bench tool's licence box, or on the <a href="${SITE}/pricing">Pricing page</a>. It works on up to ${machines}; remove one from the Pricing page to move it.</p>
+    <p>Paste it into any Asset Bench tool's licence box, or on the <a href="${SITE}/pricing">Pricing page</a>.${packLine} It works on up to ${machines}; remove one from the Pricing page to move it.</p>
     ${STRIPE_PLANS[record.plan].apiPlan ? `<p>It is also your <a href="${SITE}/docs/">Cloud API</a> key.</p>` : ''}
     <p style="color:#6b6790;font-size:13px">Keep this email. Questions? <a href="${SITE}/contact">Contact us</a>.</p></div>`;
   const res = await (env.fetch ?? fetch)(RESEND_API, {
@@ -242,13 +272,13 @@ export async function handleCheckout(request, env, toolIds = null) {
   const tool = plan.id === 'tool' ? url.searchParams.get('tool') : null;
   if (plan.id === 'tool' && (!tool || (toolIds && !toolIds.has(tool)))) return back('pick-a-tool');
   try {
-    const price = await priceFor(env, plan.id);
+    const lineItem = await lineItemFor(env, plan);
     const from = url.searchParams.get('from');
     const cancel = from && from.startsWith('/') && !from.startsWith('//') ? `${origin}${from}` : `${origin}/pricing`;
     // The key goes on the buyer's receipt: made now, printed on every invoice of this customer.
     const ref = crypto.randomUUID();
     const key = await keyForRef(env, ref);
-    const footer = `Your ${plan.name} licence key: ${key} - paste it into any Asset Bench tool's licence box or at assetbench.co.uk/pricing. Keep this receipt: it is your proof of purchase and holds your key.`;
+    const footer = `Your ${plan.name}${plan.id === 'tool' ? ' (unlimited)' : plan.downloads ? ` (${plan.downloads} downloads)` : ''} licence key: ${key} - paste it into any Asset Bench tool's licence box or at assetbench.co.uk/pricing. Keep this receipt: it is your proof of purchase and holds your key.`;
     const fields = { 0: { name: 'Licence key', value: key } };
     const customer = await stripe(env, 'POST', '/customers', {
       description: `Asset Bench ${plan.name}`,
@@ -259,7 +289,7 @@ export async function handleCheckout(request, env, toolIds = null) {
       mode: plan.mode,
       customer: customer.id,
       customer_update: { name: 'auto', address: 'auto' },
-      line_items: { 0: { price, quantity: 1 } },
+      line_items: { 0: lineItem },
       success_url: `${origin}/thanks?session_id={CHECKOUT_SESSION_ID}`,
       cancel_url: cancel,
       allow_promotion_codes: true,
@@ -288,7 +318,8 @@ export async function handleCheckoutResult(request, env) {
     if (!paid(session)) return json({ ok: false, pending: true, error: 'The payment has not gone through yet. This page will update by itself.' });
     ({ key, record } = await licenceForSession(env, session));
   }
-  return json({ ok: true, key, plan: record.plan, tool: record.tool, limit: record.limit, status: record.status });
+  const downloads = record.plan === 'tool' ? null : (record.downloadsLimit ?? STRIPE_PLANS[record.plan]?.downloads ?? null);
+  return json({ ok: true, key, plan: record.plan, tool: record.tool, limit: record.limit, ...(downloads != null ? { downloads } : {}), status: record.status });
 }
 
 /** Checks Stripe-Signature: t=…,v1=… over "t.body" with the endpoint's signing secret. */
@@ -303,7 +334,7 @@ export async function verifyStripeSignature(rawBody, header, secret, now = Date.
 }
 
 /** POST /api/stripe/webhook */
-export async function handleStripeWebhook(request, env) {
+export async function handleStripeWebhook(request, env, { onShopOrderPaid } = {}) {
   if (request.method !== 'POST') return json({ error: 'Method not allowed' }, 405);
   if (!env.STRIPE_WEBHOOK_SECRET || !env.TRIALS) return json({ error: 'Stripe webhook is not configured' }, 503);
   const raw = await request.text();
@@ -313,6 +344,10 @@ export async function handleStripeWebhook(request, env) {
   switch (event.type) {
     case 'checkout.session.completed':
     case 'checkout.session.async_payment_succeeded': {
+      if (paid(o) && o.metadata?.kind === 'shop_order' && o.metadata?.orderId && onShopOrderPaid) {
+        await onShopOrderPaid(env, o.metadata.orderId, o);
+        return json({ ok: true, action: 'shop_order' });
+      }
       if (!paid(o) || !STRIPE_PLANS[o.metadata?.plan]) return json({ ok: true, ignored: true });
       const { key, record } = await licenceForSession(env, o);
       if (!record.emailed && await emailKey(env, o.customer_details?.email, key, record).catch(() => false)) {
@@ -354,10 +389,28 @@ export async function handleLicenses(request, env, action) {
   if (!key || key.length > 100) return json({ error: 'license_key is required.' }, 400, CORS);
   const { hash, record } = await readRecord(env, key);
   if (!record) return json({ activated: false, valid: false, deactivated: false, error: 'license_key not found.' }, 404, CORS);
-  const view = () => ({
-    license_key: { status: record.status === 'active' ? 'active' : record.status === 'refunded' ? 'disabled' : 'expired', activation_limit: record.limit, activation_usage: record.instances.length },
-    meta: { store_id: 'assetbench', product_id: record.plan, variant_id: record.plan, product_name: STRIPE_PLANS[record.plan]?.name ?? record.plan, tool_id: record.tool },
-  });
+  const downloadsLimit = record.plan === 'tool' ? null : (record.downloadsLimit ?? STRIPE_PLANS[record.plan]?.downloads ?? null);
+  const getUsed = () => (downloadsLimit != null ? Math.min(downloadsLimit, Math.max(0, Number(record.downloadsUsed) || 0)) : null);
+  const view = () => {
+    const used = getUsed();
+    const remaining = downloadsLimit != null ? Math.max(0, downloadsLimit - used) : null;
+    return {
+      license_key: {
+        status: record.status === 'active' ? 'active' : record.status === 'refunded' ? 'disabled' : 'expired',
+        activation_limit: record.limit,
+        activation_usage: record.instances.length,
+        ...(downloadsLimit != null ? { downloads_limit: downloadsLimit, downloads_used: used, downloads_remaining: remaining } : {}),
+      },
+      meta: {
+        store_id: 'assetbench',
+        product_id: record.plan,
+        variant_id: record.plan,
+        product_name: STRIPE_PLANS[record.plan]?.name ?? record.plan,
+        tool_id: record.tool,
+        ...(downloadsLimit != null ? { downloads_limit: downloadsLimit } : {}),
+      },
+    };
+  };
   if (action === 'validate') {
     const inst = body.instance_id ? record.instances.find((i) => i.id === body.instance_id) : null;
     const valid = record.status === 'active' && (!body.instance_id || Boolean(inst));
@@ -365,12 +418,32 @@ export async function handleLicenses(request, env, action) {
   }
   if (action === 'activate') {
     if (record.status !== 'active') return json({ activated: false, error: 'This license key is no longer active.', ...view() }, 400, CORS);
+    if (downloadsLimit != null && getUsed() >= downloadsLimit) return json({ activated: false, error: `All ${downloadsLimit} downloads on this key have been used.`, ...view() }, 400, CORS);
     if (record.instances.length >= record.limit) return json({ activated: false, error: 'This license key has reached the activation limit.', ...view() }, 400, CORS);
     const inst = { id: crypto.randomUUID(), name: String(body.instance_name || 'Browser').slice(0, 60), at: new Date().toISOString() };
     record.instances.push(inst);
     await writeRecord(env, hash, record);
     await bump(env, 'key_activated'); // sales funnel counter (worker/api/stats.js)
     return json({ activated: true, error: null, instance: { id: inst.id, name: inst.name }, ...view() }, 200, CORS);
+  }
+  if (action === 'spend') {
+    if (record.status !== 'active') return json({ ok: false, spent: false, error: 'This license key is no longer active.', ...view() }, 400, CORS);
+    if (downloadsLimit == null) return json({ ok: true, spent: false, ...view() }, 200, CORS);
+    const clientUsed = body.used !== undefined ? Math.min(downloadsLimit, Math.max(0, Math.floor(Number(body.used) || 0))) : 0;
+    const base = Math.max(getUsed(), clientUsed);
+    const delta = body.count !== undefined ? Math.max(0, Math.min(downloadsLimit, Math.floor(Number(body.count) || 0))) : 1;
+    if (delta > 0 && base >= downloadsLimit) {
+      if (record.downloadsUsed !== base || record.downloadsLimit !== downloadsLimit) {
+        record.downloadsLimit = downloadsLimit;
+        record.downloadsUsed = base;
+        await writeRecord(env, hash, record);
+      }
+      return json({ ok: false, spent: false, error: `All ${downloadsLimit} downloads on this key have been used.`, ...view() }, 400, CORS);
+    }
+    record.downloadsLimit = downloadsLimit;
+    record.downloadsUsed = Math.min(downloadsLimit, base + delta);
+    await writeRecord(env, hash, record);
+    return json({ ok: true, spent: delta > 0, ...view() }, 200, CORS);
   }
   if (action === 'deactivate') {
     const before = record.instances.length;

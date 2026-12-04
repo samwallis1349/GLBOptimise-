@@ -13,6 +13,7 @@ import { extractAllContours } from './contour-extractor.js';
 import { generateVectorLayers } from './path-generator.js';
 import { buildSvg, computeVectorStats } from './svg-builder.js';
 import { validateSvg } from './svg-validator.js';
+import { applyRcasSharpen, runImageEnhancePipeline } from './image-enhancer.js';
 
 /**
  * Execute the complete image-to-vector pipeline on an RGBA buffer.
@@ -41,12 +42,27 @@ export function runVectorizePipeline(job, onProgress = () => {}) {
       : Math.max(2, Math.min(64, Math.round(settings.colorCount || 8))),
   };
 
+  let workingRgba = rgba;
+  const preSharpenAmt = Number(effectiveSettings.preSharpen) || 0;
+  if (preSharpenAmt > 0) {
+    onProgress({
+      stage: 'sharpen',
+      percent: 16,
+      message: `Pre-sharpening edges with RCAS (${Math.round(preSharpenAmt)}%)…`,
+    });
+    workingRgba = applyRcasSharpen(rgba, workWidth, workHeight, {
+      strength: preSharpenAmt / 100,
+      clarity: (preSharpenAmt / 100) * 0.2,
+      denoise: 0.15,
+    });
+  }
+
   onProgress({
     stage: 'quantize',
     percent: 24,
     message: `Clustering perceptual OKLab palette (${effectiveSettings.colorCount} colours)…`,
   });
-  const quantized = quantizeColors(rgba, workWidth, workHeight, effectiveSettings);
+  const quantized = quantizeColors(workingRgba, workWidth, workHeight, effectiveSettings);
 
   onProgress({ stage: 'merge', percent: 44, message: 'Merging similar shades and protecting outlines…' });
   const merged = mergeShades(quantized.labels, quantized.palette, effectiveSettings);
@@ -107,7 +123,53 @@ export function runVectorizePipeline(job, onProgress = () => {}) {
 if (typeof self !== 'undefined' && typeof self.postMessage === 'function' && typeof window === 'undefined') {
   self.onmessage = (event) => {
     const msg = event.data;
-    if (!msg || msg.type !== 'vectorize') return;
+    if (!msg) return;
+
+    if (msg.type === 'enhance') {
+      try {
+        const rgba = new Uint8ClampedArray(msg.buffer);
+        const res = runImageEnhancePipeline(
+          {
+            rgba,
+            width: msg.width,
+            height: msg.height,
+            scale: msg.scale,
+            sharpen: msg.sharpen,
+            clarity: msg.clarity,
+            denoise: msg.denoise,
+            maxOutputDim: msg.maxOutputDim,
+          },
+          (progress) => {
+            self.postMessage({ type: 'progress', jobId: msg.jobId, ...progress });
+          },
+        );
+        const outBuf = res.rgba.buffer;
+        self.postMessage(
+          {
+            type: 'enhance-result',
+            jobId: msg.jobId,
+            buffer: outBuf,
+            width: res.width,
+            height: res.height,
+            sourceWidth: res.sourceWidth,
+            sourceHeight: res.sourceHeight,
+            requestedScale: res.requestedScale,
+            effectiveScale: res.effectiveScale,
+            elapsedMs: res.elapsedMs,
+          },
+          [outBuf],
+        );
+      } catch (err) {
+        self.postMessage({
+          type: 'error',
+          jobId: msg.jobId,
+          error: err instanceof Error ? err.message : String(err),
+        });
+      }
+      return;
+    }
+
+    if (msg.type !== 'vectorize') return;
 
     try {
       const rgba = new Uint8ClampedArray(msg.buffer);
@@ -120,6 +182,7 @@ if (typeof self !== 'undefined' && typeof self.postMessage === 'function' && typ
           outputHeight: msg.outputHeight,
           settings: msg.settings,
           title: msg.title,
+          sourceIsAiLineArt: Boolean(msg.sourceIsAiLineArt),
         },
         (progress) => {
           self.postMessage({ type: 'progress', jobId: msg.jobId, ...progress });

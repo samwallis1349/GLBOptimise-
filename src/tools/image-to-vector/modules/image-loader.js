@@ -9,8 +9,8 @@
  *   so users can try VectorForge immediately even before dropping their own artwork.
  */
 
-const ALLOWED_TYPES = new Set(['image/png', 'image/jpeg', 'image/webp']);
-const ALLOWED_EXT_RE = /\.(png|jpe?g|webp)$/i;
+const ALLOWED_TYPES = new Set(['image/png', 'image/jpeg', 'image/webp', 'image/svg+xml']);
+const ALLOWED_EXT_RE = /\.(png|jpe?g|webp|svg)$/i;
 const MAX_FILE_BYTES = 40 * 1024 * 1024; // 40 MB
 const MAX_WORK_DIM = 960; // fast crisp vectorization cap while preserving full output dimensions
 
@@ -22,7 +22,7 @@ export function validateImageFile(file) {
   const typeOk = file.type && ALLOWED_TYPES.has(file.type.toLowerCase());
   const extOk = file.name && ALLOWED_EXT_RE.test(file.name);
   if (!typeOk && !extOk) {
-    return 'Unsupported format. Please upload a PNG, JPG, JPEG, or WebP image.';
+    return 'Unsupported format. Please upload a PNG, JPG, JPEG, WebP, or SVG image.';
   }
   return null;
 }

@@ -9,7 +9,7 @@ export function AssetReportPage() {
       <div>
         <p class="ar-eyebrow">Library audit utility</p>
         <h1>Asset <span>Report</span></h1>
-        <p class="ar-lede">Audit a whole library of GLB and glTF assets at once. Health scores, platform budgets, byte breakdowns and fix-it recommendations, exported as CSV, JSON or a printable report.</p>
+        <p class="ar-lede">Audit a whole library of GLB, glTF, FBX and OBJ assets at once. Health scores, platform budgets, byte breakdowns and fix-it recommendations, exported as CSV, JSON or a printable report.</p>
       </div>
       <span class="ar-pill">Private · browser-only processing</span>
     </header>
@@ -17,8 +17,8 @@ export function AssetReportPage() {
     <section class="ar-card ar-input ar-no-print">
       <div class="ar-drop" id="ar-drop" tabindex="0" role="button" aria-label="Choose model files">
         <span class="ar-plus" aria-hidden="true">+</span>
-        <strong>Drop models or a whole folder</strong>
-        <small>.glb · .gltf with .bin and textures · .zip · up to ${ASSET_REPORT_CONFIG.maxAssets} assets</small>
+        <strong>Drag &amp; drop your own models or a whole folder</strong>
+        <small>.glb · .gltf · .fbx · .obj (+ .mtl &amp; textures) · .zip · up to ${ASSET_REPORT_CONFIG.maxAssets} assets</small>
         <div class="ar-drop-actions">
           <button type="button" class="ar-btn ar-btn--primary" id="ar-pick-files">Choose files</button>
           <button type="button" class="ar-btn" id="ar-pick-folder">Choose folder</button>

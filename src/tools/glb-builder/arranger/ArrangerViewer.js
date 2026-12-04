@@ -16,9 +16,9 @@ const AMBER = 0xffb547;
  * of instances costs nothing.
  */
 export class ArrangerViewer {
-  constructor(container, { onPick, onGizmoStart, onGizmoChange, onGizmoEnd } = {}) {
+  constructor(container, { onPick, onWalkPoint, onFrame, onGizmoStart, onGizmoChange, onGizmoEnd } = {}) {
     this.container = container;
-    this.handlers = { onPick, onGizmoStart, onGizmoChange, onGizmoEnd };
+    this.handlers = { onPick, onWalkPoint, onFrame, onGizmoStart, onGizmoChange, onGizmoEnd };
     this.mixers = new Set();
     this.timer = new THREE.Timer();
     this.dirty = true;
@@ -42,7 +42,7 @@ export class ArrangerViewer {
     this.scene.environmentIntensity = 0.55;
 
     this.camera = new THREE.PerspectiveCamera(45, 1, 0.05, 2000);
-    this.camera.position.set(9, 7, 11);
+    this.camera.position.set(6.5, 5.2, 7.8);
     this.controls = new OrbitControls(this.camera, this.renderer.domElement);
     this.controls.enableDamping = true;
     this.controls.dampingFactor = 0.09;
@@ -91,6 +91,8 @@ export class ArrangerViewer {
 
     this.raycaster = new THREE.Raycaster();
     this.pointer = new THREE.Vector2();
+    this.walkCursor = this.createWalkCursor();
+    this.scene.add(this.walkCursor);
     this.bindPointer();
 
     this.resizeObserver = new ResizeObserver(() => this.resize());
@@ -138,6 +140,7 @@ export class ArrangerViewer {
       mixer.update(delta);
       animating = true;
     }
+    if (this.handlers.onFrame?.(delta)) animating = true;
     if (animating) this.refreshSelectionBoxes();
     const damping = this.controls.update();
     if (!this.dirty && !animating && !damping) return;
@@ -157,7 +160,7 @@ export class ArrangerViewer {
       this.grid.geometry.dispose();
       this.grid.material.dispose();
     }
-    this.grid = new THREE.GridHelper(size, size, 0x5a4a32, 0x2c2a27);
+    this.grid = new THREE.GridHelper(size, Math.max(8, Math.round(size * 2)), 0x5a4a32, 0x2c2a27);
     this.grid.material.transparent = true;
     this.grid.material.opacity = 0.7;
     this.grid.material.depthWrite = false;
@@ -204,6 +207,74 @@ export class ArrangerViewer {
   setGridVisible(visible) {
     this.gridVisible = visible;
     this.grid.visible = visible;
+    this.invalidate();
+  }
+
+  createWalkCursor() {
+    const group = new THREE.Group();
+    const ring = new THREE.Mesh(
+      new THREE.RingGeometry(0.11, 0.17, 28),
+      new THREE.MeshBasicMaterial({ color: 0xfbbf24, side: THREE.DoubleSide, transparent: true, opacity: 0.9, depthTest: false })
+    );
+    ring.rotation.x = -Math.PI / 2;
+    const dot = new THREE.Mesh(
+      new THREE.CircleGeometry(0.05, 16),
+      new THREE.MeshBasicMaterial({ color: 0xef4444, side: THREE.DoubleSide, transparent: true, opacity: 0.95, depthTest: false })
+    );
+    dot.rotation.x = -Math.PI / 2;
+    group.add(ring, dot);
+    group.renderOrder = 12;
+    group.visible = false;
+    return group;
+  }
+
+  /** Renders a dashed guide path + glowing waypoint markers on the ground plane for Walk Path. */
+  setWalkPath(points) {
+    if (this.walkPathGroup) {
+      this.scene.remove(this.walkPathGroup);
+      this.walkPathGroup.traverse((n) => {
+        n.geometry?.dispose?.();
+        n.material?.dispose?.();
+      });
+      this.walkPathGroup = null;
+    }
+    if (!points || points.length === 0) {
+      this.invalidate();
+      return;
+    }
+    const group = new THREE.Group();
+    if (points.length >= 2) {
+      const lineGeo = new THREE.BufferGeometry().setFromPoints(points);
+      const lineMat = new THREE.LineDashedMaterial({
+        color: 0xef4444,
+        dashSize: 0.28,
+        gapSize: 0.16,
+        transparent: true,
+        opacity: 0.92,
+      });
+      const line = new THREE.Line(lineGeo, lineMat);
+      line.computeLineDistances();
+      group.add(line);
+    }
+
+    const ringGeo = new THREE.RingGeometry(0.08, 0.14, 24);
+    ringGeo.rotateX(-Math.PI / 2);
+    const startMat = new THREE.MeshBasicMaterial({ color: 0x3ddc84, side: THREE.DoubleSide });
+    const midMat = new THREE.MeshBasicMaterial({ color: 0xffc861, side: THREE.DoubleSide });
+    const endMat = new THREE.MeshBasicMaterial({ color: 0xef4444, side: THREE.DoubleSide });
+
+    for (let i = 0; i < points.length; i += 1) {
+      const isStart = i === 0;
+      const isEnd = i === points.length - 1 && points.length > 1;
+      const mat = isStart ? startMat : isEnd ? endMat : midMat;
+      const dot = new THREE.Mesh(ringGeo.clone(), mat.clone());
+      dot.position.copy(points[i]);
+      group.add(dot);
+    }
+    ringGeo.dispose(); startMat.dispose(); midMat.dispose(); endMat.dispose();
+
+    this.walkPathGroup = group;
+    this.scene.add(group);
     this.invalidate();
   }
 
@@ -267,12 +338,14 @@ export class ArrangerViewer {
 
   setMode(mode) {
     this.mode = mode;
+    this.renderer.domElement.style.cursor = mode === 'walkpath' ? 'crosshair' : '';
+    if (this.walkCursor && mode !== 'walkpath') this.walkCursor.visible = false;
     this.attachGizmo();
   }
 
   attachGizmo() {
     const object = this.primary;
-    if (!object || this.mode === 'select' || !object.visible) {
+    if (!object || this.mode === 'select' || this.mode === 'walkpath' || !object.visible) {
       this.transform.detach();
     } else {
       this.transform.setMode({ move: 'translate', rotate: 'rotate', scale: 'scale' }[this.mode]);
@@ -322,6 +395,19 @@ export class ArrangerViewer {
   bindPointer() {
     const el = this.renderer.domElement;
     let down = null;
+    el.addEventListener('pointermove', (event) => {
+      if (this.mode !== 'walkpath' || !this.walkCursor) return;
+      const pt = this.groundPoint(event.clientX, event.clientY);
+      this.walkCursor.position.set(pt.x, 0.03, pt.z);
+      this.walkCursor.visible = true;
+      this.invalidate();
+    });
+    el.addEventListener('pointerleave', () => {
+      if (this.walkCursor?.visible) {
+        this.walkCursor.visible = false;
+        this.invalidate();
+      }
+    });
     el.addEventListener('pointerdown', (event) => {
       if (event.button !== 0) return;
       down = { x: event.clientX, y: event.clientY };
@@ -331,6 +417,10 @@ export class ArrangerViewer {
       const moved = Math.hypot(event.clientX - down.x, event.clientY - down.y);
       down = null;
       if (moved > 4 || this.transform.dragging || this.transform.axis) return;
+      if (this.mode === 'walkpath') {
+        this.handlers.onWalkPoint?.(this.groundPoint(event.clientX, event.clientY));
+        return;
+      }
       this.handlers.onPick?.(this.pick(event.clientX, event.clientY), { additive: event.shiftKey || event.ctrlKey || event.metaKey });
     });
   }
@@ -368,14 +458,15 @@ export class ArrangerViewer {
   // ---------- camera ----------
 
   setView(view) {
-    const target = this.controls.target.clone();
-    const distance = Math.max(this.camera.position.distanceTo(target), 4);
     const offsets = {
       perspective: new THREE.Vector3(0.62, 0.48, 0.62),
       top: new THREE.Vector3(0, 1, 0.0008),
       front: new THREE.Vector3(0, 0.12, 1),
       right: new THREE.Vector3(1, 0.12, 0),
     };
+    if (!offsets[view]) return;
+    const target = this.controls.target.clone();
+    const distance = Math.max(this.camera.position.distanceTo(target), 4);
     this.camera.position.copy(target).add(offsets[view].normalize().multiplyScalar(distance));
     this.controls.maxPolarAngle = view === 'top' ? Math.PI : Math.PI * 0.495;
     this.controls.update();
@@ -391,7 +482,7 @@ export class ArrangerViewer {
     }
     const sphere = box.getBoundingSphere(new THREE.Sphere());
     const radius = Math.max(sphere.radius, 0.25);
-    const distance = (radius / Math.sin(THREE.MathUtils.degToRad(this.camera.fov / 2))) * 1.1;
+    const distance = (radius / Math.sin(THREE.MathUtils.degToRad(this.camera.fov / 2))) * 1.55;
     const direction = this.camera.position.clone().sub(this.controls.target).normalize();
     this.controls.target.copy(sphere.center);
     this.camera.position.copy(sphere.center).add(direction.multiplyScalar(distance));
@@ -409,6 +500,12 @@ export class ArrangerViewer {
     this.transform.dispose();
     this.controls.dispose();
     this.setSelection([]);
+    this.setWalkPath([]);
+    if (this.walkCursor) {
+      this.scene.remove(this.walkCursor);
+      this.walkCursor.traverse((n) => { n.geometry?.dispose?.(); n.material?.dispose?.(); });
+      this.walkCursor = null;
+    }
     this.grid.geometry.dispose();
     this.grid.material.dispose();
     this.ground.geometry.dispose();

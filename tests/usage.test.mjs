@@ -61,7 +61,7 @@ test('placePairTogether keeps a pair side by side, starting on an even column', 
 
 test('only mobile app dev tools have blue cardTheme', () => {
   const blueTools = TOOLS.filter((t) => t.cardTheme === 'blue').map((t) => t.id);
-  assert.deepEqual(blueTools, ['app-icon-generator', 'app-store-screenshot-generator', 'xcassets-generator', 'mobile-ready-checker']);
+  assert.deepEqual(blueTools, ['app-icon-generator', 'xcassets-generator', 'mobile-ready-checker']);
 });
 
 test('POPULARITY_ORDER lists every tool exactly once', () => {

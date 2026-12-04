@@ -8,7 +8,10 @@ export function initPresetPanel() {
 
   options.forEach((btn) => {
     btn.addEventListener('click', () => {
-      store.set({ globalPreset: btn.dataset.preset });
+      store.update((s) => {
+        s.globalPreset = btn.dataset.preset;
+        s.advanced = { ...s.advanced, dirty: false };
+      });
     });
   });
 

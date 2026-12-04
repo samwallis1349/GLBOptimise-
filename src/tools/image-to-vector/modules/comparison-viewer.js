@@ -1,16 +1,16 @@
 /**
- * Merch-Studio-Style 2-Viewport Before & After Comparison Viewer.
+ * Merch-Studio-Styled Comparison Viewer for VectorForge.
  *
- * Default mode: TWO synchronized viewports side by side:
- *   Left viewport  -> BEFORE · ORIGINAL (raster)
- *   Right viewport -> AFTER  · VECTOR SVG (live editable paths)
- * Also supports 1-click switch to Split Slider mode, synchronized Zoom & Pan,
- * and Checkerboard transparency backdrop toggle.
+ * Mounts across Bay 1 (Hero Vector SVG / Enhanced Image / Split Slider stage) and Bay 2 (Source Artwork stage):
+ * - Default mode ('two-up'): Bay 1 displays AFTER output (Vector SVG or Enhanced/AI Raster),
+ *   Bay 2 displays BEFORE · ORIGINAL with synchronized pan & wheel zoom.
+ * - Split Slider mode ('split'): Bay 1 switches to an interactive Before / After drag slider.
+ * - Includes in-viewport busy spinner overlay (for AI generation & FSR upscaling) and error banner.
  */
 
-export function createComparisonViewer(hostEl) {
+export function createComparisonViewer(stageHostEl, beforeHostEl) {
   let state = {
-    mode: 'two-up', // 'two-up' (default 2 viewports) | 'split'
+    mode: 'two-up', // 'two-up' | 'split'
     splitPos: 50,
     zoom: 1,
     panX: 0,
@@ -18,97 +18,87 @@ export function createComparisonViewer(hostEl) {
     checker: 'dark', // 'dark' | 'light' | 'solid'
     originalUrl: null,
     svgText: null,
+    rasterUrl: null,
+    afterTag: 'After · SVG',
+    customTitle: null,
     width: 0,
     height: 0,
     highlightLayerId: null,
   };
 
-  hostEl.innerHTML = `
-    <div class="vf-viewports-wrap">
-      <!-- 2-VIEWPORT BEFORE & AFTER MODE (DEFAULT) -->
-      <div class="vf-two-up">
-        <!-- LEFT VIEWPORT: BEFORE / ORIGINAL -->
-        <div class="vf-vp-card vf-vp-before">
-          <div class="vf-vp-head">
-            <div class="vf-vp-title">
-              <span class="vf-vp-label">BEFORE · ORIGINAL</span>
-              <span class="vf-vp-dims">Drop or pick sample</span>
-            </div>
-            <div class="vf-vp-head-actions">
-              <label class="vf-pill-btn vf-upload-pill" for="vf-file-input">Upload</label>
-              <button type="button" class="vf-pill-btn" data-sample="fantasy-knight">Knight</button>
-              <button type="button" class="vf-pill-btn" data-sample="cartoon-fox">Fox</button>
-              <button type="button" class="vf-pill-btn" data-sample="brand-logo">Logo</button>
-            </div>
-          </div>
-          <div class="vf-vp-stage vf-checker-dark" data-pan-stage="before" tabindex="0" aria-label="Before original image viewport">
-            <div class="vf-vp-empty">
-              <span class="vf-empty-badge">BEFORE</span>
-              <p>Drop PNG, JPG or WebP here<br/>or pick a sample above</p>
-            </div>
-            <div class="vf-vp-canvas" hidden>
-              <div class="vf-pan-layer">
-                <img class="vf-before-img" alt="Original raster image" draggable="false" />
-              </div>
-            </div>
-          </div>
+  // BAY 1: Hero Vector SVG / Enhanced Output + Split Slider Stage
+  stageHostEl.innerHTML = `
+    <div class="vf-hero-stage-shell">
+      <span class="vf-corner-accent vf-corner-accent-tl" aria-hidden="true"></span>
+      <span class="vf-corner-accent vf-corner-accent-br" aria-hidden="true"></span>
+
+      <!-- Top-Left Floating HUD Badge -->
+      <div class="vf-hud-left">
+        <p class="vf-hud-title">Editable Vector SVG</p>
+        <div class="vf-hud-meta">
+          <span class="vf-hud-amber" data-hud="layers">—</span>
+          <span class="vf-hud-sep">·</span>
+          <span data-hud="paths">— paths</span>
+          <span class="vf-hud-sep">·</span>
+          <span data-hud="size">—</span>
         </div>
+      </div>
 
-        <!-- RIGHT VIEWPORT: AFTER / VECTOR SVG -->
-        <div class="vf-vp-card vf-vp-after">
-          <div class="vf-vp-head">
-            <div class="vf-vp-title">
-              <span class="vf-vp-label vf-vp-label-amber">AFTER · VECTOR SVG</span>
-              <span class="vf-valid-badge" data-valid="idle">Idle</span>
-            </div>
-            <div class="vf-vp-head-actions">
-              <button type="button" class="vf-pill-btn is-active" data-mode="two-up">2 Viewports</button>
-              <button type="button" class="vf-pill-btn" data-mode="split">Split Slider</button>
-              <button type="button" class="vf-pill-btn" data-action="checker" title="Cycle transparency grid">Grid</button>
-            </div>
-          </div>
-          <div class="vf-vp-stage vf-checker-dark" data-pan-stage="after" tabindex="0" aria-label="After vector SVG viewport">
-            <div class="vf-vp-empty vf-after-empty">
-              <span class="vf-empty-badge">AFTER · SVG</span>
-              <p>Editable vector paths will appear here</p>
-            </div>
-            <div class="vf-vp-canvas vf-after-canvas" hidden>
-              <div class="vf-pan-layer">
-                <div class="vf-after-svg vf-vector-slot"></div>
-              </div>
-            </div>
+      <!-- Top-Right Compact Interaction Hint + Validation Pill -->
+      <div class="vf-hud-right">
+        <span class="vf-hud-hint">Drag pan · Scroll zoom</span>
+        <span class="vf-valid-badge" data-valid="idle">Idle</span>
+      </div>
 
-            <!-- Floating Merch-Studio-style zoom pill bar -->
-            <div class="vf-float-bar">
-              <button type="button" class="vf-float-btn" data-action="zoom-out" title="Zoom out">−</button>
-              <span class="vf-zoom-readout">100%</span>
-              <button type="button" class="vf-float-btn" data-action="zoom-in" title="Zoom in">+</button>
-              <button type="button" class="vf-float-btn" data-action="zoom-fit" title="Fit to viewport">Fit</button>
-            </div>
+      <!-- In-Viewport Busy Overlay (shown during AI Colouring Page & FSR Upscaling) -->
+      <div class="vf-vp-busy" hidden aria-live="polite">
+        <div class="vf-busy-card">
+          <span class="vf-spinner" aria-hidden="true"></span>
+          <span class="vf-busy-label">Processing…</span>
+        </div>
+      </div>
+
+      <!-- In-Viewport Error Notice -->
+      <div class="vf-vp-error" hidden role="alert">
+        <div class="vf-error-card">
+          <span class="vf-error-title">Conversion Notice</span>
+          <p class="vf-error-msg"></p>
+        </div>
+      </div>
+
+      <!-- 2-UP OUTPUT VIEW -->
+      <div class="vf-vp-stage vf-hero-stage vf-checker-dark" data-pan-stage="after" tabindex="0" aria-label="After output viewport">
+        <div class="vf-vp-empty vf-after-empty">
+          <span class="vf-empty-badge">AFTER · OUTPUT</span>
+          <p>Editable vector paths or enhanced artwork will appear here</p>
+        </div>
+        <div class="vf-vp-canvas vf-after-canvas" hidden>
+          <div class="vf-pan-layer">
+            <div class="vf-after-svg vf-vector-slot"></div>
+            <img class="vf-after-img" alt="Processed output image" draggable="false" hidden />
           </div>
         </div>
       </div>
 
-      <!-- SPLIT SLIDER MODE (OPTIONAL 1-CLICK TOGGLE) -->
-      <div class="vf-split-card vf-vp-card" hidden>
-        <div class="vf-vp-head">
-          <div class="vf-vp-title">
-            <span class="vf-vp-label vf-vp-label-amber">BEFORE / AFTER SPLIT SLIDER</span>
-          </div>
-          <div class="vf-vp-head-actions">
-            <button type="button" class="vf-pill-btn" data-mode="two-up">2 Viewports</button>
-            <button type="button" class="vf-pill-btn is-active" data-mode="split">Split Slider</button>
-            <button type="button" class="vf-pill-btn" data-action="checker">Grid</button>
-          </div>
-        </div>
-        <div class="vf-vp-stage vf-checker-dark" data-pan-stage="split" tabindex="0">
+      <!-- SPLIT SLIDER VIEW (in-place inside Bay 1 hero stage) -->
+      <div class="vf-vp-stage vf-hero-stage vf-split-stage vf-checker-dark" data-pan-stage="split" tabindex="0" hidden aria-label="Before and after split comparison viewport">
+        <div class="vf-vp-canvas vf-split-canvas">
           <div class="vf-pan-layer">
             <div class="vf-art-frame">
               <img class="vf-original-img" alt="Original raster image" draggable="false" />
               <div class="vf-vector-clip">
                 <div class="vf-split-svg"></div>
+                <img class="vf-split-after-img" alt="Processed after image" draggable="false" hidden />
               </div>
-              <div class="vf-split-handle" role="slider" aria-label="Before and after comparison slider" aria-valuemin="0" aria-valuemax="100" aria-valuenow="50" tabindex="0">
+              <div
+                class="vf-split-handle"
+                role="slider"
+                aria-label="Before and after comparison slider"
+                aria-valuemin="0"
+                aria-valuemax="100"
+                aria-valuenow="50"
+                tabindex="0"
+              >
                 <div class="vf-split-line"></div>
                 <div class="vf-split-knob">⇆</div>
               </div>
@@ -116,59 +106,105 @@ export function createComparisonViewer(hostEl) {
               <span class="vf-corner-tag vf-tag-after">After · SVG</span>
             </div>
           </div>
-          <div class="vf-float-bar">
-            <button type="button" class="vf-float-btn" data-action="zoom-out">−</button>
-            <span class="vf-zoom-readout-split">100%</span>
-            <button type="button" class="vf-float-btn" data-action="zoom-in">+</button>
-            <button type="button" class="vf-float-btn" data-action="zoom-fit">Fit</button>
+        </div>
+      </div>
+
+      <!-- Bottom-Center Floating Control Dock -->
+      <div class="vf-stage-dock" role="toolbar" aria-label="Viewport display and zoom controls">
+        <button type="button" class="vf-dock-btn is-active" data-mode="two-up" title="Side-by-side Before and After viewports">2-Up</button>
+        <button type="button" class="vf-dock-btn" data-mode="split" title="Interactive Before / After split slider">Split</button>
+        <span class="vf-dock-sep" aria-hidden="true"></span>
+        <button type="button" class="vf-dock-btn" data-action="checker" title="Cycle transparency grid (Dark / Light / Solid)">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="vf-ico-xs vf-ico-amber" aria-hidden="true"><rect x="3" y="3" width="7" height="7"/><rect x="14" y="3" width="7" height="7"/><rect x="14" y="14" width="7" height="7"/><rect x="3" y="14" width="7" height="7"/></svg>
+          <span class="vf-grid-label">Grid</span>
+        </button>
+        <span class="vf-dock-sep" aria-hidden="true"></span>
+        <button type="button" class="vf-dock-btn vf-dock-icon" data-action="zoom-out" title="Zoom out">−</button>
+        <span class="vf-zoom-readout">100%</span>
+        <button type="button" class="vf-dock-btn vf-dock-icon" data-action="zoom-in" title="Zoom in">+</button>
+        <button type="button" class="vf-dock-btn" data-action="zoom-fit" title="Fit to viewport">Fit</button>
+        <span class="vf-dock-sep" aria-hidden="true"></span>
+        <button type="button" class="vf-dock-btn vf-dock-svg" data-export="svg" disabled title="Download validated editable SVG">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="vf-ico-xs vf-ico-amber" aria-hidden="true"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
+          <span>SVG</span>
+        </button>
+      </div>
+    </div>
+  `;
+
+  // BAY 2: Source / Before Viewport
+  beforeHostEl.innerHTML = `
+    <div class="vf-before-frame vf-vp-before">
+      <div class="vf-vp-stage vf-before-stage vf-checker-dark" data-pan-stage="before" tabindex="0" aria-label="Before original image viewport">
+        <span class="vf-corner-tag vf-tag-before">Before · Original</span>
+        <div class="vf-vp-empty vf-before-empty">
+          <span class="vf-empty-badge">BEFORE</span>
+          <p>Drop PNG, JPG or WebP here<br/>or pick a sample above</p>
+        </div>
+        <div class="vf-vp-canvas vf-before-canvas" hidden>
+          <div class="vf-pan-layer">
+            <img class="vf-before-img" alt="Original raster image" draggable="false" />
           </div>
         </div>
       </div>
     </div>
   `;
 
-  const twoUpEl = hostEl.querySelector('.vf-two-up');
-  const splitCardEl = hostEl.querySelector('.vf-split-card');
-  const vpDimsEl = hostEl.querySelector('.vf-vp-dims');
+  const hudTitle = stageHostEl.querySelector('.vf-hud-title');
+  const hudHint = stageHostEl.querySelector('.vf-hud-hint');
+  const gridLabel = stageHostEl.querySelector('.vf-grid-label');
+  const busyEl = stageHostEl.querySelector('.vf-vp-busy');
+  const busyLabel = stageHostEl.querySelector('.vf-busy-label');
+  const errorEl = stageHostEl.querySelector('.vf-vp-error');
+  const errorMsg = stageHostEl.querySelector('.vf-error-msg');
+  const afterTagEl = stageHostEl.querySelector('.vf-tag-after');
 
-  const beforeEmpty = hostEl.querySelector('.vf-vp-before .vf-vp-empty');
-  const beforeCanvas = hostEl.querySelector('.vf-vp-before .vf-vp-canvas');
-  const beforeImg = hostEl.querySelector('.vf-before-img');
+  const afterStageEl = stageHostEl.querySelector('[data-pan-stage="after"]');
+  const splitStageEl = stageHostEl.querySelector('[data-pan-stage="split"]');
+  const afterEmpty = stageHostEl.querySelector('.vf-after-empty');
+  const afterCanvas = stageHostEl.querySelector('.vf-after-canvas');
+  const afterSvgSlot = stageHostEl.querySelector('.vf-after-svg');
+  const afterImgEl = stageHostEl.querySelector('.vf-after-img');
 
-  const afterEmpty = hostEl.querySelector('.vf-after-empty');
-  const afterCanvas = hostEl.querySelector('.vf-after-canvas');
-  const afterSvgSlot = hostEl.querySelector('.vf-after-svg');
+  const splitOrigImg = stageHostEl.querySelector('.vf-original-img');
+  const splitVectorClip = stageHostEl.querySelector('.vf-vector-clip');
+  const splitSvgSlot = stageHostEl.querySelector('.vf-split-svg');
+  const splitAfterImg = stageHostEl.querySelector('.vf-split-after-img');
+  const splitHandle = stageHostEl.querySelector('.vf-split-handle');
+  const artFrame = stageHostEl.querySelector('.vf-art-frame');
 
-  const splitOrigImg = hostEl.querySelector('.vf-original-img');
-  const splitVectorClip = hostEl.querySelector('.vf-vector-clip');
-  const splitSvgSlot = hostEl.querySelector('.vf-split-svg');
-  const splitHandle = hostEl.querySelector('.vf-split-handle');
-  const artFrame = hostEl.querySelector('.vf-art-frame');
+  const beforeEmpty = beforeHostEl.querySelector('.vf-before-empty');
+  const beforeCanvas = beforeHostEl.querySelector('.vf-before-canvas');
+  const beforeImg = beforeHostEl.querySelector('.vf-before-img');
 
-  const panLayers = [...hostEl.querySelectorAll('.vf-pan-layer')];
-  const stages = [...hostEl.querySelectorAll('.vf-vp-stage')];
-  const zoomReadouts = [
-    hostEl.querySelector('.vf-zoom-readout'),
-    hostEl.querySelector('.vf-zoom-readout-split'),
+  const panLayers = [
+    ...stageHostEl.querySelectorAll('.vf-pan-layer'),
+    ...beforeHostEl.querySelectorAll('.vf-pan-layer'),
   ];
+  const stages = [
+    ...stageHostEl.querySelectorAll('.vf-vp-stage'),
+    ...beforeHostEl.querySelectorAll('.vf-vp-stage'),
+  ];
+  const zoomReadout = stageHostEl.querySelector('.vf-zoom-readout');
 
   function applyTransform() {
     const t = `translate(${state.panX}px, ${state.panY}px) scale(${state.zoom})`;
     panLayers.forEach((el) => {
       el.style.transform = t;
     });
-    const pct = `${Math.round(state.zoom * 100)}%`;
-    zoomReadouts.forEach((el) => {
-      if (el) el.textContent = pct;
-    });
+    if (zoomReadout) zoomReadout.textContent = `${Math.round(state.zoom * 100)}%`;
   }
 
   function applyModeAndSplit() {
     const isSplit = state.mode === 'split';
-    twoUpEl.hidden = isSplit;
-    splitCardEl.hidden = !isSplit;
+    afterStageEl.hidden = isSplit;
+    splitStageEl.hidden = !isSplit;
 
-    hostEl.querySelectorAll('[data-mode]').forEach((btn) => {
+    hudTitle.textContent = state.customTitle || (isSplit ? 'Before / After Split' : 'Editable Vector SVG');
+    hudHint.textContent = isSplit ? 'Drag divider · Scroll zoom' : 'Drag pan · Scroll zoom';
+    if (afterTagEl) afterTagEl.textContent = state.afterTag;
+
+    stageHostEl.querySelectorAll('[data-mode]').forEach((btn) => {
       btn.classList.toggle('is-active', btn.dataset.mode === state.mode);
     });
 
@@ -189,6 +225,17 @@ export function createComparisonViewer(hostEl) {
     }
   }
 
+  function applyChecker(mode) {
+    state.checker = mode;
+    stages.forEach((st) => {
+      st.classList.remove('vf-checker-dark', 'vf-checker-light', 'vf-checker-solid');
+      st.classList.add(`vf-checker-${mode}`);
+    });
+    if (gridLabel) {
+      gridLabel.textContent = mode === 'dark' ? 'Grid' : mode === 'light' ? 'Light' : 'Solid';
+    }
+  }
+
   function fitToStage() {
     state.zoom = 1;
     state.panX = 0;
@@ -197,7 +244,7 @@ export function createComparisonViewer(hostEl) {
   }
 
   // Mode buttons
-  hostEl.querySelectorAll('[data-mode]').forEach((btn) => {
+  stageHostEl.querySelectorAll('[data-mode]').forEach((btn) => {
     btn.addEventListener('click', () => {
       state.mode = btn.dataset.mode;
       applyModeAndSplit();
@@ -205,7 +252,7 @@ export function createComparisonViewer(hostEl) {
   });
 
   // Zoom & checker actions
-  hostEl.querySelectorAll('[data-action]').forEach((btn) => {
+  stageHostEl.querySelectorAll('[data-action]').forEach((btn) => {
     btn.addEventListener('click', () => {
       const action = btn.dataset.action;
       if (action === 'zoom-in') {
@@ -219,11 +266,7 @@ export function createComparisonViewer(hostEl) {
       } else if (action === 'checker') {
         const order = ['dark', 'light', 'solid'];
         const next = order[(order.indexOf(state.checker) + 1) % order.length];
-        state.checker = next;
-        stages.forEach((st) => {
-          st.classList.remove('vf-checker-dark', 'vf-checker-light', 'vf-checker-solid');
-          st.classList.add(`vf-checker-${next}`);
-        });
+        applyChecker(next);
       }
     });
   });
@@ -250,7 +293,7 @@ export function createComparisonViewer(hostEl) {
     );
 
     stage.addEventListener('pointerdown', (e) => {
-      if (!state.originalUrl || draggingSplit || e.target.closest('.vf-split-handle, .vf-float-bar')) return;
+      if (!state.originalUrl || draggingSplit || e.target.closest('.vf-split-handle, .vf-stage-dock')) return;
       panning = true;
       panStartX = e.clientX;
       panStartY = e.clientY;
@@ -268,6 +311,11 @@ export function createComparisonViewer(hostEl) {
     });
 
     stage.addEventListener('pointerup', () => {
+      panning = false;
+      stage.classList.remove('is-panning');
+    });
+
+    stage.addEventListener('pointercancel', () => {
       panning = false;
       stage.classList.remove('is-panning');
     });
@@ -310,7 +358,6 @@ export function createComparisonViewer(hostEl) {
       state.originalUrl = previewUrl;
       state.width = width;
       state.height = height;
-      vpDimsEl.textContent = `${width} × ${height} px`;
       beforeEmpty.hidden = true;
       beforeCanvas.hidden = false;
       beforeImg.src = previewUrl;
@@ -321,9 +368,19 @@ export function createComparisonViewer(hostEl) {
 
     setSvg(svgText) {
       state.svgText = svgText;
+      state.rasterUrl = null;
+      state.afterTag = 'After · SVG';
       const hasSvg = Boolean(svgText && svgText.trim());
       afterEmpty.hidden = hasSvg;
       afterCanvas.hidden = !hasSvg;
+
+      afterImgEl.hidden = true;
+      afterImgEl.removeAttribute('src');
+      splitAfterImg.hidden = true;
+      splitAfterImg.removeAttribute('src');
+
+      afterSvgSlot.hidden = false;
+      splitSvgSlot.hidden = false;
       afterSvgSlot.innerHTML = svgText || '';
       splitSvgSlot.innerHTML = svgText || '';
 
@@ -333,11 +390,61 @@ export function createComparisonViewer(hostEl) {
           svgEl.setAttribute('preserveAspectRatio', 'xMidYMid meet');
           svgEl.style.width = '100%';
           svgEl.style.height = '100%';
+          svgEl.style.maxWidth = '100%';
+          svgEl.style.maxHeight = '100%';
           svgEl.style.display = 'block';
         }
       });
+      if (hasSvg) errorEl.hidden = true;
       applyLayerHighlight();
       applyModeAndSplit();
+    },
+
+    setRasterOutput(dataUrl, tag = 'After · Enhanced') {
+      state.rasterUrl = dataUrl;
+      state.svgText = null;
+      state.afterTag = tag;
+      const hasImg = Boolean(dataUrl);
+      afterEmpty.hidden = hasImg;
+      afterCanvas.hidden = !hasImg;
+
+      afterSvgSlot.hidden = true;
+      afterSvgSlot.innerHTML = '';
+      splitSvgSlot.hidden = true;
+      splitSvgSlot.innerHTML = '';
+
+      afterImgEl.hidden = !hasImg;
+      splitAfterImg.hidden = !hasImg;
+      if (hasImg) {
+        afterImgEl.src = dataUrl;
+        splitAfterImg.src = dataUrl;
+        errorEl.hidden = true;
+      } else {
+        afterImgEl.removeAttribute('src');
+        splitAfterImg.removeAttribute('src');
+      }
+      applyModeAndSplit();
+    },
+
+    setHudTitle(title) {
+      state.customTitle = title || null;
+      hudTitle.textContent = state.customTitle || (state.mode === 'split' ? 'Before / After Split' : 'Editable Vector SVG');
+    },
+
+    setBusyOverlay(visible, message = 'Processing…') {
+      busyEl.hidden = !visible;
+      if (busyLabel) busyLabel.textContent = message;
+      if (visible) errorEl.hidden = true;
+    },
+
+    setErrorOverlay(message) {
+      if (!message) {
+        errorEl.hidden = true;
+        return;
+      }
+      busyEl.hidden = true;
+      errorEl.hidden = false;
+      if (errorMsg) errorMsg.textContent = message;
     },
 
     setHighlightLayer(layerId) {
@@ -353,6 +460,11 @@ export function createComparisonViewer(hostEl) {
     setSplitPos(pct) {
       state.splitPos = Math.max(0, Math.min(100, pct));
       applyModeAndSplit();
+    },
+
+    setChecker(mode) {
+      if (!['dark', 'light', 'solid'].includes(mode)) return;
+      applyChecker(mode);
     },
 
     resetView: fitToStage,

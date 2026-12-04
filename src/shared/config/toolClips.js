@@ -4,11 +4,13 @@
  * here once its clip is in that folder; tools without one show no video.
  */
 const CLIP_IDS = new Set([
-  'retarget-baker',
+  'variant-forge',
+  'texture-rewrapper',
+  'fbx-retarget-animation',
   'merch-studio',
   'image-to-vector',
   'alpha-cutout', 'animation-inspector', 'animation-optimiser', 'app-icon-generator',
-  'app-store-screenshot-generator', 'asset-compare', 'asset-pipeline', 'asset-report',
+  'asset-compare', 'asset-pipeline', 'asset-report',
   'character-workshop', 'compress-textures', 'convert-files', 'generate-lods', 'glb-builder',
   'inspect-glb', 'iso-scene-builder', 'ktx2-texture-encoder', 'line-studio', 'model-to-iso-sprites',
   'mobile-ready-checker', 'model-splitter', 'motion-forge', 'optimise-glb', 'pack-pbr', 'palm-bake',
@@ -17,7 +19,9 @@ const CLIP_IDS = new Set([
 ]);
 
 const CUSTOM_POSTERS = new Set([
-  'retarget-baker',
+  'variant-forge',
+  'texture-rewrapper',
+  'fbx-retarget-animation',
   'merch-studio',
   'image-to-vector',
   'palm-bake',
@@ -31,7 +35,6 @@ const CUSTOM_POSTERS = new Set([
   'iso-scene-builder',
   'character-workshop',
   'app-icon-generator',
-  'app-store-screenshot-generator',
   'xcassets-generator',
   'reduce-polys',
   'optimise-glb',

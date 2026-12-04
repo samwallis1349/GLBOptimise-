@@ -6,13 +6,13 @@ export function ThumbnailMakerPage() {
   page.innerHTML = `
     <header class="tm-hero">
       <div><p class="tm-eyebrow">Local 3D render utility</p><h1>Thumbnail <span>Maker</span></h1>
-      <p>Frame a GLB, glTF or FBX in your browser and export a clean PNG. Build a free asset catalogue from your batch, with full-resolution images and no watermark. Your model never leaves this device.</p></div>
+      <p>Frame a GLB, glTF, FBX or OBJ in your browser and export a clean PNG. Build a free asset catalogue from your batch, with full-resolution images and no watermark. Your model never leaves this device.</p></div>
       <div class="tm-local"><span></span> 100% local processing</div>
     </header>
     <div id="tm-notice" class="tm-notice" role="status" hidden></div>
     <section id="tm-drop" class="tm-drop" role="button" tabindex="0">
-      <input id="tm-file" type="file" accept=".glb,.gltf,.fbx" multiple hidden>
-      <div class="tm-drop__icon">◇</div><h2>Drop models here</h2><p>One GLB, glTF or FBX · or batch up to 200 self-contained GLBs</p>
+      <input id="tm-file" type="file" accept=".glb,.gltf,.fbx,.obj,.mtl,.png,.jpg,.jpeg,.webp" multiple hidden>
+      <div class="tm-drop__icon">◇</div><h2>Drag &amp; drop your own models</h2><p>GLB, glTF, FBX or OBJ (+ .mtl &amp; textures) · or batch up to 200 GLB / FBX / OBJ models</p>
       <button id="tm-choose" class="tm-btn tm-btn--primary" type="button">Choose model</button>
     </section>
     <section id="tm-workspace" class="tm-workspace" hidden>

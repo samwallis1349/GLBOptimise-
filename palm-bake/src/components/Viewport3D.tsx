@@ -15,13 +15,17 @@ import {
   readSocketTransform,
 } from '../three/boneUtils';
 import { bakeAndExportGLB } from '../three/gltfPipeline';
+import { detectHandFingerRig, FingerPoser, toHandInfo } from '../three/fingerPose';
 import type {
+  FingerCurls,
+  HandFingerInfo,
   GizmoMode,
   GizmoSpace,
   LightingPreset,
   SocketItemEntry,
   SocketTransform,
   VerificationReport,
+  ViewportPick,
 } from '../types/baker';
 
 export interface ViewportHandle {
@@ -34,6 +38,10 @@ export interface ViewportHandle {
   resetCamera: () => void;
   seekAnimation: (timeSec: number) => void;
   getMaxAnisotropy: () => number;
+  /** Finds the finger bones of each hand that holds a prop (on the live-edit rig). */
+  detectFingerRigs: (hands: Array<{ uuid: string; side: HandFingerInfo['side'] }>) => HandFingerInfo[];
+  /** Finger curl per hand bone uuid; applied on top of the animation every frame and baked into exports. */
+  setFingerCurls: (curls: Record<string, FingerCurls>) => void;
   exportBakedGLB: (opts: {
     includeAnimations: boolean;
     resetToBindPose: boolean;
@@ -61,6 +69,8 @@ interface Viewport3DProps {
   onItemTransformChange: (itemId: string, transform: SocketTransform) => void;
   onAnimationTimeUpdate: (timeSec: number, durationSec: number) => void;
   onDropFiles: (files: FileList) => void;
+  /** A click (not a drag) on a prop or on the character: the prop, or the bone that drives the spot clicked. */
+  onViewportPick?: (pick: ViewportPick) => void;
 }
 
 // Reusable math temporaries (zero per-frame GC)
@@ -88,6 +98,9 @@ export const Viewport3D = forwardRef<ViewportHandle, Viewport3DProps>(function V
   ref,
 ) {
   const mountRef = useRef<HTMLDivElement | null>(null);
+  // Finger posing for the hands holding props (survives temp bake; reset when a new character loads)
+  const poserRef = useRef(new FingerPoser());
+  const lastExportCurlsRef = useRef(new Map<string, FingerCurls>());
   const [contextLost, setContextLost] = useState(false);
   const [isDragOver, setIsDragOver] = useState(false);
 
@@ -108,7 +121,9 @@ export const Viewport3D = forwardRef<ViewportHandle, Viewport3DProps>(function V
     mixer: THREE.AnimationMixer | null;
     currentAction: THREE.AnimationAction | null;
     socketGroup: THREE.Group;
+    extraSockets: Map<string, THREE.Group>;
     targetBone: THREE.Object3D | null;
+    activeBone: THREE.Object3D | null;
     skeletonHelper: THREE.SkeletonHelper | null;
     palmAxesGroup: THREE.Group;
     gridHelper: THREE.GridHelper;
@@ -119,6 +134,7 @@ export const Viewport3D = forwardRef<ViewportHandle, Viewport3DProps>(function V
     charHeight: number;
     charCenter: THREE.Vector3;
     activeItemId: string | null;
+    itemObjects: Map<THREE.Object3D, string>;
     isTempBaked: boolean;
     savedEditState: {
       characterRoot: THREE.Object3D;
@@ -264,7 +280,9 @@ export const Viewport3D = forwardRef<ViewportHandle, Viewport3DProps>(function V
       mixer: null as THREE.AnimationMixer | null,
       currentAction: null as THREE.AnimationAction | null,
       socketGroup,
+      extraSockets: new Map<string, THREE.Group>(),
       targetBone: null as THREE.Object3D | null,
+      activeBone: null as THREE.Object3D | null,
       skeletonHelper: null as THREE.SkeletonHelper | null,
       palmAxesGroup,
       gridHelper,
@@ -275,6 +293,7 @@ export const Viewport3D = forwardRef<ViewportHandle, Viewport3DProps>(function V
       charHeight: 1.8,
       charCenter: new THREE.Vector3(0, 0.9, 0),
       activeItemId: null as string | null,
+      itemObjects: new Map<THREE.Object3D, string>(),
       isTempBaked: false,
       savedEditState: null as {
         characterRoot: THREE.Object3D;
@@ -313,6 +332,107 @@ export const Viewport3D = forwardRef<ViewportHandle, Viewport3DProps>(function V
       }
     };
     transformControls.addEventListener('objectChange', onTcObjectChange);
+
+    // Click-to-select (2 Dec 2026, user: "add to weapon bake tool ability to select the elements in viewport and make
+    // them live under current tool selection"). A click (press and release without dragging, not on the gizmo) on a
+    // prop picks that prop; on the character it picks the bone that moves that spot most (its skin weights), so the
+    // open tool tab can act on it. Orbit drags and gizmo drags are left alone.
+    const raycaster = new THREE.Raycaster();
+    const ndc = new THREE.Vector2();
+    let pressAt: { x: number; y: number; onGizmo: boolean } | null = null;
+
+    const isShown = (obj: THREE.Object3D | null) => {
+      for (let o = obj; o; o = o.parent) if (!o.visible) return false;
+      return true;
+    };
+
+    const boneAtHit = (hit: THREE.Intersection): THREE.Object3D | null => {
+      const mesh = hit.object as THREE.SkinnedMesh;
+      if (mesh.isSkinnedMesh && mesh.skeleton && hit.face) {
+        const geo = mesh.geometry as THREE.BufferGeometry;
+        const si = geo.getAttribute('skinIndex');
+        const sw = geo.getAttribute('skinWeight');
+        if (si && sw) {
+          const weights = new Map<number, number>();
+          for (const v of [hit.face.a, hit.face.b, hit.face.c]) {
+            for (let k = 0; k < 4; k++) {
+              const w = sw.getComponent(v, k);
+              if (w > 0) weights.set(si.getComponent(v, k), (weights.get(si.getComponent(v, k)) ?? 0) + w);
+            }
+          }
+          let best = -1;
+          let bestW = 0;
+          for (const [idx, w] of weights) if (w > bestW) { best = idx; bestW = w; }
+          const bone = mesh.skeleton.bones[best];
+          if (bone) return bone;
+        }
+      }
+      // Rigid mesh parented to a bone (or no skin data): the bone it hangs off, else the nearest bone to the hit
+      for (let o: THREE.Object3D | null = hit.object; o; o = o.parent) if ((o as THREE.Bone).isBone) return o;
+      let nearest: THREE.Object3D | null = null;
+      let nearestD = Infinity;
+      engineState.characterRoot?.traverse((o) => {
+        if (!(o as THREE.Bone).isBone) return;
+        const d = o.getWorldPosition(_v2).distanceToSquared(hit.point);
+        if (d < nearestD) { nearestD = d; nearest = o; }
+      });
+      return nearest;
+    };
+
+    const onPointerDown = (e: PointerEvent) => {
+      if (e.button !== 0) { pressAt = null; return; }
+      // TransformControls marks the hovered handle in .axis; a press there is a gizmo drag, not a pick
+      pressAt = { x: e.clientX, y: e.clientY, onGizmo: Boolean(transformControls.axis) };
+    };
+    const onPointerUp = (e: PointerEvent) => {
+      const press = pressAt;
+      pressAt = null;
+      const p = propsRef.current;
+      if (!press || press.onGizmo || e.button !== 0 || !p.onViewportPick) return;
+      if (Math.hypot(e.clientX - press.x, e.clientY - press.y) > 5) return; // orbit drag
+      if (engineState.isTempBaked || p.isTempBaked || !engineState.characterRoot) return;
+      const rect = renderer.domElement.getBoundingClientRect();
+      ndc.set(((e.clientX - rect.left) / rect.width) * 2 - 1, -((e.clientY - rect.top) / rect.height) * 2 + 1);
+      raycaster.setFromCamera(ndc, camera);
+      const hits = raycaster
+        .intersectObject(engineState.characterRoot, true)
+        .filter((h) => (h.object as THREE.Mesh).isMesh && isShown(h.object));
+      const hit = hits[0];
+      if (!hit) return;
+      for (let o: THREE.Object3D | null = hit.object; o; o = o.parent) {
+        const itemId = engineState.itemObjects.get(o);
+        if (itemId) { p.onViewportPick({ kind: 'item', itemId }); return; }
+      }
+      const bone = boneAtHit(hit);
+      if (bone) p.onViewportPick({ kind: 'bone', boneUuid: bone.uuid, boneName: bone.name || 'Bone' });
+    };
+    // Pointer cursor over anything pickable, so it reads as clickable
+    let hoverQueued = false;
+    let lastMove: PointerEvent | null = null;
+    const onPointerMove = (e: PointerEvent) => {
+      lastMove = e;
+      if (hoverQueued || e.buttons) return;
+      hoverQueued = true;
+      requestAnimationFrame(() => {
+        hoverQueued = false;
+        const ev = lastMove;
+        const root = engineState.characterRoot;
+        if (!ev || !root || !propsRef.current.onViewportPick || engineState.isTempBaked || transformControls.axis) {
+          renderer.domElement.style.cursor = '';
+          return;
+        }
+        const rect = renderer.domElement.getBoundingClientRect();
+        ndc.set(((ev.clientX - rect.left) / rect.width) * 2 - 1, -((ev.clientY - rect.top) / rect.height) * 2 + 1);
+        raycaster.setFromCamera(ndc, camera);
+        // props only: a skinned character raycast every mouse move is too slow on big rigs
+        const props3d = [...engineState.itemObjects.keys()].filter((o) => isShown(o));
+        const overItem = props3d.length > 0 && raycaster.intersectObjects(props3d, true).length > 0;
+        renderer.domElement.style.cursor = overItem ? 'pointer' : '';
+      });
+    };
+    renderer.domElement.addEventListener('pointerdown', onPointerDown);
+    renderer.domElement.addEventListener('pointerup', onPointerUp);
+    renderer.domElement.addEventListener('pointermove', onPointerMove);
 
     if (!isSoftwareGl) {
       renderer.compile(scene, camera);
@@ -356,11 +476,16 @@ export const Viewport3D = forwardRef<ViewportHandle, Viewport3DProps>(function V
       if (disposed) return;
       const delta = Math.min(clock.getDelta(), 0.1);
       const p = propsRef.current;
+      const poser = poserRef.current;
+      const poseRoot = poser.active ? engineState.characterRoot : null;
+      // Finger curl comes off before the mixer runs and goes back on after, so it rides on top of the clip
+      if (poseRoot) poser.unapply(poseRoot);
 
       // Advance animation mixer and immediately sync world matrices so socketed props lock cleanly
       if (engineState.mixer && engineState.currentAction) {
         if (p.isPlaying) {
           engineState.mixer.update(delta * p.playbackSpeed);
+          if (poseRoot) poser.apply(poseRoot, engineState.isTempBaked);
           engineState.characterRoot?.updateMatrixWorld(true);
         }
         const now = performance.now();
@@ -370,6 +495,8 @@ export const Viewport3D = forwardRef<ViewportHandle, Viewport3DProps>(function V
           p.onAnimationTimeUpdate(engineState.currentAction.time, clip.duration || 1);
         }
       }
+
+      if (poseRoot) poser.apply(poseRoot, engineState.isTempBaked);
 
       // Smooth damped camera transitions
       if (engineState.camTransition.active) {
@@ -422,11 +549,12 @@ export const Viewport3D = forwardRef<ViewportHandle, Viewport3DProps>(function V
       orbitControls.autoRotateSpeed = 1.6;
       orbitControls.update();
 
-      // Track target Right Palm bone world transform for editor-only AxesHelper
-      if (!engineState.isTempBaked && !p.isTempBaked && engineState.targetBone && p.showPalmAxes) {
-        engineState.targetBone.updateWorldMatrix(true, false);
-        engineState.targetBone.getWorldPosition(_v1);
-        engineState.targetBone.getWorldQuaternion(_q1);
+      // Track active socket bone world transform for editor-only AxesHelper
+      const axesBone = engineState.activeBone ?? engineState.targetBone;
+      if (!engineState.isTempBaked && !p.isTempBaked && axesBone && p.showPalmAxes) {
+        axesBone.updateWorldMatrix(true, false);
+        axesBone.getWorldPosition(_v1);
+        axesBone.getWorldQuaternion(_q1);
         palmAxesGroup.position.copy(_v1);
         palmAxesGroup.quaternion.copy(_q1);
         palmAxesGroup.visible = true;
@@ -453,6 +581,9 @@ export const Viewport3D = forwardRef<ViewportHandle, Viewport3DProps>(function V
       orbitControls.removeEventListener('start', onOrbitStart);
       transformControls.removeEventListener('dragging-changed', onTcDraggingChanged);
       transformControls.removeEventListener('objectChange', onTcObjectChange);
+      renderer.domElement.removeEventListener('pointerdown', onPointerDown);
+      renderer.domElement.removeEventListener('pointerup', onPointerUp);
+      renderer.domElement.removeEventListener('pointermove', onPointerMove);
       transformControls.detach();
       transformControls.dispose();
       orbitControls.dispose();
@@ -555,6 +686,7 @@ export const Viewport3D = forwardRef<ViewportHandle, Viewport3DProps>(function V
   useEffect(() => {
     const eng = engineRef.current;
     if (!eng || !eng.mixer) return;
+    if (eng.characterRoot) poserRef.current.unapply(eng.characterRoot);
 
     if (eng.currentAction) {
       eng.currentAction.stop();
@@ -602,11 +734,17 @@ export const Viewport3D = forwardRef<ViewportHandle, Viewport3DProps>(function V
       if (eng.socketGroup.parent) {
         eng.socketGroup.parent.remove(eng.socketGroup);
       }
+      for (const grp of eng.extraSockets.values()) {
+        if (grp.parent) grp.parent.remove(grp);
+      }
+      eng.extraSockets.clear();
 
       eng.characterHolder.clear();
+      poserRef.current.reset();
       eng.characterRoot = root;
       eng.animations = animations;
       eng.targetBone = null;
+      eng.activeBone = null;
       eng.isTempBaked = false;
       eng.savedEditState = null;
       eng.characterHolder.add(root);
@@ -696,17 +834,63 @@ export const Viewport3D = forwardRef<ViewportHandle, Viewport3DProps>(function V
       if (!eng) return;
 
       eng.activeItemId = activeItemId;
+      eng.itemObjects = new Map(items.map((it) => [it.object3D, it.id]));
       eng.socketGroup.clear();
+      for (const grp of eng.extraSockets.values()) {
+        grp.clear();
+        if (grp.parent) grp.parent.remove(grp);
+      }
+      eng.extraSockets.clear();
+
+      const findBone = (uuid?: string): THREE.Object3D | null => {
+        if (!uuid || !eng.characterRoot) return null;
+        let found: THREE.Object3D | null = null;
+        eng.characterRoot.traverse((obj) => {
+          if (obj.uuid === uuid) found = obj;
+        });
+        return found;
+      };
 
       let activeObj: THREE.Object3D | null = null;
+      let activeBone: THREE.Object3D | null = eng.targetBone;
+
       for (const item of items) {
         item.object3D.visible = item.visible;
         applySocketTransform(item.object3D, item.transform);
-        eng.socketGroup.add(item.object3D);
+
+        const targetUuid = eng.targetBone?.uuid;
+        let hostGroup = eng.socketGroup;
+        let hostBone = eng.targetBone;
+
+        if (item.boneUuid && item.boneUuid !== targetUuid) {
+          const otherBone = findBone(item.boneUuid);
+          if (otherBone) {
+            let extra = eng.extraSockets.get(otherBone.uuid);
+            if (!extra) {
+              extra = new THREE.Group();
+              extra.name =
+                item.handSide === 'left'
+                  ? 'Socket_LeftPalm'
+                  : item.handSide === 'right'
+                    ? 'Socket_RightPalm'
+                    : `Socket_${(otherBone.name || 'Bone').replace(/[^a-zA-Z0-9_]+/g, '_')}`;
+              otherBone.add(extra);
+              eng.extraSockets.set(otherBone.uuid, extra);
+            }
+            hostGroup = extra;
+            hostBone = otherBone;
+          }
+        }
+
+        hostGroup.add(item.object3D);
         if (item.id === activeItemId) {
           activeObj = item.object3D;
+          activeBone = hostBone;
         }
       }
+
+      eng.activeBone = activeBone;
+      eng.characterRoot?.updateMatrixWorld(true);
 
       if (activeObj && propsRef.current.showGizmo && !eng.isTempBaked && !propsRef.current.isTempBaked) {
         eng.transformControls.attach(activeObj);
@@ -746,6 +930,9 @@ export const Viewport3D = forwardRef<ViewportHandle, Viewport3DProps>(function V
         eng.mixer = null;
         eng.currentAction = null;
       }
+
+      // The baked GLB already carries the finger curl it was exported with; only changes since then are layered on
+      poserRef.current.bakedCurls = new Map(lastExportCurlsRef.current);
 
       // Detach live character from holder without disturbing its internal socketGroup hierarchy
       eng.characterHolder.clear();
@@ -810,6 +997,7 @@ export const Viewport3D = forwardRef<ViewportHandle, Viewport3DProps>(function V
       }
 
       eng.characterHolder.clear();
+      poserRef.current.unapply(characterRoot);
       eng.characterRoot = characterRoot;
       eng.animations = animations;
       eng.targetBone = targetBone;
@@ -868,8 +1056,10 @@ export const Viewport3D = forwardRef<ViewportHandle, Viewport3DProps>(function V
     seekAnimation: (timeSec: number) => {
       const eng = engineRef.current;
       if (!eng || !eng.mixer || !eng.currentAction) return;
+      if (eng.characterRoot) poserRef.current.unapply(eng.characterRoot);
       eng.currentAction.time = timeSec;
       eng.mixer.update(0);
+      if (eng.characterRoot && poserRef.current.active) poserRef.current.apply(eng.characterRoot, eng.isTempBaked);
       eng.characterRoot?.updateMatrixWorld(true);
       _v2.set(0, 0, 0);
     },
@@ -881,14 +1071,68 @@ export const Viewport3D = forwardRef<ViewportHandle, Viewport3DProps>(function V
       if (!eng || !sourceRoot) {
         throw new Error('No character is currently loaded in the viewport.');
       }
-      return bakeAndExportGLB({
+      // Export the bare animation pose plus explicit finger offsets (baked into rest pose and keyframes)
+      const poser = poserRef.current;
+      poser.unapply(sourceRoot);
+      const boneOffsets = poser.exportOffsets(sourceRoot);
+      const exportedCurls = poser.snapshotCurls();
+      const result = await bakeAndExportGLB({
         characterRoot: sourceRoot,
         animations: sourceAnimations,
         includeAnimations: opts.includeAnimations,
         resetToBindPose: opts.resetToBindPose,
         socketName: opts.socketName,
         attachedItemCount: opts.attachedItemCount,
+        boneOffsets,
       });
+      lastExportCurlsRef.current = exportedCurls;
+      return result;
+    },
+
+    detectFingerRigs: (hands) => {
+      const eng = engineRef.current;
+      const liveRoot = eng?.savedEditState?.characterRoot ?? eng?.characterRoot;
+      const poser = poserRef.current;
+      if (!eng || !liveRoot) return [];
+      const infos: HandFingerInfo[] = [];
+      const nextRigs = new Map<string, ReturnType<typeof detectHandFingerRig>>();
+      for (const { uuid, side } of hands) {
+        let rig = poser.rigs.get(uuid) ?? null;
+        if (!rig) {
+          let hand: THREE.Object3D | null = null;
+          liveRoot.traverse((o) => {
+            if (o.uuid === uuid) hand = o;
+          });
+          if (!hand) continue;
+          // Measure in the bind pose with the curl taken off, then put the live pose back exactly
+          poser.unapply(liveRoot);
+          rig = detectHandFingerRig(liveRoot, hand);
+        }
+        if (!rig) continue;
+        nextRigs.set(uuid, rig);
+        infos.push(toHandInfo(rig, side));
+      }
+      // Hands that no longer hold anything drop their curl back to the animation's own pose
+      for (const uuid of poser.rigs.keys()) {
+        if (!nextRigs.has(uuid)) {
+          poser.unapply(liveRoot);
+          if (eng.characterRoot && eng.characterRoot !== liveRoot) poser.unapply(eng.characterRoot);
+        }
+      }
+      poser.rigs.clear();
+      nextRigs.forEach((rig, uuid) => rig && poser.rigs.set(uuid, rig));
+      return infos;
+    },
+
+    setFingerCurls: (curls) => {
+      const poser = poserRef.current;
+      poser.curls.clear();
+      for (const [uuid, c] of Object.entries(curls)) poser.curls.set(uuid, { ...c });
+      const eng = engineRef.current;
+      if (eng?.characterRoot && poser.active) {
+        poser.apply(eng.characterRoot, eng.isTempBaked);
+        eng.characterRoot.updateMatrixWorld(true);
+      }
     },
   }));
 

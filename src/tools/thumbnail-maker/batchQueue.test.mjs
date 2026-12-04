@@ -5,7 +5,8 @@ const {validateBatch,runQueue}=await import('data:text/javascript;base64,'+Buffe
 const files=Array.from({length:200},(_,i)=>({name:`${i}.glb`,size:1024}));
 validateBatch(files);
 assert.throws(()=>validateBatch([...files,files[0]]));
-assert.throws(()=>validateBatch([{name:'x.fbx',size:1}]));
+validateBatch([{name:'x.fbx',size:1},{name:'y.obj',size:1}]);
+assert.throws(()=>validateBatch([{name:'x.png',size:1}]));
 assert.throws(()=>validateBatch([{name:'x.glb',size:201*1024*1024}]));
 assert.throws(()=>validateBatch(files.map(f=>({...f,size:30*1024*1024}))));
 const items=files.map((file,id)=>({file,id,status:'queued'}));

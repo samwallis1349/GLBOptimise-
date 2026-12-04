@@ -76,9 +76,82 @@ export function scoreRightPalmBone(rawName: string): number {
   return score;
 }
 
+export function scoreLeftPalmBone(rawName: string): number {
+  const name = rawName.trim();
+  if (!name) return -100;
+
+  const lower = name.toLowerCase();
+  const normalized = lower.replace(/[-.\s:]+/g, '_');
+  const compact = normalized.replace(/_/g, '');
+
+  let score = 0;
+
+  if (
+    compact === 'leftpalm' ||
+    compact === 'palmleft' ||
+    compact === 'lpalm' ||
+    compact === 'palml' ||
+    normalized === 'palm_l' ||
+    normalized === 'l_palm' ||
+    normalized === 'left_palm' ||
+    normalized === 'hand_palm_l' ||
+    normalized === 'left_hand_palm' ||
+    normalized === 'mixamoriglefthand_palm'
+  ) {
+    score = 100;
+  } else if (
+    compact === 'lefthand' ||
+    compact === 'handleft' ||
+    compact === 'lhand' ||
+    compact === 'handl' ||
+    normalized === 'hand_l' ||
+    normalized === 'l_hand' ||
+    normalized === 'left_hand' ||
+    normalized === 'mixamoriglefthand' ||
+    normalized === 'mixamorig_lefthand' ||
+    normalized === 'bip01_l_hand' ||
+    normalized === 'valvebiped_bip01_l_hand' ||
+    normalized === 'left_hand_socket' ||
+    normalized === 'l_hand_socket' ||
+    normalized === 'weapon_l' ||
+    normalized === 'l_weapon'
+  ) {
+    score = 90;
+  } else if (
+    compact === 'leftwrist' ||
+    normalized === 'wrist_l' ||
+    normalized === 'l_wrist' ||
+    normalized === 'left_wrist'
+  ) {
+    score = 80;
+  } else {
+    const hasLeft =
+      /(?:^|_)l(?:_|$)/.test(normalized) ||
+      normalized.includes('left') ||
+      /_l$/.test(normalized) ||
+      /^l_/.test(normalized) ||
+      /lhand|lpalm/.test(compact);
+
+    const hasPalm = normalized.includes('palm');
+    const hasHand = normalized.includes('hand') || normalized.includes('wrist') || normalized.includes('grip');
+
+    if (hasLeft && hasPalm) score = 92;
+    else if (hasLeft && hasHand) score = 76;
+    else if (hasPalm) score = 35;
+    else if (hasHand) score = 20;
+  }
+
+  if (FINGER_OR_PROXIMAL_PENALTY.test(lower) && !lower.includes('palm')) {
+    score -= 45;
+  }
+
+  return score;
+}
+
 export function analyzeRigHierarchy(root: THREE.Object3D): {
   bones: BoneInfo[];
   bestBone: THREE.Object3D | null;
+  bestLeftBone: THREE.Object3D | null;
 } {
   const bonesList: BoneInfo[] = [];
   const allBoneObjects: THREE.Bone[] = [];
@@ -96,13 +169,16 @@ export function analyzeRigHierarchy(root: THREE.Object3D): {
     const isBone = Boolean((node as THREE.Bone).isBone);
     if (isBone || (useFallbackNodes && node !== root)) {
       const score = scoreRightPalmBone(node.name);
+      const leftScore = scoreLeftPalmBone(node.name);
       bonesList.push({
         uuid: node.uuid,
         name: node.name || (isBone ? 'Unnamed_Bone' : 'Unnamed_Node'),
         depth,
         isBone,
         matchScore: score,
+        leftMatchScore: leftScore,
         isRightPalmCandidate: score >= 60,
+        isLeftPalmCandidate: leftScore >= 60,
       });
       candidateObjects.push(node);
     }
@@ -115,19 +191,28 @@ export function analyzeRigHierarchy(root: THREE.Object3D): {
 
   let bestBone: THREE.Object3D | null = null;
   let bestScore = -Infinity;
+  let bestLeftBone: THREE.Object3D | null = null;
+  let bestLeftScore = -Infinity;
 
   bonesList.forEach((info, idx) => {
     if (info.matchScore > bestScore) {
       bestScore = info.matchScore;
       bestBone = candidateObjects[idx];
     }
+    if (info.leftMatchScore > bestLeftScore) {
+      bestLeftScore = info.leftMatchScore;
+      bestLeftBone = candidateObjects[idx];
+    }
   });
 
   if (!bestBone && candidateObjects.length > 0) {
     bestBone = candidateObjects[0];
   }
+  if (bestLeftBone === bestBone && candidateObjects.length > 1) {
+    bestLeftBone = candidateObjects.find((o) => o !== bestBone) ?? null;
+  }
 
-  return { bones: bonesList, bestBone };
+  return { bones: bonesList, bestBone, bestLeftBone };
 }
 
 export function countGeometryStats(root: THREE.Object3D): {

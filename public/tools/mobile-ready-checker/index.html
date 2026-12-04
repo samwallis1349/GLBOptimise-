@@ -15,6 +15,7 @@
   }
 </script>
 <script src="../run-beacon.js"></script>
+<style data-ab-sharp>*,*::before,*::after{border-radius:0!important}input[type=range]::-webkit-slider-thumb,input[type=range]::-moz-range-thumb,.spinner,.split-knob,.dot,.status-dot,.pill::before{border-radius:50%!important}</style>
 </head>
 <body>
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -167,15 +168,183 @@ body.is-widget .ring{width:92px;height:92px}
 body.is-widget .ring .v b{font-size:28px}
 body.is-widget .vtitle{font-size:20px}
 
-@media (prefers-reduced-motion:reduce){*{transition:none!important}}
+/* ---------- Parameter Shortlist: Square Selector (faded previous & post cards, matching homepage FisheyeToolLens) ---------- */
+.sq-band{display:grid;grid-template-columns:minmax(0,340px) minmax(0,1fr);gap:20px;align-items:center}
+@media (max-width:860px){.sq-band{grid-template-columns:1fr}}
+.sq-stage{display:flex;align-items:center;justify-content:center;gap:8px;min-width:0;user-select:none}
+.sq-nav{flex:none;width:30px;height:30px;display:grid;place-items:center;background:var(--field);border:1px solid var(--line2);color:var(--text);font:700 18px/1 var(--body);cursor:pointer;transition:border-color .15s,color .15s,background .15s}
+.sq-nav:hover{border-color:var(--accent);color:#fff;background:var(--accent-deep)}
+.sq-track{--sq-size:clamp(158px,16vw,196px);position:relative;flex:1 1 auto;min-width:calc(var(--sq-size)*1.28);max-width:calc(var(--sq-size)*1.95);height:calc(var(--sq-size) + 12px)}
+.sq-tile{position:absolute;top:50%;display:flex;flex-direction:column;justify-content:space-between;aspect-ratio:1;padding:14px;border:1px solid rgba(148,163,184,.24);background:linear-gradient(160deg,#101b33 0%,#070c18 100%);color:var(--ink);text-align:left;cursor:pointer;overflow:hidden;transition:transform 260ms cubic-bezier(.2,.9,.3,1),opacity 260ms ease,box-shadow 260ms ease,border-color 200ms ease}
+.sq-tile::after{content:"";position:absolute;inset:0;pointer-events:none;background:radial-gradient(circle at 80% 18%,rgba(239,68,68,.12),transparent 58%)}
+.sq-tile--current{left:50%;width:var(--sq-size);z-index:3;transform:translate(-50%,-50%);border-color:rgba(239,68,68,.55);box-shadow:0 22px 54px rgba(0,0,0,.7),0 0 0 1px rgba(255,255,255,.06),0 0 38px rgba(239,68,68,.16)}
+.sq-tile--current[data-st="ok"]{border-color:rgba(61,220,132,.55);box-shadow:0 22px 54px rgba(0,0,0,.7),0 0 34px rgba(61,220,132,.14)}
+.sq-tile--current[data-st="ok"]::after{background:radial-gradient(circle at 80% 18%,rgba(61,220,132,.14),transparent 58%)}
+.sq-tile--current[data-st="warn"]{border-color:rgba(255,200,97,.55);box-shadow:0 22px 54px rgba(0,0,0,.7),0 0 34px rgba(255,200,97,.14)}
+.sq-tile--current[data-st="warn"]::after{background:radial-gradient(circle at 80% 18%,rgba(255,200,97,.14),transparent 58%)}
+.sq-tile--current[data-st="bad"]{border-color:rgba(255,107,94,.65);box-shadow:0 22px 54px rgba(0,0,0,.7),0 0 38px rgba(255,107,94,.18)}
+.sq-tile--current:hover,.sq-tile--current:focus-visible{transform:translate(-50%,calc(-50% - 2px)) scale(1.015);outline:none}
+.sq-tile--side{width:calc(var(--sq-size)*0.72);z-index:1;opacity:.48;filter:saturate(.7) brightness(.8);padding:10px}
+.sq-tile--prev{left:0;transform:translateY(-50%);-webkit-mask-image:linear-gradient(90deg,transparent 0%,#000 58%);mask-image:linear-gradient(90deg,transparent 0%,#000 58%)}
+.sq-tile--next{right:0;transform:translateY(-50%);-webkit-mask-image:linear-gradient(270deg,transparent 0%,#000 58%);mask-image:linear-gradient(270deg,transparent 0%,#000 58%)}
+.sq-tile--side:hover,.sq-tile--side:focus-visible{opacity:.82;filter:none;border-color:var(--accent);outline:none}
+.sq-track.is-from-right .sq-tile--current{animation:sq-in-right 300ms cubic-bezier(.2,.9,.3,1)}
+.sq-track.is-from-left .sq-tile--current{animation:sq-in-left 300ms cubic-bezier(.2,.9,.3,1)}
+@keyframes sq-in-right{from{opacity:.25;transform:translate(-26%,-50%) scale(.86)}to{opacity:1;transform:translate(-50%,-50%) scale(1)}}
+@keyframes sq-in-left{from{opacity:.25;transform:translate(-74%,-50%) scale(.86)}to{opacity:1;transform:translate(-50%,-50%) scale(1)}}
+.sq-top{display:flex;align-items:center;justify-content:space-between;gap:6px;position:relative;z-index:1}
+.sq-idx{font:700 9.5px var(--mono);letter-spacing:.12em;color:var(--muted)}
+.sq-badge{font:800 8.5px var(--body);letter-spacing:.1em;padding:2px 6px;border:1px solid var(--line2);text-transform:uppercase}
+.sq-badge.ok{color:var(--ok);border-color:rgba(61,220,132,.45);background:rgba(61,220,132,.1)}
+.sq-badge.warn{color:var(--warn);border-color:rgba(255,200,97,.45);background:rgba(255,200,97,.1)}
+.sq-badge.bad{color:var(--bad);border-color:rgba(255,107,94,.5);background:rgba(255,107,94,.12)}
+.sq-badge.info{color:var(--muted);border-color:var(--line2);background:rgba(148,163,184,.08)}
+.sq-ico{width:34px;height:34px;color:var(--accent-hi);position:relative;z-index:1;margin:4px 0}
+.sq-tile[data-st="ok"] .sq-ico{color:var(--ok)}
+.sq-tile[data-st="warn"] .sq-ico{color:var(--warn)}
+.sq-tile[data-st="bad"] .sq-ico{color:var(--bad)}
+.sq-tile--side .sq-ico{width:24px;height:24px}
+.sq-title{font:800 15px/1.15 var(--display);color:#fff;position:relative;z-index:1}
+.sq-tile--side .sq-title{font-size:12px}
+.sq-stat{font:600 10.5px/1.3 var(--mono);color:var(--muted);margin-top:3px;position:relative;z-index:1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.sq-tile--side .sq-stat{font-size:9.5px}
+.sq-meta{min-width:0;display:flex;flex-direction:column;gap:10px}
+.sq-meta-h{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;border-bottom:1px solid var(--line);padding-bottom:8px}
+.sq-meta-eyebrow{font:700 10px var(--mono);letter-spacing:.14em;text-transform:uppercase;color:var(--muted)}
+.sq-meta-title{margin:2px 0 0;font:800 20px/1.1 var(--display);color:#fff}
+.sq-params{display:flex;flex-direction:column;gap:6px}
+.sq-param{display:grid;grid-template-columns:18px minmax(0,1fr) auto;gap:8px 10px;align-items:center;background:var(--tile);border:1px solid var(--line);padding:8px 10px}
+.sq-param.bad{border-color:rgba(255,107,94,.4);background:linear-gradient(90deg,rgba(255,107,94,.09),var(--tile) 65%)}
+.sq-param.warn{border-color:rgba(255,200,97,.35);background:linear-gradient(90deg,rgba(255,200,97,.07),var(--tile) 65%)}
+.sq-dot{width:18px;height:18px;display:grid;place-items:center;font:800 10px var(--body)}
+.sq-dot.ok{color:var(--ok);background:rgba(61,220,132,.14)}
+.sq-dot.warn{color:var(--warn);background:rgba(255,200,97,.14)}
+.sq-dot.bad{color:var(--bad);background:rgba(255,107,94,.16)}
+.sq-dot.info{color:var(--muted);background:rgba(148,163,184,.12)}
+.sq-pnm b{display:block;font:600 12px var(--body);color:#fff}
+.sq-pnm small{display:block;font-size:10.5px;color:var(--muted)}
+.sq-pval{text-align:right;font:600 11.5px var(--mono);color:var(--ink);white-space:nowrap}
+.sq-pval a{display:block;font:600 10px var(--body);color:var(--accent-hi);text-decoration:none;margin-top:2px}
+.sq-pval a:hover{text-decoration:underline;color:#fff}
+.sq-pills{display:flex;gap:6px;flex-wrap:wrap;padding-top:10px;border-top:1px solid var(--line);align-items:center}
+.sq-pill{display:inline-flex;align-items:center;gap:6px;font:600 11px var(--body);color:var(--muted);background:var(--field);border:1px solid var(--line);padding:5px 9px;cursor:pointer}
+.sq-pill:hover{border-color:var(--line2);color:#fff}
+.sq-pill[aria-selected="true"]{border-color:var(--accent);color:#fff;background:var(--accent-deep)}
+.sq-pill i{width:7px;height:7px;display:inline-block;background:var(--dim)}
+.sq-pill i.ok{background:var(--ok)} .sq-pill i.warn{background:var(--warn)} .sq-pill i.bad{background:var(--bad)}
+.sq-all-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;margin-top:12px}
+@media (max-width:760px){.sq-all-grid{grid-template-columns:1fr}}
+.sq-all-card{background:var(--tile);border:1px solid var(--line);padding:12px;display:flex;flex-direction:column;gap:8px;cursor:pointer}
+.sq-all-card:hover{border-color:var(--line2)}
+.sq-all-card.active{border-color:var(--accent)}
+.sq-all-card h3{margin:0;font:700 13px var(--display);color:#fff;display:flex;align-items:center;justify-content:space-between;gap:8px}
+.sq-all-list{margin:0;padding:0;list-style:none;display:flex;flex-direction:column;gap:5px}
+.sq-all-list li{display:flex;justify-content:space-between;gap:10px;font-size:11px;border-top:1px solid var(--line);padding-top:5px}
+.sq-all-list li span{color:var(--muted)}
+.sq-all-list li strong{font:600 11px var(--mono);color:var(--ink);text-align:right}
+.sq-all-list li strong.ok{color:var(--ok)} .sq-all-list li strong.warn{color:var(--warn)} .sq-all-list li strong.bad{color:var(--bad)}
+.hybrid-bar{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;padding:10px 12px;background:linear-gradient(90deg,rgba(239,68,68,.12),var(--tile) 65%);border:1px solid rgba(239,68,68,.35)}
+.hybrid-bar strong{color:#fff;font:700 12.5px var(--body)}
+.hybrid-bar small{display:block;color:var(--muted);font-size:11px}
+
+/* ---------- Function Pipeline (Model In -> Reduce -> Auto-Rig -> Multi-IDE Export) ---------- */
+.fp-banner{padding:9px 12px;background:rgba(255,200,97,.08);border:1px solid rgba(255,200,97,.35);font-size:11.5px;color:var(--warn);display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.fp-banner b{color:#fff}
+.fp-ides{display:flex;gap:8px;flex-wrap:wrap}
+.fp-ide{display:inline-flex;align-items:center;gap:7px;padding:7px 11px;background:var(--tile);border:1px solid var(--line2);color:var(--muted);font:600 11.5px var(--body);cursor:pointer;transition:border-color .15s,background .15s,color .15s}
+.fp-ide:hover{border-color:var(--accent);color:#fff}
+.fp-ide[aria-pressed="true"]{border-color:var(--accent);background:var(--accent-deep);color:#fff}
+.fp-ide i{width:7px;height:7px;background:var(--dim);display:inline-block}
+.fp-ide[aria-pressed="true"] i{background:var(--ok);box-shadow:0 0 6px rgba(61,220,132,.65)}
+.fp-ide small{font:500 9.5px var(--mono);color:var(--muted)}
+.fp-opts{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
+@media (max-width:760px){.fp-opts{grid-template-columns:1fr}}
+.fp-field{background:var(--tile);border:1px solid var(--line);padding:9px 10px;display:flex;flex-direction:column;gap:5px}
+.fp-field label{font:700 9.5px var(--body);letter-spacing:.12em;text-transform:uppercase;color:var(--muted)}
+.fp-field select,.fp-field input[type=number]{background:var(--field);color:var(--ink);border:1px solid var(--line2);padding:6px 8px;font:600 11.5px var(--mono);width:100%}
+.fp-checks{display:flex;gap:14px;flex-wrap:wrap;align-items:center;padding:6px 2px}
+.fp-chk{display:inline-flex;align-items:center;gap:6px;font:500 11.5px var(--body);color:var(--text);cursor:pointer}
+.fp-chk input{accent-color:var(--accent);width:14px;height:14px;cursor:pointer}
+.fp-stages{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:8px}
+@media (max-width:900px){.fp-stages{grid-template-columns:repeat(2,minmax(0,1fr))}}
+.fp-st{background:var(--tile);border:1px solid var(--line);padding:9px 10px;display:flex;flex-direction:column;gap:4px;min-width:0}
+.fp-st[data-s="running"]{border-color:var(--warn);background:linear-gradient(180deg,rgba(255,200,97,.1),var(--tile))}
+.fp-st[data-s="done"]{border-color:rgba(61,220,132,.45);background:linear-gradient(180deg,rgba(61,220,132,.08),var(--tile))}
+.fp-st[data-s="failed"]{border-color:var(--bad)}
+.fp-st-h{display:flex;align-items:center;justify-content:space-between;gap:6px}
+.fp-st-h span{font:700 9px var(--mono);color:var(--muted);letter-spacing:.1em}
+.fp-st-tag{font:800 8.5px var(--body);letter-spacing:.08em;padding:1px 5px;border:1px solid var(--line2);color:var(--muted);text-transform:uppercase}
+.fp-st[data-s="running"] .fp-st-tag{color:var(--warn);border-color:rgba(255,200,97,.5)}
+.fp-st[data-s="done"] .fp-st-tag{color:var(--ok);border-color:rgba(61,220,132,.5)}
+.fp-st[data-s="failed"] .fp-st-tag{color:var(--bad);border-color:rgba(255,107,94,.5)}
+.fp-st b{font:700 11.5px var(--display);color:#fff}
+.fp-st small{font-size:10px;color:var(--muted);line-height:1.35;word-break:break-word}
+.fp-runbar{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.fp-prog{flex:1;min-width:180px;display:flex;flex-direction:column;gap:4px}
+.fp-prog-track{height:7px;background:var(--field);border:1px solid var(--line);overflow:hidden}
+.fp-prog-fill{height:100%;width:0%;background:var(--silver);transition:width .2s ease}
+.fp-prog-txt{font:600 10.5px var(--mono);color:var(--muted)}
+.fp-out{background:var(--tile);border:1px solid rgba(61,220,132,.4);padding:12px;display:flex;flex-direction:column;gap:10px}
+.fp-deltas{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px}
+@media (max-width:680px){.fp-deltas{grid-template-columns:repeat(2,minmax(0,1fr))}}
+.fp-delta{background:var(--field);border:1px solid var(--line);padding:8px 9px}
+.fp-delta span{display:block;font:700 9px var(--body);letter-spacing:.12em;text-transform:uppercase;color:var(--muted)}
+.fp-delta strong{display:block;margin-top:2px;font:700 12px var(--mono);color:var(--ok)}
+.fp-delta small{display:block;font:500 10px var(--mono);color:var(--dim)}
+
+/* ---------- Compact GLB Optimiser Card (compressed mini-tool inside left rail) ---------- */
+.ogm-card{border-color:rgba(239,68,68,.38);background:linear-gradient(180deg,rgba(239,68,68,.07),var(--panel) 48%)}
+.ogm-card .card-h{padding:10px 12px;gap:8px}
+.ogm-card .card-h h2{font-size:13px}
+.ogm-card .card-h p{font-size:10px}
+.ogm-card .card-b{padding:10px 12px;gap:8px}
+.ogm-full{font:600 10px var(--body);color:var(--muted);text-decoration:none;border:1px solid var(--line);padding:3px 7px;white-space:nowrap}
+.ogm-full:hover{border-color:var(--accent);color:#fff}
+.ogm-presets{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px}
+.ogm-pre{text-align:left;background:var(--tile);border:1px solid var(--line);padding:7px 8px;cursor:pointer;display:flex;flex-direction:column;gap:1px;transition:border-color .15s,background .15s}
+.ogm-pre:hover{border-color:var(--line2)}
+.ogm-pre[aria-pressed="true"]{border-color:var(--accent);background:var(--accent-deep)}
+.ogm-pre b{font:700 11px var(--body);color:#fff}
+.ogm-pre small{font:500 9.5px var(--mono);color:var(--muted)}
+.ogm-pre[aria-pressed="true"] small{color:var(--accent-hi)}
+.ogm-adv-btn{display:flex;align-items:center;justify-content:space-between;width:100%;background:transparent;border:0;border-top:1px solid var(--line);padding:6px 0 0;font:600 10.5px var(--body);color:var(--muted);cursor:pointer}
+.ogm-adv-btn:hover{color:#fff}
+.ogm-adv{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;padding-top:4px}
+.ogm-adv label{display:flex;flex-direction:column;gap:3px;font:700 8.5px var(--body);letter-spacing:.1em;text-transform:uppercase;color:var(--muted)}
+.ogm-adv select{background:var(--field);color:var(--ink);border:1px solid var(--line2);padding:4px 5px;font:600 10px var(--mono);width:100%}
+.ogm-adv-chks{grid-column:1 / -1;display:flex;gap:10px;flex-wrap:wrap;padding-top:2px}
+.ogm-adv-chks label{flex-direction:row;align-items:center;gap:4px;text-transform:none;letter-spacing:0;font:500 10.5px var(--body);color:var(--text);cursor:pointer}
+.ogm-adv-chks input{accent-color:var(--accent);margin:0}
+.ogm-pills{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:4px}
+.ogm-pill{font:700 9px var(--mono);text-align:center;padding:3px 4px;background:var(--field);border:1px solid var(--line);color:var(--dim);letter-spacing:.04em}
+.ogm-pill[data-s="running"]{color:var(--warn);border-color:rgba(255,200,97,.5);background:rgba(255,200,97,.08)}
+.ogm-pill[data-s="done"]{color:var(--ok);border-color:rgba(61,220,132,.45);background:rgba(61,220,132,.08)}
+.ogm-pill[data-s="failed"]{color:var(--bad);border-color:rgba(255,107,94,.5)}
+.ogm-run{width:100%;padding:8px 10px;font-size:12px;display:flex;align-items:center;justify-content:center;gap:6px}
+.ogm-msg{font:500 10px var(--mono);color:var(--muted);min-height:14px}
+.ogm-msg.err{color:var(--bad)} .ogm-msg.ok{color:var(--ok)}
+.ogm-res{background:var(--tile);border:1px solid rgba(61,220,132,.42);padding:8px 9px;display:flex;flex-direction:column;gap:7px}
+.ogm-res-top{display:flex;align-items:baseline;justify-content:space-between;gap:8px}
+.ogm-pct{font:800 22px/1 var(--display);color:var(--ok);font-variant-numeric:tabular-nums}
+.ogm-stat{font:600 10.5px var(--mono);color:var(--text);text-align:right}
+.ogm-stat small{display:block;color:var(--muted);font-size:9.5px}
+.ogm-ready{display:flex;gap:4px;flex-wrap:wrap}
+.ogm-ready span{font:700 9px var(--mono);padding:2px 5px;border:1px solid var(--line2);color:var(--muted)}
+.ogm-ready span.ok{color:var(--ok);border-color:rgba(61,220,132,.4)}
+.ogm-ready span.warn{color:var(--warn);border-color:rgba(255,200,97,.4)}
+.ogm-ready span.bad{color:var(--bad);border-color:rgba(255,107,94,.45)}
+.ogm-acts{display:grid;grid-template-columns:1fr 1fr auto;gap:5px}
+.ogm-acts .btn{padding:5px 7px;font-size:10.5px;text-align:center}
+
+@media (prefers-reduced-motion:reduce){*{transition:none!important}.sq-track .sq-tile--current{animation:none!important}}
 </style>
 
 <div class="wrap">
   <header class="hero">
     <div>
-      <p class="eyebrow">AssetBench · Performance check</p>
+      <p class="eyebrow">AssetBench · Model &amp; Mobile Ready Checker</p>
       <h1>Mobile <em>Ready</em> Checker</h1>
-      <p class="lede">Drop a GLB and pick where it will run. You get a pass or fail on every budget that matters on phones and headsets, and the AssetBench tool that fixes each problem.</p>
+      <p class="lede">Drop a GLB, glTF, FBX or OBJ and pick where it will run. Inspect Geometry, File &amp; Textures, Mesh Quality, Rig &amp; Animation, and Scale &amp; Bounds — then jump straight to the AssetBench tool that fixes each problem.</p>
     </div>
     <div class="hero-actions">
       <button type="button" class="popout-btn" id="popoutBtn" title="Turn Mobile Ready Checker into a compact desktop widget attached to your browser (closes when homepage closes)">
@@ -186,7 +355,7 @@ body.is-widget .vtitle{font-size:20px}
     </div>
   </header>
   <ol class="howto" aria-label="How it works">
-    <li><b>1</b><span><strong>Drop your model</strong>GLB or glTF</span></li>
+    <li><b>1</b><span><strong>Drop your model</strong>GLB, glTF, FBX or OBJ</span></li>
     <li><b>2</b><span><strong>Pick where it runs</strong>Phone, VR or web</span></li>
     <li><b>3</b><span><strong>Fix what’s red</strong>Each problem links to the tool that fixes it</span></li>
   </ol>
@@ -194,10 +363,10 @@ body.is-widget .vtitle{font-size:20px}
   <div class="grid">
     <div class="col">
       <section class="card">
-        <div class="card-h"><span class="num">01</span><div><h2>Model</h2><p>GLB, glTF with everything embedded, or FBX (converted to GLB first)</p></div><span class="sp"></span><button class="btn" id="sampleBtn">Sample</button></div>
+        <div class="card-h"><span class="num">01</span><div><h2>Model</h2><p>GLB, glTF, FBX or OBJ (+ .mtl &amp; textures)</p></div><span class="sp"></span><button class="btn" id="sampleBtn">Sample</button></div>
         <div class="card-b">
-          <div class="drop" id="drop" tabindex="0" role="button" aria-label="Choose a model"><span class="plus" aria-hidden="true">+</span><div><strong>Add a model</strong><small>Drop a .glb, .gltf or .fbx here, or click to browse</small></div></div>
-          <input type="file" id="file" accept=".glb,.gltf,.fbx,model/gltf-binary,model/gltf+json" hidden>
+          <div class="drop" id="drop" tabindex="0" role="button" aria-label="Choose a model"><span class="plus" aria-hidden="true">+</span><div><strong>Add a model</strong><small>Accepts .glb, .gltf, .fbx or .obj (+ .mtl &amp; textures) · click or drop</small></div></div>
+          <input type="file" id="file" accept=".glb,.gltf,.fbx,.obj,.mtl,.png,.jpg,.jpeg,.webp,model/gltf-binary,model/gltf+json" multiple hidden>
           <dl class="facts">
             <div><dt>File</dt><dd id="fName">–</dd></div>
             <div><dt>Size</dt><dd id="fSize">–</dd></div>
@@ -214,6 +383,54 @@ body.is-widget .vtitle{font-size:20px}
         <div class="card-b">
           <div class="targets" id="targets"></div>
           <p class="note">Budgets are AssetBench guidelines for smooth frame rates on mid-range hardware. Your game's real limits depend on everything else on screen.</p>
+        </div>
+      </section>
+
+      <section class="card ogm-card" id="ogMiniCard">
+        <div class="card-h">
+          <span class="num">OG</span>
+          <div><h2>GLB Optimiser</h2><p>Compact inline optimiser</p></div>
+          <span class="sp"></span>
+          <a class="ogm-full" id="optimiseLink" href="/optimise-glb" target="_top" rel="noopener">Full ↗</a>
+        </div>
+        <div class="card-b">
+          <div class="ogm-presets" id="ogmPresets" role="radiogroup" aria-label="Optimise GLB preset">
+            <button type="button" class="ogm-pre" data-pre="environment" aria-pressed="true"><b>Environment</b><small>LODs · KTX2 · Atlas</small></button>
+            <button type="button" class="ogm-pre" data-pre="gameReady" aria-pressed="false"><b>Game Ready</b><small>WebP · Meshopt</small></button>
+            <button type="button" class="ogm-pre" data-pre="tiny" aria-pressed="false"><b>Tiny</b><small>50% polys · Smallest</small></button>
+            <button type="button" class="ogm-pre" data-pre="safe" aria-pressed="false"><b>Safe</b><small>Lossless clean</small></button>
+          </div>
+          <button type="button" class="ogm-adv-btn" id="ogmAdvToggle" aria-expanded="false"><span>Advanced options</span><span id="ogmAdvArrow">▾</span></button>
+          <div class="ogm-adv" id="ogmAdv" hidden>
+            <label>Max Tex<select id="ogmTexRes"><option value="preset">Preset</option><option value="2048">2K</option><option value="1024">1K</option><option value="512">512</option></select></label>
+            <label>Format<select id="ogmTexFmt"><option value="preset">Preset</option><option value="ktx2">KTX2</option><option value="webp">WebP</option><option value="keep">Keep</option></select></label>
+            <label>Polys<select id="ogmPolyPct"><option value="0">Preset</option><option value="75">75%</option><option value="50">50%</option><option value="25">25%</option></select></label>
+            <div class="ogm-adv-chks">
+              <label><input type="checkbox" id="ogmLods" checked> LODs</label>
+              <label><input type="checkbox" id="ogmAtlas" checked> Atlas</label>
+              <label><input type="checkbox" id="ogmMeshopt" checked> Meshopt</label>
+            </div>
+          </div>
+          <div class="ogm-pills">
+            <div class="ogm-pill" data-ogst="geometry" data-s="waiting">GEO</div>
+            <div class="ogm-pill" data-ogst="materials" data-s="waiting">MAT</div>
+            <div class="ogm-pill" data-ogst="textures" data-s="waiting">TEX</div>
+            <div class="ogm-pill" data-ogst="performance" data-s="waiting">PERF</div>
+          </div>
+          <button type="button" class="btn primary ogm-run" id="ogmRunBtn" disabled>Optimise GLB</button>
+          <div class="ogm-msg" id="ogmMsg">Load a model to optimise inline</div>
+          <div class="ogm-res" id="ogmRes" hidden>
+            <div class="ogm-res-top">
+              <div class="ogm-pct" id="ogmPct">–</div>
+              <div class="ogm-stat" id="ogmStat"></div>
+            </div>
+            <div class="ogm-ready" id="ogmReady"></div>
+            <div class="ogm-acts">
+              <button type="button" class="btn primary" id="ogmDlGlb">GLB ↓</button>
+              <button type="button" class="btn" id="ogmDlZip" hidden>LOD ZIP ↓</button>
+              <button type="button" class="btn" id="ogmInspectBtn" aria-pressed="false" title="Inspect optimised model in checker">Inspect</button>
+            </div>
+          </div>
         </div>
       </section>
     </div>
@@ -235,17 +452,152 @@ body.is-widget .vtitle{font-size:20px}
         </div>
       </section>
 
+      <section class="card" id="shortlistCard">
+        <div class="card-h">
+          <span class="num">04</span>
+          <div>
+            <h2>Model Ready Parameter Shortlist</h2>
+            <p>Browse all 5 inspection groups with the square selector — click the faint previous/next cards or arrows</p>
+          </div>
+          <span class="sp"></span>
+          <button type="button" class="btn" id="sqAllToggle" aria-pressed="false">Show all 5 cards</button>
+        </div>
+        <div class="card-b">
+          <div class="sq-band">
+            <div class="sq-stage" aria-label="Parameter group selector">
+              <button type="button" class="sq-nav" id="sqPrevBtn" aria-label="Previous category">‹</button>
+              <div class="sq-track" id="sqTrack">
+                <button type="button" class="sq-tile sq-tile--side sq-tile--prev" id="sqPrevTile" aria-label="Previous category"></button>
+                <button type="button" class="sq-tile sq-tile--current" id="sqCurrTile" aria-live="polite"></button>
+                <button type="button" class="sq-tile sq-tile--side sq-tile--next" id="sqNextTile" aria-label="Next category"></button>
+              </div>
+              <button type="button" class="sq-nav" id="sqNextBtn" aria-label="Next category">›</button>
+            </div>
+            <div class="sq-meta">
+              <div class="sq-meta-h">
+                <div>
+                  <div class="sq-meta-eyebrow" id="sqMetaEyebrow">GROUP 01 / 05</div>
+                  <h3 class="sq-meta-title" id="sqMetaTitle">Geometry</h3>
+                </div>
+                <span class="sq-badge info" id="sqMetaBadge">WAITING</span>
+              </div>
+              <div class="sq-params" id="sqParams"></div>
+            </div>
+          </div>
+          <div class="sq-pills" id="sqPills" role="tablist" aria-label="Parameter categories"></div>
+          <div class="sq-all-grid" id="sqAllGrid" hidden></div>
+        </div>
+      </section>
+
+      <section class="card" id="pipelineCard">
+        <div class="card-h">
+          <span class="num">05</span>
+          <div>
+            <h2>Function Pipeline — Reduce, Auto-Rig &amp; Multi-IDE Export</h2>
+            <p>Drop a raw sculpt (even 2,000,000 tris with no rig or animations) → decimate, auto-rig, build LODs &amp; export per game engine</p>
+          </div>
+          <span class="sp"></span>
+          <a class="btn" id="retargetLink" href="/fbx-retarget-animation" target="_top" rel="noopener">Add Mixamo / BVH Clips →</a>
+        </div>
+        <div class="card-b">
+          <div class="fp-banner" id="fpHint" hidden></div>
+          <div>
+            <div style="font:700 9.5px var(--body);letter-spacing:.12em;text-transform:uppercase;color:var(--muted);margin-bottom:6px">Target Game IDEs / Engines (pick one or more)</div>
+            <div class="fp-ides" id="fpIdes">
+              <button type="button" class="fp-ide" data-ide="unity" aria-pressed="true"><i></i><span>Unity</span><small>25k · URP/glTFast</small></button>
+              <button type="button" class="fp-ide" data-ide="vscode" aria-pressed="true"><i></i><span>VS Code / Three.js</span><small>35k · Meshopt+WebP</small></button>
+              <button type="button" class="fp-ide" data-ide="unreal" aria-pressed="false"><i></i><span>Unreal Engine 5</span><small>60k · UE5 glTF</small></button>
+              <button type="button" class="fp-ide" data-ide="godot" aria-pressed="false"><i></i><span>Godot 4</span><small>25k · Native GLB</small></button>
+              <button type="button" class="fp-ide" data-ide="mobile" aria-pressed="false"><i></i><span>Mobile / Quest VR</span><small>10k · KTX2</small></button>
+            </div>
+          </div>
+
+          <div class="fp-opts">
+            <div class="fp-field">
+              <label for="fpTargetTris">Target Triangles</label>
+              <select id="fpTargetTris">
+                <option value="0" selected>Auto per selected IDE</option>
+                <option value="5000">5,000 tris (Mobile prop)</option>
+                <option value="10000">10,000 tris (Light game asset)</option>
+                <option value="25000">25,000 tris (Unity / Godot character)</option>
+                <option value="50000">50,000 tris (Desktop / Hero)</option>
+                <option value="100000">100,000 tris (UE5 / High detail)</option>
+                <option value="-1">Keep original triangles</option>
+              </select>
+            </div>
+            <div class="fp-field">
+              <label for="fpRigMode">Rig &amp; Skeleton Stage</label>
+              <select id="fpRigMode">
+                <option value="auto-humanoid" selected>Auto-Rig Humanoid (17 bones if unrigged)</option>
+                <option value="force-humanoid">Force Re-Rig Humanoid (17 bones)</option>
+                <option value="skip">Skip Rigging (Keep Static / Existing)</option>
+              </select>
+            </div>
+            <div class="fp-field">
+              <label for="fpTexSize">Max Texture Size &amp; Format</label>
+              <div style="display:grid;grid-template-columns:1fr 1fr;gap:6px">
+                <select id="fpTexSize" aria-label="Max texture size">
+                  <option value="0" selected>Auto / IDE</option>
+                  <option value="512">512 px</option>
+                  <option value="1024">1024 px</option>
+                  <option value="2048">2048 px</option>
+                </select>
+                <select id="fpTexFmt" aria-label="Texture format">
+                  <option value="auto" selected>Auto / IDE</option>
+                  <option value="webp">WebP</option>
+                  <option value="ktx2">KTX2</option>
+                  <option value="keep">Keep PNG/JPG</option>
+                </select>
+              </div>
+            </div>
+          </div>
+
+          <div class="fp-checks">
+            <label class="fp-chk"><input type="checkbox" id="fpIdleClip" checked> Add Idle_Breathing test clip when auto-rigging</label>
+            <label class="fp-chk"><input type="checkbox" id="fpGround" checked> Ground pivot (Y=0) &amp; fix cm/mm scale</label>
+            <label class="fp-chk"><input type="checkbox" id="fpLods" checked> Generate LOD1 (50%) + LOD2 (25%)</label>
+            <label class="fp-chk"><input type="checkbox" id="fpMergeMats" checked> Consolidate materials / draw calls</label>
+          </div>
+
+          <div class="fp-stages" id="fpStages">
+            <div class="fp-st" data-st="ingest" data-s="waiting"><div class="fp-st-h"><span>01</span><span class="fp-st-tag">READY</span></div><b>Model In</b><small>Clean, ground &amp; inspect</small></div>
+            <div class="fp-st" data-st="reduce" data-s="waiting"><div class="fp-st-h"><span>02</span><span class="fp-st-tag">READY</span></div><b>Reduce Polys</b><small>Multi-pass Meshopt</small></div>
+            <div class="fp-st" data-st="rig" data-s="waiting"><div class="fp-st-h"><span>03</span><span class="fp-st-tag">READY</span></div><b>Auto-Rig</b><small>17-bone Humanoid + weights</small></div>
+            <div class="fp-st" data-st="textures" data-s="waiting"><div class="fp-st-h"><span>04</span><span class="fp-st-tag">READY</span></div><b>IDE Optimise</b><small>Textures, mats &amp; LODs</small></div>
+            <div class="fp-st" data-st="export" data-s="waiting"><div class="fp-st-h"><span>05</span><span class="fp-st-tag">READY</span></div><b>Export Pack</b><small>GLB + Multi-IDE ZIP</small></div>
+          </div>
+
+          <div class="fp-runbar">
+            <button type="button" class="btn primary" id="fpRunBtn" disabled>Run Function Pipeline</button>
+            <div class="fp-prog">
+              <div class="fp-prog-track"><div class="fp-prog-fill" id="fpProgFill"></div></div>
+              <div class="fp-prog-txt" id="fpProgTxt">Load a model to run the pipeline</div>
+            </div>
+          </div>
+
+          <div class="fp-out" id="fpOut" hidden>
+            <div class="fp-deltas" id="fpDeltas"></div>
+            <div class="tbl"><table><thead><tr><th>IDE Export</th><th class="n">Triangles</th><th class="n">Rig / Clips</th><th class="n">LODs</th><th class="n">Size</th></tr></thead><tbody id="fpExportsBody"></tbody></table></div>
+            <div class="actions">
+              <button type="button" class="btn primary" id="fpDlGlbBtn">Download Primary GLB</button>
+              <button type="button" class="btn" id="fpDlZipBtn">Download Multi-IDE Pack (.zip)</button>
+              <button type="button" class="btn" id="fpCompareBtn" aria-pressed="true">Viewing: Pipeline Output (Switch to Original)</button>
+            </div>
+          </div>
+        </div>
+      </section>
+
       <section class="card">
-        <div class="card-h"><span class="num">04</span><div><h2>Checks</h2><p>Your model against the budget. The white tick on each bar is the limit.</p></div></div>
+        <div class="card-h"><span class="num">06</span><div><h2>Budget Checks</h2><p>Your model against the target budget. The white tick on each bar is the limit.</p></div></div>
         <div class="card-b" style="padding-block:6px"><div class="checks" id="checks"></div></div>
       </section>
 
       <section class="card">
-        <div class="card-h"><span class="num">05</span><div><h2>Preview &amp; heaviest parts</h2><p>Fix the top rows first, they cost the most</p></div></div>
+        <div class="card-h"><span class="num">07</span><div><h2>Preview &amp; heaviest parts</h2><p>Fix the top rows first, they cost the most</p></div></div>
         <div class="card-b">
           <div class="pv">
             <div class="stage" id="stage"><canvas id="cv" aria-label="3D preview of the model"></canvas><div class="msg" id="pvMsg">Preview appears here</div>
-              <div class="tools"><button class="btn" id="wireBtn" aria-pressed="false">Wireframe</button></div></div>
+              <div class="tools"><button class="btn" id="animBtn" aria-pressed="false" hidden>Play Idle</button><button class="btn" id="skelBtn" aria-pressed="false" hidden>Skeleton</button><button class="btn" id="boundsBtn" aria-pressed="false">Bounds &amp; Pivot</button><button class="btn" id="wireBtn" aria-pressed="false">Wireframe</button></div></div>
             <div class="hot">
               <h3>Meshes by triangles</h3><div class="tbl"><table><thead><tr><th>Mesh</th><th class="n">Tris</th><th class="n">Draws</th></tr></thead><tbody id="hotMesh"><tr><td colspan="3" style="color:var(--dim)">–</td></tr></tbody></table></div>
               <h3 style="margin-top:16px">Textures by GPU memory</h3><div class="tbl"><table><thead><tr><th>Texture</th><th class="n">Size</th><th class="n">Memory</th></tr></thead><tbody id="hotTex"><tr><td colspan="3" style="color:var(--dim)">–</td></tr></tbody></table></div>
@@ -262,6 +614,7 @@ body.is-widget .vtitle{font-size:20px}
 <script type="module">
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+import { DRACOLoader } from 'three/addons/loaders/DRACOLoader.js';
 import { GLTFExporter } from 'three/addons/exporters/GLTFExporter.js';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
@@ -283,18 +636,28 @@ const ICONS = {
   quest: '<rect x="2" y="7" width="20" height="10" rx="4"/><circle cx="8" cy="12" r="2"/><circle cx="16" cy="12" r="2"/>',
   web: '<circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c3 3 3 15 0 18M12 3c-3 3-3 15 0 18"/>'
 };
+const GROUP_ICONS = {
+  geometry: '<path d="M12 2 3 7l9 5 9-5-9-5Z"/><path d="M3 7v10l9 5 9-5V7"/><path d="M12 12v10"/>',
+  textures: '<rect x="3" y="3" width="18" height="18" rx="1"/><circle cx="8.5" cy="8.5" r="1.5"/><path d="m21 15-5-5L5 21"/>',
+  quality: '<path d="M12 3 14.5 9.5 21 12l-6.5 2.5L12 21l-2.5-6.5L3 12l6.5-2.5Z"/>',
+  rig: '<circle cx="7" cy="7" r="2.5"/><circle cx="17" cy="17" r="2.5"/><path d="m8.8 8.8 6.4 6.4"/><circle cx="17" cy="7" r="2"/><path d="m15.5 8.5-3.5 3.5"/>',
+  scale: '<path d="M3 21V3h18"/><path d="M7 17h10M7 17V7"/><path d="m14 14 3 3-3 3M4 10l3-3 3 3"/>'
+};
 // guideline budgets per target
 const TARGETS = {
-  prop:      { name: 'Mobile game prop', desc: 'One object among many in a phone game', tris: 10000, draws: 3, mats: 2, texMB: 8, texMax: 1024, fileMB: 2, bones: 32, transp: 1, animMB: 1 },
-  character: { name: 'Mobile game character', desc: 'A skinned, animated hero or enemy', tris: 25000, draws: 4, mats: 3, texMB: 16, texMax: 2048, fileMB: 6, bones: 75, transp: 1, animMB: 4 },
-  scene:     { name: 'Whole mobile scene', desc: 'Everything on screen at once, mid-range phone', tris: 200000, draws: 100, mats: 24, texMB: 128, texMax: 2048, fileMB: 30, bones: 100, transp: 6, animMB: 10 },
-  quest:     { name: 'Standalone VR scene', desc: 'Quest-class headset, drawn twice at 72-90 fps', tris: 300000, draws: 120, mats: 24, texMB: 160, texMax: 2048, fileMB: 40, bones: 75, transp: 4, animMB: 10 },
-  web:       { name: 'Web 3D viewer', desc: 'Product or model viewer that phones also open', tris: 150000, draws: 40, mats: 12, texMB: 96, texMax: 2048, fileMB: 10, bones: 100, transp: 4, animMB: 8 }
+  prop:      { name: 'Mobile game prop', desc: 'One object among many in a phone game', tris: 10000, draws: 3, mats: 2, texMB: 8, texMax: 1024, fileMB: 2, bones: 32, transp: 1, animMB: 1, maxDimM: 12 },
+  character: { name: 'Mobile game character', desc: 'A skinned, animated hero or enemy', tris: 25000, draws: 4, mats: 3, texMB: 16, texMax: 2048, fileMB: 6, bones: 75, transp: 1, animMB: 4, maxDimM: 6 },
+  scene:     { name: 'Whole mobile scene', desc: 'Everything on screen at once, mid-range phone', tris: 200000, draws: 100, mats: 24, texMB: 128, texMax: 2048, fileMB: 30, bones: 100, transp: 6, animMB: 10, maxDimM: 500 },
+  quest:     { name: 'Standalone VR scene', desc: 'Quest-class headset, drawn twice at 72-90 fps', tris: 300000, draws: 120, mats: 24, texMB: 160, texMax: 2048, fileMB: 40, bones: 75, transp: 4, animMB: 10, maxDimM: 500 },
+  web:       { name: 'Web 3D viewer', desc: 'Product or model viewer that phones also open', tris: 150000, draws: 40, mats: 12, texMB: 96, texMax: 2048, fileMB: 10, bones: 100, transp: 4, animMB: 8, maxDimM: 50 }
 };
-let target = 'prop', stats = null, results = null;
+let target = 'prop', stats = null, results = null, sceneDetail = null, shortlistGroups = [];
+let sqIndex = 0, sqShowAll = false;
 
 const fmtN = n => Math.round(n).toLocaleString('en-GB');
 const fmtB = b => b >= 1048576 ? (b / 1048576).toFixed(b >= 10485760 ? 0 : 1) + ' MB' : Math.max(1, Math.round(b / 1024)) + ' KB';
+const fmtM = v => Math.abs(v) >= 100 ? v.toFixed(1) : Math.abs(v) >= 10 ? v.toFixed(2) : v.toFixed(2);
+const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
 function status(k, t){ const s = $('status'); s.className = 'status ' + (k || ''); s.textContent = t; }
 
 // ---------- targets ----------
@@ -319,6 +682,26 @@ function splitGLB(buf){
   return { json: JSON.parse(new TextDecoder().decode(buf)), bin: null };
 }
 function dataUri(uri){ const m = /^data:([^;,]*)(;base64)?,(.*)$/s.exec(uri); if (!m) return null; if (!m[2]) return new TextEncoder().encode(decodeURIComponent(m[3])).buffer; const s = atob(m[3]), u = new Uint8Array(s.length); for (let i = 0; i < s.length; i++) u[i] = s.charCodeAt(i); return u.buffer; }
+function detectImageFormat(bytes, mime, uri){
+  if (bytes && bytes.length >= 12) {
+    if (bytes[0] === 0xAB && bytes[1] === 0x4B && bytes[2] === 0x54 && bytes[3] === 0x58) return 'KTX2';
+    if (bytes[0] === 0x89 && bytes[1] === 0x50 && bytes[2] === 0x4E && bytes[3] === 0x47) return 'PNG';
+    if (bytes[0] === 0xFF && bytes[1] === 0xD8) return 'JPG';
+    if (bytes[0] === 0x52 && bytes[1] === 0x49 && bytes[2] === 0x46 && bytes[3] === 0x46 && bytes[8] === 0x57 && bytes[9] === 0x45 && bytes[10] === 0x42 && bytes[11] === 0x50) return 'WebP';
+    if (bytes[4] === 0x66 && bytes[5] === 0x74 && bytes[6] === 0x79 && bytes[7] === 0x70) return 'AVIF';
+  }
+  const m = (mime || '').toLowerCase();
+  if (m.includes('ktx')) return 'KTX2';
+  if (m.includes('png')) return 'PNG';
+  if (m.includes('jpeg') || m.includes('jpg')) return 'JPG';
+  if (m.includes('webp')) return 'WebP';
+  if (m.includes('avif')) return 'AVIF';
+  if (uri && !uri.startsWith('data:')) {
+    const ext = (uri.split('?')[0].split('.').pop() || '').toUpperCase();
+    if (['PNG', 'JPG', 'JPEG', 'WEBP', 'KTX2', 'AVIF'].includes(ext)) return ext === 'JPEG' ? 'JPG' : ext;
+  }
+  return 'Other';
+}
 async function analyse(buf, name, size){
   const { json, bin } = splitGLB(buf);
   const acc = json.accessors || [], bvs = json.bufferViews || [], meshes = json.meshes || [], nodes = json.nodes || [], mats = json.materials || [], texs = json.textures || [], imgs = json.images || [];
@@ -328,9 +711,24 @@ async function analyse(buf, name, size){
   const used = new Set(json.extensionsUsed || []), req = new Set(json.extensionsRequired || []);
   // walk the scene so instanced and reused meshes count every time they are drawn
   const perMesh = new Map(); let tris = 0, draws = 0, nonTri = 0; const usedMats = new Set(); let instancesSeen = 0;
+  let primTotal = 0, primWithNormal = 0, primWithUv = 0, primWithWeights = 0, skinnedNodeCount = 0;
+  let nonUniformScaleNodes = 0, negScaleNodes = 0, extremeScaleNodes = 0;
+  const rawMin = [Infinity, Infinity, Infinity], rawMax = [-Infinity, -Infinity, -Infinity];
   const primTris = p => { const mode = p.mode ?? 4, idx = p.indices != null ? acc[p.indices] : null, pos = p.attributes && acc[p.attributes.POSITION]; const n = idx ? idx.count : pos ? pos.count : 0;
     if (mode === 4) return n / 3; if (mode === 5 || mode === 6) return Math.max(0, n - 2); nonTri++; return 0; };
+  const checkNodeScale = n => {
+    if (Array.isArray(n.scale) && n.scale.length === 3) {
+      const [sx, sy, sz] = n.scale;
+      if (sx < 0 || sy < 0 || sz < 0) negScaleNodes++;
+      const a = Math.abs(sx), b = Math.abs(sy), c = Math.abs(sz);
+      const mx = Math.max(a, b, c), mn = Math.min(a, b, c);
+      if (mx > 1e-6 && (mx - mn) / mx > 0.02) nonUniformScaleNodes++;
+      if (mx > 50 || (mn > 0 && mn < 0.01)) extremeScaleNodes++;
+    }
+  };
   const visit = (ni, depth) => { const n = nodes[ni]; if (!n || depth > 64) return;
+    checkNodeScale(n);
+    if (n.skin != null) skinnedNodeCount++;
     if (n.mesh != null && meshes[n.mesh]) { const inst = n.extensions && n.extensions.EXT_mesh_gpu_instancing; let count = 1;
       if (inst && inst.attributes) { const a = Object.values(inst.attributes)[0]; count = acc[a] ? acc[a].count : 1; instancesSeen += count; }
       const m = meshes[n.mesh], rec = perMesh.get(n.mesh) || { name: m.name || n.name || `Mesh ${n.mesh}`, tris: 0, draws: 0, uses: 0 };
@@ -339,39 +737,656 @@ async function analyse(buf, name, size){
     for (const c of n.children || []) visit(c, depth + 1); };
   const sc = json.scenes && json.scenes[json.scene || 0];
   if (sc && sc.nodes) sc.nodes.forEach(n => visit(n, 0)); else meshes.forEach((m, i) => { const rec = { name: m.name || `Mesh ${i}`, tris: 0, draws: 0, uses: 1 }; for (const p of m.primitives || []) { const t = primTris(p); tris += t; rec.tris += t; draws++; rec.draws++; if (p.material != null) usedMats.add(p.material); } perMesh.set(i, rec); });
-  // unique vertices uploaded, morph targets
+  // unique vertices uploaded, morph targets, attribute presence, raw bounds fallback
   let verts = 0, morphMax = 0; const seenPos = new Set();
-  meshes.forEach(m => (m.primitives || []).forEach(p => { const a = p.attributes && p.attributes.POSITION; if (a != null && !seenPos.has(a)) { seenPos.add(a); verts += acc[a] ? acc[a].count : 0; } morphMax = Math.max(morphMax, (p.targets || []).length); }));
-  // textures: which images the materials really use, their pixel size and GPU memory
+  meshes.forEach(m => (m.primitives || []).forEach(p => {
+    primTotal++;
+    const attrs = p.attributes || {};
+    if (attrs.NORMAL != null) primWithNormal++;
+    if (attrs.TEXCOORD_0 != null) primWithUv++;
+    if (attrs.JOINTS_0 != null && attrs.WEIGHTS_0 != null) primWithWeights++;
+    const a = attrs.POSITION;
+    if (a != null && !seenPos.has(a)) {
+      seenPos.add(a);
+      const A = acc[a];
+      if (A) {
+        verts += A.count;
+        if (Array.isArray(A.min) && A.min.length === 3) for (let k = 0; k < 3; k++) rawMin[k] = Math.min(rawMin[k], A.min[k]);
+        if (Array.isArray(A.max) && A.max.length === 3) for (let k = 0; k < 3; k++) rawMax[k] = Math.max(rawMax[k], A.max[k]);
+      }
+    }
+    morphMax = Math.max(morphMax, (p.targets || []).length);
+  }));
+  // textures: which images the materials really use, their pixel size, format and GPU memory
   const texSource = t => { if (!t) return null; const e = t.extensions || {}; return e.KHR_texture_basisu ? e.KHR_texture_basisu.source : e.EXT_texture_webp ? e.EXT_texture_webp.source : e.EXT_texture_avif ? e.EXT_texture_avif.source : t.source; };
   const imgUse = new Map();
   const noteTex = (info, slot, mi) => { if (!info || info.index == null) return; const src = texSource(texs[info.index]); if (src == null) return; const u = imgUse.get(src) || new Set(); u.add(slot); imgUse.set(src, u); };
   mats.forEach((m, mi) => { const pbr = m.pbrMetallicRoughness || {}; noteTex(pbr.baseColorTexture, 'colour', mi); noteTex(pbr.metallicRoughnessTexture, 'metal/rough', mi); noteTex(m.normalTexture, 'normal', mi); noteTex(m.occlusionTexture, 'AO', mi); noteTex(m.emissiveTexture, 'emissive', mi);
     for (const ext of Object.values(m.extensions || {})) for (const v of Object.values(ext || {})) if (v && typeof v === 'object' && v.index != null) noteTex(v, 'extension', mi); });
-  const textures = []; let texMem = 0, texMax = 0, npot = 0, unknownTex = 0;
+  const textures = [], texFormats = {}; let texMem = 0, texMax = 0, texMin = Infinity, npot = 0, unknownTex = 0;
   for (const [src, slots] of imgUse) {
     const im = imgs[src]; if (!im) continue; let bytes = null, mime = im.mimeType || '';
     if (im.bufferView != null) bytes = bvBytes(im.bufferView); else if (im.uri && im.uri.startsWith('data:')) { const ab = dataUri(im.uri); bytes = ab && new Uint8Array(ab); mime = mime || (im.uri.match(/^data:([^;,]+)/) || [])[1] || ''; }
-    let w = 0, h = 0, gpu = false;
-    if (bytes && bytes.length > 28 && bytes[0] === 0xAB && bytes[1] === 0x4B && bytes[2] === 0x54 && bytes[3] === 0x58) { const dv = new DataView(bytes.buffer, bytes.byteOffset); w = dv.getUint32(20, true); h = dv.getUint32(24, true); gpu = true; }
+    const fmt = detectImageFormat(bytes, mime, im.uri);
+    texFormats[fmt] = (texFormats[fmt] || 0) + 1;
+    let w = 0, h = 0, gpu = fmt === 'KTX2';
+    if (gpu && bytes && bytes.length > 28) { const dv = new DataView(bytes.buffer, bytes.byteOffset); w = dv.getUint32(20, true); h = dv.getUint32(24, true); }
     else if (bytes) { try { const bmp = await createImageBitmap(new Blob([bytes], { type: mime || 'image/png' })); w = bmp.width; h = bmp.height; bmp.close && bmp.close(); } catch (e) { unknownTex++; } }
     else unknownTex++;
-    const mem = w * h * (gpu ? 1 : 4) * 4 / 3; texMem += mem; texMax = Math.max(texMax, w, h);
+    const mem = w * h * (gpu ? 1 : 4) * 4 / 3; texMem += mem;
+    if (w || h) { texMax = Math.max(texMax, w, h); texMin = Math.min(texMin, w || Infinity, h || Infinity); }
     if (w && h && ((w & (w - 1)) || (h & (h - 1)))) npot++;
-    textures.push({ name: im.name || (im.uri && !im.uri.startsWith('data:') ? im.uri : `Image ${src}`), w, h, mem, gpu, slots: [...slots].join(', ') });
+    textures.push({ name: im.name || (im.uri && !im.uri.startsWith('data:') ? im.uri : `Image ${src}`), w, h, mem, gpu, fmt, slots: [...slots].join(', ') });
   }
   // skins and animation data
+  const allJoints = new Set();
+  for (const s of json.skins || []) for (const j of s.joints || []) allJoints.add(j);
   const bones = Math.max(0, ...(json.skins || []).map(s => (s.joints || []).length));
-  let animBytes = 0; const animAcc = new Set();
-  for (const a of json.animations || []) for (const s of a.samplers || []) for (const ai of [s.input, s.output]) if (ai != null && !animAcc.has(ai)) { animAcc.add(ai); const A = acc[ai]; if (A) animBytes += A.count * (COMP_SIZE[A.componentType] || 4) * (TYPE_N[A.type] || 1); }
+  let animBytes = 0, animDuration = 0, animKeyframes = 0; const animAcc = new Set();
+  for (const a of json.animations || []) {
+    let clipMax = 0;
+    for (const s of a.samplers || []) {
+      const inp = s.input != null ? acc[s.input] : null;
+      if (inp) {
+        animKeyframes += inp.count || 0;
+        if (Array.isArray(inp.max) && typeof inp.max[0] === 'number') clipMax = Math.max(clipMax, inp.max[0]);
+      }
+      for (const ai of [s.input, s.output]) if (ai != null && !animAcc.has(ai)) { animAcc.add(ai); const A = acc[ai]; if (A) animBytes += A.count * (COMP_SIZE[A.componentType] || 4) * (TYPE_N[A.type] || 1); }
+    }
+    animDuration += clipMax;
+  }
   const transp = [...usedMats].filter(i => mats[i] && mats[i].alphaMode === 'BLEND').length;
+  const rawBounds = Number.isFinite(rawMin[0]) ? { min: rawMin, max: rawMax, size: [rawMax[0] - rawMin[0], rawMax[1] - rawMin[1], rawMax[2] - rawMin[2]] } : null;
   return {
-    name, size, tris, draws, verts, nonTri, mats: usedMats.size || mats.length, matsTotal: mats.length, transp, textures, texMem, texMax, npot, unknownTex, bones,
-    skins: (json.skins || []).length, anims: (json.animations || []).length, animBytes, morphMax, meshes: [...perMesh.values()], meshCount: meshes.length, instancesSeen, missing,
+    name, size, tris, draws, verts, nonTri, mats: usedMats.size || mats.length, matsTotal: mats.length, transp, textures, texFormats,
+    imgsTotal: imgs.length, unusedImgs: Math.max(0, imgs.length - imgUse.size), texMem, texMax, texMin: Number.isFinite(texMin) ? texMin : 0, npot, unknownTex,
+    bones, totalJoints: allJoints.size, skins: (json.skins || []).length, skinnedNodeCount, anims: (json.animations || []).length, animBytes, animDuration, animKeyframes,
+    morphMax, meshes: [...perMesh.values()], meshCount: meshes.length, instancesSeen, missing,
+    primTotal, primWithNormal, primWithUv, primWithWeights, nonUniformScaleNodes, negScaleNodes, extremeScaleNodes, rawBounds,
     draco: used.has('KHR_draco_mesh_compression'), meshopt: used.has('EXT_meshopt_compression') || used.has('KHR_meshopt_compression'), ktx2: used.has('KHR_texture_basisu'), webp: used.has('EXT_texture_webp'),
-    needsDecoder: req.has('KHR_draco_mesh_compression') || req.has('KHR_texture_basisu'), json
+    needsKtx2: req.has('KHR_texture_basisu'), json
   };
 }
+
+// ---------- deep Three.js scene analysis (watertight/manifold, normals, UVs, duplicate faces, vertex weights, bounds/pivot) ----------
+function tri2DOverlap(ax, ay, bx, by, cx, cy, dx, dy, ex, ey, fx, fy){
+  const eps = 1e-6;
+  const cross = (ox, oy, px, py, qx, qy) => (px - ox) * (qy - oy) - (py - oy) * (qx - ox);
+  const segHit = (x1, y1, x2, y2, x3, y3, x4, y4) => {
+    const d1 = cross(x3, y3, x4, y4, x1, y1), d2 = cross(x3, y3, x4, y4, x2, y2);
+    const d3 = cross(x1, y1, x2, y2, x3, y3), d4 = cross(x1, y1, x2, y2, x4, y4);
+    return ((d1 > eps && d2 < -eps) || (d1 < -eps && d2 > eps)) && ((d3 > eps && d4 < -eps) || (d3 < -eps && d4 > eps));
+  };
+  const ptIn = (px, py, x1, y1, x2, y2, x3, y3) => {
+    const c1 = cross(x1, y1, x2, y2, px, py), c2 = cross(x2, y2, x3, y3, px, py), c3 = cross(x3, y3, x1, y1, px, py);
+    return (c1 > eps && c2 > eps && c3 > eps) || (c1 < -eps && c2 < -eps && c3 < -eps);
+  };
+  const t1 = [[ax, ay], [bx, by], [cx, cy]], t2 = [[dx, dy], [ex, ey], [fx, fy]];
+  for (let i = 0; i < 3; i++) {
+    const a1 = t1[i], b1 = t1[(i + 1) % 3];
+    for (let j = 0; j < 3; j++) {
+      const a2 = t2[j], b2 = t2[(j + 1) % 3];
+      if (segHit(a1[0], a1[1], b1[0], b1[1], a2[0], a2[1], b2[0], b2[1])) return true;
+    }
+  }
+  const c1x = (ax + bx + cx) / 3, c1y = (ay + by + cy) / 3;
+  const c2x = (dx + ex + fx) / 3, c2y = (dy + ey + fy) / 3;
+  return ptIn(c1x, c1y, dx, dy, ex, ey, fx, fy) || ptIn(c2x, c2y, ax, ay, bx, by, cx, cy);
+}
+
+function analyseScene(root, animations){
+  root.updateMatrixWorld(true);
+  const box = new THREE.Box3().setFromObject(root);
+  const bSize = new THREE.Vector3(), bCenter = new THREE.Vector3();
+  const hasBox = !box.isEmpty();
+  if (hasBox) { box.getSize(bSize); box.getCenter(bCenter); }
+  const maxDim = Math.max(bSize.x, bSize.y, bSize.z, 1e-5);
+  const qScale = 10000 / Math.max(1, maxDim);
+
+  let totalTrisAnalysed = 0, sampledGeometry = false;
+  let openEdges = 0, nonManifoldEdges = 0, holeLoops = 0, dupFaces = 0;
+  let meshesTotal = 0, meshesWithNormals = 0, meshesWithUvs = 0;
+  let normalChecked = 0, normalInverted = 0;
+  let uvTrisChecked = 0, uvDegenerate = 0, uvStretched = 0, uvSeamEdges = 0, uvOverlapTris = 0, uvOutOfBounds = 0, uvOverlapSampled = false;
+  let skinnedMeshes = 0, weightVertsChecked = 0, unweightedVerts = 0, badWeightNormVerts = 0, unusedJointsTotal = 0, totalSkinJoints = 0;
+  let nonUniformScale = 0, negScale = 0, extremeScale = 0;
+
+  const vA = new THREE.Vector3(), vB = new THREE.Vector3(), vC = new THREE.Vector3();
+  const e1 = new THREE.Vector3(), e2 = new THREE.Vector3(), fN = new THREE.Vector3();
+  const nA = new THREE.Vector3(), nB = new THREE.Vector3(), nC = new THREE.Vector3(), avgN = new THREE.Vector3();
+
+  root.traverse(obj => {
+    if (obj !== root) {
+      const s = obj.scale;
+      if (s.x < 0 || s.y < 0 || s.z < 0) negScale++;
+      const ax = Math.abs(s.x), ay = Math.abs(s.y), az = Math.abs(s.z);
+      const mx = Math.max(ax, ay, az), mn = Math.min(ax, ay, az);
+      if (mx > 1e-6 && (mx - mn) / mx > 0.02) nonUniformScale++;
+      if (mx > 50 || (mn > 0 && mn < 0.01)) extremeScale++;
+    }
+    if (!obj.isMesh || !obj.geometry) return;
+    meshesTotal++;
+    const geom = obj.geometry;
+    const pos = geom.getAttribute('position');
+    if (!pos) return;
+    const norm = geom.getAttribute('normal');
+    const uv = geom.getAttribute('uv');
+    if (norm) meshesWithNormals++;
+    if (uv) meshesWithUvs++;
+
+    // Skinning / vertex weights check
+    if (obj.isSkinnedMesh) {
+      skinnedMeshes++;
+      const si = geom.getAttribute('skinIndex'), sw = geom.getAttribute('skinWeight');
+      const boneCount = obj.skeleton?.bones?.length || 0;
+      totalSkinJoints += boneCount;
+      const usedBones = new Uint8Array(boneCount);
+      if (si && sw) {
+        for (let i = 0; i < sw.count; i++) {
+          weightVertsChecked++;
+          const w0 = sw.getX(i), w1 = sw.getY(i), w2 = sw.getZ(i), w3 = sw.getW(i);
+          const sum = w0 + w1 + w2 + w3;
+          if (sum < 0.01) unweightedVerts++;
+          else if (Math.abs(sum - 1) > 0.03) badWeightNormVerts++;
+          if (w0 > 1e-4 && si.getX(i) < boneCount) usedBones[si.getX(i)] = 1;
+          if (w1 > 1e-4 && si.getY(i) < boneCount) usedBones[si.getY(i)] = 1;
+          if (w2 > 1e-4 && si.getZ(i) < boneCount) usedBones[si.getZ(i)] = 1;
+          if (w3 > 1e-4 && si.getW(i) < boneCount) usedBones[si.getW(i)] = 1;
+        }
+        for (let b = 0; b < boneCount; b++) if (!usedBones[b]) unusedJointsTotal++;
+      }
+    }
+
+    const idx = geom.getIndex();
+    const triCount = Math.floor((idx ? idx.count : pos.count) / 3);
+    if (!triCount) return;
+
+    // Quantize vertices per mesh so UV-split seam vertices weld cleanly for topology checks
+    const maxTopoTris = 160000;
+    const doTopo = totalTrisAnalysed + triCount <= maxTopoTris;
+    if (!doTopo) sampledGeometry = true;
+
+    const vKeyMap = new Map();
+    const vToId = new Int32Array(pos.count);
+    let nextVid = 0;
+    if (doTopo) {
+      for (let i = 0; i < pos.count; i++) {
+        const k = `${Math.round(pos.getX(i) * qScale)},${Math.round(pos.getY(i) * qScale)},${Math.round(pos.getZ(i) * qScale)}`;
+        let id = vKeyMap.get(k);
+        if (id === undefined) { id = nextVid++; vKeyMap.set(k, id); }
+        vToId[i] = id;
+      }
+    }
+
+    const edgeCount = new Map();
+    const edgeUv = new Map();
+    const faceSet = new Set();
+    const uvRatios = [];
+    const uvTriData = [];
+    const step = doTopo ? 1 : Math.max(1, Math.floor(triCount / 20000));
+    const negDet = obj.matrixWorld.determinant() < 0;
+
+    for (let t = 0; t < triCount; t += step) {
+      const i0 = idx ? idx.getX(t * 3) : t * 3;
+      const i1 = idx ? idx.getX(t * 3 + 1) : t * 3 + 1;
+      const i2 = idx ? idx.getX(t * 3 + 2) : t * 3 + 2;
+      vA.fromBufferAttribute(pos, i0);
+      vB.fromBufferAttribute(pos, i1);
+      vC.fromBufferAttribute(pos, i2);
+      e1.subVectors(vB, vA);
+      e2.subVectors(vC, vA);
+      fN.crossVectors(e1, e2);
+      const area3d = fN.length() * 0.5;
+
+      // Normals consistency check
+      if (norm && area3d > 1e-10) {
+        fN.normalize();
+        if (negDet) fN.negate();
+        nA.fromBufferAttribute(norm, i0);
+        nB.fromBufferAttribute(norm, i1);
+        nC.fromBufferAttribute(norm, i2);
+        avgN.copy(nA).add(nB).add(nC);
+        if (avgN.lengthSq() > 1e-8) {
+          avgN.normalize();
+          normalChecked++;
+          if (avgN.dot(fN) < -0.1) normalInverted++;
+        }
+      }
+
+      // Topology: edges + duplicate faces
+      if (doTopo) {
+        const a = vToId[i0], b = vToId[i1], c = vToId[i2];
+        if (a !== b && b !== c && c !== a) {
+          const s0 = a < b ? (a < c ? a : c) : (b < c ? b : c);
+          const s2 = a > b ? (a > c ? a : c) : (b > c ? b : c);
+          const s1 = a + b + c - s0 - s2;
+          const fk = `${s0},${s1},${s2}`;
+          if (faceSet.has(fk)) dupFaces++;
+          else faceSet.add(fk);
+
+          const pairs = [[a, b, i0, i1], [b, c, i1, i2], [c, a, i2, i0]];
+          for (let p = 0; p < 3; p++) {
+            const p0 = pairs[p][0], p1 = pairs[p][1];
+            const ek = p0 < p1 ? p0 * 1048576 + p1 : p1 * 1048576 + p0;
+            edgeCount.set(ek, (edgeCount.get(ek) || 0) + 1);
+            if (uv) {
+              const u0 = Math.round(uv.getX(pairs[p][2]) * 1000), v0 = Math.round(uv.getY(pairs[p][2]) * 1000);
+              const u1 = Math.round(uv.getX(pairs[p][3]) * 1000), v1 = Math.round(uv.getY(pairs[p][3]) * 1000);
+              const uvk = p0 < p1 ? `${u0},${v0}|${u1},${v1}` : `${u1},${v1}|${u0},${v0}`;
+              const prev = edgeUv.get(ek);
+              if (prev === undefined) edgeUv.set(ek, uvk);
+              else if (prev !== 'SEAM' && prev !== uvk) { edgeUv.set(ek, 'SEAM'); uvSeamEdges++; }
+            }
+          }
+        }
+      }
+
+      // UVs: stretch & overlap
+      if (uv) {
+        uvTrisChecked++;
+        const u0 = uv.getX(i0), v0 = uv.getY(i0), u1 = uv.getX(i1), v1 = uv.getY(i1), u2 = uv.getX(i2), v2 = uv.getY(i2);
+        if (u0 < -0.02 || u0 > 1.02 || v0 < -0.02 || v0 > 1.02 || u1 < -0.02 || u1 > 1.02 || v1 < -0.02 || v1 > 1.02 || u2 < -0.02 || u2 > 1.02 || v2 < -0.02 || v2 > 1.02) uvOutOfBounds++;
+        const areaUv = Math.abs((u1 - u0) * (v2 - v0) - (u2 - u0) * (v1 - v0)) * 0.5;
+        if (areaUv < 1e-8) uvDegenerate++;
+        else if (area3d > 1e-10) uvRatios.push(area3d / areaUv);
+        if (uvTriData.length < 3500 && areaUv > 1e-7) uvTriData.push([u0, v0, u1, v1, u2, v2]);
+      }
+    }
+
+    if (doTopo) {
+      totalTrisAnalysed += triCount;
+      // Boundary edges & hole loop counting
+      const bAdj = new Map();
+      for (const [ek, c] of edgeCount) {
+        if (c === 1) {
+          openEdges++;
+          const p0 = Math.floor(ek / 1048576), p1 = ek % 1048576;
+          if (!bAdj.has(p0)) bAdj.set(p0, []);
+          if (!bAdj.has(p1)) bAdj.set(p1, []);
+          bAdj.get(p0).push(p1);
+          bAdj.get(p1).push(p0);
+        } else if (c > 2) {
+          nonManifoldEdges++;
+        }
+      }
+      const vis = new Set();
+      for (const start of bAdj.keys()) {
+        if (vis.has(start)) continue;
+        holeLoops++;
+        const q = [start]; vis.add(start);
+        while (q.length) {
+          const cur = q.pop();
+          for (const nb of bAdj.get(cur) || []) if (!vis.has(nb)) { vis.add(nb); q.push(nb); }
+        }
+      }
+    }
+
+    // UV stretch ratio vs median
+    if (uvRatios.length > 4) {
+      uvRatios.sort((a, b) => a - b);
+      const med = uvRatios[uvRatios.length >> 1] || 1;
+      for (let i = 0; i < uvRatios.length; i++) {
+        const ratio = uvRatios[i] / med;
+        if (ratio > 4 || ratio < 0.25) uvStretched++;
+      }
+    }
+
+    // UV overlapping triangles via 24x24 spatial grid
+    if (uvTriData.length > 1) {
+      if (triCount > 3500) uvOverlapSampled = true;
+      const G = 24, cells = new Map(), overlapped = new Uint8Array(uvTriData.length);
+      for (let i = 0; i < uvTriData.length; i++) {
+        const [u0, v0, u1, v1, u2, v2] = uvTriData[i];
+        const minX = Math.max(0, Math.min(G - 1, Math.floor(Math.min(u0, u1, u2) * G)));
+        const maxX = Math.max(0, Math.min(G - 1, Math.floor(Math.max(u0, u1, u2) * G)));
+        const minY = Math.max(0, Math.min(G - 1, Math.floor(Math.min(v0, v1, v2) * G)));
+        const maxY = Math.max(0, Math.min(G - 1, Math.floor(Math.max(v0, v1, v2) * G)));
+        for (let gx = minX; gx <= maxX; gx++) for (let gy = minY; gy <= maxY; gy++) {
+          const ck = gx * 64 + gy;
+          let arr = cells.get(ck);
+          if (!arr) { arr = []; cells.set(ck, arr); }
+          if (arr.length < 40) arr.push(i);
+        }
+      }
+      const checkedPairs = new Set();
+      for (const arr of cells.values()) {
+        for (let a = 0; a < arr.length; a++) for (let b = a + 1; b < arr.length; b++) {
+          const i = arr[a], j = arr[b];
+          if (overlapped[i] && overlapped[j]) continue;
+          const pk = i < j ? i * 4096 + j : j * 4096 + i;
+          if (checkedPairs.has(pk)) continue;
+          checkedPairs.add(pk);
+          const A = uvTriData[i], B = uvTriData[j];
+          if (tri2DOverlap(A[0], A[1], A[2], A[3], A[4], A[5], B[0], B[1], B[2], B[3], B[4], B[5])) {
+            overlapped[i] = 1; overlapped[j] = 1;
+          }
+        }
+      }
+      for (let i = 0; i < overlapped.length; i++) if (overlapped[i]) uvOverlapTris++;
+    }
+  });
+
+  // Origin / pivot classification
+  let pivotLabel = 'Unknown', pivotDetail = '–', pivotState = 'info';
+  if (hasBox) {
+    const xzDist = Math.hypot(bCenter.x, bCenter.z);
+    const minY = box.min.y;
+    const grounded = Math.abs(minY) <= Math.max(0.02, bSize.y * 0.05) && xzDist <= Math.max(0.05, maxDim * 0.12);
+    const centered = bCenter.length() <= Math.max(0.05, maxDim * 0.12);
+    if (grounded) { pivotLabel = 'Grounded (bottom-centre)'; pivotState = 'ok'; }
+    else if (centered) { pivotLabel = 'Centred at origin'; pivotState = 'ok'; }
+    else { pivotLabel = 'Offset from origin'; pivotState = 'warn'; }
+    pivotDetail = `Base Y: ${fmtM(minY)} m · Centre: (${fmtM(bCenter.x)}, ${fmtM(bCenter.y)}, ${fmtM(bCenter.z)}) m`;
+  }
+
+  const clipDur = (animations || []).reduce((s, c) => s + (c.duration || 0), 0);
+  return {
+    hasBox, box, size: hasBox ? [bSize.x, bSize.y, bSize.z] : null, maxDim,
+    pivotLabel, pivotDetail, pivotState,
+    nonUniformScale, negScale, extremeScale,
+    openEdges, nonManifoldEdges, holeLoops, dupFaces, sampledGeometry,
+    meshesTotal, meshesWithNormals, meshesWithUvs, normalChecked, normalInverted,
+    uvTrisChecked, uvDegenerate, uvStretched, uvSeamEdges, uvOverlapTris, uvOutOfBounds, uvOverlapSampled,
+    skinnedMeshes, weightVertsChecked, unweightedVerts, badWeightNormVerts, unusedJointsTotal, totalSkinJoints,
+    clipDur
+  };
+}
+
+// ---------- build the 5 Model Ready Checker shortlist groups ----------
+function buildShortlist(){
+  const S = stats, T = TARGETS[target], D = sceneDetail;
+  const trisJ = judge(S.tris, T.tris);
+  const sizeJ = judge(S.size, T.fileMB * 1048576);
+  const texMemJ = judge(S.texMem, T.texMB * 1048576);
+  const texMaxJ = judge(S.texMax, T.texMax);
+  const matsJ = judge(S.mats, T.mats);
+  const bonesJ = S.skins ? judge(S.bones, T.bones) : { s: 'ok' };
+  const animJ = S.anims ? judge(S.animBytes, T.animMB * 1048576) : { s: 'ok' };
+
+  const fmtList = Object.entries(S.texFormats || {}).map(([k, v]) => `${v} ${k}`).join(', ') || 'None';
+  const hasKtx2 = !!S.texFormats?.KTX2;
+  const fmtState = !S.textures.length ? 'ok' : hasKtx2 || S.texFormats?.WebP ? 'ok' : (S.texMem > T.texMB * 1048576 * 0.4 ? 'warn' : 'ok');
+
+  // Watertight & open edges
+  let wtVal = 'Analysing…', wtSub = 'Waiting for 3D geometry decode', wtState = 'info';
+  let openVal = 'Analysing…', openSub = 'Counts boundary edges & hole loops', openState = 'info';
+  if (D) {
+    const wt = D.openEdges === 0 && D.nonManifoldEdges === 0;
+    wtVal = wt ? 'Watertight & manifold' : D.nonManifoldEdges ? `${fmtN(D.nonManifoldEdges)} non-manifold` : 'Open surface';
+    wtSub = wt ? 'Every edge shared cleanly by 2 faces' : `${fmtN(D.nonManifoldEdges)} non-manifold edge${D.nonManifoldEdges === 1 ? '' : 's'} · ${fmtN(D.openEdges)} open edge${D.openEdges === 1 ? '' : 's'}${D.sampledGeometry ? ' (partial)' : ''}`;
+    wtState = D.nonManifoldEdges > 0 ? 'bad' : D.openEdges > 0 ? 'warn' : 'ok';
+    openVal = D.openEdges ? `${fmtN(D.openEdges)} edges` : '0 open edges';
+    openSub = D.openEdges ? `${fmtN(D.holeLoops)} open hole / border loop${D.holeLoops === 1 ? '' : 's'} detected` : 'No holes or open borders found';
+    openState = D.openEdges > 0 ? 'warn' : 'ok';
+  } else if (S.missing || S.needsKtx2) {
+    wtVal = 'Decode required'; wtSub = 'Export a self-contained .glb to inspect topology'; wtState = 'info';
+    openVal = 'Decode required'; openSub = 'Needs readable mesh buffers'; openState = 'info';
+  }
+
+  // Normals
+  let normVal = S.primWithNormal === S.primTotal ? 'Present' : `${S.primWithNormal}/${S.primTotal} meshes`;
+  let normSub = S.primWithNormal === S.primTotal ? 'Checking face winding consistency…' : 'Some mesh primitives are missing vertex normals';
+  let normState = S.primWithNormal < S.primTotal ? 'bad' : 'ok';
+  if (D) {
+    const invPct = D.normalChecked ? (D.normalInverted / D.normalChecked) * 100 : 0;
+    if (D.meshesWithNormals < D.meshesTotal) {
+      normVal = 'Missing normals'; normSub = `${D.meshesTotal - D.meshesWithNormals} of ${D.meshesTotal} meshes lack NORMAL attribute`; normState = 'bad';
+    } else if (invPct > 5) {
+      normVal = `${invPct.toFixed(1)}% inverted`; normSub = `${fmtN(D.normalInverted)} of ${fmtN(D.normalChecked)} faces oppose vertex normals`; normState = 'bad';
+    } else if (D.normalInverted > 0) {
+      normVal = `${(100 - invPct).toFixed(1)}% consistent`; normSub = `${fmtN(D.normalInverted)} inverted face${D.normalInverted === 1 ? '' : 's'} (${invPct.toFixed(1)}%)`; normState = 'warn';
+    } else {
+      normVal = 'Present · consistent'; normSub = `${fmtN(D.normalChecked)} faces verified, 0 inverted`; normState = 'ok';
+    }
+  }
+
+  // UVs
+  let uvVal = S.primWithUv === S.primTotal ? 'Present' : S.primWithUv ? `${S.primWithUv}/${S.primTotal} meshes` : 'Missing';
+  let uvSub = S.primWithUv ? 'Checking stretch, overlaps & seams…' : 'No TEXCOORD_0 channel found';
+  let uvState = !S.primWithUv && S.textures.length ? 'bad' : S.primWithUv < S.primTotal ? 'warn' : 'ok';
+  if (D) {
+    if (!D.meshesWithUvs) {
+      uvVal = 'No UVs'; uvSub = S.textures.length ? 'Textures exist but meshes have no UVs' : 'Untextured mesh (no TEXCOORD_0)'; uvState = S.textures.length ? 'bad' : 'info';
+    } else {
+      const stretchPct = D.uvTrisChecked ? ((D.uvStretched + D.uvDegenerate) / D.uvTrisChecked) * 100 : 0;
+      const flags = [];
+      if (stretchPct > 8) flags.push(`${stretchPct.toFixed(0)}% stretched`);
+      if (D.uvOverlapTris > 0) flags.push(`${fmtN(D.uvOverlapTris)} overlapping`);
+      if (D.uvSeamEdges > 0) flags.push(`${fmtN(D.uvSeamEdges)} seams`);
+      uvVal = flags.length ? flags.slice(0, 2).join(' · ') : 'Clean UVs';
+      uvSub = `Present (${D.meshesWithUvs}/${D.meshesTotal}) · ${fmtN(D.uvSeamEdges)} seam edges · ${stretchPct.toFixed(1)}% stretch · ${fmtN(D.uvOverlapTris)} overlap${D.uvOverlapSampled ? ' (sampled)' : ''}${D.uvOutOfBounds ? ' · tiled >0..1' : ''}`;
+      uvState = D.meshesWithUvs < D.meshesTotal || stretchPct > 18 ? 'warn' : D.uvOverlapTris > 20 ? 'warn' : 'ok';
+    }
+  }
+
+  // Duplicate faces
+  let dupVal = 'Analysing…', dupSub = 'Checking overlapping / duplicate triangles', dupState = 'info';
+  if (D) {
+    dupVal = D.dupFaces ? `${fmtN(D.dupFaces)} duplicate` : '0 duplicates';
+    dupSub = D.dupFaces ? 'Overlapping faces with identical vertices waste fillrate & cause z-fighting' : 'No duplicate or coincident faces detected';
+    dupState = D.dupFaces > 50 ? 'bad' : D.dupFaces > 0 ? 'warn' : 'ok';
+  }
+
+  // Weights
+  const isSkinned = S.skins > 0 || (D && D.skinnedMeshes > 0);
+  let wtRigVal = isSkinned ? (S.primWithWeights ? 'Present' : 'Missing weights') : 'N/A (static)';
+  let wtRigSub = isSkinned ? 'Inspecting skin weights & unused bone influences…' : 'Static mesh — no skinning weights needed';
+  let wtRigState = isSkinned ? (S.primWithWeights ? 'ok' : 'bad') : 'info';
+  if (D && isSkinned) {
+    if (!D.weightVertsChecked) {
+      wtRigVal = 'Missing weights'; wtRigSub = 'Skinned mesh has no readable skinWeight data'; wtRigState = 'bad';
+    } else {
+      const issues = [];
+      if (D.unweightedVerts) issues.push(`${fmtN(D.unweightedVerts)} unweighted`);
+      if (D.badWeightNormVerts) issues.push(`${fmtN(D.badWeightNormVerts)} unnormalised`);
+      if (D.unusedJointsTotal) issues.push(`${fmtN(D.unusedJointsTotal)} unused joints`);
+      wtRigVal = issues.length ? issues.slice(0, 2).join(' · ') : 'Valid · all used';
+      wtRigSub = `${fmtN(D.weightVertsChecked)} vertices checked · ${fmtN(D.unusedJointsTotal)}/${fmtN(D.totalSkinJoints)} unused joint influences`;
+      wtRigState = D.unweightedVerts > 0 ? 'bad' : (D.badWeightNormVerts > 0 || D.unusedJointsTotal > 4) ? 'warn' : 'ok';
+    }
+  }
+
+  // Animation duration
+  const totalDur = (D && D.clipDur > 0) ? D.clipDur : S.animDuration;
+
+  // Scale & bounds
+  const dims = D?.size || S.rawBounds?.size || null;
+  const maxD = dims ? Math.max(dims[0], dims[1], dims[2]) : 0;
+  const dimsVal = dims ? `${fmtM(dims[0])} × ${fmtM(dims[1])} × ${fmtM(dims[2])} m` : 'Unavailable';
+  const dimsSub = dims ? `Width × Height × Depth (world units = metres)` : 'Needs decoded geometry';
+  const nuScale = D ? D.nonUniformScale : S.nonUniformScaleNodes;
+  const ngScale = D ? D.negScale : S.negScaleNodes;
+  const exScale = D ? D.extremeScale : S.extremeScaleNodes;
+  const dimTooBig = dims && maxD > T.maxDimM;
+  const dimTiny = dims && maxD > 0 && maxD < 0.02;
+  let scaleState = 'ok', scaleVal = 'Consistent (1:1)', scaleSub = 'Uniform positive scales & sensible real-world size';
+  if (ngScale > 0) { scaleState = 'bad'; scaleVal = `${ngScale} mirrored node${ngScale === 1 ? '' : 's'}`; scaleSub = 'Negative scale flips face normals & breaks lighting/physics'; }
+  else if (nuScale > 0 || exScale > 0 || dimTooBig || dimTiny) {
+    scaleState = 'warn';
+    const reasons = [];
+    if (nuScale) reasons.push(`${nuScale} non-uniform`);
+    if (exScale) reasons.push(`${exScale} extreme scale`);
+    if (dimTooBig) reasons.push(`oversized (${fmtM(maxD)} m — cm export?)`);
+    if (dimTiny) reasons.push(`tiny (${fmtM(maxD)} m — mm export?)`);
+    scaleVal = reasons[0];
+    scaleSub = reasons.join(' · ');
+  }
+
+  const summarise = (items) => {
+    const bad = items.filter(i => i.state === 'bad').length;
+    const warn = items.filter(i => i.state === 'warn').length;
+    return {
+      state: bad ? 'bad' : warn ? 'warn' : 'ok',
+      badge: bad ? `${bad} OVER` : warn ? `${warn} CHECK` : 'READY'
+    };
+  };
+
+  const groups = [
+    {
+      id: 'geometry',
+      title: 'Geometry',
+      eyebrow: 'Topology & poly budget',
+      headline: `${fmtN(S.tris)} tris · ${fmtN(S.verts)} verts`,
+      items: [
+        { name: 'Triangle count — actual vs recommended', value: `${fmtN(S.tris)} / ${fmtN(T.tris)}`, sub: `${T.name} budget (${Math.round((S.tris / Math.max(1, T.tris)) * 100)}% of limit)`, state: trisJ.s, fix: trisJ.s !== 'ok' ? TOOLS.reduce : null },
+        { name: 'Vertex count', value: fmtN(S.verts), sub: `Unique uploaded vertices (${S.meshCount} mesh${S.meshCount === 1 ? '' : 'es'}, ${fmtN(S.draws)} draw calls)`, state: S.draws > T.draws ? 'warn' : 'ok', fix: S.draws > T.draws ? TOOLS.merge : null },
+        { name: 'Watertight / manifold check', value: wtVal, sub: wtSub, state: wtState, fix: wtState !== 'ok' && wtState !== 'info' ? TOOLS.inspect : null },
+        { name: 'Open edges / holes', value: openVal, sub: openSub, state: openState, fix: openState === 'warn' ? TOOLS.inspect : null }
+      ]
+    },
+    {
+      id: 'textures',
+      title: 'File & Textures',
+      eyebrow: 'Size, formats & VRAM',
+      headline: `${fmtB(S.size)} · ${S.textures.length} tex`,
+      items: [
+        { name: 'Total file size', value: fmtB(S.size), sub: `Recommended max ${fmtB(T.fileMB * 1048576)} for ${T.name.toLowerCase()}`, state: sizeJ.s, fix: sizeJ.s !== 'ok' ? TOOLS.optimise : null },
+        { name: 'Texture dimensions & resolution', value: S.texMax ? `${fmtN(S.texMax)} px max` : 'No textures', sub: S.textures.length ? `Range ${fmtN(S.texMin)}–${fmtN(S.texMax)} px (budget ${fmtN(T.texMax)} px)${S.npot ? ` · ${S.npot} non-PoT` : ' · all power-of-two'}` : 'Material colours only', state: texMaxJ.s === 'bad' ? 'bad' : (texMaxJ.s === 'warn' || S.npot) ? 'warn' : 'ok', fix: (texMaxJ.s !== 'ok' || S.npot) ? TOOLS.resize : null },
+        { name: 'Texture formats (PNG / JPG / WebP / KTX2)', value: fmtList, sub: hasKtx2 ? 'GPU-compressed KTX2 active' : S.textures.length ? 'Convert to KTX2 or WebP to cut VRAM & download size' : 'No embedded images', state: fmtState, fix: fmtState === 'warn' ? TOOLS.compress : null },
+        { name: 'Texture memory footprint', value: fmtB(S.texMem), sub: `Unpacked GPU VRAM + mipmaps (budget ${fmtB(T.texMB * 1048576)})`, state: texMemJ.s, fix: texMemJ.s !== 'ok' ? TOOLS.compress : null },
+        { name: 'Number of unique textures', value: `${S.textures.length} used`, sub: S.unusedImgs ? `${S.imgsTotal} total in file (${S.unusedImgs} unused image${S.unusedImgs === 1 ? '' : 's'})` : `${S.imgsTotal} total image${S.imgsTotal === 1 ? '' : 's'} in file`, state: S.unusedImgs ? 'warn' : 'ok', fix: S.unusedImgs ? TOOLS.optimise : null }
+      ]
+    },
+    {
+      id: 'quality',
+      title: 'Mesh Quality',
+      eyebrow: 'Normals, UVs & cleanliness',
+      headline: `${S.mats} mat${S.mats === 1 ? '' : 's'} · ${D ? (D.dupFaces ? `${fmtN(D.dupFaces)} dups` : '0 dups') : 'checking'}`,
+      items: [
+        { name: 'Normals — present / consistent / inverted', value: normVal, sub: normSub, state: normState, fix: normState !== 'ok' ? TOOLS.inspect : null },
+        { name: 'UVs — present, stretched, overlapping, seams', value: uvVal, sub: uvSub, state: uvState, fix: uvState === 'bad' || uvState === 'warn' ? TOOLS.inspect : null },
+        { name: 'Material count', value: `${S.mats} / ${T.mats}`, sub: `${S.matsTotal} total in file · ${S.transp} blended transparent`, state: matsJ.s, fix: matsJ.s !== 'ok' ? TOOLS.merge : null },
+        { name: 'Overlapping geometry / duplicate faces', value: dupVal, sub: dupSub, state: dupState, fix: dupState !== 'ok' && dupState !== 'info' ? TOOLS.optimise : null }
+      ]
+    },
+    {
+      id: 'rig',
+      title: 'Rig & Animation',
+      eyebrow: 'Skeleton, weights & clips',
+      headline: isSkinned ? `${S.bones} bones · ${S.anims} clip${S.anims === 1 ? '' : 's'}` : S.anims ? `${S.anims} clip${S.anims === 1 ? '' : 's'} · static` : 'Static · unrigged',
+      items: [
+        { name: 'Skinned mesh — yes / no', value: isSkinned ? `Yes (${D ? D.skinnedMeshes : S.skinnedNodeCount || S.skins})` : 'No', sub: isSkinned ? `${S.skins} skin${S.skins === 1 ? '' : 's'} attached in scene` : 'Static mesh (no GPU skinning overhead)', state: 'ok', fix: null },
+        { name: 'Joint / bone count', value: isSkinned ? `${fmtN(S.bones)} / ${fmtN(T.bones)}` : '0', sub: isSkinned ? `Max joints per skeleton (${fmtN(S.totalJoints)} total unique joints)` : 'No skeleton joints', state: bonesJ.s, fix: bonesJ.s !== 'ok' ? TOOLS.rig : null },
+        { name: 'Vertex weights — present / unused influences', value: wtRigVal, sub: wtRigSub, state: wtRigState, fix: (wtRigState === 'bad' || wtRigState === 'warn') ? TOOLS.rig : null },
+        { name: 'Animation count & total duration', value: S.anims ? `${S.anims} clip${S.anims === 1 ? '' : 's'} · ${totalDur.toFixed(1)}s` : '0 clips', sub: S.anims ? `${fmtN(S.animKeyframes)} keyframe timestamps across clips` : 'No animation tracks present', state: 'ok', fix: S.anims ? TOOLS.strip : null },
+        { name: 'Keyframe data size', value: S.anims ? fmtB(S.animBytes) : '0 KB', sub: S.anims ? `Animation sampler buffers (budget ${fmtB(T.animMB * 1048576)})` : 'No animation data in memory', state: animJ.s, fix: animJ.s !== 'ok' ? TOOLS.anim : null }
+      ]
+    },
+    {
+      id: 'scale',
+      title: 'Scale & Bounds',
+      eyebrow: 'Dimensions, pivot & units',
+      headline: dims ? `${fmtM(dims[0])}×${fmtM(dims[1])}×${fmtM(dims[2])} m` : 'Pending',
+      items: [
+        { name: 'World dimensions (width × height × depth)', value: dimsVal, sub: dimsSub, state: dimTooBig || dimTiny ? 'warn' : dims ? 'ok' : 'info', fix: (dimTooBig || dimTiny) ? TOOLS.inspect : null },
+        { name: 'Origin / pivot point position', value: D ? D.pivotLabel : 'Analysing…', sub: D ? D.pivotDetail : 'Measuring bounding box relative to (0, 0, 0)', state: D ? D.pivotState : 'info', fix: D && D.pivotState === 'warn' ? TOOLS.merge : null },
+        { name: 'Scale consistency check', value: scaleVal, sub: scaleSub, state: scaleState, fix: scaleState !== 'ok' ? TOOLS.optimise : null }
+      ]
+    }
+  ];
+
+  shortlistGroups = groups.map((g, i) => ({ ...g, index: i, ...summarise(g.items) }));
+  renderShortlist();
+}
+
+function fillSquareTile(el, g, isSide){
+  el.dataset.st = g.state;
+  el.innerHTML = `<div class="sq-top"><span class="sq-idx">${String(g.index + 1).padStart(2, '0')} / 05</span><span class="sq-badge ${g.state}">${g.badge}</span></div>
+    <svg class="sq-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${GROUP_ICONS[g.id]}</svg>
+    <div><div class="sq-title">${esc(g.title)}</div><div class="sq-stat">${esc(g.headline)}</div></div>`;
+  if (isSide) el.setAttribute('aria-label', `${g.title} (${g.badge})`);
+}
+
+function renderShortlist(dir = 0){
+  if (!shortlistGroups.length) return;
+  const n = shortlistGroups.length;
+  const prevG = shortlistGroups[(sqIndex - 1 + n) % n];
+  const currG = shortlistGroups[sqIndex];
+  const nextG = shortlistGroups[(sqIndex + 1) % n];
+
+  const track = $('sqTrack');
+  if (dir !== 0) {
+    track.classList.remove('is-from-right', 'is-from-left');
+    void track.offsetWidth;
+    track.classList.add(dir > 0 ? 'is-from-right' : 'is-from-left');
+  }
+  fillSquareTile($('sqPrevTile'), prevG, true);
+  fillSquareTile($('sqCurrTile'), currG, false);
+  fillSquareTile($('sqNextTile'), nextG, true);
+
+  $('sqMetaEyebrow').textContent = `GROUP ${String(currG.index + 1).padStart(2, '0')} / 05 · ${currG.eyebrow.toUpperCase()}`;
+  $('sqMetaTitle').textContent = currG.title;
+  const mb = $('sqMetaBadge');
+  mb.className = `sq-badge ${currG.state}`;
+  mb.textContent = currG.badge;
+
+  const embedded = window.top !== window, toolHref = slug => embedded ? '/' + slug : SITE + slug, linkTarget = embedded ? '_top' : '_blank';
+  const pBox = $('sqParams'); pBox.innerHTML = '';
+  for (const it of currG.items) {
+    const row = document.createElement('div');
+    row.className = `sq-param ${it.state}`;
+    const sym = it.state === 'ok' ? '✓' : it.state === 'warn' ? '!' : it.state === 'bad' ? '✕' : 'i';
+    const fixHtml = it.fix ? `<a href="${toolHref(it.fix[1])}" target="${linkTarget}" rel="noopener">${esc(it.fix[0])} →</a>` : '';
+    row.innerHTML = `<span class="sq-dot ${it.state}" aria-hidden="true">${sym}</span>
+      <div class="sq-pnm"><b>${esc(it.name)}</b><small>${esc(it.sub)}</small></div>
+      <div class="sq-pval">${esc(it.value)}${fixHtml}</div>`;
+    pBox.appendChild(row);
+  }
+
+  // Pills bar
+  const pills = $('sqPills'); pills.innerHTML = '';
+  for (const g of shortlistGroups) {
+    const b = document.createElement('button');
+    b.type = 'button'; b.className = 'sq-pill'; b.setAttribute('role', 'tab');
+    b.setAttribute('aria-selected', String(g.index === sqIndex));
+    b.innerHTML = `<i class="${g.state}"></i><span>${esc(g.title)}</span>`;
+    b.addEventListener('click', () => stepShortlist(g.index - sqIndex, g.index));
+    pills.appendChild(b);
+  }
+
+  // Optional expanded 5-card overview grid
+  const allGrid = $('sqAllGrid');
+  allGrid.hidden = !sqShowAll;
+  if (sqShowAll) {
+    allGrid.innerHTML = '';
+    for (const g of shortlistGroups) {
+      const c = document.createElement('div');
+      c.className = 'sq-all-card' + (g.index === sqIndex ? ' active' : '');
+      c.innerHTML = `<h3><span>${esc(g.title)}</span><span class="sq-badge ${g.state}">${g.badge}</span></h3>
+        <ul class="sq-all-list">${g.items.map(it => `<li><span>${esc(it.name)}</span><strong class="${it.state}">${esc(it.value)}</strong></li>`).join('')}</ul>`;
+      c.addEventListener('click', () => stepShortlist(g.index > sqIndex ? 1 : -1, g.index));
+      allGrid.appendChild(c);
+    }
+  }
+}
+
+function stepShortlist(delta, explicitIndex = null){
+  if (!shortlistGroups.length) return;
+  const n = shortlistGroups.length;
+  const next = explicitIndex !== null ? explicitIndex : (sqIndex + delta + n) % n;
+  if (next === sqIndex && explicitIndex !== null) return;
+  sqIndex = next;
+  renderShortlist(delta >= 0 ? 1 : -1);
+}
+
+$('sqPrevBtn').addEventListener('click', () => stepShortlist(-1));
+$('sqNextBtn').addEventListener('click', () => stepShortlist(1));
+$('sqPrevTile').addEventListener('click', () => stepShortlist(-1));
+$('sqNextTile').addEventListener('click', () => stepShortlist(1));
+$('sqAllToggle').addEventListener('click', () => {
+  sqShowAll = !sqShowAll;
+  $('sqAllToggle').setAttribute('aria-pressed', String(sqShowAll));
+  $('sqAllToggle').textContent = sqShowAll ? 'Hide all 5 cards' : 'Show all 5 cards';
+  renderShortlist(0);
+});
+// Touch swipe on square track
+let sqTouchX = null;
+$('sqTrack').addEventListener('pointerdown', e => { sqTouchX = e.clientX; });
+$('sqTrack').addEventListener('pointerup', e => {
+  if (sqTouchX == null) return;
+  const dx = e.clientX - sqTouchX; sqTouchX = null;
+  if (Math.abs(dx) > 36) stepShortlist(dx < 0 ? 1 : -1);
+});
 
 // ---------- judge against the target ----------
 function judge(value, budget){ const r = budget ? value / budget : 0; return { r, s: r <= 1 ? 'ok' : r <= 1.5 ? 'warn' : 'bad' }; }
@@ -400,6 +1415,7 @@ function evaluate(){
   const fails = rows.filter(r => r.s === 'bad'), warns = rows.filter(r => r.s === 'warn');
   results = { rows, score, fails, warns, T, severe: fails.some(r => r.r > 2) };
   render();
+  buildShortlist();
 }
 
 // ---------- render ----------
@@ -409,6 +1425,8 @@ function render(){
   if (window.parent !== window) window.parent.postMessage({ type: 'assetbench:check', target: T.name, score, problems: rows.filter(r => r.s !== 'ok').map(r => ({ name: r.name, value: String(r.show(r.value)), budget: r.budgetText ?? String(r.show(r.budget)), state: r.s === 'bad' ? 'bad' : 'warn', tools: (r.fix || []).map(f => f[1]) })) }, '*');
   // Embedded on assetbench.co.uk: fix links open the tool in the same tab. Standalone: the live site.
   const embedded = window.top !== window, toolHref = slug => embedded ? '/' + slug : SITE + slug, linkTarget = embedded ? '_top' : '_blank';
+  const optLink = $('optimiseLink');
+  if (optLink) { optLink.href = toolHref('optimise-glb'); optLink.target = linkTarget; }
   $('vFor').textContent = `${S.name} · checked as a ${T.name.toLowerCase()}`;
   $('score').textContent = score;
   const col = !fails.length && score >= 90 ? '#3DDC84' : !severe && score >= 60 ? '#FFC861' : '#FF6B5E';
@@ -443,14 +1461,23 @@ function render(){
   for (const m of hm) { const tr = document.createElement('tr'); tr.innerHTML = `<td class="nm"></td><td class="n">${fmtN(m.tris)}</td><td class="n">${m.draws}</td>`; tr.firstChild.textContent = m.name + (m.uses > 1 ? ` ×${m.uses}` : ''); tr.firstChild.title = m.name; $('hotMesh').appendChild(tr); }
   const ht = [...S.textures].sort((a, b) => b.mem - a.mem).slice(0, 8);
   $('hotTex').innerHTML = ht.length ? '' : '<tr><td colspan="3" style="color:var(--dim)">No textures</td></tr>';
-  for (const t of ht) { const tr = document.createElement('tr'); tr.innerHTML = `<td class="nm"></td><td class="n">${t.w ? `${t.w}×${t.h}` : '?'}</td><td class="n">${fmtB(t.mem)}${t.gpu ? ' · KTX2' : ''}</td>`; tr.firstChild.textContent = `${t.name} (${t.slots})`; tr.firstChild.title = tr.firstChild.textContent; $('hotTex').appendChild(tr); }
+  for (const t of ht) { const tr = document.createElement('tr'); tr.innerHTML = `<td class="nm"></td><td class="n">${t.w ? `${t.w}×${t.h}` : '?'}</td><td class="n">${fmtB(t.mem)}${t.gpu ? ' · KTX2' : ` · ${t.fmt}`}</td>`; tr.firstChild.textContent = `${t.name} (${t.slots})`; tr.firstChild.title = tr.firstChild.textContent; $('hotTex').appendChild(tr); }
   $('copyBtn').disabled = false; $('dlBtn').disabled = false;
 }
 
 // ---------- report ----------
 function reportText(){
   const { rows, score, T } = results, S = stats;
-  const lines = [`MOBILE READY CHECK · AssetBench`, `Model:  ${S.name} (${fmtB(S.size)})`, `Target: ${T.name}`, `Score:  ${score}/100 · ${$('vTitle').textContent}`, ''];
+  const lines = [`MODEL & MOBILE READY CHECK · AssetBench`, `Model:  ${S.name} (${fmtB(S.size)})`, `Target: ${T.name}`, `Score:  ${score}/100 · ${$('vTitle').textContent}`, ''];
+  if (shortlistGroups.length) {
+    lines.push('MODEL READY PARAMETER SHORTLIST');
+    for (const g of shortlistGroups) {
+      lines.push(`\n[${g.title.toUpperCase()} · ${g.badge}]`);
+      for (const it of g.items) lines.push(`  ${it.state.toUpperCase().padEnd(4)}  ${it.name.padEnd(44)} ${it.value}`);
+    }
+    lines.push('');
+  }
+  lines.push('BUDGET CHECKS');
   for (const r of rows) lines.push(`${r.s === 'ok' ? 'PASS ' : r.s === 'warn' ? 'CLOSE' : 'FAIL '}  ${r.name.padEnd(24)} ${r.show(r.value).padStart(12)}   ${r.budgetText ? r.budgetText : 'budget ' + r.show(r.budget)}${r.s !== 'ok' ? `   → ${r.fix[0][0]}: ${SITE + r.fix[0][1]}` : ''}`);
   lines.push('', 'Heaviest meshes:'); [...S.meshes].sort((a, b) => b.tris - a.tris).slice(0, 5).forEach(m => lines.push(`  ${fmtN(m.tris).padStart(9)} tris  ${m.name}`));
   if (S.textures.length) { lines.push('', 'Heaviest textures:'); [...S.textures].sort((a, b) => b.mem - a.mem).slice(0, 5).forEach(t => lines.push(`  ${fmtB(t.mem).padStart(9)}  ${t.w}×${t.h}  ${t.name}`)); }
@@ -469,38 +1496,349 @@ const cv = $('cv'), renderer = new THREE.WebGLRenderer({ canvas: cv, antialias: 
 renderer.setPixelRatio(Math.min(devicePixelRatio || 1, 2)); renderer.outputColorSpace = THREE.SRGBColorSpace; renderer.toneMapping = THREE.ACESFilmicToneMapping;
 const scene = new THREE.Scene(), pmrem = new THREE.PMREMGenerator(renderer); scene.environment = pmrem.fromScene(new RoomEnvironment(), 0.04).texture;
 const camera = new THREE.PerspectiveCamera(40, 4 / 3, 0.01, 1000), controls = new OrbitControls(camera, cv); controls.enableDamping = true;
-let model = null, wire = false;
+const dracoLoader = new DRACOLoader(); dracoLoader.setDecoderPath('https://www.gstatic.com/draco/versioned/decoders/1.5.7/');
+let model = null, wire = false, showBounds = false, showSkel = false, playAnim = false;
+let helperGroup = null, skelHelper = null, mixer = null, lastFrameT = performance.now();
 function size(){ const r = cv.parentElement.getBoundingClientRect(); renderer.setSize(r.width, r.height, false); camera.aspect = r.width / Math.max(1, r.height); camera.updateProjectionMatrix(); }
 new ResizeObserver(size).observe(cv.parentElement);
-renderer.setAnimationLoop(() => { controls.update(); renderer.render(scene, camera); });
+renderer.setAnimationLoop(() => {
+  const now = performance.now(), dt = Math.min(0.1, (now - lastFrameT) / 1000); lastFrameT = now;
+  if (mixer && playAnim) mixer.update(dt);
+  controls.update(); renderer.render(scene, camera);
+});
 function setWire(on){ wire = on; $('wireBtn').setAttribute('aria-pressed', String(on)); if (model) model.traverse(o => { if (o.isMesh) (Array.isArray(o.material) ? o.material : [o.material]).forEach(m => { m.wireframe = on; }); }); }
+function setBounds(on){ showBounds = on; $('boundsBtn').setAttribute('aria-pressed', String(on)); if (helperGroup) helperGroup.visible = on; }
+function setSkel(on){ showSkel = on; $('skelBtn').setAttribute('aria-pressed', String(on)); if (skelHelper) skelHelper.visible = on; }
+function setPlayAnim(on){ playAnim = on; $('animBtn').setAttribute('aria-pressed', String(on)); $('animBtn').textContent = on ? 'Pause Idle' : 'Play Idle'; }
 $('wireBtn').addEventListener('click', () => setWire(!wire));
+$('boundsBtn').addEventListener('click', () => setBounds(!showBounds));
+$('skelBtn').addEventListener('click', () => setSkel(!showSkel));
+$('animBtn').addEventListener('click', () => setPlayAnim(!playAnim));
 function preview(buf){
   if (model) { scene.remove(model); model.traverse(o => { if (o.geometry) o.geometry.dispose(); }); model = null; }
-  if (stats.needsDecoder) { $('pvMsg').hidden = false; $('pvMsg').textContent = 'This model needs a Draco or KTX2 decoder to display. The checks above are complete without it.'; return; }
+  if (helperGroup) { scene.remove(helperGroup); helperGroup = null; }
+  if (skelHelper) { scene.remove(skelHelper); skelHelper = null; }
+  if (mixer) { mixer.stopAllAction(); mixer = null; }
+  $('skelBtn').hidden = true; $('animBtn').hidden = true;
+  sceneDetail = null;
+  if (stats.needsKtx2) { $('pvMsg').hidden = false; $('pvMsg').textContent = 'This model requires a KTX2 transcoder to display. Raw file & budget checks above are complete.'; return; }
   if (stats.missing) { $('pvMsg').hidden = false; $('pvMsg').textContent = 'This glTF points to separate .bin or image files. Export it as a single .glb to preview it.'; return; }
-  const loader = new GLTFLoader(); loader.setMeshoptDecoder(MeshoptDecoder);
+  const loader = new GLTFLoader(); loader.setMeshoptDecoder(MeshoptDecoder); loader.setDRACOLoader(dracoLoader);
   loader.parse(buf, '', g => {
     model = g.scene; scene.add(model); $('pvMsg').hidden = true; setWire(wire);
     const box = new THREE.Box3().setFromObject(model), c = box.getCenter(new THREE.Vector3()), r = box.getSize(new THREE.Vector3()).length() / 2 || 1;
+    helperGroup = new THREE.Group();
+    helperGroup.add(new THREE.Box3Helper(box, 0xef4444));
+    helperGroup.add(new THREE.AxesHelper(Math.max(0.25, r * 0.7)));
+    helperGroup.visible = showBounds;
+    scene.add(helperGroup);
+    let hasSkinned = false;
+    model.traverse(o => { if (o.isSkinnedMesh) hasSkinned = true; });
+    if (hasSkinned) {
+      skelHelper = new THREE.SkeletonHelper(model);
+      skelHelper.visible = showSkel;
+      scene.add(skelHelper);
+      $('skelBtn').hidden = false;
+    }
+    if (g.animations && g.animations.length) {
+      mixer = new THREE.AnimationMixer(model);
+      mixer.clipAction(g.animations[0]).play();
+      $('animBtn').hidden = false;
+      setPlayAnim(true);
+    } else {
+      setPlayAnim(false);
+    }
     controls.target.copy(c); camera.position.copy(c).add(new THREE.Vector3(1, 0.7, 1.2).normalize().multiplyScalar(r * 2.6)); camera.near = r / 100; camera.far = r * 100; camera.updateProjectionMatrix();
-  }, e => { $('pvMsg').hidden = false; $('pvMsg').textContent = 'The preview couldn’t draw this file, but the checks above still apply.'; console.warn(e); });
+    try { sceneDetail = analyseScene(model, g.animations || []); buildShortlist(); } catch (err) { console.warn('Deep geometry check failed:', err); }
+  }, e => { $('pvMsg').hidden = false; $('pvMsg').textContent = 'The preview couldn’t draw this file, but the raw glTF checks above still apply.'; console.warn(e); });
 }
 
+// ---------- Function Pipeline controller (communicates with src/tools/mobile-ready-checker/pipelineBridge.js) ----------
+let sourceBuffer = null, sourceName = '', sourceSize = 0;
+let pipeRunning = false, pipeReqId = 0, pipeResult = null, viewingOutput = false;
+
+function setStageState(stageId, state, msg){
+  const el = document.querySelector(`.fp-st[data-st="${stageId}"]`);
+  if (!el) return;
+  el.dataset.s = state;
+  const tag = el.querySelector('.fp-st-tag');
+  if (tag) tag.textContent = state === 'running' ? 'RUN' : state === 'done' ? 'DONE' : state === 'skipped' ? 'SKIP' : state === 'failed' ? 'FAIL' : 'READY';
+  const sm = el.querySelector('small');
+  if (sm && msg) sm.textContent = msg;
+}
+function resetPipelineStages(){
+  setStageState('ingest', 'waiting', 'Clean, ground & inspect');
+  setStageState('reduce', 'waiting', 'Multi-pass Meshopt');
+  setStageState('rig', 'waiting', '17-bone Humanoid + weights');
+  setStageState('textures', 'waiting', 'Textures, mats & LODs');
+  setStageState('export', 'waiting', 'GLB + Multi-IDE ZIP');
+  $('fpProgFill').style.width = '0%';
+}
+function updatePipelineHint(){
+  const hint = $('fpHint');
+  if (!stats) { hint.hidden = true; return; }
+  const notes = [];
+  if (stats.tris >= 100000) notes.push(`<b>High-poly input (${fmtN(stats.tris)} tris)</b> — multi-pass Meshopt decimation will bring it cleanly down to your IDE target.`);
+  if (!stats.skins && !stats.anims) notes.push(`<b>Unrigged &amp; no animations</b> — Auto-Rig Humanoid (17 bones + Idle clip) is ready, or switch to Skip for static props.`);
+  if (window.parent === window) notes.push(`<b>Standalone mode:</b> Open at <code>/mobile-ready-checker</code> to run the bundled Function Pipeline engine.`);
+  if (notes.length) { hint.innerHTML = notes.join(' · '); hint.hidden = false; } else hint.hidden = true;
+}
+function getSelectedIdes(){
+  return [...document.querySelectorAll('.fp-ide[aria-pressed="true"]')].map(b => b.dataset.ide);
+}
+for (const btn of document.querySelectorAll('.fp-ide')) {
+  btn.addEventListener('click', () => {
+    const on = btn.getAttribute('aria-pressed') === 'true';
+    if (on && getSelectedIdes().length === 1) return; // keep at least one IDE active
+    btn.setAttribute('aria-pressed', String(!on));
+  });
+}
+function triggerDownload(buf, name, mime = 'application/octet-stream'){
+  const blob = new Blob([buf], { type: mime });
+  const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = name;
+  document.body.appendChild(a); a.click(); a.remove();
+  setTimeout(() => URL.revokeObjectURL(a.href), 5000);
+}
+$('fpDlGlbBtn').addEventListener('click', () => {
+  if (!pipeResult?.primaryBuffer) return;
+  triggerDownload(pipeResult.primaryBuffer, pipeResult.primaryFilename, 'model/gltf-binary');
+  status('ok', `Downloaded ${pipeResult.primaryFilename}.`);
+});
+$('fpDlZipBtn').addEventListener('click', () => {
+  if (!pipeResult?.zipBuffer) return;
+  triggerDownload(pipeResult.zipBuffer, pipeResult.zipFilename, 'application/zip');
+  status('ok', `Downloaded ${pipeResult.zipFilename}.`);
+});
+$('fpCompareBtn').addEventListener('click', async () => {
+  if (!pipeResult?.primaryBuffer || !sourceBuffer) return;
+  viewingOutput = !viewingOutput;
+  if (viewingOutput) {
+    $('fpCompareBtn').setAttribute('aria-pressed', 'true');
+    $('fpCompareBtn').textContent = 'Viewing: Pipeline Output (Switch to Original)';
+    await inspectBuffer(pipeResult.primaryBuffer, pipeResult.primaryFilename, pipeResult.primaryBuffer.byteLength, true);
+  } else {
+    $('fpCompareBtn').setAttribute('aria-pressed', 'false');
+    $('fpCompareBtn').textContent = 'Viewing: Original Model (Switch to Pipeline Output)';
+    await inspectBuffer(sourceBuffer, sourceName, sourceSize, true);
+  }
+});
+
+$('fpRunBtn').addEventListener('click', () => {
+  if (!sourceBuffer || pipeRunning) return;
+  if (window.parent === window) {
+    status('err', 'Open this tool at /mobile-ready-checker (not standalone) to run the bundled Function Pipeline.');
+    return;
+  }
+  const ides = getSelectedIdes();
+  const trisVal = Number($('fpTargetTris').value);
+  const options = {
+    ides,
+    reduce: trisVal !== -1,
+    targetTris: trisVal > 0 ? trisVal : 0,
+    rigMode: $('fpRigMode').value,
+    addIdleClip: $('fpIdleClip').checked,
+    groundPivot: $('fpGround').checked,
+    generateLods: $('fpLods').checked,
+    mergeMaterials: $('fpMergeMats').checked,
+    maxTexSize: Number($('fpTexSize').value) || 0,
+    textureFormat: $('fpTexFmt').value,
+  };
+  pipeRunning = true;
+  pipeReqId += 1;
+  $('fpRunBtn').disabled = true;
+  $('fpRunBtn').textContent = 'Running Pipeline…';
+  $('fpOut').hidden = true;
+  resetPipelineStages();
+  $('fpProgTxt').textContent = `Starting pipeline for ${ides.join(', ')}…`;
+  // Copy buffer so sourceBuffer remains intact for Before/After comparison
+  const copy = sourceBuffer.slice(0);
+  window.parent.postMessage({ type: 'assetbench:run-pipeline', requestId: pipeReqId, buffer: copy, filename: sourceName, options }, '*', [copy]);
+});
+
+window.addEventListener('message', async (event) => {
+  const d = event.data;
+  if (!d || typeof d !== 'object') return;
+  if (d.type === 'assetbench:pipeline-progress' && d.requestId === pipeReqId) {
+    setStageState(d.stage, d.status, d.message);
+    if (typeof d.pct === 'number') $('fpProgFill').style.width = `${Math.max(0, Math.min(100, d.pct))}%`;
+    if (d.message) $('fpProgTxt').textContent = d.message;
+    return;
+  }
+  if (d.type === 'assetbench:pipeline-result' && d.requestId === pipeReqId) {
+    pipeRunning = false;
+    $('fpRunBtn').disabled = false;
+    $('fpRunBtn').textContent = 'Run Function Pipeline';
+    if (!d.ok) {
+      setStageState('export', 'failed', d.error || 'Failed');
+      $('fpProgTxt').textContent = `Pipeline error: ${d.error || 'Unknown error'}`;
+      status('err', d.error || 'Function pipeline failed.');
+      return;
+    }
+    pipeResult = d;
+    viewingOutput = true;
+    const sum = d.summary;
+    const primary = sum.exports[0];
+    const triPct = sum.trisBefore ? Math.round((1 - primary.trisAfter / sum.trisBefore) * 100) : 0;
+    const sizePct = sum.bytesBefore ? Math.round((1 - primary.bytes / sum.bytesBefore) * 100) : 0;
+    $('fpDeltas').innerHTML = `
+      <div class="fp-delta"><span>Triangles</span><strong>${fmtN(primary.trisAfter)}</strong><small>from ${fmtN(sum.trisBefore)} (${triPct >= 0 ? '-' : '+'}${Math.abs(triPct)}%)</small></div>
+      <div class="fp-delta"><span>File Size (${esc(primary.ideName)})</span><strong>${fmtB(primary.bytes)}</strong><small>from ${fmtB(sum.bytesBefore)} (${sizePct >= 0 ? '-' : '+'}${Math.abs(sizePct)}%)</small></div>
+      <div class="fp-delta"><span>Rig / Bones</span><strong>${primary.bones ? `${primary.bones} bones` : 'Static'}</strong><small>${sum.rigSummary.rigged ? 'Auto-rigged Humanoid' : primary.bones ? 'Preserved' : 'No skin'}</small></div>
+      <div class="fp-delta"><span>IDE Exports</span><strong>${sum.exports.length} target${sum.exports.length === 1 ? '' : 's'}</strong><small>${fmtB(d.zipBuffer.byteLength)} ZIP pack</small></div>`;
+    $('fpExportsBody').innerHTML = sum.exports.map(ex =>
+      `<tr><td class="nm"><b>${esc(ex.ideName)}</b> · ${esc(ex.filename)}</td><td class="n">${fmtN(ex.trisAfter)}</td><td class="n">${ex.bones ? `${ex.bones}b / ${ex.anims}c` : 'Static'}</td><td class="n">${ex.lods.length ? `LOD0–LOD${ex.lods.length}` : 'LOD0'}</td><td class="n">${fmtB(ex.bytes)}</td></tr>`
+    ).join('');
+    $('fpDlGlbBtn').textContent = `Download ${primary.ideName} GLB`;
+    $('fpCompareBtn').setAttribute('aria-pressed', 'true');
+    $('fpCompareBtn').textContent = 'Viewing: Pipeline Output (Switch to Original)';
+    $('fpOut').hidden = false;
+    $('fpProgFill').style.width = '100%';
+    $('fpProgTxt').textContent = `Done! Re-checking ${d.primaryFilename} in Model Ready Checker…`;
+    // Automatically show skeleton helper when newly auto-rigged so user can see the bones!
+    if (sum.rigSummary.rigged) setSkel(true);
+    await inspectBuffer(d.primaryBuffer, d.primaryFilename, d.primaryBuffer.byteLength, true);
+    $('fpProgTxt').textContent = `Pipeline complete · ${sum.exports.length} IDE export${sum.exports.length === 1 ? '' : 's'} ready`;
+    status('ok', `Pipeline complete! Now inspecting ${d.primaryFilename}. Use the toggle to compare Original vs Output.`);
+    return;
+  }
+  if (d.type === 'assetbench:optimise-progress' && d.requestId === ogmReqId) {
+    ogmMsg('', d.text || 'Optimising…');
+    return;
+  }
+  if (d.type === 'assetbench:optimise-stage' && d.requestId === ogmReqId) {
+    setOgmStage(d.id, d.status);
+    return;
+  }
+  if (d.type === 'assetbench:optimise-result' && d.requestId === ogmReqId) {
+    ogmRunning = false;
+    $('ogmRunBtn').disabled = false;
+    $('ogmRunBtn').textContent = 'Optimise GLB';
+    if (!d.ok) {
+      ogmMsg('err', d.error || 'Optimisation failed.');
+      return;
+    }
+    ogmResult = d;
+    ogmInspecting = false;
+    const saved = d.bytesBefore ? Math.round((1 - d.bytesAfter / d.bytesBefore) * 100) : 0;
+    $('ogmPct').textContent = saved >= 0 ? `-${saved}%` : `+${Math.abs(saved)}%`;
+    $('ogmPct').style.color = saved >= 0 ? 'var(--ok)' : 'var(--warn)';
+    $('ogmStat').innerHTML = `${fmtB(d.bytesBefore)} → <b>${fmtB(d.bytesAfter)}</b><small>${fmtN(d.trisBefore)} → ${fmtN(d.trisAfter)} tris${d.lodCount ? ` · +${d.lodCount} LODs` : ''}</small>`;
+    const rd = d.readiness;
+    const pill = (lbl, g) => {
+      const cls = g === 'PASS' ? 'ok' : g === 'WARN' ? 'warn' : 'bad';
+      const mk = g === 'PASS' ? '✓' : g === 'WARN' ? '!' : '×';
+      return `<span class="${cls}">${lbl} ${mk}</span>`;
+    };
+    $('ogmReady').innerHTML = rd ? [pill('Three.js', rd.threejs), pill('Desktop', rd.desktop), pill('Mobile', rd.mobile)].join('') : '';
+    $('ogmDlZip').hidden = !d.packBuffer;
+    $('ogmInspectBtn').setAttribute('aria-pressed', 'false');
+    $('ogmInspectBtn').textContent = 'Inspect';
+    $('ogmRes').hidden = false;
+    ogmMsg('ok', `Ready · ${d.optimisedFilename}`);
+  }
+});
+
+// ---------- Compact GLB Optimiser mini-card controller ----------
+let ogmPreset = 'environment', ogmRunning = false, ogmReqId = 0, ogmResult = null, ogmInspecting = false, ogmAdvDirty = false;
+function ogmMsg(k, t){ const el = $('ogmMsg'); el.className = 'ogm-msg ' + (k || ''); el.textContent = t; }
+function setOgmStage(id, st){ const el = document.querySelector(`.ogm-pill[data-ogst="${id}"]`); if (el) el.dataset.s = st; }
+function resetOgmStages(){ for (const id of ['geometry', 'materials', 'textures', 'performance']) setOgmStage(id, 'waiting'); }
+for (const b of document.querySelectorAll('.ogm-pre')) {
+  b.addEventListener('click', () => {
+    ogmPreset = b.dataset.pre;
+    document.querySelectorAll('.ogm-pre').forEach(x => x.setAttribute('aria-pressed', String(x.dataset.pre === ogmPreset)));
+    // Sync default checkboxes with preset when advanced hasn't been manually edited
+    if (!ogmAdvDirty) {
+      $('ogmLods').checked = ogmPreset === 'environment';
+      $('ogmAtlas').checked = ogmPreset !== 'safe';
+      $('ogmMeshopt').checked = ogmPreset !== 'safe';
+    }
+  });
+}
+$('ogmAdvToggle').addEventListener('click', () => {
+  const open = $('ogmAdv').hidden;
+  $('ogmAdv').hidden = !open;
+  $('ogmAdvToggle').setAttribute('aria-expanded', String(open));
+  $('ogmAdvArrow').textContent = open ? '▴' : '▾';
+});
+for (const id of ['ogmTexRes', 'ogmTexFmt', 'ogmPolyPct', 'ogmLods', 'ogmAtlas', 'ogmMeshopt']) {
+  $(id).addEventListener('change', () => { ogmAdvDirty = true; });
+}
+$('ogmRunBtn').addEventListener('click', () => {
+  if (!sourceBuffer || ogmRunning) return;
+  if (window.parent === window) { ogmMsg('err', 'Open at /mobile-ready-checker to run inline optimiser.'); return; }
+  let advancedOverrides = null;
+  if (ogmAdvDirty) {
+    const texRes = $('ogmTexRes').value, texFmt = $('ogmTexFmt').value, polyPct = Number($('ogmPolyPct').value);
+    advancedOverrides = {
+      dirty: true,
+      textures: {
+        ...(texRes !== 'preset' ? { maxResolution: texRes } : {}),
+        ...(texFmt !== 'preset' ? { format: texFmt } : {}),
+      },
+      geometry: {
+        ...(polyPct > 0 ? { simplify: true, targetPercent: polyPct } : {}),
+        generateLods: $('ogmLods').checked,
+      },
+      materials: { atlas: $('ogmAtlas').checked, mergeDrawCalls: $('ogmAtlas').checked },
+      compression: { enabled: $('ogmMeshopt').checked, method: $('ogmMeshopt').checked ? 'meshopt' : null },
+    };
+  }
+  ogmRunning = true; ogmReqId += 1;
+  $('ogmRunBtn').disabled = true; $('ogmRunBtn').textContent = 'Optimising…';
+  $('ogmRes').hidden = true;
+  resetOgmStages();
+  ogmMsg('', `Running ${ogmPreset} preset…`);
+  const copy = sourceBuffer.slice(0);
+  window.parent.postMessage({ type: 'assetbench:run-optimise-glb', requestId: ogmReqId, buffer: copy, filename: sourceName, presetId: ogmPreset, advancedOverrides }, '*', [copy]);
+});
+$('ogmDlGlb').addEventListener('click', () => {
+  if (!ogmResult?.optimisedBuffer) return;
+  triggerDownload(ogmResult.optimisedBuffer, ogmResult.optimisedFilename, 'model/gltf-binary');
+});
+$('ogmDlZip').addEventListener('click', () => {
+  if (!ogmResult?.packBuffer) return;
+  triggerDownload(ogmResult.packBuffer, ogmResult.packFilename, 'application/zip');
+});
+$('ogmInspectBtn').addEventListener('click', async () => {
+  if (!ogmResult?.optimisedBuffer || !sourceBuffer) return;
+  ogmInspecting = !ogmInspecting;
+  $('ogmInspectBtn').setAttribute('aria-pressed', String(ogmInspecting));
+  $('ogmInspectBtn').textContent = ogmInspecting ? 'Original' : 'Inspect';
+  if (ogmInspecting) await inspectBuffer(ogmResult.optimisedBuffer, ogmResult.optimisedFilename, ogmResult.optimisedBuffer.byteLength, true);
+  else await inspectBuffer(sourceBuffer, sourceName, sourceSize, true);
+});
+
 // ---------- loading ----------
-async function loadBuffer(buf, name, size){
+async function inspectBuffer(buf, name, size, keepSource = false){
   $('busy').hidden = false; status('', 'Analysing…');
   try {
+    if (!keepSource) {
+      sourceBuffer = buf; sourceName = name; sourceSize = size;
+      pipeResult = null; viewingOutput = false;
+      ogmResult = null; ogmInspecting = false;
+      $('fpOut').hidden = true;
+      $('ogmRes').hidden = true;
+      resetPipelineStages();
+      resetOgmStages();
+      $('fpRunBtn').disabled = false;
+      $('ogmRunBtn').disabled = false;
+      $('fpProgTxt').textContent = `Ready · ${name} (${fmtB(size)})`;
+      ogmMsg('', `Ready · ${fmtB(size)}`);
+    }
     stats = await analyse(buf, name, size);
     $('fName').textContent = name; $('fName').title = name; $('fSize').textContent = fmtB(size);
     $('fMeshes').textContent = `${stats.meshCount} · ${fmtN(stats.verts)} verts`; $('fTex').textContent = stats.textures.length ? `${stats.textures.length} · ${fmtN(stats.texMax)} px max` : 'none';
     $('fAnim').textContent = stats.anims ? `${stats.anims} · ${stats.bones} bones` : stats.skins ? `rig · ${stats.bones} bones` : 'none';
     $('fComp').textContent = [stats.draco && 'Draco', stats.meshopt && 'Meshopt', stats.ktx2 && 'KTX2', stats.webp && 'WebP'].filter(Boolean).join(' + ') || 'none';
-    evaluate(); preview(buf);
+    const embedded = window.top !== window, toolHref = slug => embedded ? '/' + slug : SITE + slug, linkTarget = embedded ? '_top' : '_blank';
+    const rtLink = $('retargetLink'); if (rtLink) { rtLink.href = toolHref('fbx-retarget-animation'); rtLink.target = linkTarget; }
+    evaluate(); preview(buf); updatePipelineHint();
     status('ok', `Checked ${name}.${stats.unknownTex ? ` ${stats.unknownTex} texture${stats.unknownTex === 1 ? '' : 's'} couldn’t be measured.` : ''}${stats.nonTri ? ' Lines and points are not counted as triangles.' : ''}`);
   } catch (e) { console.error(e); status('err', 'That file couldn’t be read as glTF. Export a .glb and try again.'); }
   finally { $('busy').hidden = true; }
 }
+async function loadBuffer(buf, name, size){ return inspectBuffer(buf, name, size, false); }
 // GlobalSettings › UnitScaleFactor as metres per file unit (same as src/shared/fbx/fbxUnits.js).
 function fbxMetresPerUnit(b){
   let factor = NaN;
@@ -537,8 +1875,53 @@ async function fbxToGlb(f){
   const glb = await new GLTFExporter().parseAsync(model, { binary: true, animations: model.animations || [], embedImages: true });
   return { buf: glb, name: f.name.replace(/\.fbx$/i, '.glb') };
 }
-async function loadFile(f){
-  if (!f) return;
+async function objToGlb(files){
+  const [{ OBJLoader }, { MTLLoader }] = await Promise.all([
+    import('three/addons/loaders/OBJLoader.js'),
+    import('three/addons/loaders/MTLLoader.js'),
+  ]);
+  const main = files.find(f => /\.obj$/i.test(f.name)) || files[0];
+  const urls = [];
+  const byName = new Map();
+  for (const file of files) {
+    const url = URL.createObjectURL(file);
+    urls.push(url);
+    byName.set(file.name.toLowerCase(), url);
+  }
+  try {
+    const manager = new THREE.LoadingManager();
+    manager.setURLModifier((url) => {
+      if (url.startsWith('data:') || urls.includes(url)) return url;
+      const base = decodeURIComponent(url.split(/[\\/]/).pop().split('?')[0]).toLowerCase();
+      return byName.get(base) || url;
+    });
+    const text = await main.text();
+    const loader = new OBJLoader(manager);
+    const lib = (text.match(/^\s*mtllib\s+(.+?)\s*$/m) || [])[1];
+    if (lib) {
+      const mtlUrl = byName.get(lib.split(/[\\/]/).pop().toLowerCase());
+      if (mtlUrl) {
+        const mats = await new MTLLoader(manager).loadAsync(mtlUrl);
+        mats.preload();
+        loader.setMaterials(mats);
+      }
+    }
+    const model = loader.parse(text);
+    const textures = [];
+    model.traverse(o => { if (o.isMesh) for (const m of [].concat(o.material)) for (const v of Object.values(m || {})) if (v && v.isTexture) textures.push(v); });
+    const ready = t => t.image && (t.image.complete !== false) && (t.image.width || t.image.videoWidth);
+    for (let waited = 0; !textures.every(ready) && waited < 8000; waited += 100) await new Promise(r => setTimeout(r, 100));
+    model.traverse(o => { if (o.isMesh) for (const m of [].concat(o.material)) for (const k of Object.keys(m || {})) if (m[k] && m[k].isTexture && !ready(m[k])) m[k] = null; });
+    const glb = await new GLTFExporter().parseAsync(model, { binary: true, embedImages: true });
+    return { buf: glb, name: main.name.replace(/\.obj$/i, '.glb') };
+  } finally {
+    urls.forEach(u => URL.revokeObjectURL(u));
+  }
+}
+async function loadFile(fileOrList){
+  const list = fileOrList && typeof fileOrList.length === 'number' ? [...fileOrList] : fileOrList ? [fileOrList] : [];
+  if (!list.length) return;
+  const f = list.find(x => /\.(glb|gltf|fbx|obj)$/i.test(x.name)) || list[0];
   if (/\.fbx$/i.test(f.name)) {
     $('busy').hidden = false; status('', `Converting ${f.name} to GLB…`);
     let converted;
@@ -548,20 +1931,41 @@ async function loadFile(f){
     if ($('status').classList.contains('ok')) status('ok', `Converted ${f.name} to GLB, then checked it.`);
     return;
   }
-  if (!/\.(glb|gltf)$/i.test(f.name)) { status('err', 'Use a .glb, .gltf or .fbx file.'); return; }
+  if (/\.obj$/i.test(f.name)) {
+    $('busy').hidden = false; status('', `Loading ${f.name}…`);
+    let converted;
+    try { converted = await objToGlb(list); }
+    catch (e) { console.error(e); $('busy').hidden = true; status('err', 'That OBJ couldn’t be loaded. Check the geometry or include its .mtl and textures.'); return; }
+    await loadBuffer(converted.buf, converted.name, converted.buf.byteLength);
+    if ($('status').classList.contains('ok')) status('ok', `Loaded ${f.name} and checked mobile budgets.`);
+    return;
+  }
+  if (!/\.(glb|gltf)$/i.test(f.name)) { status('err', 'Use a .glb, .gltf, .fbx or .obj file.'); return; }
   loadBuffer(await f.arrayBuffer(), f.name, f.size);
 }
 $('drop').addEventListener('click', () => $('file').click());
 $('drop').addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); $('file').click(); } });
-$('file').addEventListener('change', () => { loadFile($('file').files[0]); $('file').value = ''; });
+$('file').addEventListener('change', () => { loadFile($('file').files); $('file').value = ''; });
 for (const el of [$('drop'), $('stage')]) {
   el.addEventListener('dragover', e => { e.preventDefault(); $('drop').classList.add('drag'); });
   el.addEventListener('dragleave', () => $('drop').classList.remove('drag'));
-  el.addEventListener('drop', e => { e.preventDefault(); $('drop').classList.remove('drag'); loadFile(e.dataTransfer.files[0]); });
+  el.addEventListener('drop', e => { e.preventDefault(); $('drop').classList.remove('drag'); loadFile(e.dataTransfer.files); });
 }
 
 // ---------- sample: a deliberately heavy prop, built and exported as a real GLB ----------
+// 23 Nov 2026: the Runestone Guardian is the sample every tool opens with; the market stall is the offline fallback.
 async function sample(){
+  try {
+    $('busy').hidden = false; status('', 'Loading the Runestone Guardian…');
+    const r = await fetch('/vault/models/runestone-guardian.glb');
+    if (!r.ok) throw new Error('HTTP ' + r.status);
+    const buf = await r.arrayBuffer();
+    await loadBuffer(buf, 'runestone-guardian.glb', buf.byteLength);
+    return;
+  } catch { /* fall back to the built-in stall */ }
+  return marketStall();
+}
+async function marketStall(){
   $('busy').hidden = false; status('', 'Building the sample…');
   const g = new THREE.Group(); g.name = 'Market_Stall';
   const tex = (w, draw) => { const c = document.createElement('canvas'); c.width = c.height = w; const x = c.getContext('2d'); draw(x, w); const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return t; };

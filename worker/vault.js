@@ -29,11 +29,42 @@ const INDEX = 'vault_listings';
 const ART = 'vault_art';
 const MAX_ART = 12;
 const FILE = 'vault_file:';
-const MAX_BYTES = 24 * 1024 * 1024; // KV values top out at 25 MiB
+const R2_PREFIX = 'vault-files/';
+const MAX_BYTES = 100 * 1024 * 1024; // R2 supports large GLBs cleanly (KV fallback still capped at 24 MB)
+const KV_MAX_BYTES = 24 * 1024 * 1024;
 const ID = /^[a-z0-9](?:[a-z0-9-]{0,58}[a-z0-9])?$/;
 const TYPES = { webp: 'image/webp', glb: 'model/gltf-binary' };
 // Fields a listing may carry (the Vault page and product sheet read these); anything else is dropped.
-const STRINGS = ['id', 'name', 'pack', 'cat', 'sub', 'style', 'genre', 'tagline', 'model', 'hook', 'description'];
+const STRINGS = ['id', 'name', 'pack', 'cat', 'sub', 'style', 'genre', 'tagline', 'model', 'master', 'downloadZip', 'hook', 'description', 'credit', 'license'];
+
+async function putFile(env, name, buffer, contentType) {
+  if (env.PACKS) {
+    await env.PACKS.put(R2_PREFIX + name, buffer, { httpMetadata: { contentType } });
+    return 'r2';
+  }
+  if (buffer.byteLength > KV_MAX_BYTES) throw new Error(`${name} is over 24 MB and R2 is unavailable`);
+  await env.TRIALS.put(FILE + name, buffer, { metadata: { type: contentType } });
+  return 'kv';
+}
+
+async function getFile(env, name) {
+  if (env.PACKS) {
+    const obj = await env.PACKS.get(R2_PREFIX + name);
+    if (obj) return { body: obj.body, type: obj.httpMetadata?.contentType, size: obj.size };
+  }
+  if (env.TRIALS) {
+    const { value, metadata } = await env.TRIALS.getWithMetadata(FILE + name, 'arrayBuffer');
+    if (value) return { body: value, type: metadata?.type, size: value.byteLength };
+  }
+  return null;
+}
+
+async function deleteFile(env, name) {
+  const ops = [];
+  if (env.PACKS) ops.push(env.PACKS.delete(R2_PREFIX + name).catch(() => {}));
+  if (env.TRIALS) ops.push(env.TRIALS.delete(FILE + name).catch(() => {}));
+  await Promise.all(ops);
+}
 
 const json = (body, status = 200, extra = {}) =>
   new Response(JSON.stringify(body), { status, headers: { 'Content-Type': 'application/json; charset=utf-8', ...extra } });
@@ -63,7 +94,8 @@ function clean(raw) {
   for (const k of STRINGS) if (raw[k] != null && raw[k] !== '') out[k] = String(raw[k]).replace(/[\r\n]+/g, ' ').slice(0, k === 'description' || k === 'hook' ? 2000 : 200);
   out.angle = Number.isFinite(Number(raw.angle)) ? Number(raw.angle) : 30;
   if (Number.isFinite(Number(raw.price))) out.price = Math.max(0, Math.min(1000, Number(raw.price)));
-  for (const k of ['clips', 'tags', 'badges']) if (Array.isArray(raw[k])) out[k] = raw[k].slice(0, 30).map((v) => String(v).slice(0, 60));
+  // 2 Dec 2026 (user: vault artist must accept models with any number of animations): clips kept up to 200 (was 30).
+  for (const k of ['clips', 'tags', 'badges', 'formats']) if (Array.isArray(raw[k])) out[k] = raw[k].slice(0, k === 'clips' ? 200 : 30).map((v) => String(v).slice(0, 60));
   if (raw.specs && typeof raw.specs === 'object') {
     out.specs = {};
     for (const [k, v] of Object.entries(raw.specs).slice(0, 16)) if (/^[A-Za-z_]\w{0,30}$/.test(k)) out.specs[k] = typeof v === 'number' ? v : String(v).slice(0, 120);
@@ -79,27 +111,29 @@ async function publish(request, env) {
   try { listing = clean(JSON.parse(String(form.get('listing') || '{}'))); } catch { return json({ error: 'listing is not JSON' }, 400); }
   if (!ID.test(listing.id || '')) return json({ error: 'id: lower-case letters, digits and dashes' }, 400);
   if (!listing.name || !listing.pack || !listing.cat) return json({ error: 'name, pack and cat are needed' }, 400);
-  const files = [['image', `${listing.id}.webp`], ['thumb', `${listing.id}-sm.webp`], ['glb', `models/${listing.id}.glb`]];
+  const files = [['image', `${listing.id}.webp`], ['thumb', `${listing.id}-sm.webp`], ['master', `${listing.id}-master.webp`], ['glb', `models/${listing.id}.glb`]];
   const put = [];
   for (const [field, name] of files) {
     const f = form.get(field);
     if (!f || typeof f === 'string') {
-      if (field !== 'glb') return json({ error: `${field} (a WebP) is needed` }, 400);
+      if (field !== 'glb' && field !== 'master') return json({ error: `${field} (a WebP) is needed` }, 400);
       continue;
     }
     if (!f.size) return json({ error: `${field} is empty` }, 400);
-    if (f.size > MAX_BYTES) return json({ error: `${field} is over 24 MB` }, 413);
+    if (f.size > MAX_BYTES) return json({ error: `${field} is over 100 MB` }, 413);
     put.push([name, f]);
   }
-  for (const [name, f] of put) await env.TRIALS.put(FILE + name, await f.arrayBuffer(), { metadata: { type: TYPES[name.split('.').pop()] } });
+  let storage = 'kv';
+  for (const [name, f] of put) storage = await putFile(env, name, await f.arrayBuffer(), TYPES[name.split('.').pop()]);
   const version = Date.now();
   if (put.some(([n]) => n.endsWith('.glb'))) listing.model = `/vault/models/${listing.id}.glb`;
   else delete listing.model;
+  if (put.some(([n]) => n.endsWith('-master.webp'))) listing.master = `/vault/${listing.id}-master.webp`;
   listing.live = version; // when it went live (and a marker that it came from here, not the build)
   const list = (await readIndex(env)).filter((a) => a.id !== listing.id);
   list.unshift(listing);
   await env.TRIALS.put(INDEX, JSON.stringify(list));
-  return json({ ok: true, listing, url: listing.model ? `/vault/models/${listing.id}` : '/vault' });
+  return json({ ok: true, listing, storage, url: listing.model ? `/vault/models/${listing.id}` : '/vault' });
 }
 
 async function unpublish(request, env, url) {
@@ -109,7 +143,7 @@ async function unpublish(request, env, url) {
   const list = await readIndex(env);
   if (!list.some((a) => a.id === id)) return json({ error: 'Not a live listing' }, 404);
   await env.TRIALS.put(INDEX, JSON.stringify(list.filter((a) => a.id !== id)));
-  await Promise.all([`${id}.webp`, `${id}-sm.webp`, `models/${id}.glb`].map((n) => env.TRIALS.delete(FILE + n)));
+  await Promise.all([`${id}.webp`, `${id}-sm.webp`, `${id}-master.webp`, `models/${id}.glb`].map((n) => deleteFile(env, n)));
   return json({ ok: true });
 }
 
@@ -134,13 +168,13 @@ async function putArt(request, env) {
     if (f.type !== 'image/webp') return json({ error: `image${i} must be WebP` }, 400);
     if (!f.size || f.size > MAX_BYTES) return json({ error: `image${i} is empty or over 24 MB` }, 400);
     const file = `${id}-art-${i + 1}.webp`;
-    await env.TRIALS.put(FILE + file, await f.arrayBuffer(), { metadata: { type: 'image/webp' } });
+    await putFile(env, file, await f.arrayBuffer(), 'image/webp');
     items.push({ file, label: String(labels[i] ?? '').replace(/[\r\n<>]+/g, ' ').slice(0, 60) || 'Character art' });
   }
   if (!items.length) return json({ error: 'No pictures sent' }, 400);
   const map = await readArt(env);
   const old = map[id]?.items ?? [];
-  await Promise.all(old.filter((x) => !items.some((y) => y.file === x.file)).map((x) => env.TRIALS.delete(FILE + x.file)));
+  await Promise.all(old.filter((x) => !items.some((y) => y.file === x.file)).map((x) => deleteFile(env, x.file)));
   map[id] = { at: Date.now(), items };
   await env.TRIALS.put(ART, JSON.stringify(map));
   return json({ ok: true, id, art: artView({ [id]: map[id] })[id] });
@@ -150,7 +184,7 @@ async function dropArt(request, env, url) {
   const id = url.searchParams.get('id') || '';
   const map = await readArt(env);
   if (!map[id]) return json({ error: 'No art for that id' }, 404);
-  await Promise.all(map[id].items.map((x) => env.TRIALS.delete(FILE + x.file)));
+  await Promise.all(map[id].items.map((x) => deleteFile(env, x.file)));
   delete map[id];
   await env.TRIALS.put(ART, JSON.stringify(map));
   return json({ ok: true });
@@ -176,12 +210,16 @@ export async function handleVaultApi(request, env, url) {
 export async function serveVault(request, env, url) {
   const built = await env.ASSETS.fetch(request);
   if (built.status !== 404 || !env.TRIALS || !['GET', 'HEAD'].includes(request.method)) return built;
-  const file = /^\/vault\/((?:models\/)?[a-z0-9-]+(?:-sm)?\.(?:webp|glb))$/.exec(url.pathname)?.[1];
+  const file = /^\/vault\/((?:models\/)?[a-z0-9-]+(?:-(?:sm|master))?\.(?:webp|glb))$/.exec(url.pathname)?.[1];
   if (file) {
-    const { value, metadata } = await env.TRIALS.getWithMetadata(FILE + file, 'arrayBuffer');
-    if (!value) return built;
-    return new Response(request.method === 'HEAD' ? null : value, {
-      headers: { 'Content-Type': metadata?.type || TYPES[file.split('.').pop()], 'Content-Length': String(value.byteLength), 'Cache-Control': 'public, max-age=300' },
+    const found = await getFile(env, file);
+    if (!found) return built;
+    return new Response(request.method === 'HEAD' ? null : found.body, {
+      headers: {
+        'Content-Type': found.type || TYPES[file.split('.').pop()],
+        'Content-Length': String(found.size),
+        'Cache-Control': 'public, max-age=300',
+      },
     });
   }
   const page = /^\/vault\/models\/([a-z0-9-]+)\/?$/.exec(url.pathname)?.[1];

@@ -102,57 +102,61 @@ export class Viewer {
   // never call these and are unaffected.
   // ---------------------------------------------------------------------
 
-  /** @param {'solid'|'wireframe'|'both'} mode */
+  /**
+   * @param {'solid'|'wireframe'|'both'} mode
+   * 1 Dec 2026 (user: "make wireframe preview work"): the lines were a frozen copy of each mesh's rest-pose geometry,
+   * so on rigged/animated models (the sample Guardian, BenchBot) they sat off the posed body and never moved. Now each
+   * mesh gets a wireframe twin as its child, sharing its geometry and (for skinned meshes) its skeleton, so the lines
+   * follow the pose and the animation exactly. Wireframe-only hides the model's own materials, not the mesh (a hidden
+   * mesh would hide its twin too).
+   */
   setWireframeMode(mode) {
     this._wireframeMode = mode;
     this._removeWireframeOverlay();
     if (!this.currentModel) return;
-
-    const solidVisible = mode !== 'wireframe';
-    this.currentModel.traverse((node) => {
-      if (!node.isMesh) return;
-      node.visible = solidVisible;
-      const materials = Array.isArray(node.material) ? node.material : [node.material];
-      for (const material of materials) {
-        if (material) material.wireframe = false;
-      }
-    });
-
     if (mode === 'solid') return;
 
-    // Wireframe is drawn as a separate overlay rather than by flipping
-    // material.wireframe, so "solid + wireframe" can show both at once and
-    // the line colour stays independent of the model's own materials.
-    const overlay = new THREE.Group();
-    overlay.name = '__wireframeOverlay';
-    const colour = mode === 'wireframe' ? 0xffb547 : 0xffffff;
-    this.currentModel.traverse((node) => {
-      if (!node.isMesh || !node.geometry) return;
-      const lines = new THREE.LineSegments(
-        new THREE.WireframeGeometry(node.geometry),
-        new THREE.LineBasicMaterial({
-          color: colour,
-          transparent: true,
-          opacity: mode === 'wireframe' ? 0.95 : 0.28,
-          depthTest: true,
-        })
-      );
-      node.updateWorldMatrix(true, false);
-      lines.applyMatrix4(node.matrixWorld);
-      overlay.add(lines);
+    const wireMat = new THREE.MeshBasicMaterial({
+      color: mode === 'wireframe' ? 0xffb547 : 0xffffff,
+      wireframe: true,
+      transparent: true,
+      opacity: mode === 'wireframe' ? 0.95 : 0.28,
+      depthTest: mode !== 'wireframe', // pure wireframe shows every edge; "both" keeps to the visible surface
+      depthWrite: false,
+      toneMapped: false,
     });
-    this._wireframeOverlay = overlay;
-    this.scene.add(overlay);
+    const meshes = [];
+    this.currentModel.traverse((node) => { if (node.isMesh && node.geometry && node.name !== '__wire') meshes.push(node); });
+    this._hiddenMaterials = new Set();
+    this._wireTwins = [];
+    for (const node of meshes) {
+      let twin;
+      if (node.isSkinnedMesh) {
+        twin = new THREE.SkinnedMesh(node.geometry, wireMat);
+        twin.bind(node.skeleton, node.bindMatrix);
+        twin.bindMode = node.bindMode;
+      } else {
+        twin = new THREE.Mesh(node.geometry, wireMat);
+      }
+      twin.name = '__wire';
+      twin.frustumCulled = false;
+      twin.renderOrder = 1000;
+      node.add(twin); // identity local transform: the same world matrix as the mesh it outlines
+      this._wireTwins.push(twin);
+      if (mode === 'wireframe') {
+        for (const m of [].concat(node.material)) if (m && m.visible) { m.visible = false; this._hiddenMaterials.add(m); }
+      }
+    }
+    this._wireMaterial = wireMat;
   }
 
   _removeWireframeOverlay() {
-    if (!this._wireframeOverlay) return;
-    this.scene.remove(this._wireframeOverlay);
-    this._wireframeOverlay.traverse((node) => {
-      node.geometry?.dispose?.();
-      node.material?.dispose?.();
-    });
-    this._wireframeOverlay = null;
+    for (const twin of this._wireTwins ?? []) twin.parent?.remove(twin); // geometry is the mesh's own: not disposed
+    this._wireTwins = [];
+    for (const m of this._hiddenMaterials ?? []) m.visible = true;
+    this._hiddenMaterials = new Set();
+    this._wireMaterial?.dispose();
+    this._wireMaterial = null;
   }
 
   setGridVisible(visible) {

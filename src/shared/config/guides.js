@@ -327,7 +327,7 @@ export const GUIDES = [
       {
         heading: 'Step 5: Batch an entire folder or automate with the Cloud API',
         paragraphs: [
-          'When you have 10 or 50 AI-generated props to clean up, doing them one by one is slow. Drop the whole folder into Asset Pipeline (/asset-pipeline) to run reduction, texture compression, LODs and validation in one browser batch — or call POST /api/v1/game-ready from the Cloud API (/docs/) or MCP inside VS Code / Claude to process models straight from your project folder.',
+          'When you have 10 or 50 AI-generated props to clean up, doing them one by one is slow. Drop the whole folder into Asset Pipeline (/asset-pipeline) to run reduction, texture compression, LODs and validation in one browser batch — or call POST /api/v1/game-ready from the Cloud API (/docs/) to process models straight from your project folder.',
         ],
       },
     ],
@@ -344,7 +344,7 @@ export const GUIDES = [
     imageAlt: '3D model rendered as 2:1 isometric 8-direction sprite sheets',
     gallery: [
       { src: '/thumbnails/iso-scene-builder.webp', caption: 'Snap rendered isometric PNGs onto a 2:1 grid to verify depth sorting and scale.' },
-      { src: '/thumbnails/alpha-cutout.webp', caption: 'Clean transparent edges and slice sprite sheets with Alpha Cutout.' },
+      { src: '/thumbnails/alpha-cutout.webp', caption: 'Clean transparent edges and slice sprite sheets with SpriteSheet Forge.' },
     ],
     summary:
       'Rendering 3D models into 2D isometric sprites gives you consistent lighting, proportions and 8-direction walk cycles without hand-drawing hundreds of frames. Here is how to lock camera angle, scale and pivot points cleanly.',
@@ -381,7 +381,7 @@ export const GUIDES = [
         heading: 'Step 4: Export sprite sheet + JSON atlas and test on a 2:1 grid',
         paragraphs: [
           'Export the finished sprite sheet PNG alongside its JSON atlas metadata. The JSON records every frame’s x, y, width, height, animation clip name, direction and pivot point, ready to load in Phaser, PixiJS, Godot AnimatedSprite2D or Unity’s Sprite Editor.',
-          'Before importing into your engine, drop your rendered PNG objects into Iso Scene Builder (/iso-scene-builder) to snap them onto a real 2:1 grid, check depth sorting and scale against buildings and tiles, and verify that your whole scene reads cleanly at gameplay zoom. If you have hand-drawn or AI-generated sheets with solid backgrounds to mix in, clean their transparency first in Alpha Cutout (/alpha-cutout).',
+          'Before importing into your engine, drop your rendered PNG objects into Iso Scene Builder (/iso-scene-builder) to snap them onto a real 2:1 grid, check depth sorting and scale against buildings and tiles, and verify that your whole scene reads cleanly at gameplay zoom. If you have hand-drawn or AI-generated sheets with solid backgrounds to mix in, clean their transparency first in SpriteSheet Forge (/alpha-cutout).',
         ],
       },
     ],
@@ -588,15 +588,15 @@ export const GUIDES = [
     category: 'Animation & Rigging',
     readTime: '7 min read',
     updated: '21 November 2026',
-    image: '/thumbnails/retarget-baker.webp',
-    imageAlt: 'Retargeting animations across different humanoid skeletons in Retarget Baker',
+    image: '/thumbnails/fbx-retarget-animation.webp',
+    imageAlt: 'Retargeting animations across different humanoid skeletons in FBX Retarget Animation',
     gallery: [
       { src: '/thumbnails/rig-inspector.webp', caption: 'Inspect joint hierarchy, bind pose matrices and bone weights before baking.' },
       { src: '/thumbnails/animation-optimiser.webp', caption: 'Losslessly prune redundant keyframes and verify loop continuity after retargeting.' },
     ],
     summary:
       'Different 3D tools name, orient and scale bones differently. Retargeting in world space by skeleton topology — lining up rest poses, scaling hip travel by touchdown foot height, and locking planted feet with two-bone IK — lets any humanoid play any animation cleanly.',
-    tools: ['retarget-baker', 'rig-inspector', 'animation-inspector', 'animation-optimiser', 'strip-animations'],
+    tools: ['fbx-retarget-animation', 'rig-inspector', 'animation-inspector', 'animation-optimiser', 'strip-animations'],
     sections: [
       {
         heading: 'Why animations from one rig break on another',
@@ -619,7 +619,7 @@ export const GUIDES = [
       {
         heading: 'Step 1: Map bones by skeleton shape, confirmed by names',
         paragraphs: [
-          'Open Retarget Baker (/retarget-baker) and drop your rigged character into Step 1. Instead of relying solely on string matching, the solver analyses the 3D skeleton topology at rest: it finds the Hips where the two leg chains and the spine meet (correctly picking CC_Base_Hip over CC_Base_Pelvis), locates the feet at the lowest opposite leaves, finds the hands where three or more finger chains split, and determines forward and left/right from the direction the toes point.',
+          'Open FBX Retarget Animation (/fbx-retarget-animation) and drop your rigged character into Step 1. Instead of relying solely on string matching, the solver analyses the 3D skeleton topology at rest: it finds the Hips where the two leg chains and the spine meet (correctly picking CC_Base_Hip over CC_Base_Pelvis), locates the feet at the lowest opposite leaves, finds the hands where three or more finger chains split, and determines forward and left/right from the direction the toes point.',
           'If the model is a VRM or VRMA file, its embedded humanoid bone dictionary is used directly. For standard rigs, bone names confirm the shape detection — and a bone name can only override a slot if that bone actually sits in the matching anatomical region. Any clips already on your character stay listed and ticked so you can keep them alongside the newly baked clips.',
         ],
       },

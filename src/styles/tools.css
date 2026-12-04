@@ -580,12 +580,58 @@
   --post-h: 126px;
 }
 
+.tool-advert .bento-post__body {
+  gap: 3px;
+  padding-top: 6px;
+  padding-bottom: 6px;
+}
+
+.tool-advert .bento-post--jumbo-left .bento-post__body,
+.tool-advert .bento-post--jumbo-right .bento-post__body,
+.tool-advert .bento-post--panoramic-bleed .bento-post__body {
+  padding: 6px 16px;
+}
+
+.tool-advert .bento-post--full-card-plus .bento-post__body {
+  padding: 6px 12px;
+  margin-right: 10px;
+  max-width: min(460px, 50%);
+  max-height: calc(100% - 10px);
+}
+
+.tool-advert .bento-post__badge {
+  font-size: 11px;
+  line-height: 1.15;
+}
+
 .tool-advert .bento-post__title {
-  font-size: calc(1.05rem + 2pt);
+  font-size: 16px;
+  line-height: 1.2;
+  -webkit-line-clamp: 1;
+  line-clamp: 1;
 }
 
 .tool-advert .bento-post__text {
-  -webkit-line-clamp: 2;
+  font-size: 13px;
+  line-height: 1.28;
+  -webkit-line-clamp: 1;
+  line-clamp: 1;
+}
+
+.tool-advert .bento-post__link {
+  min-height: 28px;
+  padding: 4px 12px;
+  font-size: 12.5px;
+  line-height: 1.15;
+  margin-top: 2px;
+}
+
+@media (max-width: 767px) {
+  .tool-advert .bento-post__title,
+  .tool-advert .bento-post__text {
+    -webkit-line-clamp: 2;
+    line-clamp: 2;
+  }
 }
 
 .tool-advert:has(> .bento-post[hidden]) {
@@ -750,3 +796,23 @@
   color: var(--text-secondary);
 }
 .paywall__trust span::before { content: '✓ '; color: var(--accent); }
+
+/* The sample bar is also a drop zone for the visitor's own model (SampleModel.js, 1 Dec 2026). */
+.sample-model__drop {
+  display: inline-flex; align-items: center; gap: 8px; flex-shrink: 0;
+  padding: 8px 14px; border: 1px dashed rgba(239, 68, 68, 0.7); border-radius: 8px;
+  background: rgba(239, 68, 68, 0.08); color: var(--text-primary, #fff);
+  font-size: 14px; font-weight: 600; cursor: pointer; white-space: nowrap;
+  transition: background 120ms ease, border-color 120ms ease;
+}
+.sample-model__drop:hover, .sample-model__drop:focus-visible { background: rgba(239, 68, 68, 0.18); border-color: #ef4444; outline: none; }
+.sample-model.is-drag { border-style: solid; border-color: #ef4444; background: rgba(239, 68, 68, 0.1); }
+.sample-model.is-drag .sample-model__drop { background: #ef4444; border-style: solid; }
+@media (max-width: 600px) { .sample-model__drop { padding: 6px 10px; font-size: 13px; } .sample-model__drop span { display: none; } }
+.sample-model .btn[hidden] { display: none !important; }
+
+.tool-file-drop-hint { position: fixed; z-index: 9999; inset: 16px; display: grid; place-items: center; border: 2px dashed rgba(245,158,11,.85); border-radius: 20px; background: rgba(7,12,23,.82); color: #fff; font-size: clamp(1.25rem, 3vw, 2rem); font-weight: 700; pointer-events: none; }
+.tool-file-drop-hint[hidden] { display: none; }
+
+/* Files dragged over a tool page: it takes the drop anywhere (shared/components/ToolDropAnywhere.js, 1 Dec 2026). */
+.is-file-over { outline: 2px dashed rgba(239, 68, 68, 0.75); outline-offset: -8px; border-radius: 12px; }

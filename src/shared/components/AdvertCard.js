@@ -34,13 +34,47 @@ function safeUrl(raw) {
   }
 }
 
-function media(post) {
+const FULL_CARD_STYLES = new Set([
+  'full-card',
+  'full-card-fit',
+  'full-card-btn',
+  'full-card-plus',
+]);
+
+/**
+ * Decides whether a creative should render as `cover` (fills edge-to-edge) or
+ * `contain` (letterboxed over a blurred ambient backdrop so zero artwork is
+ * cropped off card boundaries).
+ */
+export function computeMediaFit({ natW, natH, boxW, boxH, style = 'classic' }) {
+  if (style === 'full-card-fit') {
+    return { fit: 'contain', orientation: natW && natH ? (natW / natH < 0.95 ? 'portrait' : natW / natH <= 1.15 ? 'square' : 'landscape') : 'landscape', align: '' };
+  }
+  if (!natW || !natH || !boxW || !boxH) {
+    return { fit: 'cover', orientation: 'landscape', align: '' };
+  }
+  const natRatio = natW / natH;
+  const boxRatio = boxW / boxH;
+  const mismatch = Math.max(natRatio / boxRatio, boxRatio / natRatio);
+  const orientation = natRatio < 0.95 ? 'portrait' : natRatio <= 1.15 ? 'square' : 'landscape';
+  // If cover would crop more than ~22% of either axis, switch to contain + ambient backdrop.
+  const shouldContain = mismatch > 1.28;
+  const align = shouldContain && style === 'full-card-plus' ? 'left' : '';
+  return { fit: shouldContain ? 'contain' : 'cover', orientation, align };
+}
+
+function media(post, style) {
   const src = safeUrl(post.mediaUrl);
   if (!src) return '';
   const alt = esc(post.title || post.text.slice(0, 120));
-  return post.mediaType === 'video'
+  const tag = post.mediaType === 'video'
     ? `<video class="bento-post__media" src="${esc(src)}" autoplay muted loop playsinline preload="metadata" aria-label="${alt}"></video>`
     : `<img class="bento-post__media" src="${esc(src)}" alt="${alt}" loading="lazy" decoding="async">`;
+  if (FULL_CARD_STYLES.has(style)) return tag;
+  const ambient = post.mediaType !== 'video'
+    ? `<img class="bento-post__media-bg" src="${esc(src)}" alt="" aria-hidden="true" loading="lazy" decoding="async">`
+    : '';
+  return `<div class="bento-post__media-frame">${ambient}${tag}</div>`;
 }
 
 const VALID_STYLES = new Set([
@@ -64,6 +98,48 @@ const VALID_STYLES = new Set([
   'center-neon',
 ]);
 
+function syncMediaFit(card) {
+  const mediaEl = card.querySelector('.bento-post__media');
+  if (!mediaEl) return;
+  const natW = mediaEl.tagName === 'VIDEO' ? mediaEl.videoWidth : mediaEl.naturalWidth;
+  const natH = mediaEl.tagName === 'VIDEO' ? mediaEl.videoHeight : mediaEl.naturalHeight;
+  if (!natW || !natH) return;
+  const frame = mediaEl.closest('.bento-post__media-frame') || card;
+  const rect = frame.getBoundingClientRect();
+  if (!rect.width || !rect.height) return;
+
+  const { fit, orientation, align } = computeMediaFit({
+    natW,
+    natH,
+    boxW: rect.width,
+    boxH: rect.height,
+    style: card.dataset.style || 'classic',
+  });
+  card.dataset.fit = fit;
+  card.dataset.mediaOrientation = orientation;
+  if (align) card.dataset.fitAlign = align;
+  else delete card.dataset.fitAlign;
+}
+
+function bindMediaFit(card) {
+  const mediaEl = card.querySelector('.bento-post__media');
+  if (!mediaEl) return;
+  const update = () => syncMediaFit(card);
+  if (mediaEl.tagName === 'VIDEO') {
+    mediaEl.addEventListener('loadedmetadata', update, { once: true });
+    if (mediaEl.readyState >= 1) update();
+  } else {
+    mediaEl.addEventListener('load', update);
+    if (mediaEl.complete && mediaEl.naturalWidth) update();
+  }
+  if (typeof ResizeObserver === 'function') {
+    if (card._fitObserver) card._fitObserver.disconnect();
+    const ro = new ResizeObserver(update);
+    ro.observe(card);
+    card._fitObserver = ro;
+  }
+}
+
 function render(card, post) {
   const link = safeUrl(post.linkUrl);
   const external = /^https?:/.test(link);
@@ -71,17 +147,21 @@ function render(card, post) {
   const isPureBanner = style === 'full-card' || style === 'full-card-fit';
   const isBtnOnly = style === 'full-card-btn';
   const hasCopy = !isPureBanner && Boolean(post.badge || post.title || post.text || link);
-  card.className = `bento-post bento-post--${style}${!safeUrl(post.mediaUrl) ? ' bento-post--text' : ''}${!hasCopy ? ' bento-post--media-only' : ''}`;
+  const mediaSrc = safeUrl(post.mediaUrl);
+  card.className = `bento-post bento-post--${style}${!mediaSrc ? ' bento-post--text' : ''}${!hasCopy ? ' bento-post--media-only' : ''}`;
   card.dataset.style = style;
-  const bgMedia = (style === 'cinema-backdrop' || style === 'center-cinema' || style === 'full-card-fit') && safeUrl(post.mediaUrl) && post.mediaType !== 'video'
-    ? `<img class="bento-post__backdrop" src="${esc(safeUrl(post.mediaUrl))}" alt="" aria-hidden="true" loading="lazy" decoding="async">`
+  card.dataset.fit = style === 'full-card-fit' ? 'contain' : 'cover';
+  delete card.dataset.fitAlign;
+  const needsBackdrop = (style === 'cinema-backdrop' || style === 'center-cinema' || FULL_CARD_STYLES.has(style)) && mediaSrc && post.mediaType !== 'video';
+  const bgMedia = needsBackdrop
+    ? `<img class="bento-post__backdrop" src="${esc(mediaSrc)}" alt="" aria-hidden="true" loading="lazy" decoding="async">`
     : '';
   const fullOverlayLink = isPureBanner && link
     ? `<a class="bento-post__full-hit" href="${esc(link)}"${external ? ' target="_blank" rel="noopener"' : ''} aria-label="${esc(post.title || post.text || 'Open link')}"></a>`
     : '';
   card.innerHTML = `
     ${bgMedia}
-    ${media(post)}
+    ${media(post, style)}
     ${fullOverlayLink}
     ${isBtnOnly && link ? `<div class="bento-post__body bento-post__body--btn-only"><a class="btn btn--primary bento-post__link" href="${esc(link)}"${external ? ' target="_blank" rel="noopener"' : ''}>${esc(post.linkText || 'Find out more →')}</a></div>` : hasCopy ? `<div class="bento-post__body">
       ${post.badge ? `<span class="bento-post__badge">${esc(post.badge)}</span>` : ''}
@@ -90,6 +170,7 @@ function render(card, post) {
       ${link ? `<a class="btn btn--primary bento-post__link" href="${esc(link)}"${external ? ' target="_blank" rel="noopener"' : ''}>${esc(post.linkText || 'Find out more →')}</a>` : ''}
     </div>` : ''}
   `;
+  bindMediaFit(card);
 }
 
 /**

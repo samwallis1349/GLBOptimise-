@@ -150,6 +150,61 @@ export async function mount(container) {
     },
   });
   syncSettingsPanel(el.settings, state.settings);
+
+  // Free AI Pipeline Architect (POST /api/ai/pipeline-config)
+  const aiGoalInput = el.settings.querySelector('[data-ai-goal]');
+  const aiApplyBtn = el.settings.querySelector('[data-ai-apply]');
+  const aiMsg = el.settings.querySelector('[data-ai-msg]');
+  const runAiConfigure = async () => {
+    const goal = aiGoalInput?.value?.trim();
+    if (!goal) {
+      if (aiMsg) aiMsg.textContent = 'Describe your target platform or budget first.';
+      return;
+    }
+    aiApplyBtn.disabled = true;
+    aiApplyBtn.textContent = 'Thinking…';
+    if (aiMsg) aiMsg.textContent = 'Asking Workers AI for optimal pipeline stages…';
+    try {
+      const items = state.items || [];
+      const summary = {
+        count: items.length,
+        maxTriangles: Math.max(0, ...items.map((x) => x.stats?.triangles || 0)),
+        totalBytes: items.reduce((s, x) => s + (x.size || 0), 0),
+        animatedCount: items.filter((x) => (x.stats?.animations || 0) > 0).length,
+        skinnedCount: items.filter((x) => (x.stats?.skins || 0) > 0).length,
+        maxTexturePx: Math.max(0, ...items.map((x) => x.stats?.maxTexture || 0)),
+      };
+      const res = await fetch('/api/ai/pipeline-config', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ goal, summary }),
+      });
+      const data = await res.json();
+      if (!res.ok || !data?.ok || !data?.config) throw new Error(data?.error || `HTTP ${res.status}`);
+      const c = data.config;
+      applyEngine(state.settings, c.engine);
+      applyMode(state.settings, c.mode);
+      state.settings.geometry.simplify = c.simplify;
+      state.settings.geometry.keepPercent = c.keepPercent;
+      state.settings.geometry.allowDeforming = c.allowDeforming;
+      if (state.settings.textures?.roles) {
+        for (const role of Object.values(state.settings.textures.roles)) {
+          if (role && typeof role === 'object') role.maxSize = c.textureMaxSize;
+        }
+      }
+      if (state.settings.lods) state.settings.lods.enabled = c.generateLods;
+      state.settings = normaliseSettings(state.settings);
+      settingsChanged('structure');
+      if (aiMsg) aiMsg.textContent = `✓ ${c.reason}`;
+    } catch (err) {
+      if (aiMsg) aiMsg.textContent = `Could not configure: ${err?.message || err}`;
+    } finally {
+      aiApplyBtn.disabled = false;
+      aiApplyBtn.textContent = 'Configure';
+    }
+  };
+  aiApplyBtn?.addEventListener('click', runAiConfigure);
+  aiGoalInput?.addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); runAiConfigure(); } });
   renderProfiles();
   try {
     state.preview = new Preview(el.viewport);

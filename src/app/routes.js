@@ -5,10 +5,12 @@ import { ToolOffer } from '../shared/components/ToolOffer.js';
 import { ExtensionBar } from '../shared/components/ExtensionBar.js';
 import { ToolNews } from '../shared/components/ToolNews.js';
 import { ToolGuide } from '../shared/components/ToolGuide.js';
+import { mountToolTutorial } from '../shared/components/ToolTutorial.js';
 import { SampleModel } from '../shared/components/SampleModel.js';
 import { TripoCard } from '../shared/components/TripoCard.js';
 import { PartnerCard } from '../shared/components/PartnerCard.js';
 import { FbxBridge } from '../shared/fbx/FbxBridge.js';
+import { ToolDropAnywhere } from '../shared/components/ToolDropAnywhere.js';
 import { ToolNextSteps } from '../shared/components/ToolNextSteps.js';
 import { ToolClip } from '../shared/components/ToolClip.js';
 import { AdSenseAd } from '../shared/components/AdSenseAd.js';
@@ -42,16 +44,21 @@ async function mountTool(tool, container, params) {
   if (GATED_STATUSES.has(tool.status)) recordToolOpen(tool.id, location.pathname);
   const mod = await import(`../tools/${tool.id}/index.js`);
   const result = await mod.mount(container, params);
+  // Drop a file anywhere on the tool, not just on its drop zone (which hides once a model is loaded).
+  const stopDrop = ToolDropAnywhere(container);
+  installFileDropFallback(container);
   // FBX in, GLB out: FBX files are converted before the tool sees them.
   const fbx = FbxBridge(tool, container);
   // No model to hand? Load the free Colossus into the tool (3D tools only).
   const sample = SampleModel(tool, container);
-  // 16 Nov review ("five stacked notices before the tool"): only these two helpers stay above it, side by side in
+  // Interactive in-tool tutorial for every tool that doesn't already mount its own StudioTutorial
+  const tutorial = isWidgetWindowMode() ? null : mountToolTutorial(tool, container);
+  // 16 Nov review ("five stacked notices before the tool"): only these helpers stay above it, side by side in
   // one row; the widget, extension and unlock notices go straight under the tool.
-  if (fbx || sample) {
+  if (fbx || sample || tutorial) {
     const prelude = document.createElement('div');
     prelude.className = 'tool-prelude';
-    prelude.append(...[sample, fbx].filter(Boolean));
+    prelude.append(...[sample, fbx, tutorial?.button].filter(Boolean));
     container.prepend(prelude);
   }
   if (isWidgetWindowMode()) {
@@ -98,7 +105,51 @@ async function mountTool(tool, container, params) {
   advert.className = 'tool-advert';
   advert.append(AdvertCard(toolAdvertName(tool.id)));
   container.append(advert);
-  return result;
+  return () => {
+    stopDrop();
+    tutorial?.destroy();
+    if (typeof result === 'function') result();
+  };
+}
+
+/** Give file based tools a page-wide drop target when their own dropzone did not handle the files. */
+function installFileDropFallback(container) {
+  const hint = document.createElement('div');
+  hint.className = 'tool-file-drop-hint';
+  hint.textContent = 'Drop files to open';
+  hint.hidden = true;
+  container.append(hint);
+  const hasFiles = (event) => [...(event.dataTransfer?.types ?? [])].includes('Files');
+  const ownDropzone = (target) => target instanceof Element && target.closest(
+    '.dropzone,[data-drop],.upload-dropzone,.file-dropzone,[class*="dropzone"]'
+  );
+  container.addEventListener('dragenter', (event) => {
+    if (hasFiles(event)) hint.hidden = false;
+  });
+  container.addEventListener('dragover', (event) => {
+    if (hasFiles(event)) event.preventDefault();
+  });
+  container.addEventListener('dragleave', (event) => {
+    if (!container.contains(event.relatedTarget)) hint.hidden = true;
+  });
+  container.addEventListener('drop', (event) => {
+    hint.hidden = true;
+    if (event.defaultPrevented || ownDropzone(event.target)) return;
+    const files = [...(event.dataTransfer?.files ?? [])];
+    if (!files.length) return;
+    const ext = (file) => `.${file.name.split('.').pop().toLowerCase()}`;
+    const inputs = [...container.querySelectorAll('input[type="file"]')];
+    const input = inputs.find((candidate) => {
+      const accepts = candidate.accept.toLowerCase().split(',').map((part) => part.trim());
+      return files.some((file) => accepts.includes(ext(file)) || accepts.includes('*/*'));
+    }) ?? (inputs.length === 1 ? inputs[0] : null);
+    if (!input) return;
+    event.preventDefault();
+    const transfer = new DataTransfer();
+    for (const file of (input.multiple ? files : files.slice(0, 1))) transfer.items.add(file);
+    input.files = transfer.files;
+    input.dispatchEvent(new Event('change', { bubbles: true }));
+  });
 }
 
 /**
@@ -129,10 +180,6 @@ export const routes = [
     },
   },
   {
-    path: '/2d-games',
-    handler: page('/2d-games', () => import('../pages/game-2d/Game2DPage.js')),
-  },
-  {
     path: '/tripo-to-game-ready',
     handler: page('/tripo-to-game-ready', () => import('../pages/tripo/TripoPage.js')),
   },
@@ -144,14 +191,18 @@ export const routes = [
     path: '/pricing',
     handler: page('/pricing', () => import('../pages/pricing/PricingPage.js')),
   },
+  // 1 Dec 2026 (user: "remove the media page"): gone; public/_redirects sends /media home too.
+  { path: '/media', handler: async () => { location.replace('/'); } },
+  // 2 Dec 2026 (user: "remove the media and 2D& iso pages from the website and menu"): its tools are all on /tools.
+  { path: '/2d-games', handler: async () => { location.replace('/tools'); } },
   {
-    path: '/media',
-    handler: page('/media', () => import('../pages/media/MediaPage.js')),
+    path: '/shop',
+    handler: page('/shop', async () => { await (await import('../pages/vault/liveListings.js')).loadLiveListings(); return import('../pages/vault/VaultPage.js'); }),
   },
   {
     path: '/vault',
-    // Live listings first (pages/vault/liveListings.js): the Vault page builds its lists from ASSETS when it loads.
-    handler: page('/vault', async () => { await (await import('../pages/vault/liveListings.js')).loadLiveListings(); return import('../pages/vault/VaultPage.js'); }),
+    // Live listings first (pages/vault/liveListings.js): the Shop page builds its lists from ASSETS when it loads.
+    handler: page('/shop', async () => { await (await import('../pages/vault/liveListings.js')).loadLiveListings(); return import('../pages/vault/VaultPage.js'); }),
   },
   {
     // 💷 21 Nov: where Stripe sends a buyer after the £3 character-pack payment link (worker/packs.js).
@@ -194,6 +245,12 @@ export const routes = [
     handler: page('/privacy', () => import('../pages/privacy/PrivacyPage.js')),
   },
   {
+    path: '/backroom',
+    handler: async (params, container) => {
+      return (await import('../pages/backroom/BackroomPage.js')).render(container, params);
+    },
+  },
+  {
     path: '/wizard-compare',
     handler: page('/wizard-compare', () => import('../pages/wizard-compare/WizardComparePage.js')),
   },
@@ -204,6 +261,9 @@ export const routes = [
       return IllustrationApp(container);
     },
   },
+  // 3 Dec 2026: old /retarget-baker removed; redirect legacy routes to our latest baker (/fbx-retarget-animation).
+  { path: '/retarget-baker', handler: async () => { location.replace('/fbx-retarget-animation'); } },
+  { path: '/retarget-baker-studio', handler: async () => { location.replace('/fbx-retarget-animation'); } },
   // 23 Nov 2026: Model to Isometric merged into Model → Isometric Sprites (public/_redirects does the same for visitors).
   { path: '/model-to-isometric', handler: async () => { location.replace('/model-to-iso-sprites'); } },
   ...TOOLS.map((tool) => ({
@@ -211,26 +271,8 @@ export const routes = [
     handler: async (params, container) => {
       applyHead(tool.route);
       if (tool.status === 'paused') return pausedTool(tool, container); // taken down for now (tools.js)
-      if (GATED_STATUSES.has(tool.status)) await initUses(); // its free downloads left, from this browser and the Worker
-      if (GATED_STATUSES.has(tool.status) && !hasAccess(tool.id)) {
-        container.innerHTML = '';
-        container.appendChild(
-          Paywall({
-            tool,
-            onUnlock: () => {
-              container.innerHTML = '';
-              return mountTool(tool, container, params);
-            },
-          }),
-        );
-        // The tool's banner-network card (ad-<tool id>) shows under the paywall too, so visitors who've used their
-        // free downloads still see what Showrunner booked there (12 Nov, user: "re add my banner network").
-        const advert = document.createElement('section');
-        advert.className = 'tool-advert';
-        advert.append(AdvertCard(toolAdvertName(tool.id)));
-        container.append(advert);
-        return;
-      }
+      // Every tool always opens and fully functions; DownloadGate pops up the pricing modal when free downloads are used.
+      if (GATED_STATUSES.has(tool.status)) await initUses();
       return mountTool(tool, container, params);
     },
   })),

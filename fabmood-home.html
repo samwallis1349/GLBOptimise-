@@ -1,0 +1,47 @@
+<!doctype html>
+<html lang="en" data-fm="split">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Asset Bench — FabMood Colour Palettes Preview</title>
+    <link rel="icon" type="image/png" href="/branding/favicon.png" />
+    <link rel="preload" href="/fonts/inter-latin-wght-normal.woff2" as="font" type="font/woff2" crossorigin />
+    <link rel="preload" href="/fonts/space-grotesk-latin-wght-normal.woff2" as="font" type="font/woff2" crossorigin />
+    <link rel="stylesheet" href="/src/styles/reset.css" />
+    <link rel="stylesheet" href="/src/styles/fonts.css" />
+    <link rel="stylesheet" href="/src/styles/variables.css" />
+    <link rel="stylesheet" href="/src/styles/global.css" />
+    <link rel="stylesheet" href="/src/styles/layout.css" />
+    <link rel="stylesheet" href="/src/styles/components.css" />
+    <link rel="stylesheet" href="/src/styles/tools.css" />
+    <link rel="stylesheet" href="/src/styles/bento.css" />
+    <link rel="stylesheet" href="/src/styles/guides.css" />
+    <link rel="stylesheet" href="/src/styles/effects.css" />
+    <link rel="stylesheet" href="/src/styles/promo-bot.css" />
+    <link rel="stylesheet" href="/src/styles/theme-fabmood.css" />
+  </head>
+  <body>
+    <div id="app"></div>
+    <div class="fm-switcher" id="fm-switcher">
+      <span class="fm-switcher__label">FabMood p4:</span>
+      <button type="button" data-fm="split" class="is-on"><i class="fm-dot" style="background:linear-gradient(135deg,#8f5d84 50%,#e5a91c 50%)"></i>Navy/Mauve → Plum/Mustard</button>
+      <button type="button" data-fm="111"><i class="fm-dot" style="background:#d8613c"></i>#111 Sand &amp; Sea</button>
+      <button type="button" data-fm="106"><i class="fm-dot" style="background:#4a2545"></i>#106 Plum &amp; Mustard</button>
+      <button type="button" data-fm="108"><i class="fm-dot" style="background:#8f5d84"></i>#108 Navy &amp; Mauve</button>
+      <button type="button" data-fm="105"><i class="fm-dot" style="background:#1b7f8c"></i>#105 Blue Teal</button>
+      <button type="button" data-fm="112"><i class="fm-dot" style="background:#d94826"></i>#112 Red Berries</button>
+    </div>
+    <script>
+      if (location.pathname !== '/') history.replaceState(null, '', '/');
+      document.getElementById('fm-switcher').addEventListener('click', (e) => {
+        const btn = e.target.closest('button[data-fm]');
+        if (!btn) return;
+        document.documentElement.setAttribute('data-fm', btn.dataset.fm);
+        for (const b of document.querySelectorAll('#fm-switcher button')) {
+          b.classList.toggle('is-on', b === btn);
+        }
+      });
+    </script>
+    <script type="module" src="/src/main.js"></script>
+  </body>
+</html>

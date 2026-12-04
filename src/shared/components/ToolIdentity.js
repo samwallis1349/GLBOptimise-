@@ -46,6 +46,9 @@ export function renderToolIdentity(mount, config) {
   mount.className = 'tool-identity';
   // 22 Nov brand pass: a small Asset Bench mark on every strip (the header logo stays the main one).
   const brand = '<span class="tool-identity-brand"><img src="/branding/asset-bench-logo.png" alt="" width="16" height="16" />Asset Bench</span>';
+  const formats = Array.isArray(config.acceptedFormats) && config.acceptedFormats.length
+    ? `<p class="tool-identity-formats"><span class="tool-identity-formats__label">Accepts</span> ${config.acceptedFormats.map((f) => `<span class="tool-identity-formats__pill">${f}</span>`).join('')}</p>`
+    : '';
   mount.innerHTML = `
     ${mark ? `<div class="tool-identity-mark">${mark}</div>` : config.icon ? `<div class="tool-identity-mark">${iconSvg(config.icon, { class: 'tool-mark tool-mark--icon' })}</div>` : ''}
     <div class="tool-identity-text">
@@ -54,6 +57,7 @@ export function renderToolIdentity(mount, config) {
         config.accentTitle ? ` <span class="accent">${config.accentTitle}</span>` : ''
       }</h1>
       ${config.description ? `<p class="tool-identity-description">${config.description}</p>` : ''}
+      ${formats}
     </div>
   `;
   return mount;
@@ -77,6 +81,7 @@ export function toolStrip(toolId, { mark } = {}) {
     title: words.length > 1 ? words.slice(0, -1).join(' ') : tool.name,
     accentTitle: words.length > 1 ? words.at(-1) : '',
     description: tool.description,
+    acceptedFormats: tool.acceptedFormats,
   });
   el.classList.add('tool-strip');
   return el;

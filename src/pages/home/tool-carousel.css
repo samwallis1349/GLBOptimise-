@@ -1,0 +1,97 @@
+/* Square tool browser (1 Dec 2026, user: "square image thumbnail chooser faded previous and post tool cards").
+   Replaces the fisheye orb in FisheyeToolLens.js; the meta panel keeps its fisheye-* styles. */
+.tc-stage { min-width: 0; }
+/* the strip takes the room its column has (side cards show more or less of themselves), never pushing the arrows out */
+.tc-track {
+  --tc-size: clamp(200px, 19vw, 300px);
+  position: relative;
+  flex: 1 1 auto;
+  min-width: calc(var(--tc-size) * 1.25);
+  max-width: calc(var(--tc-size) * 2.05);
+  height: var(--tc-size);
+}
+
+.tc-tile {
+  position: absolute;
+  top: 50%;
+  display: block;
+  aspect-ratio: 1;
+  padding: 0;
+  border: 1px solid rgba(148, 163, 184, 0.22);
+  border-radius: 6px;
+  overflow: hidden;
+  background: #070b15;
+  cursor: pointer;
+  text-decoration: none;
+  transition: transform 260ms cubic-bezier(0.2, 0.9, 0.3, 1), opacity 260ms ease, box-shadow 260ms ease, border-color 200ms ease;
+}
+.tc-tile img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+/* the chosen tool: full size, in front */
+.tc-tile--current {
+  left: 50%;
+  width: var(--tc-size);
+  z-index: 3;
+  transform: translate(-50%, -50%);
+  box-shadow: 0 28px 70px rgba(0, 0, 0, 0.7), 0 0 0 1px rgba(255, 255, 255, 0.08), 0 0 56px rgba(239, 68, 68, 0.14);
+}
+.tc-tile--current:hover,
+.tc-tile--current:focus-visible {
+  transform: translate(-50%, calc(-50% - 3px)) scale(1.015);
+  border-color: rgba(239, 68, 68, 0.7);
+  box-shadow: 0 32px 80px rgba(0, 0, 0, 0.78), 0 0 0 1px rgba(239, 68, 68, 0.55), 0 0 70px rgba(239, 68, 68, 0.24);
+  outline: none;
+}
+
+/* previous / next: smaller, tucked behind, faded towards the outside */
+.tc-tile--side {
+  width: calc(var(--tc-size) * 0.72);
+  z-index: 1;
+  opacity: 0.55;
+  filter: saturate(0.8) brightness(0.85);
+}
+.tc-tile--prev {
+  left: 0;
+  transform: translateY(-50%);
+  -webkit-mask-image: linear-gradient(90deg, transparent 0%, #000 55%);
+  mask-image: linear-gradient(90deg, transparent 0%, #000 55%);
+}
+.tc-tile--next {
+  right: 0;
+  transform: translateY(-50%);
+  -webkit-mask-image: linear-gradient(270deg, transparent 0%, #000 55%);
+  mask-image: linear-gradient(270deg, transparent 0%, #000 55%);
+}
+.tc-tile--side:hover,
+.tc-tile--side:focus-visible {
+  opacity: 0.85;
+  filter: none;
+  outline: none;
+}
+
+/* slide the new picture in from the side it came from */
+.tc-track.is-from-right .tc-tile--current { animation: tc-in-right 320ms cubic-bezier(0.2, 0.9, 0.3, 1); }
+.tc-track.is-from-left .tc-tile--current { animation: tc-in-left 320ms cubic-bezier(0.2, 0.9, 0.3, 1); }
+@keyframes tc-in-right {
+  from { opacity: 0.25; transform: translate(-28%, -50%) scale(0.86); }
+  to { opacity: 1; transform: translate(-50%, -50%) scale(1); }
+}
+@keyframes tc-in-left {
+  from { opacity: 0.25; transform: translate(-72%, -50%) scale(0.86); }
+  to { opacity: 1; transform: translate(-50%, -50%) scale(1); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .tc-track .tc-tile--current { animation: none !important; }
+}
+
+@media (max-width: 920px) {
+  .tc-track { --tc-size: min(280px, 44vw); }
+}
+@media (max-width: 480px) {
+  .tc-track { --tc-size: min(190px, calc(100vw - 200px)); min-width: calc(var(--tc-size) * 1.2); }
+}

@@ -12,7 +12,7 @@ function slotMarkup(key, label, role) {
       <div class="ac-drop" id="ac-drop-${key}" tabindex="0" role="button" aria-label="Choose model ${label}">
         <span class="ac-plus" aria-hidden="true">+</span>
         <strong id="ac-drop-${key}-label">Add model ${label}</strong>
-        <small>.glb · .gltf + files · .zip</small>
+        <small>.glb · .gltf · .fbx · .obj (+ .mtl &amp; files) · .zip</small>
       </div>
       <input type="file" id="ac-file-${key}" multiple hidden accept="${ACCEPT}">
       <p class="ac-slot-error" id="ac-slot-${key}-error" hidden></p>
@@ -33,7 +33,7 @@ export function AssetComparePage() {
     </header>
 
     <div class="ac-both-drop" id="ac-both-drop" tabindex="0" role="button" aria-label="Choose two models to compare">
-      <strong>Drop two models here</strong><span>to fill A and B at once, or use the slots below</span>
+      <strong>Drag &amp; drop your own two models</strong><span>to fill A and B at once, or use the slots below</span>
       <input type="file" id="ac-file-both" multiple hidden accept="${ACCEPT}">
     </div>
 

@@ -12,7 +12,12 @@ export function PackPBRPage() {
 
     <div id="pbr-notice" class="pbr-notice" hidden></div>
     <section class="pbr-panel pbr-generator">
-      <header><span class="pbr-num">AI</span><div><h2>Image to PBR material</h2><p>Turn one surface image into a complete editable texture set</p></div><span class="pbr-beta">LOCAL GENERATOR</span></header>
+      <header><span class="pbr-num">AI</span><div><h2>Image to PBR material</h2><p>Generate a seamless surface with AI or drop a photo to build a complete PBR texture set</p></div><span class="pbr-beta">FREE AI + LOCAL</span></header>
+      <div class="pbr-ai-bar" style="display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:0 0 14px;padding:10px 12px;border:1px solid rgba(251,191,36,.35);background:rgba(251,191,36,.06);">
+        <input id="pbr-ai-prompt" type="text" maxlength="220" placeholder="✨ Describe a seamless material (e.g. mossy weathered dungeon stone bricks, brushed gold metal)…" style="flex:1;min-width:220px;padding:8px 10px;background:#080e1a;border:1px solid rgba(148,163,184,.25);color:#e6edf7;font-size:13px;">
+        <button id="pbr-ai-btn" class="pbr-primary" type="button" style="width:auto;padding:8px 14px;white-space:nowrap;">✨ Generate Albedo + PBR</button>
+        <span id="pbr-ai-status" style="font-size:12px;color:#94a3b8;width:100%;" hidden></span>
+      </div>
       <div class="pbr-gen-body">
         <div id="pbr-gen-drop" class="pbr-gen-drop" tabindex="0" role="button">
           <input id="pbr-gen-file" type="file" accept="image/png,image/jpeg,image/webp" hidden>

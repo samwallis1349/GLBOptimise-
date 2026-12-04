@@ -10,6 +10,8 @@
  * PACKS) as packs/<id>.zip - too big for KV (18-82 MB). The Vault Keeper / Vault Artist put them there.
  *
  *   PUT  /api/vault/pack?id=<id>          <- the ZIP as the body (Authorization: Bearer API_ADMIN_KEY)
+ *   POST /api/vault/pack-part?id&name&action=start | PUT ?id&upload&part=N | POST ?id&upload&action=complete|abort
+ *        <- packs over 100 MB in pieces (R2 multipart), same Authorization
  *   GET  /api/vault/purchase?session_id=  -> { ok, id, name, url, expires } | { ok: false, pending | error }
  *   GET  /api/vault/pack-download?id&exp&sig  -> the ZIP (a valid, unexpired signature only)
  * GET /api/vault/listings also lists `packs` (the ids with a stored ZIP), so pages only offer what can be delivered.
@@ -63,6 +65,51 @@ async function putPack(request, env, url) {
   return json({ ok: true, id, bytes: obj?.size ?? size });
 }
 
+/**
+ * A pack over the 100 MB a Worker request can carry, sent in pieces (2 Dec 2026, user: "habitat didnt push the robot
+ * arm pack to the website says coming soon why" - its ZIP was 156 MB). R2 multipart upload: start, PUT each piece
+ * (every piece but the last the same size, at least 5 MB), then complete with the piece list. The ZIP only appears
+ * at packs/<id>.zip, and so in `packs`, once complete succeeds.
+ */
+async function packPart(request, env, url) {
+  if (!(await authorised(request, env))) return json({ error: 'Unauthorized' }, 401);
+  if (!env.PACKS) return json({ error: 'The pack bucket (PACKS) is not bound' }, 503);
+  const id = url.searchParams.get('id') || '';
+  if (!ID.test(id)) return json({ error: 'id: lower-case letters, digits and dashes' }, 400);
+  const action = url.searchParams.get('action') || '';
+  const uploadId = url.searchParams.get('upload') || '';
+  if (request.method === 'POST' && action === 'start') {
+    const name = String(url.searchParams.get('name') || id).replace(/[^\w .-]+/g, '').trim().slice(0, 60) || id;
+    const up = await env.PACKS.createMultipartUpload(keyOf(id), {
+      httpMetadata: { contentType: 'application/zip' },
+      customMetadata: { name, at: new Date().toISOString() },
+    });
+    return json({ ok: true, upload: up.uploadId });
+  }
+  if (!uploadId) return json({ error: 'upload needed' }, 400);
+  const up = env.PACKS.resumeMultipartUpload(keyOf(id), uploadId);
+  if (request.method === 'PUT') {
+    const part = Number(url.searchParams.get('part'));
+    if (!Number.isInteger(part) || part < 1 || part > 10000) return json({ error: 'part: 1-10000' }, 400);
+    const size = Number(request.headers.get('Content-Length') || 0);
+    if (size > MAX_PACK) return json({ error: 'A piece must be under 100 MB' }, 413);
+    const done = await up.uploadPart(part, request.body);
+    return json({ ok: true, part: done.partNumber, etag: done.etag });
+  }
+  if (request.method === 'POST' && action === 'complete') {
+    const body = await request.json().catch(() => ({}));
+    const parts = Array.isArray(body.parts) ? body.parts.map((p) => ({ partNumber: Number(p.part), etag: String(p.etag) })) : [];
+    if (!parts.length) return json({ error: 'parts needed' }, 400);
+    const obj = await up.complete(parts.sort((a, b) => a.partNumber - b.partNumber));
+    return json({ ok: true, id, bytes: obj?.size ?? 0 });
+  }
+  if (request.method === 'POST' && action === 'abort') {
+    await up.abort().catch(() => {});
+    return json({ ok: true });
+  }
+  return json({ error: 'Unknown pack-part action' }, 400);
+}
+
 /** Checks a Stripe Checkout Session for a pack and hands back the signed link. */
 async function purchase(request, env, url) {
   const sessionId = url.searchParams.get('session_id') || '';
@@ -105,7 +152,8 @@ async function download(request, env, url) {
   if (want.length !== sig.length || want !== sig) return new Response('Bad link', { status: 403 });
   const obj = env.PACKS ? await env.PACKS.get(keyOf(id)) : null;
   if (!obj) return new Response('Not found', { status: 404 });
-  const file = `${(obj.customMetadata?.name || id).replace(/[^\w.-]+/g, '_')}_GameReady.zip`;
+  const suffix = id.endsWith('-colouring-page') ? 'ColouringPage.zip' : 'GameReady.zip';
+  const file = `${(obj.customMetadata?.name || id).replace(/[^\w.-]+/g, '_')}_${suffix}`;
   return new Response(obj.body, {
     headers: {
       'Content-Type': 'application/zip',
@@ -116,10 +164,33 @@ async function download(request, env, url) {
   });
 }
 
-/** /api/vault/pack, /api/vault/purchase, /api/vault/pack-download - or null when it isn't one of these. */
+/** Free instant-download ZIP for £0 live colouring page listings (published via Shop Agent Lister). */
+async function freeDownload(request, env, url) {
+  const id = url.searchParams.get('id') || '';
+  if (!ID.test(id)) return new Response('Bad id', { status: 400 });
+  const list = env.TRIALS ? await env.TRIALS.get('vault_listings', 'json').catch(() => []) : [];
+  const item = Array.isArray(list) ? list.find((a) => a && a.id === id) : null;
+  if (!item || (item.price ?? 0) !== 0) return new Response('Not a free pack', { status: 403 });
+  const obj = env.PACKS ? await env.PACKS.get(keyOf(id)) : null;
+  if (!obj) return new Response('Pack not found', { status: 404 });
+  const suffix = id.endsWith('-colouring-page') ? 'ColouringPage.zip' : 'FreePack.zip';
+  const file = `${(obj.customMetadata?.name || item.name || id).replace(/[^\w.-]+/g, '_')}_${suffix}`;
+  return new Response(obj.body, {
+    headers: {
+      'Content-Type': 'application/zip',
+      'Content-Length': String(obj.size),
+      'Content-Disposition': `attachment; filename="${file}"`,
+      'Cache-Control': 'public, max-age=300',
+    },
+  });
+}
+
+/** /api/vault/pack, /api/vault/purchase, /api/vault/pack-download, /api/vault/free-pack - or null when it isn't one of these. */
 export function handlePacks(request, env, url) {
   if (url.pathname === '/api/vault/pack' && request.method === 'PUT') return putPack(request, env, url);
+  if (url.pathname === '/api/vault/pack-part' && (request.method === 'POST' || request.method === 'PUT')) return packPart(request, env, url);
   if (url.pathname === '/api/vault/purchase' && request.method === 'GET') return purchase(request, env, url);
   if (url.pathname === '/api/vault/pack-download' && request.method === 'GET') return download(request, env, url);
+  if (url.pathname === '/api/vault/free-pack' && request.method === 'GET') return freeDownload(request, env, url);
   return null;
 }

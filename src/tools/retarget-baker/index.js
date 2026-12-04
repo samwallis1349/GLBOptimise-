@@ -27,6 +27,13 @@ import {
   saveBytes,
 } from './loaders.js';
 import { buildDemoPresetFiles } from './presets.js';
+import {
+  MIXAMO_CATEGORIES,
+  MIXAMO_LIBRARY,
+  MIXAMO_PACKS,
+  fetchLibraryClipFile,
+  getLibraryClipById,
+} from './mixamoLibrary.js';
 
 const METHOD_LABELS = {
   vrm: 'VRM humanoid labels',
@@ -71,6 +78,8 @@ export function mount(container) {
               <span class="rb-badge" id="rbStageBadge">Drop a character &amp; animation, or try a preset</span>
               <div class="rb-hud-actions">
                 <button type="button" class="rb-icon-btn is-active" id="rbSkelToggle">Skeletons</button>
+                <!-- 3 Dec 2026 (user: "on each retarget tool make sure there is a snap to grid option obviously"): visible toggle, mirrors the Advanced option -->
+                <button type="button" class="rb-icon-btn is-active" id="rbSnapToggle" aria-pressed="true" title="Snap to grid: moves the clip up or down so the lowest foot sits on the grid">Snap to grid</button>
                 <button type="button" class="rb-icon-btn" id="rbResetCamBtn">Frame</button>
               </div>
             </div>
@@ -105,7 +114,7 @@ export function mount(container) {
 
             <label class="rb-drop" id="rbCharDrop">
               <input type="file" id="rbCharInput" accept=".glb,.gltf,.fbx,.vrm,.dae,.zip" />
-              <strong>Drop your rigged character here</strong>
+              <strong>Drag &amp; drop your own rigged character</strong>
               <span>or click to choose (.glb, .gltf, .fbx, .vrm, .dae)</span>
             </label>
 
@@ -152,6 +161,24 @@ export function mount(container) {
               <span>Each clip is auto-named, mapped and previewed</span>
             </label>
 
+            <div class="rb-library" id="rbMixamoLibrary">
+              <div class="rb-library-head">
+                <span class="rb-library-title">Mixamo Motion Library <span class="rb-library-badge">${MIXAMO_LIBRARY.length} clips</span></span>
+                <div class="rb-library-packs">
+                  ${Object.entries(MIXAMO_PACKS)
+                    .map(([packId, pack]) => `<button type="button" class="rb-btn rb-btn--sm" data-mixamo-pack="${packId}">${escapeHtml(pack.label)}</button>`)
+                    .join('')}
+                </div>
+              </div>
+              <div class="rb-library-tabs" id="rbLibraryTabs" role="tablist" aria-label="Animation categories">
+                ${MIXAMO_CATEGORIES.map((cat, idx) => {
+                  const cnt = cat.id === 'all' ? MIXAMO_LIBRARY.length : MIXAMO_LIBRARY.filter((c) => c.category === cat.id).length;
+                  return `<button type="button" class="rb-lib-tab${idx === 0 ? ' is-active' : ''}" data-lib-cat="${cat.id}" role="tab" aria-selected="${idx === 0 ? 'true' : 'false'}">${escapeHtml(cat.label)} (${cnt})</button>`;
+                }).join('')}
+              </div>
+              <div class="rb-library-grid" id="rbLibraryGrid"></div>
+            </div>
+
             <div class="rb-clip-list" id="rbAnimClipList"></div>
 
             <!-- Auto-filled Bone Mapping Table + Manual Dropdowns -->
@@ -163,7 +190,8 @@ export function mount(container) {
               <div class="rb-details-body">
                 <div class="rb-mapping-actions">
                   <span class="rb-clip-meta">Mapping the first bone of a tail/wing/ear chain auto-fills the rest.</span>
-                  <div style="display:flex;gap:0.4rem;">
+                  <div style="display:flex;gap:0.4rem;flex-wrap:wrap;">
+                    <button type="button" class="rb-btn rb-btn--sm" id="rbAiMapBtn" style="border-color:rgba(251,191,36,.5);color:#fbbf24;">✨ AI Auto-Map</button>
                     <button type="button" class="rb-btn rb-btn--sm" id="rbSaveMapBtn">Save JSON</button>
                     <label class="rb-btn rb-btn--sm" style="cursor:pointer;">
                       Load JSON
@@ -190,7 +218,7 @@ export function mount(container) {
             <details class="rb-details" id="rbAdvancedDetails">
               <summary>
                 <span>Advanced options</span>
-                <span class="rb-clip-meta">Rest pose, root motion, IK, mirror, FPS &amp; trim</span>
+                <span class="rb-clip-meta">Rest pose, root motion, snap to floor, IK, mirror, FPS &amp; trim</span>
               </summary>
               <div class="rb-details-body">
                 <div class="rb-options-grid">
@@ -202,6 +230,11 @@ export function mount(container) {
                   <label class="rb-check-label">
                     <input type="checkbox" id="rbOptLockFeet" />
                     <span>Lock feet to the ground (two-bone leg IK during planted frames)</span>
+                  </label>
+
+                  <label class="rb-check-label">
+                    <input type="checkbox" id="rbOptSnapFloor" checked /><!-- 2 Dec 2026 (user: "make sure snap to grid is on both retarget tools"): on by default -->
+                    <span>Snap to grid / floor (moves the whole clip up or down so the lowest foot touches the ground - fixes floating or sinking)</span>
                   </label>
 
                   <label class="rb-check-label">
@@ -290,6 +323,7 @@ export function mount(container) {
     viewport: container.querySelector('#rbViewport'),
     stageBadge: container.querySelector('#rbStageBadge'),
     skelToggle: container.querySelector('#rbSkelToggle'),
+    snapToggle: container.querySelector('#rbSnapToggle'),
     resetCamBtn: container.querySelector('#rbResetCamBtn'),
     playBtn: container.querySelector('#rbPlayBtn'),
     scrub: container.querySelector('#rbScrub'),
@@ -310,16 +344,21 @@ export function mount(container) {
     animInput: container.querySelector('#rbAnimInput'),
     animCountLabel: container.querySelector('#rbAnimCountLabel'),
     animClipList: container.querySelector('#rbAnimClipList'),
+    mixamoLibrary: container.querySelector('#rbMixamoLibrary'),
+    libraryTabs: container.querySelector('#rbLibraryTabs'),
+    libraryGrid: container.querySelector('#rbLibraryGrid'),
 
     mappingDetails: container.querySelector('#rbMappingDetails'),
     mappedCount: container.querySelector('#rbMappedCount'),
     mappingTableBody: container.querySelector('#rbMappingTableBody'),
+    aiMapBtn: container.querySelector('#rbAiMapBtn'),
     saveMapBtn: container.querySelector('#rbSaveMapBtn'),
     loadMapInput: container.querySelector('#rbLoadMapInput'),
     resetMapBtn: container.querySelector('#rbResetMapBtn'),
 
     optAlignRest: container.querySelector('#rbOptAlignRest'),
     optLockFeet: container.querySelector('#rbOptLockFeet'),
+    optSnapFloor: container.querySelector('#rbOptSnapFloor'),
     optKeepHands: container.querySelector('#rbOptKeepHands'),
     optMirror: container.querySelector('#rbOptMirror'),
     optRestMode: container.querySelector('#rbOptRestMode'),
@@ -675,6 +714,7 @@ export function mount(container) {
     return {
       alignRestPose: el.optAlignRest.checked,
       lockFeet: el.optLockFeet.checked,
+      snapToFloor: el.optSnapFloor.checked,
       keepHands: el.optKeepHands.checked,
       mirror: el.optMirror.checked,
       sourceRestMode: el.optRestMode.value,
@@ -875,7 +915,112 @@ export function mount(container) {
         }
       });
     });
+
+    renderMixamoLibrary();
   }
+
+  // --------------------------------------------------------- Built-in Mixamo Motion Library
+  let activeLibraryCat = 'all';
+  const loadingLibraryIds = new Set();
+  let disposed = false;
+
+  function renderMixamoLibrary() {
+    if (!el.libraryGrid) return;
+    const loadedFiles = new Set(state.animEntries.map((e) => e.fileName));
+    const visible = activeLibraryCat === 'all'
+      ? MIXAMO_LIBRARY
+      : MIXAMO_LIBRARY.filter((c) => c.category === activeLibraryCat);
+
+    el.libraryGrid.innerHTML = visible
+      .map((clip) => {
+        const isLoaded = loadedFiles.has(clip.file);
+        const isLoading = loadingLibraryIds.has(clip.id);
+        return `
+          <button
+            type="button"
+            class="rb-lib-chip${isLoaded ? ' is-loaded' : ''}"
+            data-lib-clip="${clip.id}"
+            title="${escapeHtml(clip.name)} (${escapeHtml(clip.rig)}) — click to ${isLoaded ? 'preview' : 'add & retarget'}"
+            ${isLoading ? 'disabled' : ''}
+          >
+            <span>${escapeHtml(clip.name)}</span>
+            <span class="rb-lib-chip__tag">${isLoading ? '…' : isLoaded ? '✓' : '+'}</span>
+          </button>
+        `;
+      })
+      .join('');
+  }
+
+  async function addLibraryClips(clipIds) {
+    const clips = clipIds.map(getLibraryClipById).filter(Boolean);
+    if (!clips.length) return;
+
+    // If a single already-loaded clip is clicked, jump straight to previewing it.
+    if (clips.length === 1) {
+      const existing = state.animEntries.find((e) => e.fileName === clips[0].file);
+      if (existing) {
+        state.activePreviewEntryId = existing.id;
+        renderAnimationClipList();
+        if (state.character) {
+          if (!existing.bakedClip) bakeSingleEntry(existing);
+          updateStagePreview(existing);
+          renderMappingTable(existing);
+        }
+        return;
+      }
+    }
+
+    const loadedFiles = new Set(state.animEntries.map((e) => e.fileName));
+    const toFetch = clips.filter((c) => !loadedFiles.has(c.file) && !loadingLibraryIds.has(c.id));
+    if (!toFetch.length) return;
+
+    for (const c of toFetch) loadingLibraryIds.add(c.id);
+    renderMixamoLibrary();
+
+    try {
+      const files = await Promise.all(toFetch.map((c) => fetchLibraryClipFile(c)));
+      if (disposed) return;
+      await handleAnimationFiles(files, { isDemo: false });
+    } catch (err) {
+      if (!disposed) showNotice(`Could not load Mixamo clip: ${err?.message || err}`);
+    } finally {
+      for (const c of toFetch) loadingLibraryIds.delete(c.id);
+      if (!disposed) renderMixamoLibrary();
+    }
+  }
+
+  el.libraryTabs?.addEventListener('click', (e) => {
+    const btn = e.target.closest('[data-lib-cat]');
+    if (!btn) return;
+    activeLibraryCat = btn.dataset.libCat || 'all';
+    el.libraryTabs.querySelectorAll('[data-lib-cat]').forEach((tab) => {
+      const active = tab.dataset.libCat === activeLibraryCat;
+      tab.classList.toggle('is-active', active);
+      tab.setAttribute('aria-selected', String(active));
+    });
+    renderMixamoLibrary();
+  });
+
+  el.libraryGrid?.addEventListener('click', (e) => {
+    const btn = e.target.closest('[data-lib-clip]');
+    if (!btn || btn.disabled) return;
+    addLibraryClips([btn.dataset.libClip]);
+  });
+
+  el.mixamoLibrary?.querySelectorAll('[data-mixamo-pack]').forEach((btn) => {
+    btn.addEventListener('click', async () => {
+      const pack = MIXAMO_PACKS[btn.dataset.mixamoPack];
+      if (!pack) return;
+      btn.disabled = true;
+      try {
+        await addLibraryClips(pack.ids);
+      } finally {
+        if (!disposed) btn.disabled = false;
+      }
+    });
+  });
+
+  renderMixamoLibrary();
 
   // --------------------------------------------------------- Bone Mapping Table
   function renderMappingTable(entry) {
@@ -979,6 +1124,49 @@ export function mount(container) {
     if (state.character) {
       saveCharacterMappingToStorage(state.character.detection, {});
       bakeAllClips();
+    }
+  });
+
+  // Free AI Bone Auto-Mapper (POST /api/ai/bone-map)
+  el.aiMapBtn?.addEventListener('click', async () => {
+    if (!state.character) return showNotice('Load a target character first.');
+    const activeEntry = state.animEntries.find((e) => e.id === state.activePreviewEntryId) || state.animEntries[0];
+    if (!activeEntry) return showNotice('Load at least one source animation clip first.');
+    el.aiMapBtn.disabled = true;
+    const origLabel = el.aiMapBtn.textContent;
+    el.aiMapBtn.textContent = 'Mapping…';
+    try {
+      const bones = [];
+      state.character.scene.traverse((o) => {
+        if (o.isBone) bones.push({ name: o.name, parent: o.parent?.isBone ? o.parent.name : '' });
+      });
+      const slots = HUMANOID_SLOTS.map((s) => s.id);
+      const res = await fetch('/api/ai/bone-map', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ bones, slots }),
+      });
+      const data = await res.json();
+      if (!res.ok || !data?.ok) throw new Error(data?.error || `HTTP ${res.status}`);
+      const srcDetect = detectHumanoid(activeEntry.sourceScene);
+      const nextMap = { ...state.customMapping };
+      let applied = 0;
+      for (const [slotId, targetBone] of Object.entries(data.mapping || {})) {
+        const srcBone = srcDetect?.slotToBone?.[slotId];
+        if (targetBone && srcBone) {
+          nextMap[targetBone] = srcBone;
+          applied++;
+        }
+      }
+      state.customMapping = nextMap;
+      saveCharacterMappingToStorage(state.character.detection, state.customMapping);
+      bakeAllClips();
+      showNotice(`✨ AI mapped ${applied} humanoid bones${data.notes ? ` — ${data.notes}` : ''}.`);
+    } catch (err) {
+      showNotice(`AI bone mapping failed: ${err?.message || err}`);
+    } finally {
+      el.aiMapBtn.disabled = false;
+      el.aiMapBtn.textContent = origLabel;
     }
   });
 
@@ -1138,10 +1326,23 @@ export function mount(container) {
     }
   });
 
+  // Snap to grid toggle in the viewport HUD drives the same checkbox as Advanced options
+  const syncSnapToggle = () => {
+    el.snapToggle.classList.toggle('is-active', el.optSnapFloor.checked);
+    el.snapToggle.setAttribute('aria-pressed', String(el.optSnapFloor.checked));
+  };
+  el.snapToggle.addEventListener('click', () => {
+    el.optSnapFloor.checked = !el.optSnapFloor.checked;
+    el.optSnapFloor.dispatchEvent(new Event('change'));
+  });
+  el.optSnapFloor.addEventListener('change', syncSnapToggle);
+  syncSnapToggle();
+
   // Re-bake automatically whenever an advanced option changes
   [
     el.optAlignRest,
     el.optLockFeet,
+    el.optSnapFloor,
     el.optKeepHands,
     el.optMirror,
     el.optRestMode,
@@ -1259,10 +1460,50 @@ export function mount(container) {
     });
   });
 
-  // Load a default demo character + walk animation on startup so the 3D viewport is immediately alive
-  loadDemoPreset('cc-mixamo');
+  const STARTUP_ANIM_URL = '/animations/benchbot-dance02.fbx';
+  // Load a default demo character + BenchBot Dance (else Tactical Run) animation on startup so the 3D viewport is immediately alive
+  async function loadStartupDemo() {
+    try {
+      state.animEntries = [];
+      state.customMapping = {};
+      const { characterFile, animationFiles } = await buildDemoPresetFiles('cc-mixamo');
+      if (disposed) return;
+      await handleCharacterFiles([characterFile]);
+      if (disposed) return;
+      // 30 Nov (user: "put benchbot-dance02.fbx as an initial animation loaded in viewport next to model"): BenchBot's dance first
+      try {
+        const res = await fetch(STARTUP_ANIM_URL);
+        if (!res.ok) throw new Error(`HTTP ${res.status}`);
+        const danceFile = new File([await res.arrayBuffer()], 'benchbot-dance02.fbx', { type: 'application/octet-stream' });
+        if (disposed) return;
+        await handleAnimationFiles([danceFile], { isDemo: true });
+        return;
+      } catch {
+        // Fall back to Tactical Run, then the bundled synthetic walk
+      }
+      if (disposed) return;
+      const tacticalRunClip = getLibraryClipById('tactical-run');
+      if (tacticalRunClip) {
+        try {
+          const tacticalRunFile = await fetchLibraryClipFile(tacticalRunClip);
+          if (disposed) return;
+          await handleAnimationFiles([tacticalRunFile], { isDemo: true });
+          return;
+        } catch {
+          // Fall back to the bundled synthetic walk clip if the library file cannot be fetched
+        }
+      }
+      if (!disposed) {
+        await handleAnimationFiles(animationFiles, { isDemo: true });
+      }
+    } catch (err) {
+      if (!disposed) showNotice(`Preset load error: ${err?.message || err}`);
+    }
+  }
+  loadStartupDemo();
 
   return () => {
+    disposed = true;
     if (typeof window !== 'undefined') {
       delete window.__rbSetPreviewTime;
     }

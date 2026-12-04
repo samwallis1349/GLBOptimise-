@@ -5,6 +5,7 @@ import { TOOLS, getOrderedTools } from '../config/tools.js';
  * for jobs the Cloud API also does, a pointer to doing them in bulk from code.
  */
 const NEXT = {
+  'texture-rewrapper': ['optimise-glb', 'compress-textures', 'thumbnail-maker'],
   'optimise-glb': ['generate-lods', 'ktx2-texture-encoder', 'mobile-ready-checker'],
   'reduce-polys': ['generate-lods', 'optimise-glb', 'mobile-ready-checker'],
   'generate-lods': ['compress-textures', 'mobile-ready-checker', 'thumbnail-maker'],
@@ -14,16 +15,15 @@ const NEXT = {
   'mobile-ready-checker': ['optimise-glb', 'reduce-polys', 'compress-textures'],
   'convert-files': ['optimise-glb', 'inspect-glb', 'thumbnail-maker'],
   'texture-resizer': ['pack-pbr', 'compress-textures', 'ktx2-texture-encoder'],
-  'app-icon-generator': ['xcassets-generator', 'app-store-screenshot-generator'],
-  'xcassets-generator': ['app-icon-generator', 'app-store-screenshot-generator'],
-  'app-store-screenshot-generator': ['app-icon-generator', 'xcassets-generator'],
+  'app-icon-generator': ['xcassets-generator', 'alpha-cutout'],
+  'xcassets-generator': ['app-icon-generator', 'alpha-cutout'],
 };
 
 /** Tools whose job the Cloud API also does (worker/api). */
 const ON_API = new Set([
   'optimise-glb', 'reduce-polys', 'generate-lods', 'compress-textures', 'ktx2-texture-encoder', 'convert-files',
   'inspect-glb', 'mobile-ready-checker', 'asset-pipeline', 'texture-resizer',
-  'app-icon-generator', 'xcassets-generator', 'app-store-screenshot-generator',
+  'app-icon-generator', 'xcassets-generator',
 ]);
 
 const LIVE = new Set(['available', 'beta']);

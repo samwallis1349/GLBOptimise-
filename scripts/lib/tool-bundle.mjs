@@ -23,7 +23,6 @@ const FRAMED_TOOLS = new Set([
   'mobile-ready-checker',
   'ktx2-texture-encoder',
   'app-icon-generator',
-  'app-store-screenshot-generator',
   'xcassets-generator',
 ]);
 

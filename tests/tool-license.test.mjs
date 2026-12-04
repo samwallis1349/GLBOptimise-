@@ -1,14 +1,17 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { SINGLE_TOOL_PRODUCT_ID, TOOL_PRODUCTS } from '../src/shared/config/toolProducts.js';
-import { LICENSE_PRODUCT_ID, LICENSE_STORE_ID } from '../src/shared/config/billing.js';
+import { SINGLE_TOOL_PRODUCT_ID, TOOL_DOWNLOADS_LIMIT, TOOL_PRODUCTS } from '../src/shared/config/toolProducts.js';
+import { LICENSE_PRODUCT_ID, LICENSE_STORE_ID, isUnlocked } from '../src/shared/config/billing.js';
 import {
   activateLicense,
   deactivateToolLicense,
   getToolLicenses,
+  hasExhaustedToolLicense,
   hasStoredLicense,
   hasToolLicense,
   revalidateStoredLicense,
+  spendToolLicenseDownload,
+  toolDownloadsLeft,
 } from '../src/services/LicenseService.js';
 
 const TOOL_PRODUCT = 555;
@@ -97,4 +100,88 @@ test('a refunded tool key locks on re-check; removing frees the activation', asy
   assert.deepEqual(await deactivateToolLicense('reduce-polys'), { ok: true });
   assert.equal(hasToolLicense('reduce-polys'), false);
   assert.equal(calls.at(-1), 'deactivate');
+});
+
+test('a £3 tool key unlocks its tool unlimited forever and never exhausts', async () => {
+  setup((action, params) => {
+    const key = params.license_key;
+    if (action === 'activate') {
+      return { activated: true, instance: { id: `inst-${key}` }, license_key: {}, meta: meta(TOOL_PRODUCT) };
+    }
+    return { deactivated: true };
+  });
+
+  assert.equal(TOOL_DOWNLOADS_LIMIT, null);
+  assert.deepEqual(await activateLicense('UNLIMITED-1'), { ok: true, toolId: 'reduce-polys' });
+  assert.equal(toolDownloadsLeft('reduce-polys'), Infinity);
+  assert.equal(hasToolLicense('reduce-polys'), true);
+  assert.equal(isUnlocked('reduce-polys'), true, '£3 single-tool key unlocks that tool unlimited');
+  assert.equal(isUnlocked('optimise-glb'), false, 'other tools stay locked');
+  assert.equal(hasExhaustedToolLicense('reduce-polys'), false);
+  assert.equal(spendToolLicenseDownload('reduce-polys'), false, 'unlimited keys never spend downloads');
+  assert.equal(hasToolLicense('reduce-polys'), true);
+  assert.equal(isUnlocked('reduce-polys'), true);
+});
+
+test('a £5 site-wide pack grants 100 downloads across every tool, stacks on top-up, and deactivates cleanly', async () => {
+  const {
+    SITE_PACK_DOWNLOADS_LIMIT,
+    SITE_PACK_PRODUCT_ID,
+    hasAccess,
+  } = await import('../src/shared/config/billing.js');
+  const {
+    deactivateSitePackLicense,
+    getSitePackLicenses,
+    hasExhaustedSitePackLicense,
+    hasSitePackLicense,
+    sitePackDownloadsLeft,
+    spendSitePackDownload,
+  } = await import('../src/services/LicenseService.js');
+
+  const spentOnServer = new Map();
+  setup((action, params) => {
+    const key = params.license_key;
+    if (action === 'activate') {
+      const used = spentOnServer.get(key) ?? 0;
+      return {
+        activated: true,
+        instance: { id: `inst-${key}` },
+        license_key: { downloads_limit: SITE_PACK_DOWNLOADS_LIMIT, downloads_used: used },
+        meta: meta(SITE_PACK_PRODUCT_ID),
+      };
+    }
+    if (action === 'spend') {
+      const next = Math.min(SITE_PACK_DOWNLOADS_LIMIT, Math.max(spentOnServer.get(key) ?? 0, Number(params.used) || 0) + (Number(params.count) || 1));
+      spentOnServer.set(key, next);
+      return {
+        ok: true,
+        spent: true,
+        license_key: { downloads_limit: SITE_PACK_DOWNLOADS_LIMIT, downloads_used: next, downloads_remaining: SITE_PACK_DOWNLOADS_LIMIT - next },
+        meta: meta(SITE_PACK_PRODUCT_ID),
+      };
+    }
+    return { deactivated: true };
+  });
+
+  assert.equal(SITE_PACK_DOWNLOADS_LIMIT, 100);
+  assert.deepEqual(await activateLicense('SITEPACK-1'), { ok: true, sitePack: true, downloadsLimit: 100 });
+  assert.equal(sitePackDownloadsLeft(), 100);
+  assert.equal(hasSitePackLicense(), true);
+  assert.equal(hasStoredLicense(), false, 'site pack is finite, not unlimited All Access');
+  assert.equal(hasAccess('reduce-polys'), true);
+  assert.equal(hasAccess('compress-textures'), true);
+  assert.equal(getSitePackLicenses().length, 1);
+
+  // Stack a second £5 pack for 200 total
+  assert.deepEqual(await activateLicense('SITEPACK-2'), { ok: true, sitePack: true, downloadsLimit: 100 });
+  assert.equal(sitePackDownloadsLeft(), 200);
+
+  for (let i = 0; i < 200; i++) assert.equal(spendSitePackDownload(), true);
+  assert.equal(sitePackDownloadsLeft(), 0);
+  assert.equal(hasSitePackLicense(), false);
+  assert.equal(hasExhaustedSitePackLicense(), true);
+  assert.equal(spendSitePackDownload(), false);
+
+  assert.deepEqual(await deactivateSitePackLicense(), { ok: true });
+  assert.equal(getSitePackLicenses().length, 0);
 });

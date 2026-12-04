@@ -1,15 +1,17 @@
+import { sitePackDownloadsLeft, spendSitePackDownload } from './LicenseService.js';
+
 /**
- * Free downloads per tool (14 Nov 2026, user: "change the website pricing structure to 10 uses each tool then the
- * pricing block page for subscription or one tool, instead of 4 days"; a use is a download). Every visitor gets
- * FREE_USES downloads from each tool; after that the tool shows the pricing block (All Access or just that tool).
+ * Free downloads across the site (3 free downloads per tool, no site-wide cap). Tools always open and fully
+ * function; once a visitor has used their 3 free downloads on a tool, clicking download opens the pricing popup
+ * (£3 once to unlock that tool unlimited, £5 site-wide 100-download pack, or £15 All Access forever).
  *
- * Counts live in this browser (localStorage) and against the visitor's network on the Worker (/api/uses, hashed IP,
- * like the old trial record), and each tool's count is always the higher of the two, so clearing the browser or
- * switching networks alone doesn't reset them. Read synchronously after initUses(); services/DownloadGate.js spends
- * them.
+ * Counts live in this browser (localStorage) and against the visitor's network on the Worker (/api/uses, hashed IP),
+ * and each tool's count is always the higher of the two, so clearing the browser or switching networks alone doesn't
+ * reset them. Read synchronously after initUses(); services/DownloadGate.js spends them.
  */
 
-export const FREE_USES = 3; // 20 Nov 2026: was 10 (sales review: "most people finish their job and leave without ever seeing the offer")
+export const FREE_USES = 3; // 3 free downloads per individual tool
+export const FREE_USES_PER_TOOL = 3; // 3 free downloads per individual tool
 const STORAGE_KEY = 'assetbench_uses_v1';
 const USES_API = '/api/uses';
 const EVENT = 'assetbench:uses';
@@ -67,12 +69,46 @@ export function usesOf(toolId) {
   return counts[toolId] ?? 0;
 }
 
-export function usesLeft(toolId) {
-  return Math.max(0, FREE_USES - usesOf(toolId));
+/** Total free downloads used across all gated browser tools (excluding the API docs sandbox). */
+export function totalFreeUses() {
+  let total = 0;
+  for (const [id, n] of Object.entries(counts)) {
+    if (id === 'api-sandbox') continue;
+    if (Number.isFinite(n) && n > 0) total += n;
+  }
+  return total;
 }
 
-/** One download from `toolId`: counted here at once, and on the Worker in the background. */
+/** Per-tool free download allowance (no site-wide ceiling — every tool gets FREE_USES_PER_TOOL free downloads). */
+export function freeUsesLeftTotal() {
+  return FREE_USES_PER_TOOL;
+}
+
+/** Remaining free downloads for `toolId`: FREE_USES_PER_TOOL per tool. */
+export function freeUsesLeft(toolId) {
+  if (toolId == null) return FREE_USES_PER_TOOL;
+  return Math.max(0, FREE_USES_PER_TOOL - usesOf(toolId));
+}
+
+/** Total remaining counted downloads for `toolId`: free downloads left on this tool plus any active £5 site-wide pack downloads. */
+export function usesLeft(toolId) {
+  return freeUsesLeft(toolId) + sitePackDownloadsLeft();
+}
+
+/** One download from `toolId`: spends a free download first, then a £5 site-wide pack. */
 export function spendUse(toolId) {
+  if (freeUsesLeft(toolId) > 0) {
+    const before = { ...counts };
+    counts[toolId] = (counts[toolId] ?? 0) + 1;
+    write();
+    notify({ toolId });
+    sync({ counts: before, tool: toolId });
+    return;
+  }
+  if (spendSitePackDownload()) {
+    notify({ toolId });
+    return;
+  }
   const before = { ...counts };
   counts[toolId] = (counts[toolId] ?? 0) + 1;
   write();

@@ -3,7 +3,7 @@ import './line-studio.css';
 export function mount(container) {
   const page=document.createElement('section');
   page.className='line-studio-page';
-  page.innerHTML='<iframe class="line-studio-frame" src="/tools/line-studio/index.html" title="Line Studio line art cleaner" sandbox="allow-scripts allow-downloads allow-forms" loading="eager"></iframe>';
+  page.innerHTML='<iframe class="line-studio-frame" src="/tools/line-studio/index.html" title="ColouringStudio — Turn your artwork into beautiful, print-ready colouring pages" sandbox="allow-scripts allow-same-origin allow-downloads allow-forms" loading="eager"></iframe>';
   container.replaceChildren(page);
   return ()=>page.remove();
 }

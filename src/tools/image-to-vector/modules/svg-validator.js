@@ -53,7 +53,8 @@ export function validateSvg(svgText) {
     let invalidPaths = 0;
     for (let i = 0; i < pathMatches.length; i++) {
       const d = pathMatches[i][1];
-      if (!VALID_PATH_RE.test(d) || !/[Zz]\s*$/.test(d)) {
+      // Valid paths start with M x y and contain at least one drawing command (L/C/Q/Z)
+      if (!VALID_PATH_RE.test(d) || !/[LCQZlcqz]/.test(d)) {
         invalidPaths++;
       }
     }

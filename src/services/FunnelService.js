@@ -1,4 +1,5 @@
 import { isAdminLicense } from './LicenseService.js';
+import { emitSitePulse } from './SitePulseBus.js';
 
 /**
  * Sales funnel counters (20 Nov 2026): free_download, paywall_shown and checkout_click, sent to the Worker's anonymous
@@ -8,6 +9,7 @@ import { isAdminLicense } from './LicenseService.js';
  */
 export function trackFunnel(event) {
   try {
+    emitSitePulse({ type: 'funnel', label: `Funnel · ${String(event).replace(/_/g, ' ')}`, intensity: 1.05 });
     if (typeof navigator !== 'undefined' && (navigator.webdriver || /bot|crawl|spider|headless|lighthouse/i.test(navigator.userAgent))) return;
     if (isAdminLicense()) return;
     fetch('/api/v1/track', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ event }), keepalive: true }).catch(() => {});

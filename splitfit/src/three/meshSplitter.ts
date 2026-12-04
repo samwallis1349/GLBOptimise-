@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import type {
   CutIsland,
+  CutterConfig,
   FittingStyle,
   PushFitFitting,
   ToleranceMode,
@@ -256,9 +257,9 @@ function buildIslandsFromSegments(segments: Seg2D[]): CutIsland[] {
         }
       }
 
-      // Nearest-neighbor fallback within 0.25 mm
+      // Nearest-neighbor fallback within 1.5 mm (seals small GLB seam gaps)
       if (nextIdx === -1) {
-        let bestDistSq = 0.25 * 0.25;
+        let bestDistSq = 1.5 * 1.5;
         for (let j = 0; j < segments.length; j++) {
           if (segments[j].used) continue;
           const dSq = (segments[j].a.x - seg.b.x) ** 2 + (segments[j].a.y - seg.b.y) ** 2;
@@ -342,10 +343,38 @@ export interface SlicePreviewResult {
   negTris: Float32Array;
 }
 
+function isInsideCutterShape(pt: Vec2, cutter?: CutterConfig): boolean {
+  if (!cutter || !cutter.bounded) return true;
+  const r = Math.max(10, cutter.sizeMm * 0.5);
+  const ax = Math.abs(pt.x);
+  const ay = Math.abs(pt.y);
+  switch (cutter.shape) {
+    case 'circle':
+      return pt.x * pt.x + pt.y * pt.y <= r * r;
+    case 'oval': {
+      const rx = r;
+      const ry = r * 0.62;
+      return (pt.x * pt.x) / (rx * rx) + (pt.y * pt.y) / (ry * ry) <= 1;
+    }
+    case 'blade':
+      return ax <= r && ay <= r * 0.52;
+    case 'hex': {
+      // Point-in-regular-hexagon (flat-top circumradius r)
+      const qx = ax / r;
+      const qy = ay / r;
+      return qy <= 0.8660254 && qx * 0.8660254 + qy * 0.5 <= 0.8660254;
+    }
+    case 'plane':
+    default:
+      return ax <= r && ay <= r;
+  }
+}
+
 export function sliceGeometryByPlane(
   geometry: THREE.BufferGeometry,
   planePoint: THREE.Vector3,
   planeNormal: THREE.Vector3,
+  cutter?: CutterConfig,
 ): SlicePreviewResult {
   const frame = buildPlaneFrame(planePoint, planeNormal);
   const nonIdx = geometry.index ? geometry.toNonIndexed() : geometry;
@@ -422,6 +451,19 @@ export function sliceGeometryByPlane(
 
     const int1 = new THREE.Vector3().lerpVectors(v0, v1, t1);
     const int2 = new THREE.Vector3().lerpVectors(v0, v2, t2);
+
+    // If cutter is bounded to its shape/size, triangles crossing outside the cutter footprint stay intact
+    if (cutter?.bounded) {
+      const p1 = projectTo2D(int1, frame);
+      const p2 = projectTo2D(int2, frame);
+      const mid = { x: (p1.x + p2.x) * 0.5, y: (p1.y + p2.y) * 0.5 };
+      if (!isInsideCutterShape(mid, cutter)) {
+        const centroidDist = (d[0] + d[1] + d[2]) / 3;
+        if (centroidDist >= 0) pushTri(posOut, p[0], p[1], p[2]);
+        else pushTri(negOut, p[0], p[1], p[2]);
+        continue;
+      }
+    }
 
     if (loneIsPos) {
       pushTri(posOut, v0, int1, int2);
@@ -559,6 +601,47 @@ function build2DProfile(style: FittingStyle, radius: number): Vec2[] {
     return pts;
   }
 
+  if (style === 'square') {
+    const h = radius * 0.86;
+    return [
+      { x: -h, y: -h },
+      { x: h, y: -h },
+      { x: h, y: h },
+      { x: -h, y: h },
+    ];
+  }
+
+  if (style === 'dovetail') {
+    const narrow = radius * 0.52;
+    const wide = radius * 0.98;
+    const h = radius * 0.85;
+    return [
+      { x: -narrow, y: -h },
+      { x: narrow, y: -h },
+      { x: wide, y: h },
+      { x: -wide, y: h },
+    ];
+  }
+
+  if (style === 'cross') {
+    const a = radius * 0.36;
+    const b = radius;
+    return [
+      { x: -a, y: -b },
+      { x: a, y: -b },
+      { x: a, y: -a },
+      { x: b, y: -a },
+      { x: b, y: a },
+      { x: a, y: a },
+      { x: a, y: b },
+      { x: -a, y: b },
+      { x: -a, y: a },
+      { x: -b, y: a },
+      { x: -b, y: -a },
+      { x: -a, y: -a },
+    ];
+  }
+
   if (style === 'd-pin') {
     const segs = 20;
     for (let i = 0; i < segs; i++) {
@@ -662,7 +745,8 @@ export function buildWatertightCappedPart(
     }[] = [];
 
     for (const f of islandFittings) {
-      const isMale = side === 'pos' ? f.maleOnPosSide : !f.maleOnPosSide;
+      // Magnet recess creates a female pocket on BOTH halves so a disc magnet press-fits into each side
+      const isMale = f.style === 'magnet' ? false : side === 'pos' ? f.maleOnPosSide : !f.maleOnPosSide;
       const { pegRadius, socketRadius } = getFittingRadii(f);
       const chamferRim = isMale ? 0 : Math.min(0.45, socketRadius * 0.15);
       const capHoleRadius = (isMale ? pegRadius : socketRadius) + chamferRim;
@@ -736,6 +820,15 @@ export function buildWatertightCappedPart(
           rings.push(makeRingAt(pegRadius, dirSign * (depth * 0.66)));
           rings.push(makeRingAt(pegRadius + ribBump, dirSign * (depth * 0.74)));
           rings.push(makeRingAt(pegRadius, dirSign * (depth * 0.82)));
+        } else if (f.style === 'snap-tab' && depth > 4) {
+          // Flared retention barb near tip for tool-less click-lock snap fit
+          const neckR = Math.max(0.4, pegRadius * 0.92);
+          const barbR = pegRadius + Math.min(0.28, pegRadius * 0.09);
+          rings.push(makeRingAt(neckR, dirSign * (depth * 0.18)));
+          rings.push(makeRingAt(neckR, dirSign * (depth * 0.62)));
+          rings.push(makeRingAt(barbR, dirSign * (depth * 0.72)));
+          rings.push(makeRingAt(barbR, dirSign * (depth * 0.80)));
+          rings.push(makeRingAt(pegRadius * 0.86, dirSign * (depth * 0.92)));
         }
 
         rings.push(makeRingAt(pegRadius, dirSign * (depth - chamfer)));
@@ -788,4 +881,185 @@ export function measureGeometryDimensions(geo: THREE.BufferGeometry): [number, n
     Number(s.y.toFixed(1)),
     Number(s.z.toFixed(1)),
   ];
+}
+
+/**
+ * Make a hollow/open GLB/OBJ/STL mesh watertight & solid while changing AS LITTLE AS POSSIBLE:
+ * Keeps 100% of original triangles untouched, detects every open boundary edge, chains them
+ * into loops, and caps each hole with exact planar/fan triangulation matching outward winding.
+ */
+export function makeSolidFillMesh(geometry: THREE.BufferGeometry): {
+  geometry: THREE.BufferGeometry;
+  holesFilled: number;
+  addedTriangles: number;
+} {
+  const nonIdx = geometry.index ? geometry.toNonIndexed() : geometry;
+  const posAttr = nonIdx.attributes.position;
+  const arr = posAttr.array as Float32Array;
+  const triCount = Math.floor(posAttr.count / 3);
+
+  // Quantize vertices at 0.02 mm to weld coincident seam vertices without altering coordinates
+  const Q = 50; // 1 / 0.02 mm
+  const keyOf = (x: number, y: number, z: number) =>
+    `${Math.round(x * Q)},${Math.round(y * Q)},${Math.round(z * Q)}`;
+
+  const keyToPos = new Map<string, THREE.Vector3>();
+  const dirEdges = new Map<string, number>();
+  const edgeMeta = new Map<string, { a: string; b: string }>();
+
+  const addDirEdge = (aKey: string, bKey: string) => {
+    if (aKey === bKey) return;
+    const ek = `${aKey}|${bKey}`;
+    dirEdges.set(ek, (dirEdges.get(ek) ?? 0) + 1);
+    if (!edgeMeta.has(ek)) edgeMeta.set(ek, { a: aKey, b: bKey });
+  };
+
+  for (let t = 0; t < triCount; t++) {
+    const base = t * 9;
+    const k0 = keyOf(arr[base], arr[base + 1], arr[base + 2]);
+    const k1 = keyOf(arr[base + 3], arr[base + 4], arr[base + 5]);
+    const k2 = keyOf(arr[base + 6], arr[base + 7], arr[base + 8]);
+    if (!keyToPos.has(k0)) keyToPos.set(k0, new THREE.Vector3(arr[base], arr[base + 1], arr[base + 2]));
+    if (!keyToPos.has(k1)) keyToPos.set(k1, new THREE.Vector3(arr[base + 3], arr[base + 4], arr[base + 5]));
+    if (!keyToPos.has(k2)) keyToPos.set(k2, new THREE.Vector3(arr[base + 6], arr[base + 7], arr[base + 8]));
+    addDirEdge(k0, k1);
+    addDirEdge(k1, k2);
+    addDirEdge(k2, k0);
+  }
+
+  // Open boundary half-edges: directed (a -> b) with no opposite (b -> a).
+  // To seal the hole with consistent outward winding, the cap triangle uses the REVERSED edge (b -> a).
+  const nextMap = new Map<string, string[]>();
+  interface CapEdge {
+    from: string;
+    to: string;
+    used: boolean;
+  }
+  const openEdges: CapEdge[] = [];
+
+  for (const [ek, count] of dirEdges.entries()) {
+    const meta = edgeMeta.get(ek)!;
+    const oppCount = dirEdges.get(`${meta.b}|${meta.a}`) ?? 0;
+    const deficit = count - oppCount;
+    for (let d = 0; d < deficit; d++) {
+      // Cap edge runs opposite to existing boundary edge: meta.b -> meta.a
+      openEdges.push({ from: meta.b, to: meta.a, used: false });
+      const list = nextMap.get(meta.b);
+      if (list) list.push(String(openEdges.length - 1));
+      else nextMap.set(meta.b, [String(openEdges.length - 1)]);
+    }
+  }
+
+  if (openEdges.length < 3) {
+    return {
+      geometry: geometry.clone(),
+      holesFilled: 0,
+      addedTriangles: 0,
+    };
+  }
+
+  // Chain open edges into closed loops
+  const out: number[] = [];
+  for (let i = 0; i < arr.length; i++) out.push(arr[i]);
+
+  let holesFilled = 0;
+  let addedTriangles = 0;
+
+  for (let i = 0; i < openEdges.length; i++) {
+    if (openEdges[i].used) continue;
+
+    const loopKeys: string[] = [];
+    let cur = i;
+    const startKey = openEdges[i].from;
+
+    while (cur !== -1 && loopKeys.length < openEdges.length + 2) {
+      const e = openEdges[cur];
+      e.used = true;
+      loopKeys.push(e.from);
+
+      if (loopKeys.length >= 3 && e.to === startKey) break;
+
+      let nextIdx = -1;
+      const cands = nextMap.get(e.to);
+      if (cands) {
+        for (const cStr of cands) {
+          const ci = Number(cStr);
+          if (!openEdges[ci].used) {
+            nextIdx = ci;
+            break;
+          }
+        }
+      }
+      cur = nextIdx;
+    }
+
+    if (loopKeys.length < 3) continue;
+    const pts = loopKeys.map((k) => keyToPos.get(k)!).filter(Boolean);
+    if (pts.length < 3) continue;
+
+    // Compute Newell best-fit normal & centroid for the hole loop
+    const centroid = new THREE.Vector3();
+    for (const pt of pts) centroid.add(pt);
+    centroid.divideScalar(pts.length);
+
+    const normal = new THREE.Vector3();
+    for (let j = 0; j < pts.length; j++) {
+      const a = pts[j];
+      const b = pts[(j + 1) % pts.length];
+      normal.x += (a.y - b.y) * (a.z + b.z);
+      normal.y += (a.z - b.z) * (a.x + b.x);
+      normal.z += (a.x - b.x) * (a.y + b.y);
+    }
+
+    let capped = false;
+    if (normal.lengthSq() > 1e-8 && pts.length >= 4) {
+      const frame = buildPlaneFrame(centroid, normal);
+      const pts2D = pts.map((pt) => {
+        const p2 = projectTo2D(pt, frame);
+        return new THREE.Vector2(p2.x, p2.y);
+      });
+      try {
+        const faces = THREE.ShapeUtils.triangulateShape(pts2D, []);
+        if (faces.length > 0) {
+          // Verify orientation of first face matches Newell normal
+          const area2D = signedPolygonArea(pts2D.map((v) => ({ x: v.x, y: v.y })));
+          const flip = area2D < 0;
+          for (const f of faces) {
+            const a = pts[f[0]];
+            const b = pts[f[1]];
+            const c = pts[f[2]];
+            if (flip) appendTriangle(out, a, c, b);
+            else appendTriangle(out, a, b, c);
+            addedTriangles++;
+          }
+          capped = true;
+        }
+      } catch {
+        capped = false;
+      }
+    }
+
+    if (!capped) {
+      // Fallback: fan-triangulate cleanly to the hole centroid
+      for (let j = 0; j < pts.length; j++) {
+        const a = pts[j];
+        const b = pts[(j + 1) % pts.length];
+        appendTriangle(out, centroid, a, b);
+        addedTriangles++;
+      }
+    }
+    holesFilled++;
+  }
+
+  const filled = new THREE.BufferGeometry();
+  filled.setAttribute('position', new THREE.Float32BufferAttribute(out, 3));
+  filled.computeVertexNormals();
+  filled.computeBoundingBox();
+  filled.computeBoundingSphere();
+
+  return {
+    geometry: filled,
+    holesFilled,
+    addedTriangles,
+  };
 }

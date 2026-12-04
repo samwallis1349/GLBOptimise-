@@ -4,7 +4,7 @@ import { openExtensionsModal, downloadZip, BROWSERS, detectBrowser, steps } from
 import { toolClip } from '../config/toolClips.js';
 
 /**
- * The first-visit popup (takes over from the MCP one): the GLB Inspector
+ * The first-visit popup: the GLB Inspector
  * extension, from the Chrome Web Store or as a zip to load unpacked.
  * Everything you'd tune is here.
  */
@@ -59,17 +59,24 @@ function isDesktopChromium() {
   return /\b(Chrome|Chromium|Edg)\//.test(ua) && !/Mobi|Android|CriOS|EdgiOS/.test(ua);
 }
 
-const canShow = () => innerWidth >= CONFIG.minWidth && isDesktopChromium() && !location.pathname.startsWith('/docs') && !blocked();
+const SESSION_MODAL_KEY = 'ab_promo_modal_shown';
 
-/** Shows the popup once, CONFIG.delayMs after load or on exit intent. */
+function hasSessionPromoShown() {
+  try { return sessionStorage.getItem(SESSION_MODAL_KEY) === '1'; } catch { return false; }
+}
+
+const canShow = () => innerWidth >= CONFIG.minWidth && isDesktopChromium() && !location.pathname.startsWith('/docs') && !blocked() && !hasSessionPromoShown();
+
+/** Shows the popup once, CONFIG.delayMs after load or on exit intent, never in the same session as another promo modal. */
 export function initExtensionLaunchModal() {
   if (typeof window === 'undefined' || !canShow()) return;
   let timer = 0;
   const show = () => {
     clearTimeout(timer);
     document.removeEventListener('mouseout', onExit);
-    // Never on top of another popup or on a phone-sized window; the next visit tries again.
-    if (!canShow() || document.querySelector('.welcome-modal-overlay, .modal-overlay, .uses-paywall')) return;
+    // Never on top of another popup, after another promo modal this session, or on a phone-sized window.
+    if (!canShow() || document.querySelector('.welcome-modal-overlay, .modal-overlay, .uses-paywall, .spp-overlay.spp-open')) return;
+    try { sessionStorage.setItem(SESSION_MODAL_KEY, '1'); } catch {}
     openExtensionLaunchModal();
   };
   // Exit intent: the pointer leaves through the top of the window (towards the tabs and address bar).

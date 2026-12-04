@@ -4,6 +4,17 @@ import { TOOLS } from './tools.js';
  * Editorial updates, changelogs, and workflow pro-tips for each tool.
  */
 export const TOOL_NEWS = {
+  'texture-rewrapper': {
+    version: 'v1.1 Update',
+    date: 'November 2026',
+    title: 'Full PBR Map Sets & .ZIP Material Pack Support',
+    content:
+      'Drop a .ZIP PBR material pack or select multiple PBR maps at once (Albedo/Diffuse, Normal GL/DX, Roughness/Gloss, Metallic, AO, channel-packed ORM/ARM/MRA, Displacement/Height, and Emissive) to apply every PBR channel live across your 3D model and embed them directly in exported GLBs.',
+    proTipTitle: 'DirectX Normals & Channel-Packed ORM Maps',
+    proTip:
+      'Texture Rewrapper automatically flips DirectX (_dx / normaldx) normal maps to glTF OpenGL +Y orientation, inverts Glossiness maps to Roughness, and unpacks ORM/ARM/MRA channel-packed textures automatically — just drop the .ZIP straight onto the tool.',
+    relatedTools: ['pack-pbr', 'optimise-glb', 'compress-textures'],
+  },
   'app-icon-generator': {
     version: 'v2.4 Update',
     date: 'October 2026',
@@ -13,18 +24,7 @@ export const TOOL_NEWS = {
     proTipTitle: 'Apple App Store Icon Guidelines',
     proTip:
       'Always design on a 1024×1024 flat canvas without pre-rounded corners. Apple applies the continuous curve squircle mask and drop shadow automatically upon App Store ingestion.',
-    relatedTools: ['app-store-screenshot-generator', 'xcassets-generator', 'alpha-cutout'],
-  },
-  'app-store-screenshot-generator': {
-    version: 'v2.2 Update',
-    date: 'October 2026',
-    title: 'Titanium iPhone 16 Pro Frames & Retina Slicing',
-    content:
-      'Generate polished 6.9" and 6.3" display screenshots ready for App Store Connect. Choose from natural titanium, desert titanium, or dark slate finishes with customizable gradient backdrops and bold marketing headlines.',
-    proTipTitle: 'App Store Connect Compliance',
-    proTip:
-      '6.9" displays require 1320 × 2868 pixels in portrait mode. Ensure your top headline does not overlap the Dynamic Island safe zone (keep text 160px below top edge).',
-    relatedTools: ['app-icon-generator', 'xcassets-generator', 'thumbnail-maker'],
+    relatedTools: ['xcassets-generator', 'alpha-cutout', 'image-to-vector'],
   },
   'xcassets-generator': {
     version: 'v2.1 Update',
@@ -35,7 +35,7 @@ export const TOOL_NEWS = {
     proTipTitle: 'Asset Catalog Efficiency',
     proTip:
       'For SwiftUI and UIKit, using PDF or SVG vector single-scale assets reduces bundle size, but legacy iOS targets still benefit from rasterized @2x and @3x assets for rapid GPU blitting.',
-    relatedTools: ['app-icon-generator', 'app-store-screenshot-generator', 'line-studio'],
+    relatedTools: ['app-icon-generator', 'alpha-cutout', 'line-studio'],
   },
   'mobile-ready-checker': {
     version: 'v2.0 Update',
@@ -279,7 +279,7 @@ export const TOOL_NEWS = {
       'When splitting modular architectural pieces, ensure each exported piece retains its relative pivot point so snap-together grid building works in-engine.',
     relatedTools: ['glb-builder', 'convert-files', 'optimise-glb'],
   },
-  'retarget-baker': {
+  'fbx-retarget-animation': {
     version: 'v1.0 Launch',
     date: 'November 2026',
     title: 'Universal Skeleton Shape & Rest-Pose Retargeting',
@@ -289,6 +289,17 @@ export const TOOL_NEWS = {
     proTip:
       'Keep "Line up rest poses" enabled when applying T-pose Mixamo clips to A-pose Character Creator or Meshy models so arms do not cross through the torso.',
     relatedTools: ['animation-optimiser', 'rig-inspector', 'animation-inspector'],
+  },
+  'variant-forge': {
+    version: 'v1.0 Launch',
+    date: 'November 2026',
+    title: 'Multi-Part 3D Colour & Texture Variation Engine',
+    content:
+      'Generate up to 50 curated colour and texture variations from a single GLB, glTF, FBX or OBJ model with automatic mesh island splitting, per-part locking, texture palette extraction, and multi-format ZIP batch export.',
+    proTipTitle: 'Lock Structural Parts First',
+    proTip:
+      'Lock frames, legs or metallic hardware before shuffling Accent or Balanced batches so your prop set looks cohesive in-engine while upholstery, cushions or painted panels vary cleanly.',
+    relatedTools: ['texture-rewrapper', 'model-splitter', 'optimise-glb'],
   },
 };
 

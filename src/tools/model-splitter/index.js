@@ -14,7 +14,7 @@ export function mount(container) {
       <div class="ms-frame-wrap">
         <iframe
           class="ms-frame"
-          src="/tools/model-splitter/index.html"
+          src="/tools/model-splitter/"
           title="Model Splitter"
           allow="fullscreen"
         ></iframe>

@@ -22,7 +22,7 @@ const MODEL_FIRST = [...STRIP].sort((a, b) => (isModel(b) ? 1 : 0) - (isModel(a)
 export function VaultStrip() {
   const tone = (packId) => PACKS.find((p) => p.id === packId)?.tone ?? 'var(--accent)';
   const tile = (a, copy) => `
-    <a class="vstrip__tile" href="${isModel(a) ? '/vault#vlt-characters' : '/vault'}" style="--tone:${tone(a.pack)}"${copy ? ' tabindex="-1" aria-hidden="true"' : ''}>
+    <a class="vstrip__tile" href="${isModel(a) ? '/shop#vlt-characters' : '/shop'}" style="--tone:${tone(a.pack)}"${copy ? ' tabindex="-1" aria-hidden="true"' : ''}>
       <span class="vstrip__stage"><img src="/vault/${a.id}-sm.webp" alt="${copy ? '' : a.name}" loading="${copy ? 'lazy' : 'eager'}" decoding="async" /></span>
       <span class="vstrip__angle">${isModel(a) ? `3D · ${a.clips?.length ?? 0} clips` : angleLabel(a.angle)}</span>
       <span class="vstrip__name">${a.name}</span>
@@ -30,14 +30,14 @@ export function VaultStrip() {
 
   const section = document.createElement('section');
   section.className = 'vstrip';
-  section.setAttribute('aria-label', 'From the Vault');
+  section.setAttribute('aria-label', 'From the Shop');
   section.innerHTML = `
     <div class="container vstrip__head">
       <div>
-        <p class="vstrip__eyebrow">From the Vault · premium libraries + free CC0 starter packs</p>
+        <p class="vstrip__eyebrow">From the Shop · premium libraries + free CC0 starter packs</p>
         <h2 class="vstrip__title">Buildings, props, VFX and tiles, drawn at 25–30°.</h2>
       </div>
-      <a class="vstrip__cta" href="/vault">Explore the Vault <span aria-hidden="true">→</span></a>
+      <a class="vstrip__cta" href="/shop">Explore the Shop <span aria-hidden="true">→</span></a>
     </div>
     <div class="vstrip__viewport">
       <div class="vstrip__track" style="animation-duration:${STRIP.length * SECONDS_PER_TILE}s">${MODEL_FIRST.map((a) => tile(a, false)).join('')}${MODEL_FIRST.map((a) => tile(a, true)).join('')}</div>

@@ -3,10 +3,12 @@ import {
   Archive,
   ChevronDown,
   ChevronUp,
+  Copy,
   Crosshair,
   Download,
   Eye,
   EyeOff,
+  Hand,
   FileCheck2,
   FolderUp,
   Layers,
@@ -32,15 +34,19 @@ import type {
   CharacterPresetId,
   CharacterStats,
   DockTab,
+  FingerCurls,
+  FingerId,
   GizmoMode,
   GizmoSpace,
   GripPresetId,
+  HandFingerInfo,
   ItemPresetId,
   LightingPreset,
   SocketItemEntry,
   SocketTransform,
   VerificationReport,
 } from '../types/baker';
+import { FINGER_IDS, FINGER_LABELS, FINGER_PRESETS, OPEN_CURLS } from '../three/fingerPose';
 
 interface BottomDockProps {
   open: boolean;
@@ -62,10 +68,11 @@ interface BottomDockProps {
   onAddItemPreset: (preset: ItemPresetId) => void;
   onUploadItemFile: (file: File) => void;
 
-  // Items in Right Palm Socket
+  // Items in Hand Sockets
   items: SocketItemEntry[];
   activeItemId: string | null;
   onSelectItem: (id: string) => void;
+  onDuplicateItemToOtherHand: (id: string) => void;
   onToggleItemVisible: (id: string) => void;
   onRemoveItem: (id: string) => void;
 
@@ -93,6 +100,14 @@ interface BottomDockProps {
   onUpdateActiveTransform: (transform: SocketTransform) => void;
   onApplyGripPreset: (preset: GripPresetId) => void;
   onAutoFitActiveItem: () => void;
+
+  // Finger pose (hands holding props)
+  fingerHands: HandFingerInfo[];
+  /** Hand chosen on the Fingers tab (buttons or a click on the hand in the viewport); null = follow the selected prop. */
+  fingerHandPick: string | null;
+  onPickFingerHand: (handUuid: string | null) => void;
+  fingerCurls: Record<string, FingerCurls>;
+  onChangeFingerCurls: (handUuid: string, curls: FingerCurls) => void;
 
   // Preview & Animation
   clips: AnimationClipInfo[];
@@ -138,8 +153,15 @@ const TABS: { id: DockTab; label: string }[] = [
   { id: 'files', label: 'Character' },
   { id: 'socket', label: 'Hand bone' },
   { id: 'transform', label: 'Position' },
+  { id: 'fingers', label: 'Fingers' },
   { id: 'preview', label: 'Preview' },
   { id: 'export', label: 'Export' },
+];
+
+const WEBSITE_WEAPON_ITEMS: { id: ItemPresetId; label: string; tag: string }[] = [
+  { id: 'runic-battle-axe', label: 'Runic Battle Axe', tag: 'Vault' },
+  { id: 'ornate-handaxe', label: 'Ornate Handaxe', tag: 'Vault' },
+  { id: 'gilded-guardian-shield', label: 'Gilded Shield', tag: 'Vault' },
 ];
 
 const ITEM_PRESETS: { id: ItemPresetId; label: string }[] = [
@@ -178,6 +200,30 @@ export function BottomDock(props: BottomDockProps) {
     if (!q) return props.bones;
     return props.bones.filter((b) => b.name.toLowerCase().includes(q));
   }, [props.bones, boneSearch]);
+
+  // Fingers tab: the hand picked, else the hand holding the selected prop, else the first hand
+  const fingerHand = useMemo(() => {
+    const hands = props.fingerHands;
+    return (
+      hands.find((h) => h.handUuid === props.fingerHandPick) ??
+      hands.find((h) => h.handUuid === activeItem?.boneUuid) ??
+      hands[0] ??
+      null
+    );
+  }, [props.fingerHands, props.fingerHandPick, activeItem]);
+  const handCurls: FingerCurls = (fingerHand && props.fingerCurls[fingerHand.handUuid]) || OPEN_CURLS;
+  const availableFingers = fingerHand ? FINGER_IDS.filter((f) => fingerHand.counts[f] > 0) : [];
+  const gripAll = availableFingers.length
+    ? availableFingers.reduce((sum, f) => sum + handCurls[f], 0) / availableFingers.length
+    : 0;
+  const setCurls = (next: FingerCurls) => {
+    if (fingerHand) props.onChangeFingerCurls(fingerHand.handUuid, next);
+  };
+  const setOneCurl = (finger: FingerId, value: number) => setCurls({ ...handCurls, [finger]: value });
+  const setAllCurls = (value: number) =>
+    setCurls(FINGER_IDS.reduce((acc, f) => ({ ...acc, [f]: value }), { ...OPEN_CURLS }));
+  const handLabel = (h: HandFingerInfo) =>
+    h.side === 'left' ? 'Left hand' : h.side === 'right' ? 'Right hand' : h.handName;
 
   const updateTransformAxis = (
     field: 'position' | 'rotationDeg' | 'scale',
@@ -326,8 +372,19 @@ export function BottomDock(props: BottomDockProps) {
                 <div className="flex items-center gap-1.5 flex-wrap">
                   <button
                     type="button"
+                    onClick={() => props.onSelectCharacterPreset('brass-knight')}
+                    className={`px-3 py-1.5 text-xs border transition-colors cursor-pointer ${
+                      props.characterPreset === 'brass-knight'
+                        ? 'border-red-500/70 bg-red-500/15 text-red-300 font-medium'
+                        : 'border-white/10 bg-white/5 text-slate-300 hover:text-white'
+                    }`}
+                  >
+                    Brass Clock Knight
+                  </button>
+                  <button
+                    type="button"
                     onClick={() => props.onSelectCharacterPreset('runestone')}
-                    className={`px-3 py-1.5 text-xs rounded-md border transition-colors cursor-pointer ${
+                    className={`px-3 py-1.5 text-xs border transition-colors cursor-pointer ${
                       props.characterPreset === 'runestone'
                         ? 'border-red-500/70 bg-red-500/15 text-red-300 font-medium'
                         : 'border-white/10 bg-white/5 text-slate-300 hover:text-white'
@@ -338,7 +395,7 @@ export function BottomDock(props: BottomDockProps) {
                   <button
                     type="button"
                     onClick={() => props.onSelectCharacterPreset('sentinel')}
-                    className={`px-3 py-1.5 text-xs rounded-md border transition-colors cursor-pointer ${
+                    className={`px-3 py-1.5 text-xs border transition-colors cursor-pointer ${
                       props.characterPreset === 'sentinel'
                         ? 'border-red-500/70 bg-red-500/15 text-red-300 font-medium'
                         : 'border-white/10 bg-white/5 text-slate-300 hover:text-white'
@@ -349,7 +406,7 @@ export function BottomDock(props: BottomDockProps) {
                   <button
                     type="button"
                     onClick={() => props.onSelectCharacterPreset('vanguard')}
-                    className={`px-3 py-1.5 text-xs rounded-md border transition-colors cursor-pointer ${
+                    className={`px-3 py-1.5 text-xs border transition-colors cursor-pointer ${
                       props.characterPreset === 'vanguard'
                         ? 'border-red-500/70 bg-red-500/15 text-red-300 font-medium'
                         : 'border-white/10 bg-white/5 text-slate-300 hover:text-white'
@@ -372,50 +429,76 @@ export function BottomDock(props: BottomDockProps) {
                 </div>
               </div>
 
-              {/* Right Palm Item Attachments */}
+              {/* Hand Socket Attachments */}
               <div className="space-y-3 border-t md:border-t-0 md:border-l border-white/10 pt-4 md:pt-0 md:pl-6">
                 <div className="flex items-center justify-between gap-2">
-                  <h3 className="text-sm font-semibold text-white">Props in the right hand</h3>
+                  <h3 className="text-sm font-semibold text-white">Weapons &amp; Props</h3>
                   <button
                     type="button"
                     onClick={() => itemInputRef.current?.click()}
-                    className="inline-flex items-center gap-1.5 rounded-md bg-red-500/15 border border-red-500/40 hover:bg-red-500/25 px-3 py-1.5 text-xs font-medium text-red-300 transition-colors whitespace-nowrap cursor-pointer"
+                    className="inline-flex items-center gap-1.5 bg-red-500/15 border border-red-500/40 hover:bg-red-500/25 px-3 py-1.5 text-xs font-medium text-red-300 transition-colors whitespace-nowrap cursor-pointer"
                   >
                     <FolderUp className="h-3.5 w-3.5" aria-hidden="true" />
                     <span>Upload prop</span>
                   </button>
                 </div>
 
-                <div className="flex items-center gap-1.5 flex-wrap">
-                  {ITEM_PRESETS.map((item) => (
-                    <button
-                      key={item.id}
-                      type="button"
-                      onClick={() => props.onAddItemPreset(item.id)}
-                      className="px-2.5 py-1 text-xs rounded-md border border-white/10 bg-white/5 text-slate-300 hover:text-white hover:bg-white/10 transition-colors cursor-pointer"
-                    >
-                      + {item.label}
-                    </button>
-                  ))}
+                <div className="space-y-1.5">
+                  <div className="flex items-center gap-1.5 flex-wrap">
+                    {WEBSITE_WEAPON_ITEMS.map((item) => (
+                      <button
+                        key={item.id}
+                        type="button"
+                        onClick={() => props.onAddItemPreset(item.id)}
+                        className="px-2.5 py-1 text-xs border border-amber-500/40 bg-amber-500/10 text-amber-200 hover:text-white hover:bg-amber-500/20 transition-colors cursor-pointer"
+                      >
+                        + {item.label}
+                      </button>
+                    ))}
+                  </div>
+                  <div className="flex items-center gap-1.5 flex-wrap">
+                    {ITEM_PRESETS.map((item) => (
+                      <button
+                        key={item.id}
+                        type="button"
+                        onClick={() => props.onAddItemPreset(item.id)}
+                        className="px-2.5 py-1 text-xs border border-white/10 bg-white/5 text-slate-300 hover:text-white hover:bg-white/10 transition-colors cursor-pointer"
+                      >
+                        + {item.label}
+                      </button>
+                    ))}
+                  </div>
                 </div>
 
                 {props.items.length === 0 ? (
                   <p className="text-xs text-slate-400">
-                    No props yet. Add a starter prop above or upload your own GLB.
+                    No props yet. Add a website weapon, starter prop, or upload your own GLB.
                   </p>
                 ) : (
                   <div className="space-y-1.5 max-h-[112px] overflow-y-auto studio-scroll pr-1">
                     {props.items.map((item) => {
                       const isSelected = item.id === props.activeItemId;
+                      const sideBadge =
+                        item.handSide === 'left' ? 'L' : item.handSide === 'right' ? 'R' : '•';
                       return (
                         <div
                           key={item.id}
-                          className={`flex items-center justify-between gap-2 rounded-md border px-2.5 py-1.5 text-xs transition-colors ${
+                          className={`flex items-center justify-between gap-2 border px-2.5 py-1.5 text-xs transition-colors ${
                             isSelected
                               ? 'border-red-500/60 bg-red-500/10 text-white'
                               : 'border-white/10 bg-white/[0.02] text-slate-300 hover:bg-white/5'
                           }`}
                         >
+                          <span
+                            className={`px-1.5 py-0.5 text-[10px] font-mono-tabular font-bold border shrink-0 ${
+                              item.handSide === 'left'
+                                ? 'border-sky-400/50 bg-sky-500/15 text-sky-300'
+                                : 'border-red-400/50 bg-red-500/15 text-red-300'
+                            }`}
+                            title={item.handSide === 'left' ? 'Left Hand' : 'Right Hand'}
+                          >
+                            {sideBadge}
+                          </span>
                           <button
                             type="button"
                             onClick={() => props.onSelectItem(item.id)}
@@ -426,6 +509,16 @@ export function BottomDock(props: BottomDockProps) {
                           <span className="text-[11px] text-slate-400 font-mono-tabular shrink-0">
                             {item.triangleCount} tris
                           </span>
+                          <button
+                            type="button"
+                            onClick={() => props.onDuplicateItemToOtherHand(item.id)}
+                            aria-label="Duplicate weapon to other hand"
+                            title="Duplicate to other hand (dual-wield in both hands)"
+                            className="inline-flex items-center gap-1 border border-white/15 bg-white/5 hover:border-red-400/60 hover:bg-red-500/15 px-1.5 py-0.5 text-[10px] font-semibold text-slate-200 hover:text-white cursor-pointer shrink-0"
+                          >
+                            <Copy className="h-3 w-3" />
+                            <span>Dual</span>
+                          </button>
                           <button
                             type="button"
                             onClick={() => props.onToggleItemVisible(item.id)}
@@ -553,6 +646,11 @@ export function BottomDock(props: BottomDockProps) {
                             Right Palm Match
                           </span>
                         )}
+                        {!bone.isRightPalmCandidate && bone.isLeftPalmCandidate && (
+                          <span className="text-[11px] text-sky-400/90 shrink-0 ml-2">
+                            Left Palm Match
+                          </span>
+                        )}
                       </button>
                     );
                   })}
@@ -644,9 +742,19 @@ export function BottomDock(props: BottomDockProps) {
                     type="button"
                     disabled={!activeItem}
                     onClick={props.onAutoFitActiveItem}
-                    className="rounded-md border border-red-500/40 bg-red-500/15 px-2.5 py-1 text-xs font-medium text-red-300 hover:bg-red-500/25 disabled:opacity-40 cursor-pointer"
+                    className="border border-red-500/40 bg-red-500/15 px-2.5 py-1 text-xs font-medium text-red-300 hover:bg-red-500/25 disabled:opacity-40 cursor-pointer"
                   >
                     Auto-Fit Size
+                  </button>
+                  <button
+                    type="button"
+                    disabled={!activeItem}
+                    onClick={() => activeItem && props.onDuplicateItemToOtherHand(activeItem.id)}
+                    title="Duplicate active weapon into the opposite hand (dual-wield)"
+                    className="inline-flex items-center gap-1 border border-amber-500/45 bg-amber-500/15 px-2.5 py-1 text-xs font-medium text-amber-200 hover:bg-amber-500/25 disabled:opacity-40 cursor-pointer"
+                  >
+                    <Copy className="h-3 w-3" />
+                    <span>Duplicate to Other Hand</span>
                   </button>
                 </div>
               </div>
@@ -744,6 +852,124 @@ export function BottomDock(props: BottomDockProps) {
             </div>
           )}
 
+          {props.activeTab === 'fingers' && (
+            <div className="grid grid-cols-1 md:grid-cols-12 gap-6">
+              <div className="md:col-span-5 space-y-3">
+                <div className="flex items-center justify-between gap-2">
+                  <h3 className="text-sm font-semibold text-white flex items-center gap-1.5">
+                    <Hand className="h-3.5 w-3.5 text-red-400" aria-hidden="true" />
+                    Finger grip
+                  </h3>
+                  {props.fingerHands.length > 1 && (
+                    <div className="flex items-center gap-1" role="group" aria-label="Hand">
+                      {props.fingerHands.map((h) => (
+                        <button
+                          key={h.handUuid}
+                          type="button"
+                          onClick={() => props.onPickFingerHand(h.handUuid)}
+                          className={`px-2.5 py-1 text-xs border transition-colors cursor-pointer ${
+                            fingerHand?.handUuid === h.handUuid
+                              ? 'border-red-500/70 bg-red-500/15 text-red-300 font-medium'
+                              : 'border-white/10 bg-white/5 text-slate-300 hover:text-white'
+                          }`}
+                        >
+                          {handLabel(h)}
+                        </button>
+                      ))}
+                    </div>
+                  )}
+                </div>
+
+                {!fingerHand ? (
+                  <p className="text-xs text-slate-400 leading-relaxed">
+                    {props.items.length === 0
+                      ? 'Attach a weapon or prop first, then curl the fingers of the hand holding it.'
+                      : 'No finger bones found on the hand holding the prop. Rigs with finger joints (Mixamo, Unity, Unreal, Rigify, Meshy) can be posed here; this character has single-bone hands.'}
+                  </p>
+                ) : (
+                  <>
+                    <p className="text-xs text-slate-400 leading-relaxed">
+                      Curls the fingers of{' '}
+                      <span className="font-mono-tabular text-red-300">{fingerHand.handName}</span> around the prop.
+                      The grip plays on top of every animation and is baked into the exported GLB.
+                      {props.isTempBaked && ' Changes show on the baked preview straight away.'}
+                    </p>
+
+                    <div className="flex items-center gap-1.5 flex-wrap">
+                      {FINGER_PRESETS.map((preset) => (
+                        <button
+                          key={preset.id}
+                          type="button"
+                          onClick={() => setCurls({ ...preset.curls })}
+                          className="px-2.5 py-1 text-xs border border-white/10 bg-white/5 text-slate-300 hover:text-white hover:bg-white/10 transition-colors cursor-pointer"
+                        >
+                          {preset.label}
+                        </button>
+                      ))}
+                      <button
+                        type="button"
+                        onClick={() => setCurls({ ...OPEN_CURLS })}
+                        className="inline-flex items-center gap-1 border border-red-500/40 bg-red-500/15 px-2.5 py-1 text-xs font-medium text-red-300 hover:bg-red-500/25 cursor-pointer"
+                      >
+                        <Undo2 className="h-3 w-3" aria-hidden="true" />
+                        <span>Reset</span>
+                      </button>
+                    </div>
+
+                    <div className="rounded-lg border border-white/10 bg-[#0A1120] p-3">
+                      <div className="flex items-center gap-3">
+                        <span className="text-xs font-medium text-slate-200 w-16">Grip all</span>
+                        <input
+                          type="range"
+                          min={0}
+                          max={100}
+                          step={1}
+                          value={Math.round(gripAll * 100)}
+                          onChange={(e) => setAllCurls(Number(e.target.value) / 100)}
+                          className="studio-range flex-1"
+                          aria-label="Curl all fingers"
+                        />
+                        <span className="text-xs font-mono-tabular text-slate-300 w-10 text-right">
+                          {Math.round(gripAll * 100)}%
+                        </span>
+                      </div>
+                    </div>
+                  </>
+                )}
+              </div>
+
+              <div className="md:col-span-7 space-y-2 border-t md:border-t-0 md:border-l border-white/10 pt-4 md:pt-0 md:pl-6">
+                <h3 className="text-sm font-semibold text-white">Per finger</h3>
+                {FINGER_IDS.map((f) => {
+                  const joints = fingerHand?.counts[f] ?? 0;
+                  const value = handCurls[f];
+                  return (
+                    <div key={f} className={`flex items-center gap-3 ${joints ? '' : 'opacity-40'}`}>
+                      <span className="text-xs text-slate-300 w-14">{FINGER_LABELS[f]}</span>
+                      <input
+                        type="range"
+                        min={0}
+                        max={100}
+                        step={1}
+                        value={Math.round(value * 100)}
+                        disabled={!joints}
+                        onChange={(e) => setOneCurl(f, Number(e.target.value) / 100)}
+                        className="studio-range flex-1"
+                        aria-label={`${FINGER_LABELS[f]} curl`}
+                      />
+                      <span className="text-xs font-mono-tabular text-slate-300 w-10 text-right">
+                        {joints ? `${Math.round(value * 100)}%` : 'none'}
+                      </span>
+                      <span className="hidden sm:inline text-[11px] font-mono-tabular text-slate-500 w-14 text-right">
+                        {joints} {joints === 1 ? 'joint' : 'joints'}
+                      </span>
+                    </div>
+                  );
+                })}
+              </div>
+            </div>
+          )}
+
           {props.activeTab === 'preview' && (
             <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
               {/* Animation Playback */}
@@ -755,6 +981,19 @@ export function BottomDock(props: BottomDockProps) {
                     : props.isTempBaking
                       ? 'Baking the preview…'
                       : 'Live edit view. Open Preview again to see the baked model.'}
+                  {props.fingerHands.length > 0 && (
+                    <>
+                      {' '}
+                      <button
+                        type="button"
+                        onClick={() => props.onSelectTab('fingers')}
+                        className="inline-flex items-center gap-1 font-medium text-red-400 hover:text-red-300 cursor-pointer"
+                      >
+                        <Hand className="h-3 w-3" aria-hidden="true" />
+                        Adjust finger grip
+                      </button>
+                    </>
+                  )}
                 </p>
 
                 <div className="flex items-center gap-2">

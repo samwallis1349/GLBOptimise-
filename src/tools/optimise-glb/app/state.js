@@ -4,30 +4,12 @@
 
 import { DEFAULT_PRESET_ID, ADVANCED_DEFAULTS } from '../config/presets.js';
 
-/**
- * @typedef {Object} ModelEntry
- * @property {string} id
- * @property {File} file
- * @property {string} name
- * @property {number} bytes
- * @property {'waiting'|'analysing'|'ready'|'optimising'|'validating'|'complete'|'warning'|'failed'|'cancelled'|'skipped'} status
- * @property {string|null} statusMessage
- * @property {import('../glb/analyse.js').GlbAnalysis|null} analysis
- * @property {import('../glb/classify.js').ModelClassification|null} classification
- * @property {ArrayBuffer|null} originalBuffer
- * @property {ArrayBuffer|null} optimisedBuffer
- * @property {import('../glb/analyse.js').GlbAnalysis|null} optimisedAnalysis
- * @property {Object|null} operationReport
- * @property {Object|null} validation
- * @property {string} presetOverride  -- '' means "use global preset"
- */
-
 function createInitialState() {
   return {
-    models: /** @type {ModelEntry[]} */ ([]),
+    models: [],
     selectedModelId: null,
     globalPreset: DEFAULT_PRESET_ID,
-    advanced: { ...ADVANCED_DEFAULTS, ...defaultAdvancedOptions() },
+    advanced: { ...ADVANCED_DEFAULTS, ...defaultAdvancedOptions(), dirty: false },
     advancedOpen: false,
     processing: {
       active: false,
@@ -43,15 +25,23 @@ function createInitialState() {
 function defaultAdvancedOptions() {
   return {
     textures: {
-      maxResolution: 'original', // 'original' | 4096 | 2048 | 1024 | 512
+      maxResolution: '1024', // 'original' | 4096 | 2048 | 1024 | 512
       quality: 0.82,
       compress: true,
+      format: 'preset', // 'preset' | 'ktx2' | 'webp' | 'keep'
+      repack: true,
       preserveTransparency: true,
     },
     geometry: {
       optimise: true,
-      simplify: false,
-      targetPercent: 80,
+      simplify: true,
+      generateLods: true,
+      targetPercent: 65,
+    },
+    materials: {
+      shareMaterials: true,
+      atlas: true,
+      mergeDrawCalls: true,
     },
     data: {
       removeUnused: true,
@@ -66,7 +56,7 @@ function defaultAdvancedOptions() {
       vertexColours: true,
     },
     compression: {
-      enabled: false,
+      enabled: true,
       method: 'meshopt', // 'meshopt' | 'draco'
     },
   };

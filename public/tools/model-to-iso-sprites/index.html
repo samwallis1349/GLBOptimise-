@@ -16,7 +16,7 @@
 </script>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@500;600&display=swap">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=JetBrains+Mono:wght@500;600;700&display=swap">
 <link rel="stylesheet" href="./model-to-iso-sprites.css">
 <script type="importmap">
 { "imports": {
@@ -27,15 +27,19 @@
 <script src="./vendor/jszip.min.js"></script>
 <script src="../run-beacon.js"></script>
 </head>
-<body>
-<div class="mis" id="app">
-  <!-- 23 Nov: Model → Isometric Sprites (Model to Isometric merged in). Two modes, one stage. -->
+<body class="ab-stage-bg">
+<div class="mis ab-unified-card" id="app">
+  <!-- Merch Studio layout + Square Card Model Chooser (replaces fisheye orb) -->
   <header class="top">
+    <div class="brand-pill">
+      <span class="brand-dot" aria-hidden="true"></span>
+      <span class="brand-eyebrow">ASSET BENCH · ISO STUDIO</span>
+    </div>
     <div class="modes" role="tablist" aria-label="Mode">
       <button type="button" role="tab" id="tabAnim" data-mode="anim" aria-selected="true" aria-controls="setupView">🎬 Animation Frames</button>
       <button type="button" role="tab" id="tabSingle" data-mode="single" aria-selected="false" aria-controls="setupView">🖼️ Single Image</button>
     </div>
-    <span class="keys" aria-hidden="true"><kbd>Space</kbd> play <kbd>←</kbd><kbd>→</kbd> frame <kbd>Ctrl</kbd>+<kbd>S</kbd> export <kbd>Esc</kbd> reset view</span>
+    <span class="keys" aria-hidden="true"><kbd>Space</kbd> play <kbd>←</kbd><kbd>→</kbd> frame <kbd>Ctrl</kbd>+<kbd>S</kbd> export <kbd>Esc</kbd> reset</span>
   </header>
 
   <!-- ============ SET UP ============ -->
@@ -57,7 +61,7 @@
             <button type="button" id="zoomOut" aria-label="Zoom out">−</button>
             <button type="button" id="zoomIn" aria-label="Zoom in">+</button>
           </div>
-          <div class="empty-msg" id="emptyMsg">Drop a model anywhere here, or try the sample robot.</div>
+          <div class="empty-msg" id="emptyMsg">Loading the Runestone Guardian… or drop your own model anywhere here.</div>
         </div>
         <div class="dock">
           <div class="seg" role="group" aria-label="Preview mode" id="dockMode">
@@ -91,31 +95,64 @@
 
     <!-- INPUTS (middle) -->
     <section class="col inputs" aria-label="Inputs">
-      <section class="card">
-        <h2>Source &amp; animation</h2>
-        <div class="drop" id="drop" tabindex="0" role="button" aria-label="Choose a 3D model">
+      <section class="card mc-card" aria-label="Model chooser">
+        <div class="mc-head">
+          <h2>Model Chooser</h2>
+          <span class="mc-meta__count mono" id="mcCount">01 / 09</span>
+          <span class="mc-meta__tag" id="mcTag">Rigged · 10 clips</span>
+        </div>
+        <div class="mc-stage">
+          <button type="button" class="mc-nav" id="mcPrevBtn" aria-label="Previous model">‹</button>
+          <div class="mc-track" id="mcTrack">
+            <button type="button" class="mc-tile mc-tile--side mc-tile--prev" id="mcPrev" aria-label="Previous model">
+              <img src="/vault/golden-rococo-chaise.webp" alt="" width="180" height="180" decoding="async" />
+            </button>
+            <button type="button" class="mc-tile mc-tile--current" id="mcCurrent" aria-label="Load selected model">
+              <img id="mcCurrentImg" src="/vault/runestone-guardian.webp" alt="Runestone Guardian" width="220" height="220" decoding="async" />
+              <span class="mc-tile__badge" id="mcBadge">LOADED ✓</span>
+            </button>
+            <button type="button" class="mc-tile mc-tile--side mc-tile--next" id="mcNext" aria-label="Next model">
+              <img src="/vault/benchbot-mascot.webp" alt="" width="180" height="180" decoding="async" />
+            </button>
+          </div>
+          <button type="button" class="mc-nav" id="mcNextBtn" aria-label="Next model">›</button>
+        </div>
+        <div class="mc-inline-meta">
+          <strong class="mc-inline-name" id="mcName">Runestone Guardian</strong>
+          <select class="mc-select" id="mcSelect" aria-label="Jump to starter model"></select>
+        </div>
+        <p class="mc-meta__desc" id="mcDesc" hidden></p>
+        <button type="button" id="mcLoadBtn" hidden></button>
+        <div class="drop drop--compact" id="drop" tabindex="0" role="button" aria-label="Choose a 3D model">
           <div class="drop-empty" id="dropEmpty">
-            <strong>Drop your .glb model here</strong>
-            <span>GLB, glTF, FBX, OBJ, DAE and more. Add texture or .bin files at the same time.</span>
+            <strong>Drop GLB · FBX · OBJ</strong>
+            <span>or click Upload</span>
           </div>
           <div class="model-row" id="modelRow" hidden>
             <div class="model-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M12 3l8 4.5v9L12 21l-8-4.5v-9z M12 12l8-4.5 M12 12L4 7.5 M12 12v9"/></svg></div>
             <div class="model-meta"><strong id="modelName">—</strong><span id="modelInfo"></span></div>
+            <button class="btn small ab-orange-btn mc-upload-inline" id="mcUploadBtn" type="button">Upload</button>
           </div>
         </div>
-        <div class="row">
-          <button class="btn" id="browseBtn" type="button">Choose file</button>
-          <button class="btn ghost" id="sampleBtn" type="button">Try the sample robot</button>
-        </div>
+        <button id="browseBtn" type="button" hidden></button>
+        <button id="sampleBtn" type="button" hidden></button>
         <input type="file" id="fileInput" multiple hidden>
-        <label>Animation
-          <select id="previewClip" aria-label="Animation to render"></select>
-        </label>
-        <div class="anim-only">
-          <label class="range">
-            <span>Frame count <b class="mono" id="frameCountOut">10</b></span>
-            <input type="range" id="frameCount" min="4" max="30" step="1" value="10" aria-label="Frames per animation">
+      </section>
+
+      <section class="card anim-card">
+        <h2>Animation &amp; frames</h2>
+        <div class="field-grid">
+          <label>Animation
+            <select id="previewClip" aria-label="Animation to render"></select>
           </label>
+          <div class="anim-only">
+            <label class="range">
+              <span>Frames <b class="mono" id="frameCountOut">10</b></span>
+              <input type="range" id="frameCount" min="4" max="30" step="1" value="10" aria-label="Frames per animation">
+            </label>
+          </div>
+        </div>
+        <div class="anim-only">
           <details class="more">
             <summary>More clips &amp; timing</summary>
             <div class="clips" id="clipList"><p class="note">No animations yet. A model without clips makes one still frame per direction.</p></div>
@@ -227,13 +264,24 @@
             <span id="sumSheet"></span>
           </div>
         </div>
-        <label>Isometric style
-          <select id="styleSel">
-            <option value="clean">Standard</option>
-            <option value="pixel">Pixel-Aligned</option>
-            <option value="soft">Soft</option>
-          </select>
-        </label>
+        <div class="field-grid">
+          <label>Isometric style
+            <select id="styleSel">
+              <option value="clean">Standard</option>
+              <option value="pixel">Pixel-Aligned</option>
+              <option value="soft">Soft</option>
+            </select>
+          </label>
+          <label>Lighting
+            <select id="lighting">
+              <option value="soft">Soft</option>
+              <option value="neutral">Neutral</option>
+              <option value="dramatic">Dramatic</option>
+              <option value="flat">Flat</option>
+              <option value="custom">Custom</option>
+            </select>
+          </label>
+        </div>
         <div class="reswrap">
           <span class="lbl" id="resLabel">Frame size</span>
           <div class="chips" role="group" aria-labelledby="resLabel" id="resChips"></div>
@@ -246,15 +294,6 @@
           </div>
         </div>
         <label id="bgColourWrap" hidden>Background colour <input type="color" id="bgColour" value="#111827"></label>
-        <label>Lighting
-          <select id="lighting">
-            <option value="soft">Soft</option>
-            <option value="neutral">Neutral</option>
-            <option value="dramatic">Dramatic</option>
-            <option value="flat">Flat</option>
-            <option value="custom">Custom</option>
-          </select>
-        </label>
         <label class="range" id="brightnessWrap" hidden>
           <span>Brightness <b class="mono" id="brightnessOut">100%</b></span>
           <input type="range" id="brightness" min="0.4" max="2" step="0.05" value="1">

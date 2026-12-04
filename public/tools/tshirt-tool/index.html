@@ -1,0 +1,2568 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="robots" content="noindex, indexifembedded" />
+    <title>Colouring Book Studio — AssetBench.co.uk</title>
+    <link rel="icon" type="image/svg+xml" href="./assets/aistudio/asset-bench-app-icon_8af5c76a.svg" />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+    <style>
+      :root {
+        color-scheme: dark;
+        --bg: #060a13;
+        --shell: #090e1a;
+        --panel: #0a101e;
+        --sub: #080d16;
+        --field: #060a13;
+        --border: rgba(148, 163, 184, 0.14);
+        --border-gold: rgba(251, 191, 36, 0.38);
+        --ink: #f1f5f9;
+        --text: #cbd5e1;
+        --muted: #94a3b8;
+        --dim: #64748b;
+        --gold: #fbbf24;
+        --gold-soft: rgba(251, 191, 36, 0.12);
+        --red: #ee3e38;
+        --red-hover: #f5544e;
+        --red-deep: #dc2626;
+        --ok: #34d399;
+        --err: #f87171;
+        --font: 'Plus Jakarta Sans', system-ui, -apple-system, sans-serif;
+        --mono: 'JetBrains Mono', ui-monospace, Consolas, monospace;
+      }
+      * { box-sizing: border-box; }
+      [hidden] { display: none !important; }
+      body {
+        margin: 0;
+        min-height: 100vh;
+        background: var(--bg);
+        color: var(--ink);
+        font-family: var(--font);
+        -webkit-font-smoothing: antialiased;
+        padding: 16px;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+      }
+
+      /* Dark Studio Outer Shell */
+      .studio {
+        width: 100%;
+        max-width: 1360px;
+        background: var(--shell);
+        border: 1px solid rgba(148, 163, 184, 0.16);
+        border-radius: 16px;
+        box-shadow: 0 28px 72px rgba(0, 0, 0, 0.78);
+        padding: 14px;
+        display: flex;
+        flex-direction: column;
+        gap: 12px;
+      }
+
+      /* TOP BAR: Logo + Tool Name + Mode Tabs + Counter + Add Art */
+      .top-bar {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        justify-content: space-between;
+        gap: 10px 14px;
+        padding-bottom: 12px;
+        border-bottom: 1px solid var(--border);
+      }
+      .brand {
+        display: flex;
+        align-items: center;
+        gap: 11px;
+      }
+      .brand-logo {
+        height: 28px;
+        width: auto;
+        display: block;
+      }
+      .brand-sep {
+        width: 1px;
+        height: 24px;
+        background: rgba(251, 191, 36, 0.35);
+      }
+      .brand-copy {
+        display: flex;
+        flex-direction: column;
+        line-height: 1.15;
+      }
+      .brand-copy b {
+        font-size: 13px;
+        font-weight: 800;
+        letter-spacing: 0.14em;
+        text-transform: uppercase;
+        color: var(--gold);
+      }
+      .brand-copy small {
+        font-size: 9.5px;
+        color: var(--muted);
+        font-family: var(--mono);
+        letter-spacing: 0.08em;
+      }
+      .top-center {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+      }
+      .top-right {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+      }
+      .counter-pill {
+        padding: 5px 10px;
+        border-radius: 8px;
+        border: 1px solid var(--border-gold);
+        background: var(--gold-soft);
+        color: var(--gold);
+        font-family: var(--mono);
+        font-size: 11px;
+        font-weight: 700;
+      }
+
+      /* Segmented Controls */
+      .seg {
+        display: inline-flex;
+        align-items: center;
+        gap: 2px;
+        padding: 3px;
+        border-radius: 8px;
+        background: var(--field);
+        border: 1px solid var(--border);
+      }
+      .seg button {
+        border: 0;
+        background: transparent;
+        color: var(--muted);
+        font-family: var(--font);
+        font-size: 10.5px;
+        font-weight: 700;
+        padding: 5px 9px;
+        border-radius: 6px;
+        cursor: pointer;
+        white-space: nowrap;
+        transition: all 0.14s;
+      }
+      .seg button:hover { color: #fff; }
+      .seg button.is-on {
+        background: var(--gold-soft);
+        color: var(--gold);
+        box-shadow: inset 0 0 0 1px rgba(251, 191, 36, 0.42);
+      }
+
+      /* Buttons: Red Primary, Gold Secondary, Dark Ghost */
+      .btn-red {
+        border: 0;
+        border-radius: 9px;
+        background: linear-gradient(180deg, var(--red), var(--red-deep));
+        color: #fff;
+        font-family: var(--font);
+        font-size: 11.5px;
+        font-weight: 800;
+        letter-spacing: 0.04em;
+        padding: 8px 13px;
+        cursor: pointer;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        gap: 6px;
+        transition: filter 0.14s, transform 0.1s;
+        white-space: nowrap;
+      }
+      .btn-red:hover:not(:disabled) { filter: brightness(1.08); }
+      .btn-red:active:not(:disabled) { transform: scale(0.99); }
+      .btn-red:disabled { opacity: 0.45; cursor: default; }
+      .btn-red.is-lg {
+        width: 100%;
+        border-radius: 999px;
+        padding: 12px 16px;
+        font-size: 12.5px;
+        letter-spacing: 0.06em;
+        text-transform: uppercase;
+        box-shadow: 0 10px 26px rgba(238, 62, 56, 0.32), inset 0 1px 0 rgba(255, 255, 255, 0.2);
+      }
+
+      .btn-gold {
+        border: 1px solid rgba(251, 191, 36, 0.45);
+        border-radius: 8px;
+        background: rgba(251, 191, 36, 0.1);
+        color: #fde68a;
+        font-family: var(--font);
+        font-size: 11px;
+        font-weight: 700;
+        padding: 7px 11px;
+        cursor: pointer;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        gap: 6px;
+        white-space: nowrap;
+      }
+      .btn-gold:hover:not(:disabled) { background: rgba(251, 191, 36, 0.18); border-color: var(--gold); }
+      .btn-gold:disabled { opacity: 0.4; cursor: default; }
+
+      .btn-ghost {
+        border: 1px solid var(--border);
+        border-radius: 8px;
+        background: var(--field);
+        color: var(--text);
+        font-family: var(--font);
+        font-size: 10.5px;
+        font-weight: 700;
+        padding: 6px 9px;
+        cursor: pointer;
+        white-space: nowrap;
+      }
+      .btn-ghost:hover:not(:disabled) { border-color: var(--gold); color: #fff; }
+      .btn-ghost:disabled { opacity: 0.4; cursor: default; }
+
+      /* 3 EQUAL-WIDTH PANELS ACROSS TOP */
+      .panels {
+        display: grid;
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+        gap: 12px;
+        align-items: stretch;
+      }
+      @media (max-width: 1020px) {
+        .panels { grid-template-columns: 1fr 1fr; }
+        .panel-right { grid-column: 1 / -1; }
+      }
+      @media (max-width: 700px) {
+        .panels { grid-template-columns: 1fr; }
+      }
+
+      .panel {
+        min-width: 0;
+        border-radius: 12px;
+        border: 1px solid var(--border);
+        background: var(--panel);
+        padding: 12px;
+        display: flex;
+        flex-direction: column;
+        gap: 10px;
+      }
+      .panel-head {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 8px;
+        padding-bottom: 8px;
+        border-bottom: 1px solid rgba(148, 163, 184, 0.11);
+      }
+      .panel-title {
+        font-size: 11px;
+        font-weight: 800;
+        letter-spacing: 0.14em;
+        text-transform: uppercase;
+        color: #fff;
+        display: inline-flex;
+        align-items: center;
+        gap: 6px;
+      }
+      .panel-title .num {
+        color: var(--gold);
+        font-family: var(--mono);
+      }
+
+      /* LEFT PANEL: Viewport Preview */
+      .vp-frame {
+        position: relative;
+        flex: 1;
+        min-height: 360px;
+        border-radius: 11px;
+        border: 1px solid rgba(148, 163, 184, 0.16);
+        background: #ffffff;
+        overflow: hidden;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+      }
+      .vp-frame[data-bg="checker"] {
+        background: repeating-conic-gradient(#cbd5e1 0 25%, #f1f5f9 0 50%) 0 0 / 14px 14px;
+      }
+      .vp-frame[data-bg="dark"] {
+        background: radial-gradient(circle at 50% 45%, #161f33, #060a13 80%);
+      }
+      .vp-frame[data-mode="side"] {
+        background: var(--sub);
+        padding: 8px;
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+        gap: 8px;
+        align-items: stretch;
+      }
+      .vp-pane {
+        position: relative;
+        border-radius: 8px;
+        border: 1px solid rgba(148, 163, 184, 0.16);
+        overflow: hidden;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        padding: 8px;
+        background: #0d1526;
+      }
+      .vp-pane.is-paper { background: #ffffff; }
+      .vp-pane.is-checker {
+        background: repeating-conic-gradient(#cbd5e1 0 25%, #f1f5f9 0 50%) 0 0 / 12px 12px;
+      }
+      .vp-pane img, .vp-single img, .vp-cover-canvas {
+        max-width: 100%;
+        max-height: 336px;
+        width: auto;
+        height: auto;
+        object-fit: contain;
+        display: block;
+      }
+      .vp-tag {
+        position: absolute;
+        top: 7px;
+        left: 7px;
+        font-size: 9px;
+        font-weight: 800;
+        letter-spacing: 0.1em;
+        text-transform: uppercase;
+        padding: 3px 6px;
+        border-radius: 5px;
+        background: rgba(6, 10, 19, 0.84);
+        color: #e2e8f0;
+        z-index: 4;
+      }
+      .vp-tag.is-gold { color: var(--gold); }
+
+      /* Split slider */
+      .split-wrap {
+        position: relative;
+        width: 100%;
+        height: 100%;
+        min-height: 360px;
+        user-select: none;
+        cursor: ew-resize;
+      }
+      .split-layer {
+        position: absolute;
+        inset: 0;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        padding: 12px;
+      }
+      .split-layer img { max-width: 100%; max-height: 100%; object-fit: contain; pointer-events: none; }
+      .split-before { clip-path: inset(0 calc(100% - var(--split, 50%)) 0 0); background: #0d1526; }
+      .split-line { position: absolute; top: 0; bottom: 0; left: var(--split, 50%); width: 2px; background: var(--gold); z-index: 5; pointer-events: none; }
+      .split-knob {
+        position: absolute; top: 50%; left: var(--split, 50%); transform: translate(-50%, -50%);
+        width: 30px; height: 30px; border-radius: 50%; background: #090e1a; border: 2px solid var(--gold);
+        color: var(--gold); display: grid; place-items: center; font-size: 12px; font-weight: 800; z-index: 6; pointer-events: none;
+      }
+
+      .vp-busy {
+        position: absolute; inset: 0; background: rgba(6, 10, 19, 0.86);
+        display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 10px;
+        z-index: 20; color: #fff; font-size: 11px; font-weight: 800; letter-spacing: 0.1em; text-transform: uppercase;
+      }
+      .spinner {
+        width: 26px; height: 26px; border-radius: 50%;
+        border: 3px solid rgba(251, 191, 36, 0.2); border-top-color: var(--gold);
+        animation: spin 0.8s linear infinite;
+      }
+      @keyframes spin { to { transform: rotate(360deg); } }
+
+      .vp-empty { text-align: center; padding: 18px; color: #64748b; font-size: 11.5px; }
+      .vp-empty b { display: block; color: #0f172a; margin-bottom: 3px; font-size: 13px; }
+      .vp-frame[data-bg="dark"] .vp-empty b { color: #f1f5f9; }
+
+      .scene-bar {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        justify-content: space-between;
+        gap: 6px;
+        padding: 8px 10px;
+        border-radius: 10px;
+        border: 1px solid var(--border);
+        background: var(--sub);
+      }
+
+      /* MIDDLE PANEL: Exact WebGL Optical Fisheye Lens Orb from mockup-studio */
+      .ab-fisheye-stage {
+        position: relative;
+        flex: 1;
+        min-height: 270px;
+        border: 1px solid rgba(251, 191, 36, 0.22);
+        background:
+          radial-gradient(240px 210px at 50% 46%, rgba(239, 68, 68, 0.14), transparent 72%),
+          radial-gradient(220px 180px at 78% 28%, rgba(255, 176, 32, 0.10), transparent 74%),
+          linear-gradient(160deg, #0b1324 0%, #070c17 100%);
+        overflow: hidden;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        justify-content: center;
+        padding: 14px 12px 30px;
+        user-select: none;
+      }
+      .ab-fisheye-stage.is-over {
+        border-color: var(--gold);
+      }
+      .ab-fisheye-row {
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        gap: 12px;
+        width: 100%;
+      }
+      .ab-fisheye-nav {
+        width: 34px;
+        height: 34px;
+        flex: 0 0 34px;
+        border-radius: 50% !important;
+        background: rgba(13, 22, 40, 0.92);
+        border: 1px solid rgba(148, 163, 184, 0.28);
+        color: #e2e8f0;
+        font-size: 18px;
+        line-height: 1;
+        cursor: pointer;
+        display: grid;
+        place-items: center;
+        transition: transform 0.14s ease, border-color 0.14s ease, background-color 0.14s ease, color 0.14s ease;
+      }
+      .ab-fisheye-nav:hover:not(:disabled) {
+        color: #ffffff;
+        background: rgba(251, 191, 36, 0.2);
+        border-color: rgba(251, 191, 36, 0.72);
+        transform: scale(1.07);
+      }
+      .ab-fisheye-nav:disabled { opacity: 0.3; cursor: default; }
+      .ab-fisheye-orb-shell {
+        width: clamp(172px, 58%, 212px);
+        aspect-ratio: 1;
+        border-radius: 50% !important;
+        padding: 6px;
+        position: relative;
+        cursor: grab;
+        background: radial-gradient(circle at 30% 25%, rgba(255, 255, 255, 0.28), rgba(148, 163, 184, 0.10) 46%, rgba(6, 10, 19, 0.96) 100%);
+        box-shadow: 0 20px 52px rgba(0, 0, 0, 0.76), 0 0 0 1px rgba(251, 191, 36, 0.22);
+        transition: transform 0.18s ease, box-shadow 0.2s ease;
+      }
+      .ab-fisheye-orb-shell:active { cursor: grabbing; }
+      .ab-fisheye-orb-shell:hover {
+        transform: translateY(-2px) scale(1.018);
+        box-shadow: 0 24px 58px rgba(0, 0, 0, 0.84), 0 0 0 1px rgba(251, 191, 36, 0.55), 0 0 48px rgba(251, 191, 36, 0.18);
+      }
+      .ab-fisheye-orb {
+        isolation: isolate;
+        background: #070b15;
+        border-radius: 50% !important;
+        width: 100%;
+        height: 100%;
+        position: relative;
+        overflow: hidden;
+      }
+      .ab-fisheye-canvas, .ab-fisheye-fallback {
+        border-radius: 50% !important;
+        width: 100%;
+        height: 100%;
+        display: block;
+      }
+      .ab-fisheye-canvas {
+        position: absolute;
+        inset: 0;
+        object-fit: cover;
+      }
+      .ab-fisheye-fallback {
+        object-fit: contain;
+        padding: 14%;
+        transition: opacity 0.22s ease;
+      }
+      .ab-fisheye-orb.has-gl .ab-fisheye-fallback {
+        opacity: 0;
+        pointer-events: none;
+        position: absolute;
+        inset: 0;
+      }
+      .ab-fisheye-glass {
+        pointer-events: none;
+        border-radius: 50% !important;
+        position: absolute;
+        inset: 0;
+        background:
+          radial-gradient(46% 24% at 32% 18%, rgba(255, 255, 255, 0.34), rgba(255, 255, 255, 0.04) 56%, transparent 72%),
+          radial-gradient(circle at 74% 80%, rgba(125, 211, 252, 0.14), transparent 44%),
+          radial-gradient(circle, transparent 64%, rgba(6, 10, 19, 0.26) 86%, rgba(6, 10, 19, 0.72) 100%);
+      }
+      .ab-fisheye-empty {
+        position: absolute;
+        inset: 0;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        justify-content: center;
+        gap: 6px;
+        color: #fff;
+        text-align: center;
+        cursor: pointer;
+        z-index: 3;
+      }
+      .fisheye-foot {
+        position: absolute;
+        left: 12px;
+        right: 12px;
+        bottom: 8px;
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        font-size: 10.5px;
+        font-weight: 700;
+        pointer-events: none;
+      }
+      .fisheye-foot .l { color: var(--gold); }
+      .fisheye-foot .r { color: #7dd3fc; font-family: var(--mono); font-size: 10px; }
+      .btn-upload-accent {
+        border: 0;
+        background: linear-gradient(180deg, #fbbf24, #d97706);
+        color: #060a13;
+        font-family: var(--font);
+        font-size: 11px;
+        font-weight: 800;
+        letter-spacing: 0.04em;
+        padding: 6px 12px;
+        cursor: pointer;
+        display: inline-flex;
+        align-items: center;
+        gap: 5px;
+        white-space: nowrap;
+      }
+      .btn-upload-accent:hover { filter: brightness(1.08); }
+
+      .scale-card {
+        border-radius: 10px;
+        border: 1px solid var(--border);
+        background: var(--sub);
+        padding: 9px 10px;
+        display: flex;
+        flex-direction: column;
+        gap: 7px;
+      }
+      .scale-row {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        font-size: 11px;
+        color: var(--text);
+      }
+      .scale-row input[type="range"] {
+        flex: 1;
+        accent-color: var(--gold);
+      }
+      .scale-meta {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        font-size: 10px;
+        color: var(--muted);
+        border-top: 1px solid rgba(148, 163, 184, 0.1);
+        padding-top: 6px;
+      }
+
+      .upload-bar {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 8px;
+        padding: 9px 11px;
+        border-radius: 10px;
+        border: 1px dashed rgba(251, 191, 36, 0.4);
+        background: rgba(251, 191, 36, 0.06);
+        cursor: pointer;
+      }
+      .upload-bar.is-over { border-color: var(--gold); background: rgba(251, 191, 36, 0.14); }
+      .upload-bar span { font-size: 11px; font-weight: 700; color: var(--gold); }
+
+      /* Inline Grid & Popup Grid */
+      .art-grid {
+        display: grid;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: 8px;
+        overflow-y: auto;
+        max-height: 270px;
+        padding-right: 2px;
+      }
+      .art-tile {
+        position: relative;
+        border-radius: 9px;
+        border: 1px solid var(--border);
+        background: var(--sub);
+        padding: 6px;
+        cursor: pointer;
+        display: flex;
+        flex-direction: column;
+        gap: 5px;
+      }
+      .art-tile.is-sel { border-color: var(--gold); background: rgba(251, 191, 36, 0.07); }
+      .art-thumb {
+        aspect-ratio: 1 / 1;
+        border-radius: 6px;
+        overflow: hidden;
+        background: #0d1526;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+      }
+      .art-thumb.is-done { background: #ffffff; }
+      .art-thumb img { width: 100%; height: 100%; object-fit: contain; }
+      .art-name { font-size: 10.5px; font-weight: 700; color: var(--ink); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+      .art-del {
+        position: absolute; top: 4px; right: 4px; width: 19px; height: 19px; border-radius: 5px;
+        border: 1px solid rgba(148, 163, 184, 0.25); background: rgba(6, 10, 19, 0.88);
+        color: var(--muted); font-size: 11px; cursor: pointer; display: grid; place-items: center;
+      }
+      .art-del:hover { color: #fff; border-color: var(--red); }
+
+      /* RIGHT PANEL: Configure & Convert */
+      .sub-card {
+        border-radius: 10px;
+        border: 1px solid var(--border);
+        background: var(--sub);
+        padding: 10px;
+        display: flex;
+        flex-direction: column;
+        gap: 8px;
+      }
+      .sub-head {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        font-size: 10px;
+        font-weight: 800;
+        letter-spacing: 0.1em;
+        text-transform: uppercase;
+        color: var(--muted);
+      }
+      .style-grid {
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+        gap: 6px;
+      }
+      .style-btn {
+        border-radius: 8px;
+        border: 1px solid var(--border);
+        background: var(--field);
+        color: var(--text);
+        padding: 7px 8px;
+        font-family: var(--font);
+        font-size: 11px;
+        font-weight: 700;
+        cursor: pointer;
+        text-align: left;
+      }
+      .style-btn small { display: block; font-size: 9.5px; font-weight: 500; color: var(--dim); margin-top: 1px; }
+      .style-btn.is-on { border-color: var(--gold); background: var(--gold-soft); color: var(--gold); }
+
+      /* Ink Colour Palette Swatches */
+      .swatch-row {
+        display: flex;
+        align-items: center;
+        gap: 7px;
+        flex-wrap: wrap;
+      }
+      .swatch {
+        width: 24px;
+        height: 24px;
+        border-radius: 50%;
+        border: 2px solid rgba(148, 163, 184, 0.3);
+        cursor: pointer;
+        transition: transform 0.12s, border-color 0.14s;
+      }
+      .swatch:hover { transform: scale(1.1); }
+      .swatch.is-on {
+        border-color: var(--gold);
+        box-shadow: 0 0 0 2px rgba(251, 191, 36, 0.35);
+      }
+
+      .field-row { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
+      .field { display: flex; flex-direction: column; gap: 3px; }
+      .field label { font-size: 9.5px; font-weight: 700; letter-spacing: 0.06em; text-transform: uppercase; color: var(--muted); }
+      .field input, .field select {
+        width: 100%;
+        padding: 6px 8px;
+        border-radius: 7px;
+        border: 1px solid rgba(148, 163, 184, 0.22);
+        background: var(--field);
+        color: #fff;
+        font-family: var(--font);
+        font-size: 11px;
+      }
+      .check-row {
+        display: flex;
+        align-items: center;
+        gap: 7px;
+        font-size: 11px;
+        font-weight: 600;
+        color: var(--text);
+        cursor: pointer;
+      }
+      .check-row input { accent-color: var(--gold); width: 14px; height: 14px; }
+
+      .export-grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
+      .export-grid-3 { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; }
+
+      /* FULL-WIDTH FOOTER FEATURE BAR */
+      .feature-footer {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        justify-content: space-between;
+        gap: 8px 16px;
+        padding-top: 10px;
+        border-top: 1px solid var(--border);
+        font-size: 10.5px;
+        color: var(--muted);
+      }
+      .feature-items {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: 8px 14px;
+      }
+      .feature-items span { display: inline-flex; align-items: center; gap: 5px; }
+      .feature-items b { color: var(--gold); }
+      .status-inline {
+        font-family: var(--mono);
+        font-size: 10.5px;
+        color: var(--muted);
+      }
+      .status-inline.ok { color: var(--ok); }
+      .status-inline.err { color: var(--err); }
+
+      /* Popup Grid Modal */
+      .picker-popover {
+        position: fixed; inset: 0; z-index: 60; background: rgba(4, 7, 13, 0.85);
+        display: flex; align-items: center; justify-content: center; padding: 16px;
+      }
+      .picker-modal {
+        width: 100%; max-width: 560px; max-height: 82vh; background: #0a101e;
+        border: 1px solid var(--border-gold); border-radius: 14px;
+        box-shadow: 0 28px 70px rgba(0, 0, 0, 0.88); padding: 14px;
+        display: flex; flex-direction: column; gap: 10px;
+      }
+      .picker-modal-grid {
+        display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; overflow-y: auto;
+      }
+    </style>
+    <style data-ab-rounded>
+      /* Square structural corners on the main shell, panels, viewport & modals */
+      .studio, .panel, .vp-shell, .vp-frame, .vp-pane, .ab-fisheye-stage, .picker-modal, .book-page-sheet {
+        border-radius: 0 !important;
+      }
+      /* Softly rounded inner interactive controls & pills */
+      .sub-card, .scale-card, .upload-bar, .vp-float-bottom, .book-page-card { border-radius: 10px; }
+      .vp-float-tl, .vp-float-tr, .seg, .btn-red, .btn-gold, .btn-ghost, .btn-upload-accent, .style-btn, .counter-pill, .field input, .field select, .art-tile, .book-page-caption, .book-page-acts button { border-radius: 7px; }
+      .btn-red.is-lg { border-radius: 999px; }
+    </style>
+    <style data-ab-bws-gold>
+      /* Black, White & Silver Luxury Palette + Animated Gold Border */
+      @property --gold-angle {
+        syntax: '<angle>';
+        initial-value: 0deg;
+        inherits: false;
+      }
+      @keyframes goldBorderSpin {
+        to { --gold-angle: 360deg; }
+      }
+      :root {
+        --bg: #000000;
+        --shell: #080809;
+        --panel: #0e0e10;
+        --sub: #09090b;
+        --field: #050506;
+        --border: rgba(212, 212, 216, 0.2);
+        --border-gold: rgba(234, 179, 8, 0.55);
+        --ink: #ffffff;
+        --text: #e4e4e7;
+        --muted: #a1a1aa;
+        --dim: #71717a;
+        --gold: #eab308;
+        --silver: #d4d4d8;
+      }
+      body {
+        background: radial-gradient(circle at 50% 0%, rgba(255, 255, 255, 0.05), transparent 55%), #000000;
+      }
+      .studio {
+        position: relative;
+        background: var(--shell);
+        border: 2px solid transparent;
+        background-image:
+          linear-gradient(var(--shell), var(--shell)),
+          conic-gradient(from var(--gold-angle), #78350f 0deg, #eab308 70deg, #fef08a 115deg, #ca8a04 165deg, #523009 225deg, #facc15 295deg, #fef08a 330deg, #78350f 360deg);
+        background-origin: border-box;
+        background-clip: padding-box, border-box;
+        animation: goldBorderSpin 6s linear infinite;
+        box-shadow: 0 28px 80px rgba(0, 0, 0, 0.92), 0 0 34px rgba(234, 179, 8, 0.14);
+      }
+      .panel {
+        background: linear-gradient(180deg, #111113 0%, #0a0a0c 100%);
+        border: 1px solid rgba(212, 212, 216, 0.16);
+      }
+      .sub-card, .scale-card, .scene-bar {
+        background: #070708;
+        border-color: rgba(212, 212, 216, 0.14);
+      }
+      .brand-copy b {
+        color: #ffffff;
+      }
+      .brand-sep {
+        background: linear-gradient(180deg, transparent, #eab308, transparent);
+      }
+      .panel-title .num, .fisheye-foot .l, .scale-meta span:last-child, .feature-items b {
+        color: #d4d4d8;
+      }
+      .fisheye-foot .r {
+        color: #a1a1aa;
+      }
+      .counter-pill {
+        border-color: rgba(212, 212, 216, 0.35);
+        background: rgba(255, 255, 255, 0.06);
+        color: #ffffff;
+      }
+      .seg button.is-on {
+        background: #ffffff;
+        color: #000000;
+        box-shadow: none;
+      }
+      .style-btn.is-on {
+        border-color: #ffffff;
+        background: rgba(255, 255, 255, 0.1);
+        color: #ffffff;
+      }
+      .btn-red, .btn-red.is-lg {
+        background: linear-gradient(180deg, #ffffff 0%, #d4d4d8 100%);
+        color: #000000;
+        box-shadow: 0 8px 24px rgba(255, 255, 255, 0.14), inset 0 1px 0 #ffffff;
+      }
+      .btn-red:hover:not(:disabled) {
+        background: #ffffff;
+        filter: none;
+      }
+      .btn-gold, .btn-upload-accent {
+        background: linear-gradient(180deg, #27272a 0%, #18181b 100%);
+        border: 1px solid rgba(212, 212, 216, 0.35);
+        color: #f4f4f5;
+      }
+      .btn-gold:hover:not(:disabled), .btn-upload-accent:hover {
+        border-color: #ffffff;
+        background: #27272a;
+        color: #ffffff;
+      }
+      .upload-bar {
+        border-color: rgba(212, 212, 216, 0.32);
+        background: rgba(255, 255, 255, 0.03);
+      }
+      .upload-bar span {
+        color: #e4e4e7;
+      }
+      .ab-fisheye-stage {
+        border-color: rgba(212, 212, 216, 0.22);
+        background:
+          radial-gradient(240px 210px at 50% 46%, rgba(255, 255, 255, 0.09), transparent 72%),
+          linear-gradient(160deg, #121215 0%, #050506 100%);
+      }
+      .ab-fisheye-orb-shell {
+        background: radial-gradient(circle at 30% 25%, rgba(255, 255, 255, 0.45), rgba(161, 161, 170, 0.16) 46%, #050506 100%);
+        box-shadow: 0 20px 52px rgba(0, 0, 0, 0.85), 0 0 0 1px rgba(212, 212, 216, 0.35);
+      }
+      .ab-fisheye-orb-shell:hover {
+        box-shadow: 0 24px 58px rgba(0, 0, 0, 0.92), 0 0 0 1px rgba(234, 179, 8, 0.7), 0 0 42px rgba(234, 179, 8, 0.18);
+      }
+      .ab-fisheye-nav:hover:not(:disabled) {
+        background: rgba(255, 255, 255, 0.14);
+        border-color: #ffffff;
+      }
+      .scale-row input[type="range"], .check-row input, #includeCoverChk {
+        accent-color: #ffffff;
+      }
+      .vp-tag.is-gold {
+        color: #ffffff;
+        border: 1px solid rgba(255, 255, 255, 0.25);
+      }
+      .split-line { background: #eab308; }
+      .split-knob { border-color: #eab308; color: #eab308; }
+      .swatch.is-on { border-color: #ffffff; box-shadow: 0 0 0 2px rgba(255, 255, 255, 0.3); }
+
+      /* Interactive Colouring Book Editor inside Viewport */
+      .book-editor {
+        width: 100%;
+        height: 100%;
+        min-height: 360px;
+        background: #070708;
+        padding: 10px;
+        display: flex;
+        flex-direction: column;
+        gap: 8px;
+        overflow: hidden;
+      }
+      .book-editor-bar {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        justify-content: space-between;
+        gap: 6px;
+        padding-bottom: 6px;
+        border-bottom: 1px solid rgba(212, 212, 216, 0.16);
+        font-size: 10.5px;
+        color: #d4d4d8;
+      }
+      .book-editor-opts {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 10px;
+        align-items: center;
+      }
+      .book-editor-opts label {
+        display: inline-flex;
+        align-items: center;
+        gap: 4px;
+        cursor: pointer;
+        font-weight: 600;
+      }
+      .book-pages-grid {
+        display: grid;
+        grid-template-columns: repeat(auto-fill, minmax(122px, 1fr));
+        gap: 8px;
+        overflow-y: auto;
+        flex: 1;
+        padding-right: 2px;
+      }
+      .book-page-card {
+        border: 1px solid rgba(212, 212, 216, 0.2);
+        background: #111113;
+        padding: 6px;
+        display: flex;
+        flex-direction: column;
+        gap: 5px;
+      }
+      .book-page-card.is-excluded { opacity: 0.42; }
+      .book-page-card.is-cover { border-color: #eab308; }
+      .book-page-sheet {
+        aspect-ratio: 210 / 297;
+        background: #ffffff;
+        border: 1px solid #d4d4d8;
+        padding: 6px;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        justify-content: center;
+        position: relative;
+        overflow: hidden;
+        cursor: pointer;
+      }
+      .book-page-sheet img {
+        max-width: 100%;
+        max-height: 100%;
+        object-fit: contain;
+      }
+      .book-page-num {
+        position: absolute;
+        top: 3px;
+        left: 4px;
+        background: #000;
+        color: #fff;
+        font-family: var(--mono);
+        font-size: 8.5px;
+        font-weight: 700;
+        padding: 1px 4px;
+      }
+      .book-page-caption {
+        width: 100%;
+        padding: 3px 5px;
+        background: #050506;
+        border: 1px solid rgba(212, 212, 216, 0.22);
+        color: #fff;
+        font-size: 10px;
+        font-family: var(--font);
+      }
+      .book-page-acts {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 3px;
+      }
+      .book-page-acts button {
+        border: 1px solid rgba(212, 212, 216, 0.22);
+        background: #050506;
+        color: #d4d4d8;
+        font-size: 9.5px;
+        font-weight: 700;
+        padding: 2px 5px;
+        cursor: pointer;
+      }
+      .book-page-acts button:hover:not(:disabled) { border-color: #fff; color: #fff; }
+      .book-page-acts button.is-on { background: #fff; color: #000; border-color: #fff; }
+      .book-page-acts button:disabled { opacity: 0.3; cursor: default; }
+      .brand-title-big {
+        font-size: 19px;
+        font-weight: 800;
+        letter-spacing: 0.08em;
+        text-transform: uppercase;
+        color: #ffffff;
+        line-height: 1.05;
+      }
+      .brand-sub-gold {
+        font-size: 10px;
+        font-family: var(--mono);
+        letter-spacing: 0.14em;
+        color: #eab308;
+        margin-top: 2px;
+      }
+      .vp-shell {
+        position: relative;
+        flex: 1;
+        min-height: 410px;
+        display: flex;
+        flex-direction: column;
+        border: 1px solid rgba(234, 179, 8, 0.35);
+        background: #050506;
+        overflow: hidden;
+      }
+      .vp-float-tl {
+        position: absolute;
+        top: 10px;
+        left: 10px;
+        z-index: 12;
+        padding: 6px 10px;
+        background: rgba(5, 5, 6, 0.86);
+        border: 1px solid rgba(212, 212, 216, 0.22);
+        pointer-events: none;
+      }
+      .vp-float-tl b { display: block; font-size: 12px; color: #fff; }
+      .vp-float-tl small { font-size: 10px; color: #eab308; font-family: var(--mono); }
+      .vp-float-tr {
+        position: absolute;
+        top: 10px;
+        right: 10px;
+        z-index: 12;
+        padding: 5px 9px;
+        background: rgba(5, 5, 6, 0.86);
+        border: 1px solid rgba(234, 179, 8, 0.35);
+        font-size: 10px;
+        color: #eab308;
+        font-family: var(--mono);
+        pointer-events: none;
+      }
+      .vp-float-bottom {
+        position: absolute;
+        left: 50%;
+        bottom: 10px;
+        transform: translateX(-50%);
+        z-index: 12;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        gap: 5px;
+        padding: 6px 8px;
+        background: rgba(5, 5, 6, 0.92);
+        border: 1px solid rgba(234, 179, 8, 0.35);
+        max-width: calc(100% - 16px);
+      }
+      .vp-float-row {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        justify-content: center;
+        gap: 4px;
+      }
+      .style-grid { grid-template-columns: repeat(4, minmax(0, 1fr)) !important; }
+      .style-btn { text-align: center !important; padding: 7px 4px !important; font-size: 10.5px !important; }
+      .style-btn small { display: none !important; }
+      .btn-red, .btn-red.is-lg {
+        background: linear-gradient(180deg, #ee3e38 0%, #c8232c 100%) !important;
+        color: #ffffff !important;
+        box-shadow: 0 10px 26px rgba(238, 62, 56, 0.34), inset 0 1px 0 rgba(255, 255, 255, 0.22) !important;
+      }
+      .btn-upload-accent {
+        background: linear-gradient(180deg, #ee3e38 0%, #c8232c 100%) !important;
+        color: #ffffff !important;
+        border: 0 !important;
+      }
+      .ab-fisheye-stage { min-height: 290px !important; }
+    </style>
+  </head>
+  <body>
+    <section class="studio" aria-label="Colouring Book Studio">
+      <!-- TOP BAR: Official AssetBench Logo + COLOURING STUDIO + Mode Tabs + Counter + Grid Pop-out + Add Art -->
+      <header class="top-bar">
+        <div class="brand">
+          <img class="brand-logo" src="./assets/aistudio/asset-bench-logo-transparent-light-text_f684691a.svg" alt="AssetBench" />
+          <span class="brand-sep" aria-hidden="true"></span>
+          <div class="brand-copy">
+            <span class="brand-title-big">COLOURING STUDIO</span>
+            <span class="brand-sub-gold">ASSETBENCH.CO.UK · COLOURING BATCH</span>
+          </div>
+        </div>
+
+        <div class="top-right" style="flex-wrap:wrap;">
+          <div class="seg" id="modeTabs" role="tablist" aria-label="Studio Mode">
+            <button type="button" data-mode="single" class="is-on">Single Page</button>
+            <button type="button" data-mode="book">Colouring Book</button>
+            <button type="button" data-mode="cover">Book Cover</button>
+          </div>
+          <span class="counter-pill" id="topCounter">0/2 Ready</span>
+          <button type="button" class="btn-gold" id="topPopoutBtn" style="padding:6px 10px;">⤢ Grid Pop-out</button>
+          <button type="button" class="btn-red" id="topAddArtBtn">+ Add Art</button>
+        </div>
+      </header>
+
+      <!-- 3 EQUAL-WIDTH PANELS -->
+      <div class="panels">
+        <!-- LEFT PANEL: VIEWPORT PREVIEW (Floating Badges & Bottom Control Dock) -->
+        <div class="panel panel-left" style="padding:0;border:0;background:transparent;">
+          <div class="vp-shell">
+            <div class="vp-float-tl">
+              <b id="vpActiveTitle">Brass Knight</b>
+              <small id="vpActiveSub">Colouring Page · 300 DPI</small>
+            </div>
+            <div class="vp-float-tr">GLB 3D · Split · PDF</div>
+
+            <div class="vp-frame" id="vpFrame" data-mode="side" data-bg="white" style="border:0;min-height:410px;"></div>
+
+            <div class="vp-float-bottom">
+              <div class="vp-float-row">
+                <div class="seg" id="viewTabs" role="tablist">
+                  <button type="button" data-view="side" class="is-on">Split 2x</button>
+                  <button type="button" data-view="after">Page</button>
+                  <button type="button" data-view="split">Slider</button>
+                  <button type="button" data-view="book">Book</button>
+                  <button type="button" data-view="cover">Cover</button>
+                </div>
+              </div>
+              <div class="vp-float-row">
+                <div class="seg" id="bgTabs">
+                  <button type="button" data-bg="white" class="is-on">Paper</button>
+                  <button type="button" data-bg="checker">Alpha</button>
+                  <button type="button" data-bg="dark">Dark</button>
+                </div>
+                <div id="glbAngleBar" class="seg" hidden>
+                  <button type="button" data-glb-yaw="0.45" class="is-on">3/4</button>
+                  <button type="button" data-glb-yaw="0">Front</button>
+                  <button type="button" data-glb-yaw="1.57">Side</button>
+                  <button type="button" data-glb-yaw="3.14">Back</button>
+                </div>
+                <button type="button" class="btn-ghost" id="dlSourceImgBtn" hidden>⬇ 3D</button>
+                <button type="button" class="btn-gold" id="vpExportPngBtn" disabled style="padding:5px 8px;font-size:10px;">⬇ PNG</button>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- MIDDLE PANEL: YOUR ARTWORK (Exact Fisheye Lens from tshirt-tool) -->
+        <div class="panel panel-mid">
+          <div class="panel-head">
+            <span class="panel-title">Your Artwork <span class="num" id="artCounter">2/10</span></span>
+            <div class="seg" id="artModeTabs" role="tablist">
+              <button type="button" data-artmode="fisheye" class="is-on">👁 Lens</button>
+              <button type="button" data-artmode="grid">⊞ Grid</button>
+              <button type="button" id="headPopoutBtn" title="Open Popup Grid">⤢</button>
+            </div>
+          </div>
+
+          <div class="ab-fisheye-stage" id="fisheyeBox" tabindex="0" aria-label="Optical fisheye artwork lens — scroll, drag or drop images">
+            <div class="ab-fisheye-row">
+              <button type="button" class="ab-fisheye-nav" id="fishPrev" aria-label="Previous artwork">‹</button>
+              <div class="ab-fisheye-orb-shell" id="fisheyeOrbShell" title="Drag, scroll, or drop artwork">
+                <div class="ab-fisheye-orb" id="fisheyeOrb">
+                  <canvas class="ab-fisheye-canvas" id="fisheyeCanvas" width="512" height="512" aria-hidden="true"></canvas>
+                  <img class="ab-fisheye-fallback" id="fisheyeFallback" src="/vault/brass-knight.webp" alt="Selected artwork" draggable="false" />
+                  <div class="ab-fisheye-empty" id="fisheyeEmpty" hidden>
+                    <span style="width:42px;height:42px;border-radius:50%!important;border:1px solid rgba(251,191,36,.5);display:grid;place-items:center;color:var(--gold);font-size:18px;">⬆</span>
+                    <b style="font-size:13px;">Drop Artwork</b>
+                    <small style="color:var(--gold);font-family:var(--mono);font-size:10px;">Up to 10 images</small>
+                  </div>
+                  <span class="ab-fisheye-glass" aria-hidden="true"></span>
+                </div>
+              </div>
+              <button type="button" class="ab-fisheye-nav" id="fishNext" aria-label="Next artwork">›</button>
+            </div>
+            <div class="fisheye-foot">
+              <span class="l">Fisheye Artwork Lens</span>
+              <span class="r">PNG · JPG · WebP · GLB</span>
+            </div>
+          </div>
+
+          <div class="art-grid" id="artGrid" hidden></div>
+
+          <div class="scale-card">
+            <div class="scale-row">
+              <span style="white-space:nowrap;font-weight:600;">Print Scale</span>
+              <input type="range" id="printScaleSlider" min="50" max="115" value="94" />
+              <span id="printScaleVal" style="color:var(--gold);font-family:var(--mono);font-weight:700;min-width:34px;text-align:right;">94%</span>
+              <button type="button" class="btn-ghost" id="cutoutToggleBtn">✂ Cutout</button>
+              <button type="button" class="btn-ghost" id="scaleResetBtn" title="Reset">↺</button>
+            </div>
+            <div class="scale-meta">
+              <span id="pickerLabel">Brass Knight · Ready for PNG, JPG or WebP</span>
+              <span style="color:var(--gold);font-weight:700;">Dark Studio</span>
+            </div>
+          </div>
+
+          <div class="upload-bar" id="uploadDrop" tabindex="0" role="button">
+            <span id="uploadBarLabel">Drop your own artwork (2/10)</span>
+            <div style="display:flex;gap:6px;">
+              <button type="button" class="btn-gold" id="openPickerBtn" style="padding:6px 9px;">⊞ Pop-out</button>
+              <button type="button" class="btn-upload-accent" id="uploadBtn">⬆ Upload</button>
+            </div>
+            <input type="file" id="fileInput" multiple accept="image/png,image/jpeg,image/webp,image/svg+xml,.glb,.gltf,model/gltf-binary,model/gltf+json" hidden />
+          </div>
+        </div>
+
+        <!-- RIGHT PANEL: CONFIGURE & CONVERT -->
+        <div class="panel panel-right">
+          <div class="panel-head">
+            <span class="panel-title">Configure &amp; Convert</span>
+            <span style="font-size:10px;font-family:var(--mono);color:var(--gold);">LineStudio AI</span>
+          </div>
+
+          <div class="sub-card">
+            <div class="sub-head">
+              <span>Line-Style Presets</span>
+              <select id="providerSel" style="background:var(--field);color:var(--gold);border:1px solid var(--border);border-radius:6px;padding:2px 6px;font-size:10px;font-weight:700;">
+                <option value="free" selected>Free AI (FLUX.2)</option>
+                <option value="openai">★ Pro AI (OpenAI)</option>
+              </select>
+            </div>
+            <div class="style-grid" id="styleGrid">
+              <button type="button" class="style-btn is-on" data-style="clean">Clean Commercial<small>Balanced vector ink</small></button>
+              <button type="button" class="style-btn" data-style="kids">Kids Bold Lines<small>Thick, simple shapes</small></button>
+              <button type="button" class="style-btn" data-style="detailed">Detailed Adult<small>Fine intricate ink</small></button>
+              <button type="button" class="style-btn" data-style="manga">Manga / Comic<small>Dynamic comic lines</small></button>
+            </div>
+            <div class="field" id="proKeyField" hidden>
+              <label for="proKeyInput">AssetBench Licence Key</label>
+              <input type="password" id="proKeyInput" placeholder="AB-XXXX-XXXX" />
+            </div>
+            <label class="check-row">
+              <input type="checkbox" id="svgFirstChk" />
+              <span>Turn into SVG first (pre-trace crisp vector edges)</span>
+            </label>
+          </div>
+
+          <div class="sub-card">
+            <div class="sub-head">
+              <span>Ink Colour Palette</span>
+              <span id="inkNameLabel" style="color:var(--gold);">Pure Black</span>
+            </div>
+            <div class="swatch-row" id="inkSwatches">
+              <button type="button" class="swatch is-on" data-ink="#000000" data-name="Pure Black" style="background:#000000;" title="Pure Black"></button>
+              <button type="button" class="swatch" data-ink="#1e293b" data-name="Slate Charcoal" style="background:#1e293b;" title="Slate Charcoal"></button>
+              <button type="button" class="swatch" data-ink="#1d4ed8" data-name="Cobalt Ink" style="background:#1d4ed8;" title="Cobalt Ink"></button>
+              <button type="button" class="swatch" data-ink="#78350f" data-name="Warm Sepia" style="background:#78350f;" title="Warm Sepia"></button>
+              <button type="button" class="swatch" data-ink="#991b1b" data-name="Crimson Ink" style="background:#991b1b;" title="Crimson Ink"></button>
+              <button type="button" class="swatch" data-ink="#065f46" data-name="Forest Ink" style="background:#065f46;" title="Forest Ink"></button>
+              <button type="button" class="swatch" data-ink="#581c87" data-name="Royal Violet" style="background:#581c87;" title="Royal Violet"></button>
+            </div>
+          </div>
+
+          <div class="sub-card">
+            <div class="sub-head">
+              <span>Book Cover &amp; Page Size</span>
+              <label style="display:inline-flex;align-items:center;gap:5px;text-transform:none;letter-spacing:0;color:var(--ink);cursor:pointer;">
+                <input type="checkbox" id="includeCoverChk" checked style="accent-color:var(--gold);" />
+                Include Cover
+              </label>
+            </div>
+            <div class="field-row">
+              <div class="field">
+                <label for="bookTitleInput">Book Title</label>
+                <input type="text" id="bookTitleInput" value="Heroes & Guardians" maxlength="60" />
+              </div>
+              <div class="field">
+                <label for="bookSubInput">Subtitle</label>
+                <input type="text" id="bookSubInput" value="AssetBench Colouring Book" maxlength="50" />
+              </div>
+            </div>
+            <div class="field-row">
+              <div class="field">
+                <label for="pageSizeSel">Print Size</label>
+                <select id="pageSizeSel">
+                  <option value="a4" selected>A4 (210 × 297 mm)</option>
+                  <option value="letter">US Letter (8.5 × 11 in)</option>
+                </select>
+              </div>
+              <div class="field">
+                <label for="coverStyleSel">Cover Style</label>
+                <select id="coverStyleSel">
+                  <option value="color" selected>Full-Colour Art</option>
+                  <option value="bw">B&amp;W Line Art</option>
+                </select>
+              </div>
+            </div>
+            <div class="field">
+              <label for="coverPromptInput">AI Front Cover Prompt (uses selected model)</label>
+              <div style="display:flex;gap:5px;">
+                <input type="text" id="coverPromptInput" placeholder="e.g. enchanted glowing forest ruins, dramatic storybook cover" style="flex:1;min-width:0;" />
+                <button type="button" class="btn-gold" id="genCoverBtn" style="padding:6px 9px;">✨ AI Cover</button>
+              </div>
+            </div>
+            <label class="check-row">
+              <input type="checkbox" id="brandFooterChk" checked />
+              <span>Stamp AssetBench.co.uk footer on exported pages</span>
+            </label>
+          </div>
+
+          <!-- Primary Red Convert + Batch Download CTAs -->
+          <div style="display:flex;flex-direction:column;gap:7px;margin-top:auto;">
+            <button type="button" class="btn-red is-lg" id="genOneBtn">✨ Convert to Colouring Page</button>
+            <div class="export-grid-2">
+              <button type="button" class="btn-gold" id="genAllBtn">✨ Convert All</button>
+              <button type="button" class="btn-gold" id="exportPdfBtn" disabled>📖 Book PDF</button>
+            </div>
+            <div class="export-grid-3">
+              <button type="button" class="btn-ghost" id="dlWhitePngBtn" disabled>⬇ PNG</button>
+              <button type="button" class="btn-ghost" id="dlSvgBtn" disabled>⬇ SVG</button>
+              <button type="button" class="btn-ghost" id="exportZipBtn" disabled>📦 Batch ZIP</button>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- FULL-WIDTH FOOTER FEATURE BAR -->
+      <footer class="feature-footer">
+        <div class="feature-items">
+          <span style="color:#fff;font-weight:800;letter-spacing:.08em;"><img src="./assets/aistudio/asset-bench-app-icon_8af5c76a.svg" alt="" style="width:15px;height:15px;" /> ASSETBENCH.CO.UK</span>
+          <span>•</span>
+          <span><b>✓</b> AI Engine: Workers AI (FLUX.2 Klein)</span>
+          <span>•</span>
+          <span><b>✓</b> Batch Limit: Up to 10 Pages</span>
+          <span>•</span>
+          <span><b>✓</b> Vector Quality: 300 DPI + SVG Trace</span>
+        </div>
+        <span class="status-inline" id="statusText">Ready — select artwork or drop images onto the lens.</span>
+      </footer>
+    </section>
+
+    <!-- Popup Grid Picker Modal -->
+    <div class="picker-popover" id="pickerModal" hidden role="dialog" aria-modal="true" aria-label="Pick Artwork">
+      <div class="picker-modal">
+        <div class="panel-head">
+          <span class="panel-title">Your Artwork Library</span>
+          <button type="button" class="btn-ghost" id="closePickerBtn">✕ Close</button>
+        </div>
+        <div class="field">
+          <input type="search" id="pickerSearch" placeholder="Search artwork by name…" />
+        </div>
+        <div class="picker-modal-grid" id="pickerModalGrid"></div>
+      </div>
+    </div>
+
+    <script>
+      (() => {
+        const $ = (id) => document.getElementById(id);
+        const MAX_ART = 10;
+        const LIVE_API_ORIGIN = 'https://www.assetbench.co.uk';
+        const isLocalHost = ['localhost', '127.0.0.1'].includes(window.location.hostname);
+
+        const state = {
+          pages: [
+            { id: 'brass-knight', name: 'Brass Knight', src: '/vault/brass-knight.webp', result: null, style: null, inBook: true },
+            { id: 'runestone-guardian', name: 'Runestone Guardian', src: '/vault/runestone-guardian-sm.webp', result: null, style: null, inBook: true },
+          ],
+          selectedId: 'brass-knight',
+          coverPageId: 'brass-knight',
+          aiCoverImage: null,
+          bookBorders: true,
+          bookNumbers: true,
+          bookCaptions: true,
+          studioMode: 'single',
+          artMode: 'fisheye',
+          view: 'side',
+          bg: 'white',
+          style: 'clean',
+          provider: 'free',
+          inkColor: '#000000',
+          printScale: 94,
+          splitPct: 50,
+          busy: false,
+          busyText: '',
+        };
+
+        const activePage = () => state.pages.find((p) => p.id === state.selectedId) || state.pages[0] || null;
+        const readyPages = () => state.pages.filter((p) => !!p.result && p.inBook !== false);
+
+        function setStatus(text, tone = '') {
+          $('statusText').textContent = text;
+          $('statusText').className = `status-inline${tone ? ` ${tone}` : ''}`;
+        }
+
+        function esc(s) {
+          return String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
+        }
+
+        function loadImage(src) {
+          return new Promise((resolve, reject) => {
+            const img = new Image();
+            img.crossOrigin = 'anonymous';
+            img.onload = () => resolve(img);
+            img.onerror = () => reject(new Error('Could not load image'));
+            img.src = src;
+          });
+        }
+
+        async function imageToBlob(src) {
+          const img = await loadImage(src);
+          const maxDim = 1024;
+          const sc = Math.min(1, maxDim / Math.max(img.naturalWidth || 1, img.naturalHeight || 1));
+          const w = Math.max(64, Math.round((img.naturalWidth || 512) * sc));
+          const h = Math.max(64, Math.round((img.naturalHeight || 512) * sc));
+          const c = document.createElement('canvas');
+          c.width = w; c.height = h;
+          const ctx = c.getContext('2d');
+          ctx.fillStyle = '#ffffff';
+          ctx.fillRect(0, 0, w, h);
+          ctx.drawImage(img, 0, 0, w, h);
+          return new Promise((resolve) => c.toBlob((b) => resolve(b), 'image/png'));
+        }
+
+        function hexToRgb(hex) {
+          const h = String(hex || '#000000').replace('#', '');
+          return [parseInt(h.slice(0, 2), 16) || 0, parseInt(h.slice(2, 4), 16) || 0, parseInt(h.slice(4, 6), 16) || 0];
+        }
+
+        async function tintLineArt(dataUrl, inkHex, transparent = false) {
+          if (inkHex === '#000000' && !transparent) return dataUrl;
+          const img = await loadImage(dataUrl);
+          const c = document.createElement('canvas');
+          c.width = img.naturalWidth; c.height = img.naturalHeight;
+          const ctx = c.getContext('2d');
+          ctx.drawImage(img, 0, 0);
+          const idata = ctx.getImageData(0, 0, c.width, c.height);
+          const d = idata.data;
+          const [ir, ig, ib] = hexToRgb(inkHex);
+          for (let i = 0; i < d.length; i += 4) {
+            const lum = d[i] * 0.299 + d[i + 1] * 0.587 + d[i + 2] * 0.114;
+            const t = Math.max(0, Math.min(1, (242 - lum) / 220));
+            if (transparent) {
+              d[i] = ir; d[i + 1] = ig; d[i + 2] = ib;
+              d[i + 3] = lum > 238 ? 0 : Math.round(t * 255);
+            } else {
+              d[i] = Math.round(255 - (255 - ir) * t);
+              d[i + 1] = Math.round(255 - (255 - ig) * t);
+              d[i + 2] = Math.round(255 - (255 - ib) * t);
+              d[i + 3] = 255;
+            }
+          }
+          ctx.putImageData(idata, 0, 0);
+          return c.toDataURL('image/png');
+        }
+
+        async function traceImageToSvg(src, { maxDim = 512, threshold = 185, mode = 'edges', ink = '#000000' } = {}) {
+          const img = await loadImage(src);
+          const sc = Math.min(1, maxDim / Math.max(img.naturalWidth || 1, img.naturalHeight || 1));
+          const w = Math.max(64, Math.round((img.naturalWidth || 512) * sc));
+          const h = Math.max(64, Math.round((img.naturalHeight || 512) * sc));
+          const c = document.createElement('canvas');
+          c.width = w; c.height = h;
+          const ctx = c.getContext('2d', { willReadFrequently: true });
+          ctx.fillStyle = '#ffffff';
+          ctx.fillRect(0, 0, w, h);
+          ctx.drawImage(img, 0, 0, w, h);
+          const d = ctx.getImageData(0, 0, w, h).data;
+          const gray = new Uint8Array(w * h);
+          for (let i = 0; i < w * h; i++) gray[i] = Math.round(d[i * 4] * 0.299 + d[i * 4 + 1] * 0.587 + d[i * 4 + 2] * 0.114);
+          const inkMap = new Uint8Array(w * h);
+          if (mode === 'edges') {
+            for (let y = 1; y < h - 1; y++) {
+              for (let x = 1; x < w - 1; x++) {
+                const idx = y * w + x;
+                const gx = -gray[idx - w - 1] + gray[idx - w + 1] - 2 * gray[idx - 1] + 2 * gray[idx + 1] - gray[idx + w - 1] + gray[idx + w + 1];
+                const gy = -gray[idx - w - 1] - 2 * gray[idx - w] - gray[idx - w + 1] + gray[idx + w - 1] + 2 * gray[idx + w] + gray[idx + w + 1];
+                if (Math.sqrt(gx * gx + gy * gy) > 68 || gray[idx] < 48) inkMap[idx] = 1;
+              }
+            }
+          } else {
+            for (let i = 0; i < w * h; i++) if (gray[i] < threshold) inkMap[i] = 1;
+          }
+          const segs = [];
+          for (let y = 0; y < h; y++) {
+            let x = 0;
+            while (x < w) {
+              if (!inkMap[y * w + x]) { x++; continue; }
+              const start = x;
+              while (x < w && inkMap[y * w + x]) x++;
+              segs.push(`M${start} ${y}h${x - start}v1h-${x - start}z`);
+            }
+          }
+          const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${w} ${h}" width="${w}" height="${h}"><rect width="${w}" height="${h}" fill="#ffffff"/><path fill="${ink}" d="${segs.join('')}"/></svg>`;
+          return { svg, w, h };
+        }
+
+        async function svgToPngBlob(svgStr, w, h) {
+          const url = URL.createObjectURL(new Blob([svgStr], { type: 'image/svg+xml' }));
+          try {
+            const img = await loadImage(url);
+            const c = document.createElement('canvas');
+            c.width = w; c.height = h;
+            const ctx = c.getContext('2d');
+            ctx.fillStyle = '#ffffff';
+            ctx.fillRect(0, 0, w, h);
+            ctx.drawImage(img, 0, 0, w, h);
+            return await new Promise((resolve) => c.toBlob((b) => resolve(b), 'image/png'));
+          } finally {
+            URL.revokeObjectURL(url);
+          }
+        }
+
+        async function renderCoverCanvas(width = 1240, height = 1754) {
+          const c = document.createElement('canvas');
+          c.width = width; c.height = height;
+          const ctx = c.getContext('2d');
+          const coverStyle = $('coverStyleSel').value;
+          const title = ($('bookTitleInput').value || 'Colouring Book').trim();
+          const subtitle = ($('bookSubInput').value || '').trim();
+          const coverPage = state.pages.find((p) => p.id === state.coverPageId) || activePage();
+          const artSrc = coverStyle === 'bw' && coverPage?.result ? await tintLineArt(coverPage.result, state.inkColor, false) : coverPage?.src;
+
+          // If user generated an AI Front Cover, render it full-bleed with crisp title/subtitle banner & brand footer
+          if (state.aiCoverImage) {
+            try {
+              const bgImg = await loadImage(state.aiCoverImage);
+              const sc = Math.max(width / (bgImg.naturalWidth || 1), height / (bgImg.naturalHeight || 1));
+              const dw = Math.round((bgImg.naturalWidth || 1) * sc);
+              const dh = Math.round((bgImg.naturalHeight || 1) * sc);
+              ctx.drawImage(bgImg, Math.round((width - dw) / 2), Math.round((height - dh) / 2), dw, dh);
+            } catch { /* ignore */ }
+            // Top & bottom subtle gradient scrims so title & AssetBench footer are razor-sharp
+            const topGrad = ctx.createLinearGradient(0, 0, 0, Math.round(height * 0.28));
+            topGrad.addColorStop(0, 'rgba(0,0,0,0.78)');
+            topGrad.addColorStop(1, 'rgba(0,0,0,0)');
+            ctx.fillStyle = topGrad;
+            ctx.fillRect(0, 0, width, Math.round(height * 0.28));
+
+            const botGrad = ctx.createLinearGradient(0, Math.round(height * 0.8), 0, height);
+            botGrad.addColorStop(0, 'rgba(0,0,0,0)');
+            botGrad.addColorStop(1, 'rgba(0,0,0,0.82)');
+            ctx.fillStyle = botGrad;
+            ctx.fillRect(0, Math.round(height * 0.8), width, Math.round(height * 0.2));
+
+            // Crisp gold border frame
+            const pad = Math.round(width * 0.035);
+            ctx.strokeStyle = '#eab308';
+            ctx.lineWidth = Math.max(4, Math.round(width * 0.005));
+            ctx.strokeRect(pad, pad, width - pad * 2, height - pad * 2);
+
+            ctx.fillStyle = '#ffffff';
+            ctx.textAlign = 'center';
+            ctx.font = `800 ${Math.round(width * 0.068)}px "Plus Jakarta Sans", system-ui, sans-serif`;
+            ctx.fillText(title, width / 2, Math.round(height * 0.125), width * 0.84);
+            if (subtitle) {
+              ctx.fillStyle = '#fbbf24';
+              ctx.font = `700 ${Math.round(width * 0.025)}px "Plus Jakarta Sans", system-ui, sans-serif`;
+              ctx.fillText(subtitle.toUpperCase(), width / 2, Math.round(height * 0.175), width * 0.82);
+            }
+            try {
+              const mark = await loadImage('./assets/aistudio/asset-bench-mark-512_9f17e571.png');
+              const mSize = Math.round(width * 0.045);
+              ctx.drawImage(mark, Math.round(width / 2 - mSize / 2), Math.round(height * 0.845), mSize, mSize);
+            } catch { /* ignore */ }
+            ctx.fillStyle = '#f4f4f5';
+            ctx.font = `800 ${Math.round(width * 0.022)}px "JetBrains Mono", monospace`;
+            const n = readyPages().length || state.pages.length;
+            ctx.fillText(`ASSETBENCH.CO.UK · COLOURINGSTUDIO · ${n} PAGE${n === 1 ? '' : 'S'}`, width / 2, Math.round(height * 0.92));
+            return c;
+          }
+
+          ctx.fillStyle = '#ffffff';
+          ctx.fillRect(0, 0, width, height);
+
+          const pad = Math.round(width * 0.045);
+          ctx.strokeStyle = state.inkColor;
+          ctx.lineWidth = Math.max(4, Math.round(width * 0.006));
+          ctx.strokeRect(pad, pad, width - pad * 2, height - pad * 2);
+          ctx.lineWidth = Math.max(2, Math.round(width * 0.002));
+          ctx.strokeRect(pad + 14, pad + 14, width - (pad + 14) * 2, height - (pad + 14) * 2);
+
+          ctx.fillStyle = state.inkColor;
+          ctx.textAlign = 'center';
+          const titleSize = Math.round(width * 0.062);
+          ctx.font = `800 ${titleSize}px "Plus Jakarta Sans", system-ui, sans-serif`;
+          ctx.fillText(title, width / 2, Math.round(height * 0.14), width * 0.8);
+
+          if (subtitle) {
+            ctx.fillStyle = coverStyle === 'bw' ? '#334155' : '#ee3e38';
+            ctx.font = `700 ${Math.round(width * 0.025)}px "Plus Jakarta Sans", system-ui, sans-serif`;
+            ctx.fillText(subtitle.toUpperCase(), width / 2, Math.round(height * 0.19), width * 0.8);
+          }
+
+          if (artSrc) {
+            try {
+              const img = await loadImage(artSrc);
+              const scaleFactor = state.printScale / 100;
+              const boxW = Math.round(width * 0.74 * scaleFactor);
+              const boxH = Math.round(height * 0.56 * scaleFactor);
+              const sc = Math.min(boxW / (img.naturalWidth || 1), boxH / (img.naturalHeight || 1));
+              const dw = Math.round((img.naturalWidth || 1) * sc);
+              const dh = Math.round((img.naturalHeight || 1) * sc);
+              ctx.drawImage(img, Math.round((width - dw) / 2), Math.round(height * 0.26 + (height * 0.58 - dh) / 2), dw, dh);
+            } catch { /* ignore */ }
+          }
+
+          // Official AssetBench Brand Badge on Cover Footer
+          try {
+            const mark = await loadImage('./assets/aistudio/asset-bench-mark-512_9f17e571.png');
+            const mSize = Math.round(width * 0.045);
+            ctx.drawImage(mark, Math.round(width / 2 - mSize / 2), Math.round(height * 0.845), mSize, mSize);
+          } catch { /* ignore */ }
+          ctx.fillStyle = '#0f172a';
+          ctx.font = `800 ${Math.round(width * 0.022)}px "JetBrains Mono", monospace`;
+          const n = readyPages().length || state.pages.length;
+          ctx.fillText(`ASSETBENCH.CO.UK · COLOURINGSTUDIO · ${n} PAGE${n === 1 ? '' : 'S'}`, width / 2, Math.round(height * 0.918));
+          return c;
+        }
+
+        async function renderViewport() {
+          const vp = $('vpFrame');
+          const p = activePage();
+          vp.dataset.mode = state.view;
+          vp.dataset.bg = state.bg;
+
+          let displayResult = p?.result || null;
+          if (displayResult && (state.inkColor !== '#000000' || state.bg === 'checker')) {
+            displayResult = await tintLineArt(displayResult, state.inkColor, state.bg === 'checker');
+          }
+
+          const scaleCss = `transform:scale(${(state.printScale / 100).toFixed(2)});`;
+          let html = '';
+          if (!p) {
+            html = `<div class="vp-empty"><b>No artwork loaded</b>Drop character art onto the Fisheye Lens.</div>`;
+          } else if (state.view === 'book') {
+            const incCount = state.pages.filter((x) => x.inBook !== false).length;
+            const coverCard = $('includeCoverChk')?.checked ? `
+              <div class="book-page-card is-cover">
+                <div class="book-page-sheet" data-book-open-cover="1" title="Click to preview Cover">
+                  <span class="book-page-num">COVER</span>
+                  <img src="${esc((state.pages.find((x) => x.id === state.coverPageId) || p).src)}" alt="Cover" />
+                </div>
+                <div style="font-size:10px;font-weight:700;color:#eab308;text-align:center;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${esc($('bookTitleInput').value || 'Book Cover')}</div>
+                <div class="book-page-acts">
+                  <button type="button" data-book-open-cover="1" style="flex:1;">Edit Cover</button>
+                </div>
+              </div>` : '';
+            const pageCards = state.pages.map((item, idx) => {
+              const inc = item.inBook !== false;
+              const isCov = state.coverPageId === item.id;
+              return `
+                <div class="book-page-card${inc ? '' : ' is-excluded'}">
+                  <div class="book-page-sheet" data-book-select="${esc(item.id)}" title="Click to edit in Viewport">
+                    <span class="book-page-num">P${idx + 1}${item.result ? ' ✓' : ''}</span>
+                    <img src="${esc(item.result || item.src)}" alt="${esc(item.name)}" />
+                  </div>
+                  <input type="text" class="book-page-caption" data-book-caption="${esc(item.id)}" value="${esc(item.name)}" placeholder="Page caption" />
+                  <div class="book-page-acts">
+                    <button type="button" data-book-move="${esc(item.id)}" data-dir="-1" ${idx === 0 ? 'disabled' : ''} title="Move left">◂</button>
+                    <button type="button" data-book-move="${esc(item.id)}" data-dir="1" ${idx === state.pages.length - 1 ? 'disabled' : ''} title="Move right">▸</button>
+                    <button type="button" data-book-cover="${esc(item.id)}" class="${isCov ? 'is-on' : ''}" title="Use as Cover Art">★</button>
+                    <button type="button" data-book-toggle="${esc(item.id)}" class="${inc ? 'is-on' : ''}" title="Include in PDF">${inc ? 'In' : 'Off'}</button>
+                  </div>
+                </div>`;
+            }).join('');
+            html = `
+              <div class="book-editor">
+                <div class="book-editor-bar">
+                  <strong>Book Order · ${incCount} Page${incCount === 1 ? '' : 's'}</strong>
+                  <div class="book-editor-opts">
+                    <label><input type="checkbox" data-book-opt="borders" ${state.bookBorders ? 'checked' : ''} /> Borders</label>
+                    <label><input type="checkbox" data-book-opt="captions" ${state.bookCaptions ? 'checked' : ''} /> Captions</label>
+                    <label><input type="checkbox" data-book-opt="numbers" ${state.bookNumbers ? 'checked' : ''} /> Page #</label>
+                  </div>
+                </div>
+                <div class="book-pages-grid" id="bookPagesGrid">${coverCard}${pageCards}</div>
+              </div>`;
+          } else if (state.view === 'cover') {
+            html = `<canvas id="coverPreviewCanvas" class="vp-cover-canvas" style="box-shadow:0 8px 26px rgba(0,0,0,.35);"></canvas>`;
+          } else if (state.view === 'side') {
+            const afterCls = state.bg === 'checker' ? 'is-checker' : state.bg === 'dark' ? '' : 'is-paper';
+            html = `
+              <div class="vp-pane">
+                <span class="vp-tag">Original</span>
+                <img src="${esc(p.src)}" alt="${esc(p.name)}" style="${scaleCss}" />
+              </div>
+              <div class="vp-pane ${afterCls}">
+                <span class="vp-tag is-gold">Colouring Page</span>
+                ${displayResult
+                  ? `<img src="${esc(displayResult)}" alt="${esc(p.name)}" style="${scaleCss}" />`
+                  : `<div class="vp-empty"><b>Ready</b>Click Convert to Colouring Page.</div>`}
+              </div>`;
+          } else if (state.view === 'after') {
+            html = displayResult
+              ? `<div class="vp-single" style="padding:12px;"><img src="${esc(displayResult)}" alt="${esc(p.name)}" style="${scaleCss}" /></div>`
+              : `<div class="vp-empty"><b>Not converted yet</b>Click Convert to Colouring Page.</div>`;
+          } else if (state.view === 'split') {
+            html = displayResult
+              ? `<div class="split-wrap" id="splitWrap" style="--split:${state.splitPct}%">
+                   <span class="vp-tag">Before</span>
+                   <span class="vp-tag is-gold" style="left:auto;right:7px;">After</span>
+                   <div class="split-layer"><img src="${esc(displayResult)}" alt="After" style="${scaleCss}" /></div>
+                   <div class="split-layer split-before"><img src="${esc(p.src)}" alt="Before" style="${scaleCss}" /></div>
+                   <div class="split-line"></div>
+                   <div class="split-knob">↔</div>
+                 </div>`
+              : `<div class="vp-empty"><b>Convert a page first</b>Click Convert to Colouring Page.</div>`;
+          }
+
+          if (state.busy) {
+            html += `<div class="vp-busy"><div class="spinner"></div><span>${esc(state.busyText || 'Converting…')}</span></div>`;
+          }
+          vp.innerHTML = html;
+
+          if (state.view === 'book') {
+            vp.querySelectorAll('[data-book-opt]').forEach((chk) => {
+              chk.addEventListener('change', () => {
+                const k = chk.dataset.bookOpt;
+                if (k === 'borders') state.bookBorders = chk.checked;
+                if (k === 'captions') state.bookCaptions = chk.checked;
+                if (k === 'numbers') state.bookNumbers = chk.checked;
+              });
+            });
+            vp.querySelectorAll('[data-book-caption]').forEach((inp) => {
+              inp.addEventListener('input', () => {
+                const item = state.pages.find((x) => x.id === inp.dataset.bookCaption);
+                if (item) item.name = inp.value;
+              });
+            });
+            vp.querySelectorAll('[data-book-open-cover]').forEach((el) => {
+              el.addEventListener('click', () => {
+                state.view = 'cover';
+                $('viewTabs').querySelectorAll('button').forEach((b) => b.classList.toggle('is-on', b.dataset.view === 'cover'));
+                renderViewport();
+              });
+            });
+            vp.querySelectorAll('[data-book-select]').forEach((el) => {
+              el.addEventListener('click', () => {
+                state.selectedId = el.dataset.bookSelect;
+                state.view = 'side';
+                $('viewTabs').querySelectorAll('button').forEach((b) => b.classList.toggle('is-on', b.dataset.view === 'side'));
+                renderAll();
+              });
+            });
+            vp.querySelectorAll('[data-book-move]').forEach((btn) => {
+              btn.addEventListener('click', () => {
+                const i = state.pages.findIndex((x) => x.id === btn.dataset.bookMove);
+                const dir = Number(btn.dataset.dir);
+                const j = i + dir;
+                if (i >= 0 && j >= 0 && j < state.pages.length) {
+                  [state.pages[i], state.pages[j]] = [state.pages[j], state.pages[i]];
+                  renderAll();
+                }
+              });
+            });
+            vp.querySelectorAll('[data-book-cover]').forEach((btn) => {
+              btn.addEventListener('click', () => {
+                state.coverPageId = btn.dataset.bookCover;
+                setStatus('Updated Book Cover artwork.', 'ok');
+                renderViewport();
+              });
+            });
+            vp.querySelectorAll('[data-book-toggle]').forEach((btn) => {
+              btn.addEventListener('click', () => {
+                const item = state.pages.find((x) => x.id === btn.dataset.bookToggle);
+                if (item) { item.inBook = item.inBook === false ? true : false; renderAll(); }
+              });
+            });
+          }
+
+          if (state.view === 'cover' && p) {
+            const preview = await renderCoverCanvas(580, 820);
+            const target = $('coverPreviewCanvas');
+            if (target) {
+              target.width = preview.width; target.height = preview.height;
+              target.getContext('2d').drawImage(preview, 0, 0);
+            }
+          }
+
+          if (state.view === 'split') {
+            const wrap = $('splitWrap');
+            if (wrap) {
+              const setAt = (clientX) => {
+                const rect = wrap.getBoundingClientRect();
+                const pct = Math.max(5, Math.min(95, ((clientX - rect.left) / rect.width) * 100));
+                state.splitPct = pct;
+                wrap.style.setProperty('--split', `${pct}%`);
+              };
+              let dragging = false;
+              wrap.addEventListener('pointerdown', (e) => { dragging = true; wrap.setPointerCapture(e.pointerId); setAt(e.clientX); });
+              wrap.addEventListener('pointermove', (e) => { if (dragging) setAt(e.clientX); });
+              wrap.addEventListener('pointerup', () => { dragging = false; });
+            }
+          }
+        }
+
+        // ---- Exact WebGL Optical Fisheye Lens Orb (ported from mockup-studio/src/components/FisheyeLensOrb.tsx) ----
+        const glLens = (() => {
+          const VERT = `attribute vec2 a_pos; varying vec2 v_uv; void main(){ v_uv = a_pos*0.5+0.5; gl_Position = vec4(a_pos,0.0,1.0); }`;
+          const FRAG = `precision mediump float;
+            uniform sampler2D u_texA; uniform sampler2D u_texB; uniform float u_mix; uniform float u_dir;
+            uniform vec2 u_tilt; uniform float u_lightA; uniform float u_lightB; varying vec2 v_uv;
+            vec2 fisheyeUv(vec2 c, float s, vec2 shift){ float r=length(c); if(r>=1.0) return vec2(-1.0); float k=tan(r*s)/max(r*tan(s),0.0001); return c*k*0.5+0.5+shift; }
+            vec3 sampleCard(sampler2D tex, vec2 uv, float isLight){
+              vec2 cl=clamp(uv,vec2(0.002),vec2(0.998)); vec4 s=texture2D(tex,vec2(cl.x,1.0-cl.y)); float d=length(cl-0.5);
+              vec3 dk=mix(vec3(0.095,0.135,0.22),vec3(0.025,0.042,0.085),smoothstep(0.0,0.65,d));
+              vec3 lt=mix(vec3(0.94,0.95,0.98),vec3(0.80,0.83,0.88),smoothstep(0.0,0.68,d));
+              return mix(mix(dk,lt,isLight),s.rgb,s.a);
+            }
+            void main(){
+              vec2 c=v_uv*2.0-1.0; float r=length(c); if(r>1.0) discard;
+              float edge=smoothstep(0.45,0.98,r); vec2 shift=u_tilt*0.045;
+              float sA=-u_mix*u_dir*0.58; float sB=(1.0-u_mix)*u_dir*0.58;
+              vec3 colA=vec3(sampleCard(u_texA,fisheyeUv(c,0.68,shift+vec2(sA,0.0)+c*edge*0.011),u_lightA).r,
+                             sampleCard(u_texA,fisheyeUv(c,0.68,shift+vec2(sA,0.0)),u_lightA).g,
+                             sampleCard(u_texA,fisheyeUv(c,0.68,shift+vec2(sA,0.0)-c*edge*0.011),u_lightA).b);
+              vec3 colB=vec3(sampleCard(u_texB,fisheyeUv(c,0.68,shift+vec2(sB,0.0)+c*edge*0.011),u_lightB).r,
+                             sampleCard(u_texB,fisheyeUv(c,0.68,shift+vec2(sB,0.0)),u_lightB).g,
+                             sampleCard(u_texB,fisheyeUv(c,0.68,shift+vec2(sB,0.0)-c*edge*0.011),u_lightB).b);
+              vec3 col=mix(colA,colB,u_mix);
+              float rim=smoothstep(0.68,1.0,r); col*=1.0-rim*0.36; col+=vec3(0.42,0.52,0.72)*pow(rim,3.0)*0.28;
+              gl_FragColor=vec4(col,1.0);
+            }`;
+          const canvas = $('fisheyeCanvas');
+          const orb = $('fisheyeOrb');
+          const gl = canvas?.getContext('webgl', { alpha: true, antialias: true });
+          if (!gl) return { setImage() {}, setTilt() {} };
+          const sh = (t, src) => { const s = gl.createShader(t); gl.shaderSource(s, src); gl.compileShader(s); return gl.getShaderParameter(s, gl.COMPILE_STATUS) ? s : null; };
+          const vs = sh(gl.VERTEX_SHADER, VERT), fs = sh(gl.FRAGMENT_SHADER, FRAG);
+          if (!vs || !fs) return { setImage() {}, setTilt() {} };
+          const prog = gl.createProgram(); gl.attachShader(prog, vs); gl.attachShader(prog, fs); gl.linkProgram(prog);
+          if (!gl.getProgramParameter(prog, gl.LINK_STATUS)) return { setImage() {}, setTilt() {} };
+          const buf = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, buf);
+          gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 1, -1, -1, 1, 1, 1]), gl.STATIC_DRAW);
+          const loc = gl.getAttribLocation(prog, 'a_pos'); gl.enableVertexAttribArray(loc); gl.vertexAttribPointer(loc, 2, gl.FLOAT, false, 0, 0);
+          gl.useProgram(prog);
+          const uTexA = gl.getUniformLocation(prog, 'u_texA'), uTexB = gl.getUniformLocation(prog, 'u_texB');
+          const uMix = gl.getUniformLocation(prog, 'u_mix'), uDir = gl.getUniformLocation(prog, 'u_dir');
+          const uTilt = gl.getUniformLocation(prog, 'u_tilt'), uLightA = gl.getUniformLocation(prog, 'u_lightA'), uLightB = gl.getUniformLocation(prog, 'u_lightB');
+
+          const texCache = new Map();
+          const st = { texA: null, texB: null, lightA: 0, lightB: 0, mix: 1, dir: 1, tx: 0, ty: 0, curX: 0, curY: 0, curSrc: '', raf: 0 };
+
+          function ensureTex(src) {
+            if (texCache.has(src)) return texCache.get(src);
+            const tex = gl.createTexture();
+            gl.bindTexture(gl.TEXTURE_2D, tex);
+            gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
+            gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+            gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
+            gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
+            gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, 1, 1, 0, gl.RGBA, gl.UNSIGNED_BYTE, new Uint8Array([10, 16, 30, 255]));
+            const entry = { tex, ready: false };
+            texCache.set(src, entry);
+            loadImage(src).then((img) => {
+              const c = document.createElement('canvas'); c.width = 512; c.height = 512;
+              const ctx = c.getContext('2d');
+              const pad = 512 * 0.13, avail = 512 - pad * 2;
+              const sc = Math.min(avail / (img.naturalWidth || 512), avail / (img.naturalHeight || 512));
+              const dw = (img.naturalWidth || 512) * sc, dh = (img.naturalHeight || 512) * sc;
+              ctx.drawImage(img, (512 - dw) * 0.5, (512 - dh) * 0.5, dw, dh);
+              gl.bindTexture(gl.TEXTURE_2D, tex);
+              gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, c);
+              entry.ready = true;
+              orb.classList.add('has-gl');
+              kick();
+            }).catch(() => {});
+            return entry;
+          }
+
+          function drawFrame() {
+            st.raf = 0;
+            if (!st.texB) return;
+            st.curX += (st.tx - st.curX) * 0.16;
+            st.curY += (st.ty - st.curY) * 0.16;
+            if (st.mix < 1) st.mix = Math.min(1, st.mix + 0.085);
+            gl.viewport(0, 0, canvas.width, canvas.height);
+            gl.clearColor(0, 0, 0, 0); gl.clear(gl.COLOR_BUFFER_BIT);
+            gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, (st.texA || st.texB).tex); gl.uniform1i(uTexA, 0);
+            gl.activeTexture(gl.TEXTURE1); gl.bindTexture(gl.TEXTURE_2D, st.texB.tex); gl.uniform1i(uTexB, 1);
+            gl.uniform1f(uMix, st.mix * st.mix * (3 - 2 * st.mix));
+            gl.uniform1f(uDir, st.dir);
+            gl.uniform2f(uTilt, st.curX, st.curY);
+            gl.uniform1f(uLightA, st.lightA);
+            gl.uniform1f(uLightB, st.lightB);
+            gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
+            if (st.mix < 1 || Math.abs(st.tx - st.curX) > 0.004 || Math.abs(st.ty - st.curY) > 0.004) kick();
+          }
+          function kick() { if (!st.raf) st.raf = requestAnimationFrame(drawFrame); }
+
+          return {
+            setImage(src, isLight, dir = 1) {
+              if (!src || src === st.curSrc) return;
+              st.texA = st.texB || ensureTex(src);
+              st.lightA = st.lightB;
+              st.texB = ensureTex(src);
+              st.lightB = isLight ? 1 : 0;
+              st.dir = dir;
+              st.mix = st.curSrc ? 0 : 1;
+              st.curSrc = src;
+              kick();
+            },
+            setTilt(x, y) { st.tx = x; st.ty = y; kick(); },
+          };
+        })();
+
+        let lastFishDir = 1;
+        function renderFisheye() {
+          const list = state.pages;
+          const idx = Math.max(0, list.findIndex((p) => p.id === state.selectedId));
+          $('fishPrev').disabled = list.length <= 1;
+          $('fishNext').disabled = list.length <= 1;
+          const cur = list[idx];
+          if (!cur) {
+            $('fisheyeEmpty').hidden = false;
+            $('fisheyeFallback').hidden = true;
+            $('fisheyeOrb').classList.remove('has-gl');
+            return;
+          }
+          $('fisheyeEmpty').hidden = true;
+          $('fisheyeFallback').hidden = false;
+          const src = cur.result || cur.src;
+          $('fisheyeFallback').src = src;
+          glLens.setImage(src, !!cur.result, lastFishDir);
+        }
+
+        function renderPickerModal() {
+          const modal = $('pickerModal');
+          if (modal.hidden) return;
+          const q = ($('pickerSearch').value || '').trim().toLowerCase();
+          const filtered = state.pages.filter((p) => !q || p.name.toLowerCase().includes(q));
+          $('pickerModalGrid').innerHTML = filtered.length ? filtered.map((item) => `
+            <div class="art-tile${item.id === state.selectedId ? ' is-sel' : ''}" data-pick="${esc(item.id)}">
+              <button type="button" class="art-del" data-del="${esc(item.id)}" title="Remove">×</button>
+              <div class="art-thumb${item.result ? ' is-done' : ''}"><img src="${esc(item.result || item.src)}" alt="${esc(item.name)}" /></div>
+              <div class="art-name">${esc(item.name)}</div>
+            </div>`).join('') : '<div style="grid-column:1/-1;text-align:center;color:var(--muted);padding:16px;font-size:11.5px;">No matching artwork.</div>';
+        }
+
+        function renderAll() {
+          const p = activePage();
+          const ready = readyPages();
+          const countStr = `${state.pages.length}/${MAX_ART}`;
+          $('artCounter').textContent = countStr;
+          $('uploadBarLabel').textContent = `Drop your own artwork (${countStr})`;
+          $('topCounter').textContent = `${ready.length}/${state.pages.length} Ready`;
+          if ($('vpActiveTitle')) $('vpActiveTitle').textContent = p ? p.name : 'No Artwork';
+          if ($('vpActiveSub')) $('vpActiveSub').textContent = p ? `${p.result ? `Converted (${p.style || state.style})` : p.glbBuffer ? '3D GLB Render' : 'Source Artwork'} · 300 DPI` : 'Drop PNG, JPG or GLB';
+          $('pickerLabel').textContent = p ? `${p.name} · ${p.result ? 'Converted ✓' : 'Ready for PNG, JPG or GLB'}` : 'Ready for PNG, JPG or GLB';
+
+          $('fisheyeBox').hidden = state.artMode !== 'fisheye';
+          $('artGrid').hidden = state.artMode !== 'grid';
+          if (state.artMode === 'fisheye') renderFisheye();
+
+          $('artGrid').innerHTML = state.pages.map((item) => `
+            <div class="art-tile${item.id === state.selectedId ? ' is-sel' : ''}" data-select="${esc(item.id)}">
+              <button type="button" class="art-del" data-del="${esc(item.id)}" title="Remove">×</button>
+              <div class="art-thumb${item.result ? ' is-done' : ''}"><img src="${esc(item.result || item.src)}" alt="${esc(item.name)}" /></div>
+              <div class="art-name">${esc(item.name)}</div>
+            </div>`).join('');
+
+          renderPickerModal();
+
+          const hasCurrent = !!p?.result;
+          const hasAny = ready.length > 0;
+          const isGlb = !!p?.glbBuffer;
+          if ($('glbAngleBar')) $('glbAngleBar').hidden = !isGlb;
+          if ($('dlSourceImgBtn')) $('dlSourceImgBtn').hidden = !isGlb;
+          $('genOneBtn').disabled = state.busy || !p;
+          $('genAllBtn').disabled = state.busy || !state.pages.length;
+          $('vpExportPngBtn').disabled = state.busy || !hasCurrent;
+          $('dlWhitePngBtn').disabled = state.busy || !hasCurrent;
+          $('dlSvgBtn').disabled = state.busy || !hasCurrent;
+          $('exportPdfBtn').disabled = state.busy || !hasAny;
+          $('exportZipBtn').disabled = state.busy || !hasAny;
+
+          renderViewport();
+        }
+
+        async function generateForPage(page) {
+          let blob;
+          if ($('svgFirstChk').checked) {
+            setStatus(`Tracing "${page.name}" into vector SVG first…`);
+            const traced = await traceImageToSvg(page.src, { maxDim: 768, mode: 'edges' });
+            blob = await svgToPngBlob(traced.svg, traced.w, traced.h);
+          } else {
+            blob = await imageToBlob(page.src);
+          }
+          const form = new FormData();
+          form.append('image', blob, `${page.id}.png`);
+          form.append('style', state.style);
+          form.append('provider', state.provider === 'openai' ? 'openai' : 'cf');
+          const headers = {};
+          if (state.provider === 'openai') {
+            const key = $('proKeyInput').value.trim();
+            if (key) headers.Authorization = `Bearer ${key}`;
+          }
+          const primaryUrl = isLocalHost ? `${LIVE_API_ORIGIN}/api/ai/colouring-page` : '/api/ai/colouring-page';
+          let res = await fetch(primaryUrl, { method: 'POST', headers, body: form });
+          if (res.status === 404 && !isLocalHost) {
+            res = await fetch(`${LIVE_API_ORIGIN}/api/ai/colouring-page`, { method: 'POST', headers, body: form });
+          }
+          const data = await res.json().catch(() => ({}));
+          if (!res.ok || !data?.ok || !data?.image) throw new Error(data?.error || `HTTP ${res.status}`);
+          page.result = data.image;
+          page.style = state.style;
+        }
+
+        async function handleGenerateOne() {
+          const p = activePage();
+          if (!p || state.busy) return;
+          state.busy = true;
+          state.busyText = `Converting ${p.name}…`;
+          renderAll();
+          setStatus(`Converting "${p.name}" (${state.style})…`);
+          try {
+            await generateForPage(p);
+            setStatus(`✓ "${p.name}" converted! Ready to export PNG, SVG, or PDF Book.`, 'ok');
+          } catch (err) {
+            setStatus(`Conversion failed: ${err?.message || err}`, 'err');
+          } finally {
+            state.busy = false;
+            state.busyText = '';
+            renderAll();
+          }
+        }
+
+        async function handleGenerateAll() {
+          if (!state.pages.length || state.busy) return;
+          const todo = state.pages.filter((p) => !p.result);
+          const list = todo.length ? todo : state.pages;
+          state.busy = true;
+          let done = 0;
+          try {
+            for (const p of list) {
+              state.selectedId = p.id;
+              state.busyText = `Converting ${done + 1}/${list.length} · ${p.name}…`;
+              renderAll();
+              await generateForPage(p);
+              done++;
+            }
+            setStatus(`✓ All ${readyPages().length} pages converted! Click Book PDF or Batch ZIP.`, 'ok');
+          } catch (err) {
+            setStatus(`Stopped at ${done}/${list.length}: ${err?.message || err}`, 'err');
+          } finally {
+            state.busy = false;
+            state.busyText = '';
+            renderAll();
+          }
+        }
+
+        function triggerDownload(blobOrUrl, filename) {
+          const isBlob = blobOrUrl instanceof Blob;
+          const url = isBlob ? URL.createObjectURL(blobOrUrl) : blobOrUrl;
+          const a = document.createElement('a');
+          a.href = url; a.download = filename;
+          document.body.appendChild(a); a.click(); a.remove();
+          if (isBlob) setTimeout(() => URL.revokeObjectURL(url), 4000);
+        }
+
+        function dataUrlToBytes(dataUrl) {
+          const bin = atob(dataUrl.split(',')[1]);
+          const out = new Uint8Array(bin.length);
+          for (let i = 0; i < bin.length; i++) out[i] = bin.charCodeAt(i);
+          return out;
+        }
+
+        async function renderPrintablePageJpeg(page, pageNum, pageW, pageH) {
+          const tinted = await tintLineArt(page.result, state.inkColor, false);
+          const c = document.createElement('canvas');
+          c.width = pageW; c.height = pageH;
+          const ctx = c.getContext('2d');
+          ctx.fillStyle = '#ffffff';
+          ctx.fillRect(0, 0, pageW, pageH);
+
+          if (state.bookBorders) {
+            const bPad = Math.round(pageW * 0.045);
+            ctx.strokeStyle = state.inkColor;
+            ctx.lineWidth = Math.max(3, Math.round(pageW * 0.004));
+            ctx.strokeRect(bPad, bPad, pageW - bPad * 2, pageH - bPad * 2);
+          }
+
+          const img = await loadImage(tinted);
+          const scaleFactor = state.printScale / 100;
+          const margin = Math.round(pageW * 0.08);
+          const topSpace = state.bookCaptions ? Math.round(pageH * 0.07) : 0;
+          const botSpace = Math.round(pageH * 0.07);
+          const maxW = (pageW - margin * 2) * scaleFactor;
+          const maxH = (pageH - margin * 2 - topSpace - botSpace) * scaleFactor;
+          const sc = Math.min(maxW / (img.naturalWidth || 1), maxH / (img.naturalHeight || 1));
+          const dw = Math.round((img.naturalWidth || 1) * sc);
+          const dh = Math.round((img.naturalHeight || 1) * sc);
+          ctx.drawImage(img, Math.round((pageW - dw) / 2), Math.round(margin + topSpace + (pageH - margin * 2 - topSpace - botSpace - dh) / 2), dw, dh);
+
+          if (state.bookCaptions && page.name) {
+            ctx.fillStyle = state.inkColor;
+            ctx.textAlign = 'center';
+            ctx.font = `800 ${Math.round(pageW * 0.036)}px "Plus Jakarta Sans", system-ui, sans-serif`;
+            ctx.fillText(page.name, pageW / 2, Math.round(pageH * 0.098), pageW * 0.8);
+          }
+          if (state.bookNumbers) {
+            ctx.fillStyle = '#475569';
+            ctx.textAlign = 'right';
+            ctx.font = `700 ${Math.round(pageW * 0.02)}px "JetBrains Mono", monospace`;
+            ctx.fillText(`${pageNum}`, Math.round(pageW * 0.935), Math.round(pageH * 0.945));
+          }
+          if ($('brandFooterChk')?.checked) {
+            ctx.fillStyle = '#64748b';
+            ctx.textAlign = 'center';
+            ctx.font = `700 ${Math.round(pageW * 0.017)}px "JetBrains Mono", monospace`;
+            ctx.fillText('MADE WITH ASSETBENCH.CO.UK · COLOURINGSTUDIO', pageW / 2, Math.round(pageH * 0.968));
+          }
+          return { bytes: dataUrlToBytes(c.toDataURL('image/jpeg', 0.93)), w: pageW, h: pageH };
+        }
+
+        function buildPdfFromJpegs(jpegPages, ptW, ptH) {
+          const enc = new TextEncoder();
+          const chunks = [];
+          let offset = 0;
+          const offsets = [0];
+          const push = (val) => { const b = typeof val === 'string' ? enc.encode(val) : val; chunks.push(b); offset += b.length; };
+          const startObj = (num) => { offsets[num] = offset; push(`${num} 0 obj\n`); };
+
+          push('%PDF-1.4\n%\xFF\xFF\xFF\xFF\n');
+          const n = jpegPages.length;
+          const pageIds = Array.from({ length: n }, (_, i) => 3 + i * 3);
+          startObj(1); push('<< /Type /Catalog /Pages 2 0 R >>\nendobj\n');
+          startObj(2); push(`<< /Type /Pages /Kids [${pageIds.map((id) => `${id} 0 R`).join(' ')}] /Count ${n} >>\nendobj\n`);
+          for (let i = 0; i < n; i++) {
+            const p = jpegPages[i];
+            const pageId = 3 + i * 3, imgId = pageId + 1, contentId = pageId + 2;
+            const stream = `q\n${ptW} 0 0 ${ptH} 0 0 cm\n/Im0 Do\nQ\n`;
+            startObj(pageId); push(`<< /Type /Page /Parent 2 0 R /MediaBox [0 0 ${ptW} ${ptH}] /Resources << /XObject << /Im0 ${imgId} 0 R >> >> /Contents ${contentId} 0 R >>\nendobj\n`);
+            startObj(imgId); push(`<< /Type /XObject /Subtype /Image /Width ${p.w} /Height ${p.h} /ColorSpace /DeviceRGB /BitsPerComponent 8 /Filter /DCTDecode /Length ${p.bytes.length} >>\nstream\n`); push(p.bytes); push('\nendstream\nendobj\n');
+            startObj(contentId); push(`<< /Length ${stream.length} >>\nstream\n${stream}endstream\nendobj\n`);
+          }
+          const xrefOffset = offset;
+          const totalObjs = 3 + n * 3;
+          push(`xref\n0 ${totalObjs}\n0000000000 65535 f \n`);
+          for (let i = 1; i < totalObjs; i++) push(`${String(offsets[i]).padStart(10, '0')} 00000 n \n`);
+          push(`trailer\n<< /Size ${totalObjs} /Root 1 0 R >>\nstartxref\n${xrefOffset}\n%%EOF`);
+          return new Blob(chunks, { type: 'application/pdf' });
+        }
+
+        function crc32(buf) {
+          let c = 0xffffffff;
+          for (let i = 0; i < buf.length; i++) { c ^= buf[i]; for (let k = 0; k < 8; k++) c = (c >>> 1) ^ (c & 1 ? 0xedb88320 : 0); }
+          return (c ^ 0xffffffff) >>> 0;
+        }
+        function buildZip(entries) {
+          const enc = new TextEncoder();
+          const locals = [], centrals = [];
+          let offset = 0;
+          for (const { name, bytes } of entries) {
+            const nb = enc.encode(name), crc = crc32(bytes);
+            const lh = new Uint8Array(30 + nb.length), lv = new DataView(lh.buffer);
+            lv.setUint32(0, 0x04034b50, true); lv.setUint16(4, 20, true); lv.setUint32(14, crc, true);
+            lv.setUint32(18, bytes.length, true); lv.setUint32(22, bytes.length, true); lv.setUint16(26, nb.length, true);
+            lh.set(nb, 30); locals.push(lh, bytes);
+            const ch = new Uint8Array(46 + nb.length), cv = new DataView(ch.buffer);
+            cv.setUint32(0, 0x02014b50, true); cv.setUint16(4, 20, true); cv.setUint16(6, 20, true);
+            cv.setUint32(16, crc, true); cv.setUint32(20, bytes.length, true); cv.setUint32(24, bytes.length, true);
+            cv.setUint16(28, nb.length, true); cv.setUint32(42, offset, true);
+            ch.set(nb, 46); centrals.push(ch); offset += lh.length + bytes.length;
+          }
+          const cSize = centrals.reduce((s, a) => s + a.length, 0);
+          const eocd = new Uint8Array(22), ev = new DataView(eocd.buffer);
+          ev.setUint32(0, 0x06054b50, true); ev.setUint16(8, entries.length, true); ev.setUint16(10, entries.length, true);
+          ev.setUint32(12, cSize, true); ev.setUint32(16, offset, true);
+          return new Blob([...locals, ...centrals, eocd], { type: 'application/zip' });
+        }
+
+        // ---- Free In-Browser GLB -> Crisp 2D Image Renderer (Three.js, lazy-loaded on first .glb drop) ----
+        let threeModPromise = null;
+        async function getThree() {
+          if (!threeModPromise) {
+            threeModPromise = (async () => {
+              const THREE = await import('https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js');
+              const { GLTFLoader } = await import('https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/loaders/GLTFLoader.js');
+              return { THREE, GLTFLoader };
+            })();
+          }
+          return threeModPromise;
+        }
+
+        async function renderGlbBufferToPng(arrayBuffer, yawRad = 0.45, size = 1024) {
+          const { THREE, GLTFLoader } = await getThree();
+          const loader = new GLTFLoader();
+          const gltf = await new Promise((resolve, reject) => loader.parse(arrayBuffer.slice(0), '', resolve, reject));
+          const root = gltf.scene || gltf.scenes?.[0];
+          if (!root) throw new Error('GLB contains no scene');
+
+          const scene = new THREE.Scene();
+          scene.background = new THREE.Color(0xffffff);
+
+          // Bright even studio lighting so character details pop cleanly for colouring conversion
+          scene.add(new THREE.AmbientLight(0xffffff, 1.35));
+          const key = new THREE.DirectionalLight(0xffffff, 1.45);
+          key.position.set(3, 5, 4);
+          scene.add(key);
+          const fill = new THREE.DirectionalLight(0xffffff, 0.85);
+          fill.position.set(-4, 3, 2);
+          scene.add(fill);
+          const rim = new THREE.DirectionalLight(0xffffff, 0.55);
+          rim.position.set(0, 3, -5);
+          scene.add(rim);
+
+          const pivot = new THREE.Group();
+          pivot.add(root);
+          scene.add(pivot);
+          root.updateMatrixWorld(true);
+          const box = new THREE.Box3().setFromObject(root);
+          const center = box.getCenter(new THREE.Vector3());
+          const dims = box.getSize(new THREE.Vector3());
+          const maxDim = Math.max(dims.x, dims.y, dims.z, 0.001);
+          const scale = 2.0 / maxDim;
+          root.scale.multiplyScalar(scale);
+          root.position.sub(center.multiplyScalar(scale));
+          pivot.rotation.y = yawRad;
+
+          const camera = new THREE.PerspectiveCamera(34, 1, 0.05, 100);
+          camera.position.set(0, 0.18, 4.15);
+          camera.lookAt(0, 0, 0);
+
+          const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: false, preserveDrawingBuffer: true });
+          renderer.setSize(size, size, false);
+          renderer.outputColorSpace = THREE.SRGBColorSpace;
+          renderer.toneMapping = THREE.ACESFilmicToneMapping;
+          renderer.toneMappingExposure = 1.05;
+          renderer.render(scene, camera);
+          const dataUrl = renderer.domElement.toDataURL('image/png');
+          renderer.dispose();
+          return dataUrl;
+        }
+
+        async function addGlbFile(file) {
+          if (state.pages.length >= MAX_ART) { setStatus(`Batch limit reached (${MAX_ART} items max).`, 'err'); return; }
+          const name = file.name.replace(/\.[^.]+$/, '');
+          state.busy = true;
+          state.busyText = `Rendering 3D GLB "${name}" to 2D image…`;
+          renderAll();
+          setStatus(`Loading 3D model "${name}" in browser…`);
+          try {
+            const buf = await file.arrayBuffer();
+            const pngUrl = await renderGlbBufferToPng(buf, 0.45, 1024);
+            const id = `glb-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`;
+            state.pages.unshift({ id, name, src: pngUrl, glbBuffer: buf, glbYaw: 0.45, result: null, style: null, inBook: true });
+            state.selectedId = id;
+            setStatus(`✓ Rendered "${name}.glb" to 2D image — pick an angle or click Convert to Colouring Page!`, 'ok');
+          } catch (err) {
+            setStatus(`GLB render failed: ${err?.message || err}`, 'err');
+          } finally {
+            state.busy = false;
+            state.busyText = '';
+            renderAll();
+          }
+        }
+
+        function addUploadedFiles(fileList) {
+          const all = [...(fileList || [])];
+          const glbs = all.filter((f) => /\.(glb|gltf)$/i.test(f.name));
+          const imgs = all.filter((f) => /^image\//.test(f.type));
+          for (const g of glbs) addGlbFile(g);
+          for (const f of imgs) {
+            if (state.pages.length >= MAX_ART) { setStatus(`Batch limit reached (${MAX_ART} images max).`, 'err'); break; }
+            const reader = new FileReader();
+            reader.onload = () => {
+              const id = `char-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`;
+              const name = f.name.replace(/\.[^.]+$/, '');
+              state.pages.unshift({ id, name, src: String(reader.result), result: null, style: null, inBook: true });
+              state.selectedId = id;
+              setStatus(`Added "${name}" — click Convert to Colouring Page.`, 'ok');
+              renderAll();
+            };
+            reader.readAsDataURL(f);
+          }
+        }
+
+        // Top Mode Tabs
+        $('modeTabs').addEventListener('click', (e) => {
+          const btn = e.target.closest('button[data-mode]');
+          if (!btn) return;
+          state.studioMode = btn.dataset.mode;
+          $('modeTabs').querySelectorAll('button').forEach((b) => b.classList.toggle('is-on', b === btn));
+          if (state.studioMode === 'cover') {
+            state.view = 'cover';
+            $('viewTabs').querySelectorAll('button').forEach((b) => b.classList.toggle('is-on', b.dataset.view === 'cover'));
+            renderViewport();
+          } else if (state.studioMode === 'book') {
+            state.view = 'book';
+            $('viewTabs').querySelectorAll('button').forEach((b) => b.classList.toggle('is-on', b.dataset.view === 'book'));
+            renderViewport();
+          } else if (state.view === 'cover' || state.view === 'book') {
+            state.view = 'side';
+            $('viewTabs').querySelectorAll('button').forEach((b) => b.classList.toggle('is-on', b.dataset.view === 'side'));
+            renderViewport();
+          }
+        });
+
+        $('viewTabs').addEventListener('click', (e) => {
+          const btn = e.target.closest('button[data-view]');
+          if (!btn) return;
+          state.view = btn.dataset.view;
+          $('viewTabs').querySelectorAll('button').forEach((b) => b.classList.toggle('is-on', b === btn));
+          renderViewport();
+        });
+        $('bgTabs').addEventListener('click', (e) => {
+          const btn = e.target.closest('button[data-bg]');
+          if (!btn) return;
+          state.bg = btn.dataset.bg;
+          $('bgTabs').querySelectorAll('button').forEach((b) => b.classList.toggle('is-on', b === btn));
+          renderViewport();
+        });
+        $('artModeTabs').addEventListener('click', (e) => {
+          const btn = e.target.closest('button[data-artmode]');
+          if (!btn) return;
+          state.artMode = btn.dataset.artmode;
+          $('artModeTabs').querySelectorAll('button[data-artmode]').forEach((b) => b.classList.toggle('is-on', b === btn));
+          renderAll();
+        });
+        $('styleGrid').addEventListener('click', (e) => {
+          const btn = e.target.closest('button[data-style]');
+          if (!btn) return;
+          state.style = btn.dataset.style;
+          $('styleGrid').querySelectorAll('button').forEach((b) => b.classList.toggle('is-on', b === btn));
+        });
+        $('inkSwatches').addEventListener('click', (e) => {
+          const sw = e.target.closest('button[data-ink]');
+          if (!sw) return;
+          state.inkColor = sw.dataset.ink;
+          $('inkNameLabel').textContent = sw.dataset.name;
+          $('inkSwatches').querySelectorAll('button').forEach((b) => b.classList.toggle('is-on', b === sw));
+          renderViewport();
+        });
+        $('providerSel').addEventListener('change', (e) => {
+          state.provider = e.target.value;
+          $('proKeyField').hidden = state.provider !== 'openai';
+        });
+
+        const stepFisheye = (delta) => {
+          if (state.pages.length <= 1) return;
+          lastFishDir = delta >= 0 ? 1 : -1;
+          const idx = Math.max(0, state.pages.findIndex((p) => p.id === state.selectedId));
+          const next = (idx + delta + state.pages.length) % state.pages.length;
+          state.selectedId = state.pages[next].id;
+          renderAll();
+        };
+        $('fishPrev').addEventListener('click', () => stepFisheye(-1));
+        $('fishNext').addEventListener('click', () => stepFisheye(1));
+        $('fisheyeEmpty').addEventListener('click', () => $('fileInput').click());
+        const orbShell = $('fisheyeOrbShell');
+        let dragState = { active: false, startX: 0, triggered: false };
+        orbShell.addEventListener('pointerdown', (e) => { if (e.button === 0) dragState = { active: true, startX: e.clientX, triggered: false }; });
+        orbShell.addEventListener('pointerup', () => { dragState.active = false; });
+        orbShell.addEventListener('pointerleave', () => { dragState.active = false; glLens.setTilt(0, 0); });
+        orbShell.addEventListener('pointermove', (e) => {
+          const rect = orbShell.getBoundingClientRect();
+          if (rect.width && rect.height) {
+            glLens.setTilt(((e.clientX - rect.left) / rect.width) * 2 - 1, -(((e.clientY - rect.top) / rect.height) * 2 - 1));
+          }
+          if (dragState.active && !dragState.triggered && Math.abs(e.clientX - dragState.startX) > 26) {
+            dragState.triggered = true;
+            stepFisheye(e.clientX - dragState.startX < 0 ? 1 : -1);
+          }
+        });
+        $('fisheyeBox').addEventListener('wheel', (e) => {
+          if (!state.pages.length) return;
+          e.preventDefault();
+          stepFisheye((e.deltaY || e.deltaX) > 0 ? 1 : -1);
+        }, { passive: false });
+        $('fisheyeBox').addEventListener('keydown', (e) => {
+          if (e.key === 'ArrowLeft') { e.preventDefault(); stepFisheye(-1); }
+          if (e.key === 'ArrowRight') { e.preventDefault(); stepFisheye(1); }
+        });
+        $('fisheyeBox').addEventListener('dragover', (e) => { e.preventDefault(); $('fisheyeBox').classList.add('is-over'); });
+        $('fisheyeBox').addEventListener('dragleave', () => $('fisheyeBox').classList.remove('is-over'));
+        $('fisheyeBox').addEventListener('drop', (e) => { e.preventDefault(); $('fisheyeBox').classList.remove('is-over'); addUploadedFiles(e.dataTransfer?.files); });
+
+        $('printScaleSlider').addEventListener('input', (e) => {
+          state.printScale = Number(e.target.value);
+          $('printScaleVal').textContent = `${state.printScale}%`;
+          renderViewport();
+        });
+        $('scaleResetBtn').addEventListener('click', () => {
+          state.printScale = 94;
+          $('printScaleSlider').value = '94';
+          $('printScaleVal').textContent = '94%';
+          renderViewport();
+        });
+        $('cutoutToggleBtn').addEventListener('click', () => {
+          state.bg = state.bg === 'checker' ? 'white' : 'checker';
+          $('bgTabs').querySelectorAll('button').forEach((b) => b.classList.toggle('is-on', b.dataset.bg === state.bg));
+          renderViewport();
+        });
+
+        const openPicker = (e) => { e?.stopPropagation?.(); $('pickerModal').hidden = false; renderPickerModal(); $('pickerSearch').focus(); };
+        $('openPickerBtn').addEventListener('click', openPicker);
+        $('headPopoutBtn').addEventListener('click', openPicker);
+        $('topPopoutBtn')?.addEventListener('click', openPicker);
+        $('closePickerBtn').addEventListener('click', () => { $('pickerModal').hidden = true; });
+        $('pickerModal').addEventListener('click', (e) => {
+          if (e.target === $('pickerModal')) { $('pickerModal').hidden = true; return; }
+          const del = e.target.closest('[data-del]');
+          if (del) {
+            e.stopPropagation();
+            state.pages = state.pages.filter((p) => p.id !== del.dataset.del);
+            if (state.selectedId === del.dataset.del) state.selectedId = state.pages[0]?.id || null;
+            renderAll(); return;
+          }
+          const tile = e.target.closest('[data-pick]');
+          if (tile) { state.selectedId = tile.dataset.pick; $('pickerModal').hidden = true; renderAll(); }
+        });
+        $('pickerSearch').addEventListener('input', renderPickerModal);
+
+        $('topAddArtBtn').addEventListener('click', () => $('fileInput').click());
+        $('uploadBtn').addEventListener('click', (e) => { e.stopPropagation(); $('fileInput').click(); });
+        $('uploadDrop').addEventListener('click', () => $('fileInput').click());
+        $('uploadDrop').addEventListener('dragover', (e) => { e.preventDefault(); $('uploadDrop').classList.add('is-over'); });
+        $('uploadDrop').addEventListener('dragleave', () => $('uploadDrop').classList.remove('is-over'));
+        $('uploadDrop').addEventListener('drop', (e) => { e.preventDefault(); $('uploadDrop').classList.remove('is-over'); addUploadedFiles(e.dataTransfer?.files); });
+        $('fileInput').addEventListener('change', (e) => { addUploadedFiles(e.target.files); e.target.value = ''; });
+
+        $('artGrid').addEventListener('click', (e) => {
+          const del = e.target.closest('[data-del]');
+          if (del) {
+            e.stopPropagation();
+            state.pages = state.pages.filter((p) => p.id !== del.dataset.del);
+            if (state.selectedId === del.dataset.del) state.selectedId = state.pages[0]?.id || null;
+            renderAll(); return;
+          }
+          const tile = e.target.closest('[data-select]');
+          if (tile) { state.selectedId = tile.dataset.select; renderAll(); }
+        });
+
+        for (const id of ['bookTitleInput', 'bookSubInput', 'coverStyleSel']) {
+          $(id).addEventListener('input', () => { if (state.view === 'cover') renderViewport(); });
+          $(id).addEventListener('change', () => { if (state.view === 'cover') renderViewport(); });
+        }
+
+        $('genOneBtn').addEventListener('click', handleGenerateOne);
+        $('genAllBtn').addEventListener('click', handleGenerateAll);
+        $('genCoverBtn')?.addEventListener('click', async () => {
+          const p = state.pages.find((x) => x.id === state.coverPageId) || activePage();
+          if (!p || state.busy) return;
+          state.busy = true;
+          state.busyText = `Generating AI Front Cover from ${p.name}…`;
+          state.view = 'cover';
+          $('viewTabs').querySelectorAll('button').forEach((b) => b.classList.toggle('is-on', b.dataset.view === 'cover'));
+          renderAll();
+          setStatus(`Generating AI Front Cover for "${p.name}" via Workers AI…`);
+          try {
+            const blob = await imageToBlob(p.src);
+            const form = new FormData();
+            form.append('image', blob, `${p.id}.png`);
+            form.append('prompt', ($('coverPromptInput')?.value || '').trim());
+            form.append('title', ($('bookTitleInput')?.value || '').trim());
+            const url = isLocalHost ? `${LIVE_API_ORIGIN}/api/ai/book-cover` : '/api/ai/book-cover';
+            const res = await fetch(url, { method: 'POST', body: form });
+            const data = await res.json().catch(() => ({}));
+            if (!res.ok || !data?.ok || !data?.image) throw new Error(data?.error || `HTTP ${res.status}`);
+            state.aiCoverImage = data.image;
+            setStatus(`✓ AI Front Cover generated from "${p.name}"! Included automatically in Book PDF.`, 'ok');
+          } catch (err) {
+            setStatus(`AI cover failed: ${err?.message || err}`, 'err');
+          } finally {
+            state.busy = false;
+            state.busyText = '';
+            renderAll();
+          }
+        });
+
+        const exportCurrentPng = async () => {
+          const p = activePage();
+          if (!p?.result) return;
+          const out = await tintLineArt(p.result, state.inkColor, state.bg === 'checker');
+          triggerDownload(out, `${p.id}-colouring-page.png`);
+        };
+        $('vpExportPngBtn').addEventListener('click', exportCurrentPng);
+        $('dlWhitePngBtn').addEventListener('click', exportCurrentPng);
+        $('dlSourceImgBtn')?.addEventListener('click', () => {
+          const p = activePage();
+          if (p?.src) triggerDownload(p.src, `${p.id}-3d-render.png`);
+        });
+        $('glbAngleBar')?.addEventListener('click', async (e) => {
+          const btn = e.target.closest('button[data-glb-yaw]');
+          const p = activePage();
+          if (!btn || !p?.glbBuffer || state.busy) return;
+          const yaw = Number(btn.dataset.glbYaw);
+          $('glbAngleBar').querySelectorAll('button').forEach((b) => b.classList.toggle('is-on', b === btn));
+          state.busy = true;
+          state.busyText = `Re-rendering 3D angle…`;
+          renderAll();
+          try {
+            p.src = await renderGlbBufferToPng(p.glbBuffer, yaw, 1024);
+            p.glbYaw = yaw;
+            setStatus(`✓ Updated 3D angle for "${p.name}" — ready to save PNG or Convert to Colouring Page.`, 'ok');
+          } catch (err) {
+            setStatus(`Angle render failed: ${err?.message || err}`, 'err');
+          } finally {
+            state.busy = false;
+            state.busyText = '';
+            renderAll();
+          }
+        });
+
+        $('dlSvgBtn').addEventListener('click', async () => {
+          const p = activePage();
+          if (!p?.result) return;
+          setStatus(`Tracing "${p.name}" to vector SVG…`);
+          const traced = await traceImageToSvg(p.result, { maxDim: 768, threshold: 200, mode: 'thresh', ink: state.inkColor });
+          triggerDownload(new Blob([traced.svg], { type: 'image/svg+xml' }), `${p.id}-colouring-page.svg`);
+          setStatus(`✓ Downloaded vector SVG (${p.id}-colouring-page.svg).`, 'ok');
+        });
+
+        $('exportPdfBtn').addEventListener('click', async () => {
+          const ready = readyPages();
+          if (!ready.length || state.busy) return;
+          state.busy = true; state.busyText = 'Building Print-Ready PDF…'; renderAll();
+          try {
+            const isLetter = $('pageSizeSel').value === 'letter';
+            const ptW = isLetter ? 612 : 595, ptH = isLetter ? 792 : 842;
+            const pxW = isLetter ? 1275 : 1240, pxH = isLetter ? 1650 : 1754;
+            const jpegPages = [];
+            if ($('includeCoverChk').checked) {
+              const cov = await renderCoverCanvas(pxW, pxH);
+              jpegPages.push({ bytes: dataUrlToBytes(cov.toDataURL('image/jpeg', 0.93)), w: pxW, h: pxH });
+            }
+            for (let i = 0; i < ready.length; i++) jpegPages.push(await renderPrintablePageJpeg(ready[i], i + 1, pxW, pxH));
+            const slug = ($('bookTitleInput').value || 'colouring-book').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || 'colouring-book';
+            triggerDownload(buildPdfFromJpegs(jpegPages, ptW, ptH), `${slug}.pdf`);
+            setStatus(`✓ Exported ${jpegPages.length}-page PDF (${slug}.pdf).`, 'ok');
+          } catch (err) { setStatus(`PDF failed: ${err?.message || err}`, 'err'); }
+          finally { state.busy = false; state.busyText = ''; renderAll(); }
+        });
+
+        $('exportZipBtn').addEventListener('click', async () => {
+          const ready = readyPages();
+          if (!ready.length || state.busy) return;
+          state.busy = true; state.busyText = 'Packaging Batch ZIP…'; renderAll();
+          try {
+            const entries = [];
+            if ($('includeCoverChk').checked) {
+              const cov = await renderCoverCanvas(1240, 1754);
+              entries.push({ name: '00_cover.png', bytes: dataUrlToBytes(cov.toDataURL('image/png')) });
+            }
+            for (let i = 0; i < ready.length; i++) {
+              const p = ready[i];
+              const tinted = await tintLineArt(p.result, state.inkColor, state.bg === 'checker');
+              entries.push({ name: `${String(i + 1).padStart(2, '0')}_${p.id}.png`, bytes: dataUrlToBytes(tinted) });
+            }
+            const slug = ($('bookTitleInput').value || 'colouring-book').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || 'colouring-book';
+            triggerDownload(buildZip(entries), `${slug}-batch.zip`);
+            setStatus(`✓ Exported ${entries.length} files in ${slug}-batch.zip.`, 'ok');
+          } catch (err) { setStatus(`ZIP failed: ${err?.message || err}`, 'err'); }
+          finally { state.busy = false; state.busyText = ''; renderAll(); }
+        });
+
+        renderAll();
+      })();
+    </script>
+  </body>
+</html>

@@ -94,8 +94,8 @@ export function segmentRegions(inputLabels, palette, width, height, settings) {
   const detailFactor = 1.4 - (detailPreservation / 100) * 0.9; // 0.5..1.4
   const minArea = Math.max(2, Math.round(baseMinShape * Math.sqrt(imgScale) * detailFactor));
 
-  // 1. Optional spatial despeckle pass
-  const despecklePasses = noiseRemoval >= 65 ? 2 : noiseRemoval >= 20 ? 1 : 0;
+  // 1. Optional spatial despeckle pass (stronger block coherence when noiseRemoval is high)
+  const despecklePasses = noiseRemoval >= 65 ? 3 : noiseRemoval >= 45 ? 2 : noiseRemoval >= 20 ? 1 : 0;
   const labels =
     despecklePasses > 0
       ? spatialDespeckle(inputLabels, width, height, despecklePasses)

@@ -8,6 +8,7 @@
     "dev": "vite",
     "build": "vite build",
     "preview": "vite preview",
+    "reindex": "node scripts/reindex.mjs",
     "deploy": "npm run build:extensions:site && vite build && wrangler deploy",
     "build:extensions:site": "node extensions/model-optimiser/build-site-downloads.mjs",
     "test": "node --test tests/*.test.mjs",

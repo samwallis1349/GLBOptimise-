@@ -40,7 +40,9 @@ export function LicenseActivationForm({ onActivated, toolId } = {}) {
 
     if (result.ok) {
       status.classList.add('license-form__status--ok');
-      status.textContent = result.toolId ? 'Tool key activated.' : 'License activated.';
+      status.textContent = result.sitePack
+        ? `Site Pack activated (${result.downloadsLimit ?? 100} site-wide downloads).`
+        : result.toolId ? 'Tool unlocked unlimited.' : 'License activated.';
       const message = onActivated?.(result);
       if (message) {
         submitBtn.disabled = false;

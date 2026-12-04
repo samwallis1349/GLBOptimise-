@@ -14,11 +14,14 @@ import { initPromoBot } from '../shared/effects/PromoBot.js';
 import { initConsentBanner } from '../shared/components/ConsentBanner.js';
 import { initTripoLinks } from '../services/TripoLinks.js';
 import { initUpdateNotice } from '../shared/components/UpdateNotice.js';
-import { initExtensionLaunchModal } from '../shared/components/ExtensionLaunchModal.js';
+import { initAllToolsPopup } from '../shared/components/AllToolsPopup.js';
+import { initSiteInfoPopup } from '../shared/components/SiteInfoPopup.js';
 import { initToolWidgetListener, isWidgetWindowMode } from '../shared/components/ToolWidget.js';
 import { initAnalytics } from '../services/AnalyticsService.js';
 import { initUses } from '../services/UsesService.js';
 import { installDownloadGate } from '../services/DownloadGate.js';
+import { initSeasonalPromoPopup } from '../services/SeasonalPromoPopup.js';
+import { initSitePulse } from '../services/SitePulseBus.js';
 // LowUsesNudge.js kept for now; see installDownloadGate below.
 
 /** Mounts the whole Asset Bench app (header, routed page content, footer) into rootEl. */
@@ -45,8 +48,13 @@ export function App(rootEl) {
 
   if (widgetWindow) {
     initTripoLinks();
+    // Embedded widgets report downloads to their parent, which opens the popup there.
+    if (new URLSearchParams(location.search).get('embedded') !== '1') initSeasonalPromoPopup();
     return;
   }
+
+  // Live website activity bus feeding the Backroom Orb Data Model (cross-tab via BroadcastChannel).
+  initSitePulse();
 
   // Privacy choices: the notice explains default-on analytics and the simple
   // opt-out; AnalyticsService respects any saved opt-out.
@@ -75,11 +83,11 @@ export function App(rootEl) {
   // Tripo buttons: still reach Tripo when an ad blocker stops the affiliate link (services/TripoLinks.js).
   initTripoLinks();
 
-  // GLB Inspector extension popup (takes over from the MCP one): once per visitor, 14-day cooldown.
-  initExtensionLaunchModal();
-
   // Desktop widget popout controller — attaches compact tool widget to browser and closes popup when homepage closes.
   initToolWidgetListener();
+
+  // Permanent right-side scroll-following overview popup (thumbnail + concise summary of what Asset Bench does).
+  initSiteInfoPopup();
 
   // The banner and Bench Bot quote the free downloads, so they wait for the counts. initUses() never rejects.
   if (SITE_NOTICE) {
@@ -95,6 +103,7 @@ export function App(rootEl) {
   // Free downloads per tool (3 since 20 Nov; was 10) (14 Nov 2026, replacing the 4-day trial): each download spends one, and a tool with
   // none left shows the pricing block (services/UsesService.js, services/DownloadGate.js).
   installDownloadGate();
+  initSeasonalPromoPopup();
   // installLowUsesNudge() retired 20 Nov: with 3 free downloads the "Saved!" toast (services/DownloadGate.js) says how many are left after every one.
   initUses().then(() => {
     const notice = rootEl.querySelector('.site-notice');
@@ -102,5 +111,7 @@ export function App(rootEl) {
     else rootEl.prepend(TrialBanner());
     // Bench Bot tool-finder / promo helper — floating, same mount-once pattern.
     initPromoBot();
+    // Small bottom-left All Access nudge pop-up (hidden for unlocked users & on /pricing).
+    initAllToolsPopup();
   });
 }

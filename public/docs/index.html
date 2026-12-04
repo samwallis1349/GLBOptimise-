@@ -108,12 +108,6 @@ td code,p code{font:12px var(--mono);color:var(--accent-hi)}
 .way .who{font:600 11px var(--body);color:var(--accent-hi);letter-spacing:.04em}
 .way pre{font-size:11px;padding:10px;white-space:pre-wrap;word-break:break-all}
 .way a.go{margin-top:auto;font:600 13px var(--body);color:var(--ink)}
-.mcp-tools{display:grid;gap:8px;grid-template-columns:repeat(auto-fill,minmax(240px,1fr));margin-top:6px}
-.mcp-tool{background:var(--tile);border:1px solid var(--line);border-radius:10px;padding:10px 12px}
-.mcp-tool code{font:600 12px var(--mono);color:var(--accent-hi)}
-.mcp-tool .cost{float:right;font:600 10.5px var(--body);color:var(--dim)}
-.mcp-tool .cost.free{color:var(--ok)}
-.mcp-tool span:last-child{display:block;font-size:12px;color:var(--muted);margin-top:3px}
 .faq details{border-bottom:1px solid var(--line);padding:12px 0}
 .faq summary{cursor:pointer;color:var(--ink);font-weight:600;list-style:none}
 .faq summary::before{content:"+ ";color:var(--muted)}
@@ -176,43 +170,28 @@ details.dev-ref[open] summary{margin-bottom:16px}
     <div>
       <p class="eyebrow">AssetBench · Sandbox &amp; AI</p>
       <h1>Shrink 3D models, <em>even from your AI.</em></h1>
-      <p class="lede">Drop a 3D model or app icon into the sandbox (10 free downloads), or connect Claude, Cursor or VS Code and just type <b>&ldquo;Reduce model.glb with AssetBench&rdquo;</b>.</p>
+      <p class="lede">Drop a 3D model or app icon into the sandbox (10 free downloads), or call the Cloud API from your own code - or paste a ready-made prompt into any AI chat.</p>
       <div class="cta">
         <a class="btn primary" href="#key-h">Try in sandbox ↓</a>
-        <a class="btn" href="#mcp-h">Use with AI (Claude / Cursor) ↓</a>
+        <a class="btn" href="#ai-h">Use from an AI chat ↓</a>
       </div>
-      <div class="trust"><span>10 free sandbox downloads</span><span>Works with &ldquo;Reduce with AssetBench&rdquo; in AI</span><span>No card needed</span></div>
+      <div class="trust"><span>10 free sandbox downloads</span><span>Plain HTTP API</span><span>No card needed</span></div>
     </div>
   </header>
 
-  <section class="card" aria-labelledby="mcp-h">
-    <h2 id="mcp-h">Use AssetBench in your AI (the simple way)</h2>
-    <p class="sub">Works in Claude Code, Claude Desktop, Cursor, VS Code, or any AI chat. Pick up where you left off in 3 steps:</p>
+  <section class="card" aria-labelledby="ai-h">
+    <h2 id="ai-h">Use AssetBench from any AI chat</h2>
+    <p class="sub">Give your AI the Cloud API in one paste, in 3 steps:</p>
     <div class="dummy-steps">
       <div class="dummy-step"><span class="n">1</span><b>Get a free key</b><span>Click <b>Get a free API key</b> right below — no email or credit card needed.</span></div>
-      <div class="dummy-step"><span class="n">2</span><b>Paste once</b><span>Pick your AI app below and copy-paste the single setup line.</span></div>
-      <div class="dummy-step"><span class="n">3</span><b>Ask in plain English</b><span>Type <code>&ldquo;Reduce model.glb with AssetBench&rdquo;</code> and your AI handles the rest.</span></div>
+      <div class="dummy-step"><span class="n">2</span><b>Paste once</b><span>Copy the prompt below (your key is filled in) into your AI chat.</span></div>
+      <div class="dummy-step"><span class="n">3</span><b>Ask in plain English</b><span>Type <code>&ldquo;Reduce model.glb with AssetBench&rdquo;</code> and it calls the API for you.</span></div>
     </div>
-    <div class="tabs" role="tablist" id="mcpTabs">
-      <button role="tab" aria-selected="true" data-mcp="cli" type="button">Claude Code</button>
-      <button role="tab" aria-selected="false" data-mcp="json" type="button">Claude Desktop · Cursor · VS Code</button>
-      <button role="tab" aria-selected="false" data-mcp="prompt" type="button">Any AI chat (copy prompt)</button>
-    </div>
-    <pre id="mcpCode" data-mcp="cli">claude mcp add assetbench -e ASSETBENCH_API_KEY=YOUR_KEY -- npx -y assetbench-mcp</pre>
-    <pre id="mcpJson" data-mcp="json" hidden>{
-  "mcpServers": {
-    "assetbench": {
-      "command": "npx",
-      "args": ["-y", "assetbench-mcp"],
-      "env": { "ASSETBENCH_API_KEY": "YOUR_KEY" }
-    }
-  }
-}</pre>
-    <pre id="mcpPrompt" data-mcp="prompt" style="white-space:pre-wrap;word-break:break-word" hidden>Use AssetBench (key: YOUR_KEY) when I say "reduce with AssetBench" or ask to check/optimise a model:
+    <pre id="aiPrompt" style="white-space:pre-wrap;word-break:break-word">Use AssetBench (key: YOUR_KEY) when I say "reduce with AssetBench" or ask to check/optimise a model:
 - Reduce polygons (free): POST model file as field "file" to https://www.assetbench.co.uk/api/v1/3d/reduce?ratio=0.35 with header "Authorization: Bearer YOUR_KEY" and save the output GLB.
 - Mobile check (free): POST model file to https://www.assetbench.co.uk/api/v1/check.
 - Game-ready pack: POST to https://www.assetbench.co.uk/api/v1/game-ready.</pre>
-    <div class="row" style="margin-top:10px"><button id="copyMcp" type="button">Copy setup</button><a class="go" href="#key-h" style="margin-left:auto;font:600 13px var(--body);color:var(--ink)">Need a key? Get one below ↓</a></div>
+    <div class="row" style="margin-top:10px"><button id="copyAi" type="button">Copy prompt</button><a class="go" href="#key-h" style="margin-left:auto;font:600 13px var(--body);color:var(--ink)">Need a key? Get one below ↓</a></div>
     <p class="group-label" style="margin-top:14px">Click any prompt to copy &amp; paste into your AI</p>
     <div class="prompt-pills" id="dummyPrompts">
       <button type="button" class="prompt-pill" data-copy="Reduce model.glb with AssetBench">Reduce model.glb with AssetBench</button>
@@ -905,21 +884,16 @@ with open(${JSON.stringify(outName)}, "wb") as out:
     out.write(res.content)` : `print(res.json())`}`;
   }
   $('code').textContent = code;
-  renderMcp();
+  renderAi();
 }
 document.querySelectorAll('#codeTabs button').forEach((b) => b.addEventListener('click', () => {
   lang = b.dataset.lang;
   document.querySelectorAll('#codeTabs button').forEach((x) => x.setAttribute('aria-selected', String(x === b)));
   renderCode();
 }));
-// MCP install snippets, with the visitor's key filled in (renderCode calls this on every key change).
-function mcpPres() { return [$('mcpCode'), $('mcpJson'), $('mcpPrompt')]; }
-function renderMcp() { for (const pre of mcpPres()) { if (!pre) continue; pre.dataset.tpl ??= pre.textContent; pre.textContent = pre.dataset.tpl.replaceAll('YOUR_KEY', key() || 'YOUR_KEY'); } }
-document.querySelectorAll('#mcpTabs button').forEach((b) => b.addEventListener('click', () => {
-  document.querySelectorAll('#mcpTabs button').forEach((x) => x.setAttribute('aria-selected', String(x === b)));
-  for (const pre of mcpPres()) if (pre) pre.hidden = pre.dataset.mcp !== b.dataset.mcp;
-}));
-$('copyMcp').addEventListener('click', async () => { renderMcp(); const pre = mcpPres().find((p) => p && !p.hidden); if (!pre) return; try { await navigator.clipboard.writeText(pre.textContent); $('copyMcp').textContent = 'Copied'; setTimeout(() => { $('copyMcp').textContent = 'Copy setup'; }, 1500); } catch {} });
+// The AI-chat prompt, with the visitor's key filled in (renderCode calls this on every key change).
+function renderAi() { const pre = $('aiPrompt'); if (!pre) return; pre.dataset.tpl ??= pre.textContent; pre.textContent = pre.dataset.tpl.replaceAll('YOUR_KEY', key() || 'YOUR_KEY'); }
+$('copyAi').addEventListener('click', async () => { renderAi(); try { await navigator.clipboard.writeText($('aiPrompt').textContent); $('copyAi').textContent = 'Copied'; setTimeout(() => { $('copyAi').textContent = 'Copy prompt'; }, 1500); } catch {} });
 $('dummyPrompts')?.addEventListener('click', async (e) => {
   const btn = e.target.closest('[data-copy]');
   if (!btn) return;

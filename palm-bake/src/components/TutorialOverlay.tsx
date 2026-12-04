@@ -10,12 +10,12 @@ const STEPS: { tab: DockTab; title: string; text: string }[] = [
   {
     tab: 'files',
     title: 'Your character',
-    text: 'The Runestone Guardian is loaded to start you off. Drop your own rigged GLB anywhere on the screen, or pick one in Character.',
+    text: 'The Brass Clock Knight is loaded to start you off. Drop your own rigged GLB anywhere on the screen, or pick one in Character.',
   },
   {
     tab: 'files',
-    title: 'Add a prop',
-    text: 'Pick a starter prop or upload your own GLB. It snaps to the right hand straight away.',
+    title: 'Add or dual-wield weapons',
+    text: 'Pick a website weapon, starter prop, or upload your own GLB. Click the Dual button on any weapon to duplicate it into both hands.',
   },
   {
     tab: 'transform',

@@ -4,7 +4,24 @@ export type SplitterTab = 'model' | 'cut' | 'fittings' | 'inspect' | 'export';
 
 export type ImportUnit = 'mm' | 'cm' | 'm' | 'in';
 
-export type FittingStyle = 'ribbed' | 'cylinder' | 'hex' | 'd-pin';
+export type FittingStyle =
+  | 'ribbed'
+  | 'cylinder'
+  | 'hex'
+  | 'd-pin'
+  | 'square'
+  | 'dovetail'
+  | 'cross'
+  | 'magnet'
+  | 'snap-tab';
+
+export type CutterShape = 'plane' | 'circle' | 'hex' | 'blade' | 'oval';
+
+export interface CutterConfig {
+  shape: CutterShape;
+  sizeMm: number;
+  bounded: boolean;
+}
 
 export type ToleranceMode = 'expand-socket' | 'shrink-peg' | 'split-both';
 
@@ -12,9 +29,11 @@ export type ExportFormat = 'stl' | 'obj';
 
 export type CutGizmoMode = 'translate' | 'rotate';
 
+export type GizmoTarget = 'cut' | 'model';
+
 export type LightingPreset = 'studio' | 'warm-rim' | 'technical';
 
-export type SampleModelId = 'helmet' | 'bracket' | 'obelisk';
+export type SampleModelId = 'guardian' | 'helmet' | 'bracket' | 'obelisk';
 
 export interface Vec2 {
   x: number;

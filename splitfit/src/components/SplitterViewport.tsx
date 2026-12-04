@@ -13,6 +13,8 @@ import { buildPlaneFrame } from '../three/meshSplitter';
 import type {
   CutGizmoMode,
   CutIsland,
+  CutterShape,
+  GizmoTarget,
   LightingPreset,
   PushFitFitting,
   SplitPart,
@@ -31,7 +33,10 @@ interface SplitterViewportProps {
   showCutPlane: boolean;
   cutPlanePoint: [number, number, number];
   cutPlaneNormal: [number, number, number];
+  cutPlaneSizeMm: number;
+  cutterShape: CutterShape;
   cutGizmoMode: CutGizmoMode;
+  gizmoTarget: GizmoTarget;
   previewIslands: CutIsland[];
   previewFittings: PushFitFitting[];
 
@@ -50,10 +55,79 @@ interface SplitterViewportProps {
 
   // Callbacks
   onCutPlaneTransform: (point: [number, number, number], normal: [number, number, number]) => void;
+  onTransformSelectedPart: (
+    partId: string,
+    deltaPos: [number, number, number],
+    deltaQuat: [number, number, number, number],
+    pivot: [number, number, number],
+  ) => void;
   onSelectPart: (partId: string) => void;
   onSelectFitting: (fittingId: string) => void;
   onAddFittingAtWorldPoint: (worldPoint: THREE.Vector3) => void;
   onDropFiles: (files: FileList) => void;
+}
+
+function buildCutterGeometries(shape: CutterShape, sizeMm: number) {
+  const s = Math.max(20, sizeMm);
+  const r = s * 0.5;
+  let borderPts: THREE.Vector3[];
+  let fillGeo: THREE.BufferGeometry;
+
+  if (shape === 'circle') {
+    const segs = 48;
+    borderPts = [];
+    for (let i = 0; i < segs; i++) {
+      const a = (i * Math.PI * 2) / segs;
+      borderPts.push(new THREE.Vector3(Math.cos(a) * r, Math.sin(a) * r, 0));
+    }
+    fillGeo = new THREE.CircleGeometry(r, segs);
+  } else if (shape === 'hex') {
+    borderPts = [];
+    for (let i = 0; i < 6; i++) {
+      const a = (i * Math.PI * 2) / 6;
+      borderPts.push(new THREE.Vector3(Math.cos(a) * r, Math.sin(a) * r, 0));
+    }
+    fillGeo = new THREE.CircleGeometry(r, 6);
+  } else if (shape === 'oval') {
+    const segs = 48;
+    const rx = r;
+    const ry = r * 0.62;
+    const shape2D = new THREE.Shape();
+    borderPts = [];
+    for (let i = 0; i < segs; i++) {
+      const a = (i * Math.PI * 2) / segs;
+      const x = Math.cos(a) * rx;
+      const y = Math.sin(a) * ry;
+      borderPts.push(new THREE.Vector3(x, y, 0));
+      if (i === 0) shape2D.moveTo(x, y);
+      else shape2D.lineTo(x, y);
+    }
+    shape2D.closePath();
+    fillGeo = new THREE.ShapeGeometry(shape2D);
+  } else if (shape === 'blade') {
+    const hw = r;
+    const hh = r * 0.52;
+    borderPts = [
+      new THREE.Vector3(-hw, -hh, 0),
+      new THREE.Vector3(hw, -hh, 0),
+      new THREE.Vector3(hw, hh, 0),
+      new THREE.Vector3(-hw, hh, 0),
+    ];
+    fillGeo = new THREE.PlaneGeometry(s, s * 0.52);
+  } else {
+    borderPts = [
+      new THREE.Vector3(-r, -r, 0),
+      new THREE.Vector3(r, -r, 0),
+      new THREE.Vector3(r, r, 0),
+      new THREE.Vector3(-r, r, 0),
+    ];
+    fillGeo = new THREE.PlaneGeometry(s, s);
+  }
+
+  return {
+    fillGeo,
+    borderGeo: new THREE.BufferGeometry().setFromPoints(borderPts),
+  };
 }
 
 function detectSoftwareWebGL(): boolean {
@@ -89,6 +163,8 @@ export const SplitterViewport = forwardRef<ViewportHandle, SplitterViewportProps
       partsGroup: THREE.Group;
       partMeshMap: Map<string, { mesh: THREE.Mesh; dir: THREE.Vector3; currentExplode: number }>;
       cutPlaneAnchor: THREE.Group;
+      modelGizmoAnchor: THREE.Group;
+      modelDragOrigin: { pos: THREE.Vector3; quat: THREE.Quaternion; partId: string | null };
       cutPlaneMesh: THREE.Mesh;
       cutPlaneBorder: THREE.LineLoop;
       contourPreviewGroup: THREE.Group;
@@ -227,6 +303,9 @@ export const SplitterViewport = forwardRef<ViewportHandle, SplitterViewportProps
       cutPlaneAnchor.add(cutPlaneBorder);
       scene.add(cutPlaneAnchor);
 
+      const modelGizmoAnchor = new THREE.Group();
+      scene.add(modelGizmoAnchor);
+
       const contourPreviewGroup = new THREE.Group();
       scene.add(contourPreviewGroup);
 
@@ -245,6 +324,12 @@ export const SplitterViewport = forwardRef<ViewportHandle, SplitterViewportProps
           { mesh: THREE.Mesh; dir: THREE.Vector3; currentExplode: number }
         >(),
         cutPlaneAnchor,
+        modelGizmoAnchor,
+        modelDragOrigin: {
+          pos: new THREE.Vector3(),
+          quat: new THREE.Quaternion(),
+          partId: null as string | null,
+        },
         cutPlaneMesh,
         cutPlaneBorder,
         contourPreviewGroup,
@@ -295,16 +380,62 @@ export const SplitterViewport = forwardRef<ViewportHandle, SplitterViewportProps
         );
       };
 
+      const applyModelLivePreview = () => {
+        const orig = state.modelDragOrigin;
+        if (!orig.partId) return;
+        const entry = state.partMeshMap.get(orig.partId);
+        if (!entry) return;
+        const dPos = modelGizmoAnchor.position.clone().sub(orig.pos);
+        const dQuat = modelGizmoAnchor.quaternion.clone();
+        const basePos = entry.dir.clone().multiplyScalar(entry.currentExplode);
+        // Rotate around pivot (orig.pos): p' = pivot + dQuat*(p - pivot) + dPos
+        const rotatedOffset = orig.pos.clone().negate().applyQuaternion(dQuat).add(orig.pos);
+        entry.mesh.position.copy(basePos).add(rotatedOffset).add(dPos);
+        entry.mesh.quaternion.copy(dQuat);
+      };
+
+      const commitModelTransform = () => {
+        const orig = state.modelDragOrigin;
+        if (!orig.partId) return;
+        const dPos = modelGizmoAnchor.position.clone().sub(orig.pos);
+        const dQuat = modelGizmoAnchor.quaternion.clone();
+        const moved = dPos.lengthSq() > 1e-6 || Math.abs(dQuat.w) < 0.999999;
+        const entry = state.partMeshMap.get(orig.partId);
+        if (entry) {
+          entry.mesh.position.copy(entry.dir).multiplyScalar(entry.currentExplode);
+          entry.mesh.quaternion.identity();
+        }
+        if (moved) {
+          propsRef.current.onTransformSelectedPart(
+            orig.partId,
+            [dPos.x, dPos.y, dPos.z],
+            [dQuat.x, dQuat.y, dQuat.z, dQuat.w],
+            [orig.pos.x, orig.pos.y, orig.pos.z],
+          );
+        }
+      };
+
       const onTcChange = () => {
         if (!transformControls.dragging) return;
+        if (propsRef.current.gizmoTarget === 'model') {
+          applyModelLivePreview();
+          return;
+        }
         const now = performance.now();
         if (now - lastPlaneEmit > 45) {
           lastPlaneEmit = now;
           emitCutPlane();
         }
       };
+      const onTcMouseUp = () => {
+        if (propsRef.current.gizmoTarget === 'model') {
+          commitModelTransform();
+        } else {
+          emitCutPlane();
+        }
+      };
       transformControls.addEventListener('objectChange', onTcChange);
-      transformControls.addEventListener('mouseUp', emitCutPlane);
+      transformControls.addEventListener('mouseUp', onTcMouseUp);
 
       // Click Raycasting for selecting parts, selecting fittings, or click-to-add fitting on cut face
       const raycaster = new THREE.Raycaster();
@@ -477,7 +608,7 @@ export const SplitterViewport = forwardRef<ViewportHandle, SplitterViewportProps
         orbitControls.removeEventListener('start', onOrbitStart);
         transformControls.removeEventListener('dragging-changed', onDraggingChanged);
         transformControls.removeEventListener('objectChange', onTcChange);
-        transformControls.removeEventListener('mouseUp', emitCutPlane);
+        transformControls.removeEventListener('mouseUp', onTcMouseUp);
         renderer.domElement.removeEventListener('pointerdown', onPointerDown);
         renderer.domElement.removeEventListener('pointerup', onPointerUp);
         renderer.domElement.removeEventListener('webglcontextlost', handleContextLost);
@@ -549,9 +680,39 @@ export const SplitterViewport = forwardRef<ViewportHandle, SplitterViewportProps
       const eng = engineRef.current;
       if (!eng) return;
 
-      eng.cutPlaneAnchor.visible = props.showCutPlane;
-      eng.transformControls.getHelper().visible = props.showCutPlane;
+      eng.cutPlaneAnchor.visible = props.showCutPlane && props.parts.length > 0;
       eng.transformControls.setMode(props.cutGizmoMode);
+
+      if (props.gizmoTarget === 'model') {
+        const selPart =
+          props.parts.find((p) => p.id === props.selectedPartId) ?? props.parts[0] ?? null;
+        if (selPart) {
+          if (!eng.transformControls.dragging) {
+            selPart.geometry.computeBoundingBox();
+            const center = selPart.geometry.boundingBox
+              ? selPart.geometry.boundingBox.getCenter(new THREE.Vector3())
+              : new THREE.Vector3();
+            eng.modelGizmoAnchor.position.copy(center);
+            eng.modelGizmoAnchor.quaternion.identity();
+            eng.modelDragOrigin = {
+              pos: center.clone(),
+              quat: new THREE.Quaternion(),
+              partId: selPart.id,
+            };
+          }
+          if (eng.transformControls.object !== eng.modelGizmoAnchor) {
+            eng.transformControls.attach(eng.modelGizmoAnchor);
+          }
+          eng.transformControls.getHelper().visible = true;
+        } else {
+          eng.transformControls.getHelper().visible = false;
+        }
+      } else {
+        if (eng.transformControls.object !== eng.cutPlaneAnchor) {
+          eng.transformControls.attach(eng.cutPlaneAnchor);
+        }
+        eng.transformControls.getHelper().visible = props.showCutPlane && props.parts.length > 0;
+      }
 
       if (!eng.transformControls.dragging) {
         eng.cutPlaneAnchor.position.set(
@@ -620,9 +781,23 @@ export const SplitterViewport = forwardRef<ViewportHandle, SplitterViewportProps
       props.cutPlanePoint,
       props.cutPlaneNormal,
       props.cutGizmoMode,
+      props.gizmoTarget,
+      props.parts,
+      props.selectedPartId,
       props.previewIslands,
       props.previewFittings,
     ]);
+
+    // Sync cut plane shape & size dynamically
+    useEffect(() => {
+      const eng = engineRef.current;
+      if (!eng) return;
+      const { fillGeo, borderGeo } = buildCutterGeometries(props.cutterShape, props.cutPlaneSizeMm);
+      eng.cutPlaneMesh.geometry.dispose();
+      eng.cutPlaneBorder.geometry.dispose();
+      eng.cutPlaneMesh.geometry = fillGeo;
+      eng.cutPlaneBorder.geometry = borderGeo;
+    }, [props.cutterShape, props.cutPlaneSizeMm]);
 
     // Sync clickable fitting markers on active cut parts
     useEffect(() => {

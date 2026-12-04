@@ -1,1 +1,22 @@
-﻿.alpha-cutout-page{width:100%;max-width:none;margin:0;padding:0;overflow:hidden;background:#080e1b}.alpha-cutout-frame{display:block;width:100%;height:max(820px,100vh);border:0;background:#080e1b}@media(max-width:650px){.alpha-cutout-frame{height:max(940px,115vh)}}
+.alpha-cutout-page {
+  width: 100%;
+  max-width: none;
+  margin: 0;
+  padding: 0;
+  overflow: hidden;
+  background: #07090f;
+}
+
+.alpha-cutout-frame {
+  display: block;
+  width: 100%;
+  height: max(840px, 100vh);
+  border: 0;
+  background: #07090f;
+}
+
+@media (max-width: 1024px) {
+  .alpha-cutout-frame {
+    height: max(1120px, 115vh);
+  }
+}

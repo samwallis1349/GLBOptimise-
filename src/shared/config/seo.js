@@ -28,7 +28,7 @@ export const HOME_SEO = {
   path: '/',
   title: 'GLB Optimiser, 3D Converters & Game Asset Tools — Asset Bench',
   description:
-    '30 free-to-try browser tools for game-ready assets: compress and convert GLB/FBX models, reduce polygons, generate LODs, pack PBR textures, make isometric sprites and more. Nothing is uploaded — 3 free downloads per tool.',
+    '30+ free-to-try browser tools for game-ready assets: compress and convert GLB/FBX models, reduce polygons, generate LODs, pack PBR textures, make isometric sprites and more. Nothing is uploaded — 3 free downloads on every tool.',
 };
 
 /** Non-tool pages, in sitemap order. */
@@ -49,15 +49,6 @@ export const STATIC_PAGES = [
     title: `3D & Game Asset Guides — GLB, KTX2, LODs & Isometric Sprites | ${SITE_NAME}`,
     description:
       'Practical guides on shrinking GLB files under 10 MB, optimising rigged characters, choosing Draco vs Meshopt vs KTX2, mobile/Quest polygon budgets and rendering 2:1 isometric sprites.',
-    changefreq: 'weekly',
-    priority: '0.8',
-  },
-  {
-    path: '/2d-games',
-    name: '2D & Isometric Game Tools',
-    title: `Isometric Sprite Sheets from 3D Models — 2D & Iso Game Tools | ${SITE_NAME}`,
-    description:
-      'Turn 3D models into 2:1 isometric sprite sheets (8 directions, animated, sheet + JSON) for Godot, Unity and Phaser, build iso scenes and cut sprite sheets in your browser. £3 per tool, nothing uploaded.',
     changefreq: 'weekly',
     priority: '0.8',
   },
@@ -83,23 +74,23 @@ export const STATIC_PAGES = [
     path: '/pricing',
     name: 'Pricing',
     title: `Pricing — All Access £15 once, every tool forever (+ Cloud API) | ${SITE_NAME}`,
-    description: 'All Access unlocks every current and future Asset Bench browser tool plus the Cloud API (1,000 operations/month) for £15 once, no subscription. Every tool gives you 3 free downloads first.',
+    description: 'Start with 3 free downloads on every Asset Bench tool. Unlock any tool unlimited for £3 once, grab 100 site-wide downloads for £5, or All Access (£15 once) for every tool forever + Cloud API.',
     changefreq: 'monthly',
     priority: '0.6',
   },
   {
-    path: '/media',
-    name: 'Media',
-    title: `Media — Logos, images and press contact | ${SITE_NAME}`,
-    description: 'Asset Bench logos, promo images, tool artwork and browser extension links for press, reviewers and partners, plus a press contact.',
-    changefreq: 'monthly',
-    priority: '0.4',
+    path: '/shop',
+    name: 'Shop',
+    title: `Shop — 3D Models, Free Colouring Pages & Merch Studio | ${SITE_NAME}`,
+    description: 'Shop Asset Bench: rigged & static 3D models ready for Unity, Unreal, Godot, Blender and Visual Studio, free printable colouring pages, isometric asset libraries and Merch Studio.',
+    changefreq: 'weekly',
+    priority: '0.8',
   },
   {
     path: '/vault',
-    name: 'Vault',
-    title: `Vault — Premium isometric game asset libraries | ${SITE_NAME}`,
-    description: 'Premium game asset libraries from Asset Bench: buildings, props, VFX, icons and tiles sorted by camera angle (25–30° isometric, front, top-down), plus free CC0 starter libraries by Kenney and merch.',
+    name: 'Vault Archive',
+    title: `Asset Bench Vault — 3D Characters & Isometric Asset Packs | ${SITE_NAME}`,
+    description: 'Browse the Asset Bench Vault archive: 3D game characters, static GLB models, free CC0 isometric sprite libraries and printable colouring pages.',
     changefreq: 'monthly',
     priority: '0.5',
   },

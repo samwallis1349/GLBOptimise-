@@ -1,4 +1,4 @@
-import { LICENSE_MACHINE_LIMIT, LICENSE_PRODUCT_ID, LICENSE_STORE_ID, TEAM_PRODUCT_ID } from '../shared/config/billing.js';
+import { LICENSE_MACHINE_LIMIT, LICENSE_PRODUCT_ID, LICENSE_STORE_ID, SITE_PACK_DOWNLOADS_LIMIT, SITE_PACK_PRODUCT_ID, TEAM_PRODUCT_ID } from '../shared/config/billing.js';
 import { SINGLE_TOOL_PRODUCT_ID, TOOL_PRODUCTS } from '../shared/config/toolProducts.js';
 import { TOOLS, getToolById, getToolByRoute } from '../shared/config/tools.js';
 
@@ -12,14 +12,24 @@ import { TOOLS, getToolById, getToolByRoute } from '../shared/config/tools.js';
  * activation limit (LICENSE_MACHINE_LIMIT); deactivateLicense() frees it
  * again so the buyer can move to a new machine.
  *
- * Single-tool £3 keys (shared/config/toolProducts.js) unlock just that tool
- * in this browser. They're stored separately, per tool, and never count as
- * the lifetime license.
+ * Single-tool £3 keys (shared/config/toolProducts.js) unlock unlimited downloads
+ * on just that tool forever in this browser. They're stored separately, per tool,
+ * and never unlock other tools or the Cloud API.
  */
 
 const LICENSE_API = '/api/licenses';
 const STORAGE_KEY = 'assetbench_license_v1';
 const TOOL_STORAGE_KEY = 'assetbench_tool_licenses_v1';
+const SITE_PACK_STORAGE_KEY = 'assetbench_site_pack_v1';
+
+function notifyLicenseChange() {
+  if (typeof window !== 'undefined') window.dispatchEvent(new CustomEvent('assetbench:uses'));
+}
+
+function toolEntries(entry) {
+  if (!entry) return [];
+  return [entry, ...(Array.isArray(entry.queued) ? entry.queued : [])];
+}
 
 function readStored() {
   try {
@@ -54,16 +64,173 @@ function writeToolLicenses(data) {
   }
 }
 
-/** True if this browser holds a valid single-tool key for `toolId`. */
-export function hasToolLicense(toolId) {
-  return Boolean(readToolLicenses()[toolId]?.valid);
+function readSitePackLicense() {
+  try {
+    const raw = localStorage.getItem(SITE_PACK_STORAGE_KEY);
+    return raw ? JSON.parse(raw) : null;
+  } catch {
+    return null;
+  }
 }
 
-/** Single-tool keys on this browser, as [{ toolId, key }]. */
+function writeSitePackLicense(data) {
+  try {
+    if (data == null) localStorage.removeItem(SITE_PACK_STORAGE_KEY);
+    else localStorage.setItem(SITE_PACK_STORAGE_KEY, JSON.stringify(data));
+  } catch {
+    /* private browsing / storage disabled */
+  }
+}
+
+function sitePackLimitOf(entry) {
+  return Number.isFinite(entry?.downloadsLimit) && entry.downloadsLimit > 0 ? entry.downloadsLimit : SITE_PACK_DOWNLOADS_LIMIT;
+}
+
+function sitePackUsedOf(entry) {
+  const limit = sitePackLimitOf(entry);
+  return Number.isFinite(entry?.downloadsUsed) ? Math.min(limit, Math.max(0, Math.floor(entry.downloadsUsed))) : 0;
+}
+
+function sitePackLeftOf(entry) {
+  if (!entry?.valid) return 0;
+  return Math.max(0, sitePackLimitOf(entry) - sitePackUsedOf(entry));
+}
+
+/** Remaining downloads on this browser's £5 site-wide download pack(s). */
+export function sitePackDownloadsLeft() {
+  return toolEntries(readSitePackLicense()).reduce((sum, item) => sum + sitePackLeftOf(item), 0);
+}
+
+/** Summary of this browser's site-wide download pack(s), or null if none. */
+export function sitePackDownloadsInfo() {
+  const valid = toolEntries(readSitePackLicense()).filter((item) => item?.valid);
+  if (!valid.length) return null;
+  const limit = valid.reduce((sum, item) => sum + sitePackLimitOf(item), 0);
+  const used = valid.reduce((sum, item) => sum + sitePackUsedOf(item), 0);
+  const left = valid.reduce((sum, item) => sum + sitePackLeftOf(item), 0);
+  return { limit, used, left, active: left > 0, exhausted: left <= 0, key: valid[0].key };
+}
+
+/** True if this browser holds a valid site-wide pack with downloads remaining. */
+export function hasSitePackLicense() {
+  return sitePackDownloadsLeft() > 0;
+}
+
+/** True if this browser holds a site-wide pack whose downloads are all used up. */
+export function hasExhaustedSitePackLicense() {
+  const info = sitePackDownloadsInfo();
+  return Boolean(info && info.exhausted);
+}
+
+/** Active site-wide pack summary list for the Pricing page. */
+export function getSitePackLicenses() {
+  const entry = readSitePackLicense();
+  if (!entry?.valid) return [];
+  const valid = toolEntries(entry).filter((item) => item?.valid);
+  return [{
+    key: entry.key,
+    downloadsLimit: valid.reduce((sum, item) => sum + sitePackLimitOf(item), 0),
+    downloadsUsed: valid.reduce((sum, item) => sum + sitePackUsedOf(item), 0),
+    downloadsLeft: valid.reduce((sum, item) => sum + sitePackLeftOf(item), 0),
+  }];
+}
+
+/** Spends one download from the active site-wide pack locally and syncs with the Worker. */
+export function spendSitePackDownload() {
+  let entry = readSitePackLicense();
+  if (!entry) return false;
+  if (sitePackLeftOf(entry) <= 0 && Array.isArray(entry.queued) && entry.queued.length) {
+    const nextIdx = entry.queued.findIndex((item) => sitePackLeftOf(item) > 0);
+    if (nextIdx >= 0) {
+      const [next] = entry.queued.splice(nextIdx, 1);
+      entry = { ...next, ...(entry.queued.length ? { queued: entry.queued } : {}) };
+    }
+  }
+  if (sitePackLeftOf(entry) <= 0) return false;
+  const limit = sitePackLimitOf(entry);
+  const beforeUsed = sitePackUsedOf(entry);
+  entry.downloadsLimit = limit;
+  entry.downloadsUsed = Math.min(limit, beforeUsed + 1);
+  writeSitePackLicense(entry);
+  postForm('spend', { license_key: entry.key, count: 1, used: beforeUsed })
+    .then((res) => {
+      const serverUsed = res.data?.license_key?.downloads_used;
+      const serverLimit = res.data?.license_key?.downloads_limit;
+      if (!Number.isFinite(serverUsed)) return;
+      const cur = readSitePackLicense();
+      if (!cur || cur.key !== entry.key) return;
+      const mergedLimit = Number.isFinite(serverLimit) && serverLimit > 0 ? serverLimit : sitePackLimitOf(cur);
+      const mergedUsed = Math.min(mergedLimit, Math.max(sitePackUsedOf(cur), serverUsed));
+      if (mergedUsed !== cur.downloadsUsed || mergedLimit !== cur.downloadsLimit) {
+        cur.downloadsLimit = mergedLimit;
+        cur.downloadsUsed = mergedUsed;
+        writeSitePackLicense(cur);
+        notifyLicenseChange();
+      }
+    })
+    .catch(() => {});
+  return true;
+}
+
+/** Releases this browser's activation(s) of any stored site-wide pack key. */
+export async function deactivateSitePackLicense() {
+  const license = readSitePackLicense();
+  if (!license) return { ok: true };
+  for (const item of toolEntries(license)) {
+    if (!item?.instanceId) continue;
+    let result;
+    try {
+      result = await postForm('deactivate', { license_key: item.key, instance_id: item.instanceId });
+    } catch {
+      return { ok: false, error: 'Could not reach the license server. Check your connection and try again.' };
+    }
+    if (!result.data?.deactivated && !/not found/i.test(result.data?.error || '')) {
+      return { ok: false, error: result.data?.error || 'Could not remove this key. Try again.' };
+    }
+  }
+  writeSitePackLicense(null);
+  notifyLicenseChange();
+  return { ok: true };
+}
+
+/** Single-tool keys are unlimited (no finite download counter). Kept for backwards compatibility. */
+export function toolDownloadsLeft(toolId) {
+  return hasToolLicense(toolId) ? Infinity : 0;
+}
+
+/** Summary of this browser's unlimited single-tool licence for `toolId`, or null if none. */
+export function toolDownloadsInfo(toolId) {
+  if (!toolId) return null;
+  const valid = toolEntries(readToolLicenses()[toolId]).filter((item) => item?.valid);
+  if (!valid.length) return null;
+  return { unlimited: true, active: true, exhausted: false };
+}
+
+/** True if this browser holds a valid unlimited single-tool licence for `toolId`. */
+export function hasToolLicense(toolId) {
+  if (!toolId) return false;
+  return toolEntries(readToolLicenses()[toolId]).some((item) => Boolean(item?.valid));
+}
+
+/** Single-tool licences are unlimited and never exhaust. */
+export function hasExhaustedToolLicense() {
+  return false;
+}
+
+/** Single-tool keys on this browser, as [{ toolId, key, unlimited: true }]. */
 export function getToolLicenses() {
   return Object.entries(readToolLicenses())
-    .filter(([, license]) => license?.valid)
-    .map(([toolId, license]) => ({ toolId, key: license.key }));
+    .filter(([, license]) => toolEntries(license).some((item) => item?.valid))
+    .map(([toolId, license]) => ({
+      toolId,
+      key: license.key,
+      unlimited: true,
+    }));
+}
+
+/** Single-tool licences are unlimited, so downloads are never spent against them. */
+export function spendToolLicenseDownload() {
+  return false;
 }
 
 /** True when this browser is unlocked with the owner's admin passcode (not a paying customer). */
@@ -109,6 +276,10 @@ function isOurProduct(meta) {
 
 function isSingleToolProduct(meta) {
   return meta?.store_id === LICENSE_STORE_ID && meta?.product_id === SINGLE_TOOL_PRODUCT_ID;
+}
+
+function isSitePackProduct(meta) {
+  return meta?.store_id === LICENSE_STORE_ID && meta?.product_id === SITE_PACK_PRODUCT_ID;
 }
 
 /** The tool a single-tool key belongs to, or null if it isn't one of ours. */
@@ -187,14 +358,22 @@ export async function activateLicense(licenseKey, requestedToolId = null) {
 
   const stored = readStored();
   if (stored?.key === key && stored.valid) return { ok: true };
-  const existingTool = getToolLicenses().find((license) => license.key === key);
-  if (existingTool) return { ok: true, toolId: existingTool.toolId };
+  const storedSitePack = toolEntries(readSitePackLicense()).find((item) => item?.valid && item.key === key);
+  if (storedSitePack) {
+    if (sitePackLeftOf(storedSitePack) > 0) return { ok: true, sitePack: true, downloadsLimit: sitePackLimitOf(storedSitePack) };
+    return { ok: false, error: `All ${sitePackLimitOf(storedSitePack)} downloads on this key have been used.` };
+  }
+  for (const [storedToolId, storedEntry] of Object.entries(readToolLicenses())) {
+    const match = toolEntries(storedEntry).find((item) => item?.valid && item.key === key);
+    if (match) return { ok: true, toolId: storedToolId };
+  }
 
   if (key.startsWith(ADMIN_PREFIX)) {
     const admin = await checkAdminCode(key);
     if (!admin.reachable) return { ok: false, error: 'Could not reach the license server. Check your connection and try again.' };
     if (!admin.ok) return { ok: false, error: admin.error || 'That key is not an Asset Bench license.' };
     writeStored({ key, instanceId: null, admin: true, valid: true, usage: null, limit: null, checkedAt: Date.now() });
+    notifyLicenseChange();
     return { ok: true };
   }
 
@@ -221,7 +400,32 @@ export async function activateLicense(licenseKey, requestedToolId = null) {
       limit: result.data.license_key?.activation_limit ?? LICENSE_MACHINE_LIMIT,
       checkedAt: Date.now(),
     });
+    notifyLicenseChange();
     return { ok: true };
+  }
+
+  if (isSitePackProduct(meta)) {
+    const downloadsLimit = Number.isFinite(result.data.license_key?.downloads_limit) && result.data.license_key.downloads_limit > 0
+      ? result.data.license_key.downloads_limit
+      : SITE_PACK_DOWNLOADS_LIMIT;
+    const downloadsUsed = Number.isFinite(result.data.license_key?.downloads_used)
+      ? Math.min(downloadsLimit, Math.max(0, Math.floor(result.data.license_key.downloads_used)))
+      : 0;
+    if (downloadsUsed >= downloadsLimit) {
+      if (instanceId) postForm('deactivate', { license_key: key, instance_id: instanceId }).catch(() => {});
+      return { ok: false, error: `All ${downloadsLimit} downloads on this key have been used.` };
+    }
+    const existing = readSitePackLicense();
+    const fresh = { key, instanceId, valid: true, downloadsLimit, downloadsUsed, checkedAt: Date.now() };
+    if (existing?.valid && existing.key !== key && sitePackLeftOf(existing) > 0) {
+      const queued = Array.isArray(existing.queued) ? existing.queued.filter((q) => q?.valid && sitePackLeftOf(q) > 0) : [];
+      writeSitePackLicense({ ...existing, queued: [...queued, fresh] });
+    } else {
+      const queued = Array.isArray(existing?.queued) ? existing.queued.filter((q) => q?.valid && sitePackLeftOf(q) > 0) : [];
+      writeSitePackLicense(queued.length ? { ...fresh, queued } : fresh);
+    }
+    notifyLicenseChange();
+    return { ok: true, sitePack: true, downloadsLimit };
   }
 
   const currentPathTool = typeof location !== 'undefined' ? getToolByRoute(location.pathname)?.id : null;
@@ -239,10 +443,13 @@ export async function activateLicense(licenseKey, requestedToolId = null) {
       if (instanceId) postForm('deactivate', { license_key: key, instance_id: instanceId }).catch(() => {});
       const boundName = getToolById(toolId)?.name ?? toolId;
       const targetName = getToolById(targetTool)?.name ?? targetTool;
-      return { ok: false, error: `That key unlocks ${boundName}, not ${targetName}.` };
+      return { ok: false, error: `That key is for ${boundName}, not ${targetName}.` };
     }
 
-    writeToolLicenses({ ...readToolLicenses(), [toolId]: { key, instanceId, valid: true, checkedAt: Date.now() } });
+    const all = readToolLicenses();
+    all[toolId] = { key, instanceId, valid: true, unlimited: true, checkedAt: Date.now() };
+    writeToolLicenses(all);
+    notifyLicenseChange();
     return { ok: true, toolId };
   }
 
@@ -276,6 +483,7 @@ export async function deactivateLicense() {
   }
 
   clearStoredLicense();
+  notifyLicenseChange();
   return { ok: true };
 }
 
@@ -284,10 +492,11 @@ export async function deactivateToolLicense(toolId) {
   const all = readToolLicenses();
   const license = all[toolId];
   if (!license) return { ok: true };
-  if (license.instanceId) {
+  for (const item of toolEntries(license)) {
+    if (!item?.instanceId) continue;
     let result;
     try {
-      result = await postForm('deactivate', { license_key: license.key, instance_id: license.instanceId });
+      result = await postForm('deactivate', { license_key: item.key, instance_id: item.instanceId });
     } catch {
       return { ok: false, error: 'Could not reach the license server. Check your connection and try again.' };
     }
@@ -297,6 +506,7 @@ export async function deactivateToolLicense(toolId) {
   }
   delete all[toolId];
   writeToolLicenses(all);
+  notifyLicenseChange();
   return { ok: true };
 }
 
@@ -308,6 +518,7 @@ export async function deactivateToolLicense(toolId) {
  */
 export async function revalidateStoredLicense() {
   await revalidateToolLicenses();
+  await revalidateSitePackLicenses();
   const stored = readStored();
   if (!stored?.key) return;
 
@@ -340,21 +551,77 @@ export async function revalidateStoredLicense() {
 async function revalidateToolLicenses() {
   const all = readToolLicenses();
   if (!Object.keys(all).length) return;
-  for (const [toolId, license] of Object.entries(all)) {
+  let changed = false;
+  const checkOne = async (toolId, item) => {
     try {
-      const params = { license_key: license.key };
-      if (license.instanceId) params.instance_id = license.instanceId;
+      const params = { license_key: item.key };
+      if (item.instanceId) params.instance_id = item.instanceId;
       const result = await postForm('validate', params);
       if (result.ok && typeof result.data?.valid === 'boolean') {
-        all[toolId] = {
-          ...license,
+        const next = {
+          ...item,
           valid: result.data.valid && (toolForProduct(result.data.meta, toolId) === toolId || isSingleToolProduct(result.data.meta)),
+          unlimited: true,
           checkedAt: Date.now(),
         };
+        if (next.valid !== item.valid) changed = true;
+        return next;
       }
     } catch {
       /* offline or API hiccup — trust the last known state */
     }
+    return item;
+  };
+  for (const [toolId, license] of Object.entries(all)) {
+    const updated = await checkOne(toolId, license);
+    if (Array.isArray(license.queued) && license.queued.length) {
+      const nextQueued = [];
+      for (const q of license.queued) nextQueued.push(await checkOne(toolId, q));
+      updated.queued = nextQueued;
+    }
+    all[toolId] = updated;
   }
   writeToolLicenses(all);
+  if (changed) notifyLicenseChange();
+}
+
+/** Same as revalidateStoredLicense(), for any active £5 site-wide download pack. */
+async function revalidateSitePackLicenses() {
+  const license = readSitePackLicense();
+  if (!license) return;
+  let changed = false;
+  const checkOne = async (item) => {
+    try {
+      const params = { license_key: item.key };
+      if (item.instanceId) params.instance_id = item.instanceId;
+      const result = await postForm('validate', params);
+      if (result.ok && typeof result.data?.valid === 'boolean') {
+        const downloadsLimit = Number.isFinite(result.data.license_key?.downloads_limit) && result.data.license_key.downloads_limit > 0
+          ? result.data.license_key.downloads_limit
+          : sitePackLimitOf(item);
+        const serverUsed = Number.isFinite(result.data.license_key?.downloads_used) ? result.data.license_key.downloads_used : 0;
+        const downloadsUsed = Math.min(downloadsLimit, Math.max(sitePackUsedOf(item), serverUsed));
+        const next = {
+          ...item,
+          valid: result.data.valid && isSitePackProduct(result.data.meta),
+          downloadsLimit,
+          downloadsUsed,
+          checkedAt: Date.now(),
+        };
+        if (next.valid !== item.valid || next.downloadsUsed !== item.downloadsUsed || next.downloadsLimit !== item.downloadsLimit) changed = true;
+        return next;
+      }
+    } catch {
+      /* offline or API hiccup — trust the last known state */
+    }
+    return item;
+  };
+  const updated = await checkOne(license);
+  if (Array.isArray(license.queued) && license.queued.length) {
+    const nextQueued = [];
+    for (const q of license.queued) nextQueued.push(await checkOne(q));
+    updated.queued = nextQueued;
+  }
+  writeSitePackLicense(updated);
+  if (changed) notifyLicenseChange();
 }

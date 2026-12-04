@@ -27,6 +27,25 @@ function applyRestPose(root, snapshot) {
   root.updateMatrixWorld(true);
 }
 
+/**
+ * How much a skinned mesh's geometry is scaled on its way to the world (23 Nov 2026). A rigged model's skeleton can
+ * carry the real scale (e.g. an armature at 0.01) while the mesh object itself says 1, so the mesh's own world scale
+ * gave a far too thick outline for the Runestone Guardian and hid it. Measured from a sample of skinned vertices.
+ */
+function skinnedScale(mesh) {
+  const pos = mesh.geometry.getAttribute('position');
+  if (!pos?.count) return 1;
+  const step = Math.max(1, Math.floor(pos.count / 300));
+  const raw = new THREE.Box3(), world = new THREE.Box3(), v = new THREE.Vector3();
+  for (let i = 0; i < pos.count; i += step) {
+    v.fromBufferAttribute(pos, i); raw.expandByPoint(v);
+    mesh.applyBoneTransform(i, v); v.applyMatrix4(mesh.matrixWorld); world.expandByPoint(v);
+  }
+  const r = raw.getSize(new THREE.Vector3()), w = world.getSize(new THREE.Vector3());
+  const s = Math.max(w.x, w.y, w.z) / Math.max(r.x, r.y, r.z, 1e-9);
+  return Number.isFinite(s) && s > 0 ? s : 1;
+}
+
 function outlineMaterial(thickness) {
   const mat = new THREE.MeshBasicMaterial({ color: OUTLINE_COLOR, side: THREE.BackSide });
   mat.userData.thickness = { value: thickness };
@@ -234,7 +253,7 @@ export class Stage {
     const worldT = this.style.outline > 0 ? this.style.outline / this.style.ppm : 0;
     const v = new THREE.Vector3();
     for (const o of this.outlines) {
-      const ws = o.mesh.getWorldScale(v).x || 1;
+      const ws = o.mesh.isSkinnedMesh ? skinnedScale(o.mesh) : o.mesh.getWorldScale(v).x || 1;
       o.mat.userData.thickness.value = worldT / ws;
       o.shell.visible = worldT > 0;
     }

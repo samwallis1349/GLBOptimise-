@@ -93,12 +93,12 @@
 }
 
 .rb-icon-btn {
-  padding: 0.32rem 0.65rem;
+  padding: 0.24rem 0.5rem;
   border-radius: var(--radius-sm, 6px);
   border: 1px solid rgba(148, 163, 184, 0.22);
   background: rgba(10, 17, 32, 0.82);
   color: var(--text-secondary, #a5b4c8);
-  font-size: 0.76rem;
+  font-size: 0.7rem;
   font-weight: 600;
   cursor: pointer;
   transition: all 120ms ease;
@@ -346,12 +346,12 @@
   align-items: center;
   justify-content: center;
   gap: 0.4rem;
-  padding: 0.48rem 0.85rem;
+  padding: 0.34rem 0.65rem;
   border-radius: var(--radius-sm, 6px);
   border: 1px solid rgba(148, 163, 184, 0.22);
   background: var(--panel-elevated, #111c31);
   color: var(--text-primary, #e6edf7);
-  font-size: 0.81rem;
+  font-size: 0.74rem;
   font-weight: 600;
   cursor: pointer;
   transition: all 120ms ease;
@@ -368,8 +368,8 @@
 }
 
 .rb-btn--sm {
-  padding: 0.28rem 0.55rem;
-  font-size: 0.75rem;
+  padding: 0.2rem 0.45rem;
+  font-size: 0.68rem;
 }
 
 .rb-btn--primary {
@@ -577,4 +577,128 @@
   gap: 0.45rem;
   margin-top: 0.55rem;
   flex-wrap: wrap;
+}
+
+/* Built-in Mixamo Motion Library (Step 2) */
+.rb-library {
+  margin-top: 0.75rem;
+  padding: 0.75rem;
+  border-radius: var(--radius-md, 10px);
+  background: rgba(6, 10, 19, 0.55);
+  border: 1px solid rgba(148, 163, 184, 0.14);
+}
+
+.rb-library-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+  flex-wrap: wrap;
+  margin-bottom: 0.5rem;
+}
+
+.rb-library-title {
+  font-size: 0.8rem;
+  font-weight: 700;
+  color: var(--text-primary, #e6edf7);
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+}
+
+.rb-library-badge {
+  font-size: 0.68rem;
+  font-weight: 700;
+  padding: 0.12rem 0.42rem;
+  border-radius: 999px;
+  background: rgba(251, 191, 36, 0.14);
+  border: 1px solid rgba(251, 191, 36, 0.35);
+  color: #fbbf24;
+}
+
+.rb-library-packs {
+  display: flex;
+  gap: 0.35rem;
+  flex-wrap: wrap;
+}
+
+.rb-library-tabs {
+  display: flex;
+  gap: 0.3rem;
+  flex-wrap: wrap;
+  margin-bottom: 0.55rem;
+}
+
+.rb-lib-tab {
+  padding: 0.22rem 0.55rem;
+  border-radius: 6px;
+  border: 1px solid rgba(148, 163, 184, 0.18);
+  background: rgba(13, 22, 40, 0.75);
+  color: var(--text-secondary, #a5b4c8);
+  font-size: 0.72rem;
+  font-weight: 600;
+  cursor: pointer;
+  transition: all 120ms ease;
+}
+
+.rb-lib-tab:hover {
+  color: #fff;
+  border-color: rgba(251, 191, 36, 0.4);
+}
+
+.rb-lib-tab.is-active {
+  color: #fbbf24;
+  border-color: rgba(251, 191, 36, 0.6);
+  background: rgba(251, 191, 36, 0.14);
+}
+
+.rb-library-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(126px, 1fr));
+  gap: 0.38rem;
+  max-height: 188px;
+  overflow-y: auto;
+  padding-right: 0.15rem;
+}
+
+.rb-lib-chip {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.3rem;
+  padding: 0.36rem 0.52rem;
+  border-radius: 7px;
+  border: 1px solid rgba(148, 163, 184, 0.18);
+  background: rgba(13, 22, 40, 0.85);
+  color: var(--text-primary, #e6edf7);
+  font-size: 0.75rem;
+  font-weight: 600;
+  text-align: left;
+  cursor: pointer;
+  transition: border-color 120ms ease, background 120ms ease, color 120ms ease;
+}
+
+.rb-lib-chip:hover:not(:disabled) {
+  border-color: rgba(251, 191, 36, 0.55);
+  background: rgba(251, 191, 36, 0.1);
+}
+
+.rb-lib-chip.is-loaded {
+  border-color: rgba(61, 220, 132, 0.45);
+  background: rgba(61, 220, 132, 0.08);
+}
+
+.rb-lib-chip:disabled {
+  opacity: 0.55;
+  cursor: wait;
+}
+
+.rb-lib-chip__tag {
+  font-size: 0.68rem;
+  color: #fbbf24;
+  flex-shrink: 0;
+}
+
+.rb-lib-chip.is-loaded .rb-lib-chip__tag {
+  color: #3ddc84;
 }

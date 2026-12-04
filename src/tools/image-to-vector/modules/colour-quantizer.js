@@ -69,8 +69,8 @@ export function rgbToHex(r, g, b) {
 export function edgePreservingSmooth(src, width, height, noiseRemoval, edgeAccuracy) {
   if (noiseRemoval <= 5) return new Uint8ClampedArray(src);
 
-  const passes = noiseRemoval > 65 ? 2 : 1;
-  const rangeSigma = 18 + (100 - edgeAccuracy) * 0.45 + noiseRemoval * 0.25;
+  const passes = noiseRemoval >= 68 ? 3 : noiseRemoval >= 45 ? 2 : 1;
+  const rangeSigma = 18 + (100 - edgeAccuracy) * 0.48 + noiseRemoval * 0.32;
   const invTwoSigmaSq = 1 / (2 * rangeSigma * rangeSigma);
 
   let input = new Uint8ClampedArray(src);
@@ -237,9 +237,13 @@ export function removeBackdrop(rgba, width, height, threshold = 24) {
 export function quantizeColors(rgba, width, height, settings) {
   const total = width * height;
   const targetK = Math.max(2, Math.min(64, Math.round(settings.colorCount || 8)));
-  const sensitivity = (settings.colorSensitivity ?? 55) / 100; // 0..1
-  // Higher colour sensitivity increases chroma weighting relative to lightness
-  const chromaWeight = 0.85 + sensitivity * 0.9;
+  const sensitivity = (settings.colorSensitivity ?? 65) / 100; // 0..1
+  // In OKLab, L spans 0..1 while (a, b) typically spans -0.22..+0.25.
+  // Strong chroma weighting prevents K-Means from degenerating into monochrome/sepia lightness bands
+  // and keeps distinct hues (e.g. bright crimson red, teal, gold) separated even at 4-6 colours,
+  // ensuring shaded colour folds stay in their hue block instead of collapsing into dark brown/grey.
+  const lowKBoost = targetK <= 5 ? 1.15 : targetK <= 8 ? 0.6 : targetK <= 12 ? 0.28 : 0;
+  const chromaWeight = 1.9 + sensitivity * 1.4 + lowKBoost;
   const chromaWeightSq = chromaWeight * chromaWeight;
 
   // 1. Pre-process backdrop & edge-preserving smooth
@@ -266,6 +270,7 @@ export function quantizeColors(rgba, width, height, settings) {
   let brightestL = -1;
   let shadowKey = -1;
   let shadowScore = -1;
+  let opaqueCount = 0;
 
   for (let i = 0; i < total; i++) {
     const off = i * 4;
@@ -274,6 +279,7 @@ export function quantizeColors(rgba, width, height, settings) {
       continue;
     }
     opaqueMask[i] = 1;
+    opaqueCount++;
     const r = work[off];
     const g = work[off + 1];
     const b = work[off + 2];
@@ -298,14 +304,19 @@ export function quantizeColors(rgba, width, height, settings) {
   }
 
   const samples = [];
+  let vibrantKey = -1;
+  let vibrantScore = -1;
+  const minSignificantCount = Math.max(4, Math.round(opaqueCount * 0.0003));
+
   for (const [key, e] of histMap.entries()) {
     const L = e.sumL / e.count;
     const a = e.sumA / e.count;
     const b = e.sumB / e.count;
-    const sample = { L, a, b, count: e.count, key };
+    const chroma = Math.sqrt(a * a + b * b);
+    const sample = { L, a, b, chroma, count: e.count, key };
     samples.push(sample);
 
-    if (e.count >= 4) {
+    if (e.count >= minSignificantCount) {
       if (L < darkestL) {
         darkestL = L;
         darkestKey = samples.length - 1;
@@ -314,8 +325,15 @@ export function quantizeColors(rgba, width, height, settings) {
         brightestL = L;
         brightestKey = samples.length - 1;
       }
+      // Vivid hero hue candidate (ensures saturated block colours like bright red aren't lost at 4 colours)
+      if (chroma >= 0.08 && L > 0.25 && L < 0.88) {
+        const vScore = chroma * chroma * chroma * Math.sqrt(e.count) * (0.45 + L);
+        if (vScore > vibrantScore) {
+          vibrantScore = vScore;
+          vibrantKey = samples.length - 1;
+        }
+      }
       // Mid-dark rich shadow candidate
-      const chroma = Math.sqrt(a * a + b * b);
       if (L > 0.16 && L < 0.42) {
         const sc = e.count * (0.5 + chroma * 3);
         if (sc > shadowScore) {
@@ -335,7 +353,7 @@ export function quantizeColors(rgba, width, height, settings) {
 
   const K = Math.min(targetK, samples.length);
 
-  // 3. Deterministic feature-aware K-Means++ seeding in OKLab
+  // 3. Deterministic hue-first feature-aware K-Means++ seeding in OKLab
   const centroids = [];
   const usedIdx = new Set();
 
@@ -346,25 +364,30 @@ export function quantizeColors(rgba, width, height, settings) {
     centroids.push({ L: s.L, a: s.a, b: s.b, role });
   };
 
-  // Seed dominant colour first
-  let maxCountIdx = 0;
-  for (let i = 1; i < samples.length; i++) {
-    if (samples[i].count > samples[maxCountIdx].count) maxCountIdx = i;
-  }
-  addSeed(maxCountIdx, null);
-
-  // Preserve outlines (darkest tones), highlights (brightest tones), and shadows
+  // Preserve outlines (deep dark tones), highlights (crisp whites/creams), and the most vivid hero hue first
   if (settings.preserveOutlines && darkestKey >= 0 && darkestL < 0.28) {
     addSeed(darkestKey, 'outline');
   }
-  if (settings.preserveHighlights && brightestKey >= 0 && brightestL > 0.78) {
+  if ((settings.preserveHighlights || K >= 3) && brightestKey >= 0 && brightestL > 0.78) {
     addSeed(brightestKey, 'highlight');
   }
-  if (settings.preserveShadows && shadowKey >= 0 && K >= 4) {
+  if (vibrantKey >= 0 && K >= 3) {
+    addSeed(vibrantKey, 'vivid');
+  }
+  // Only reserve a dedicated shadow seed when K >= 6 so 4-5 colour logos stay vivid and distinct
+  if (settings.preserveShadows && shadowKey >= 0 && K >= 6) {
     addSeed(shadowKey, 'shadow');
   }
+  // Ensure at least one dominant seed if none were added yet
+  if (centroids.length === 0) {
+    let maxCountIdx = 0;
+    for (let i = 1; i < samples.length; i++) {
+      if (samples[i].count > samples[maxCountIdx].count) maxCountIdx = i;
+    }
+    addSeed(maxCountIdx, null);
+  }
 
-  // Fill remaining centroids with deterministic farthest-weighted K-Means++
+  // Fill remaining centroids with deterministic farthest-weighted K-Means++ favoring distinct hues
   const minDist = new Float64Array(samples.length);
   minDist.fill(Infinity);
 
@@ -389,8 +412,9 @@ export function quantizeColors(rgba, width, height, settings) {
     let bestScore = -1;
     for (let i = 0; i < samples.length; i++) {
       if (usedIdx.has(i)) continue;
-      // Weighted by perceptual distance * sqrt(pixel count) so tiny 1px noise doesn't hijack centroids
-      const score = minDist[i] * Math.sqrt(samples[i].count);
+      // Weight by perceptual distance * sqrt(count) * chroma affinity so vivid block colours beat redundant neutral greys
+      const chromaBoost = 1 + samples[i].chroma * (K <= 8 ? 4.2 : 2.2);
+      const score = minDist[i] * Math.sqrt(samples[i].count) * chromaBoost;
       if (score > bestScore) {
         bestScore = score;
         bestIdx = i;
@@ -406,18 +430,22 @@ export function quantizeColors(rgba, width, height, settings) {
   }
 
   // 4. Weighted K-Means iterations on the OKLab histogram samples
+  //    Chroma-weighted centroid updates prevent saturated hues from turning muddy brown when averaged with soft borders.
   const sampleAssign = new Int16Array(samples.length);
   const sumL = new Float64Array(K);
   const sumA = new Float64Array(K);
   const sumB = new Float64Array(K);
   const sumW = new Float64Array(K);
+  const sumChromaW = new Float64Array(K);
+  const chromaPull = K <= 6 ? 3.5 : K <= 12 ? 2.0 : 0.8;
 
-  const maxIter = 18;
+  const maxIter = 20;
   for (let iter = 0; iter < maxIter; iter++) {
     sumL.fill(0);
     sumA.fill(0);
     sumB.fill(0);
     sumW.fill(0);
+    sumChromaW.fill(0);
 
     let changed = 0;
     for (let i = 0; i < samples.length; i++) {
@@ -436,25 +464,56 @@ export function quantizeColors(rgba, width, height, settings) {
         changed++;
       }
       const w = s.count;
-      sumL[bestC] += s.L * w;
-      sumA[bestC] += s.a * w;
-      sumB[bestC] += s.b * w;
-      sumW[bestC] += w;
+      const role = centroids[bestC].role;
+      const isVividHero = role === 'vivid' && K <= 6;
+      const isDarkOutline = role === 'outline' && K <= 6;
+      // Keep vivid hero hues anchored to bright, clean chromatic pixels (not dragged into brown/shadow)
+      // and keep dark ink outlines anchored to true dark neutrals (not stealing shaded red/blue folds).
+      let cw;
+      let lw;
+      if (isVividHero) {
+        cw = w * (0.04 + s.chroma * s.chroma * 72);
+        lw = cw * (0.4 + s.L);
+      } else if (isDarkOutline) {
+        const neutralDark = Math.max(0.15, 1.1 - s.chroma * 6.5) * Math.max(0.2, 1.15 - s.L * 2.2);
+        cw = w * neutralDark;
+        lw = cw;
+      } else {
+        cw = w * (1 + s.chroma * chromaPull);
+        lw = w;
+      }
+      sumL[bestC] += s.L * lw;
+      sumA[bestC] += s.a * cw;
+      sumB[bestC] += s.b * cw;
+      sumW[bestC] += lw;
+      sumChromaW[bestC] += cw;
     }
 
     for (let c = 0; c < centroids.length; c++) {
       if (sumW[c] > 0) {
         centroids[c].L = sumL[c] / sumW[c];
-        centroids[c].a = sumA[c] / sumW[c];
-        centroids[c].b = sumB[c] / sumW[c];
+        centroids[c].a = sumA[c] / sumChromaW[c];
+        centroids[c].b = sumB[c] / sumChromaW[c];
       }
     }
 
     if (changed === 0 && iter > 2) break;
   }
 
-  // 5. Assign every opaque pixel to its nearest OKLab centroid
+  // 5. Assign every opaque pixel to its nearest OKLab centroid.
+  //    At low K (<= 6), slightly relax lightness distance for chromatic clusters so shaded folds
+  //    of a hero colour (e.g. dark red on a red suit) stay in the colour block rather than falling into dark ink.
   const pixelCounts = new Uint32Array(centroids.length);
+  const clusterChroma = new Float64Array(centroids.length);
+  for (let c = 0; c < centroids.length; c++) {
+    clusterChroma[c] = Math.hypot(centroids[c].a, centroids[c].b);
+  }
+  // Track vivid-weighted swatch accumulators for clean, bright block-colour swatches at low K
+  const swL = new Float64Array(centroids.length);
+  const swA = new Float64Array(centroids.length);
+  const swB = new Float64Array(centroids.length);
+  const swW = new Float64Array(centroids.length);
+
   for (let i = 0; i < total; i++) {
     if (!opaqueMask[i]) {
       labels[i] = -1;
@@ -464,6 +523,7 @@ export function quantizeColors(rgba, width, height, settings) {
     const L = oklabData[o3];
     const a = oklabData[o3 + 1];
     const b = oklabData[o3 + 2];
+    const pixChroma = Math.hypot(a, b);
 
     let bestC = 0;
     let bestD = Infinity;
@@ -471,7 +531,9 @@ export function quantizeColors(rgba, width, height, settings) {
       const dL = L - centroids[c].L;
       const da = a - centroids[c].a;
       const db = b - centroids[c].b;
-      const d = dL * dL + (da * da + db * db) * chromaWeightSq;
+      // For chromatic pixels in low-K block modes, prioritise hue match over shadow lightness
+      const lScale = K <= 6 && clusterChroma[c] > 0.08 && pixChroma > 0.065 && L > 0.22 ? 0.55 : 1.0;
+      const d = dL * dL * lScale + (da * da + db * db) * chromaWeightSq;
       if (d < bestD) {
         bestD = d;
         bestC = c;
@@ -479,31 +541,61 @@ export function quantizeColors(rgba, width, height, settings) {
     }
     labels[i] = bestC;
     pixelCounts[bestC]++;
+
+    if (K <= 8 && clusterChroma[bestC] > 0.075) {
+      // Weight swatch toward the brightest, cleanest chromatic pixels in this colour block
+      const pw = (0.02 + pixChroma * pixChroma * pixChroma * 140) * (0.35 + L);
+      swL[bestC] += L * pw;
+      swA[bestC] += a * pw;
+      swB[bestC] += b * pw;
+      swW[bestC] += pw;
+    }
   }
 
-  // 6. Build palette output (pruning empty clusters)
+  // 6. Build crisp, vivid block-colour palette output (pruning empty clusters)
   const remap = new Int16Array(centroids.length);
   remap.fill(-1);
   const palette = [];
+  const blockPunch = K <= 6 ? 1.2 : K <= 10 ? 1.1 : 1.0;
 
   for (let c = 0; c < centroids.length; c++) {
     if (pixelCounts[c] === 0) continue;
     const newId = palette.length;
     remap[c] = newId;
-    const [r, g, b] = oklabToRgb(centroids[c].L, centroids[c].a, centroids[c].b);
+
+    let outL = centroids[c].L;
+    let outA = centroids[c].a;
+    let outB = centroids[c].b;
+    if (K <= 8 && swW[c] > 0 && clusterChroma[c] > 0.075) {
+      // Blend centroid toward the clean vivid core of the cluster so block colours stay bright & pure
+      const coreL = swL[c] / swW[c];
+      const coreA = swA[c] / swW[c];
+      const coreB = swB[c] / swW[c];
+      const blend = K <= 6 ? 0.82 : 0.55;
+      outL = outL * (1 - blend) + coreL * blend;
+      outA = outA * (1 - blend) + coreA * blend;
+      outB = outB * (1 - blend) + coreB * blend;
+    }
+
+    const rawC = Math.hypot(outA, outB);
+    // Avoid over-punching already-saturated flat logo colours (rawC >= 0.21)
+    const boost = rawC > 0.06 && rawC < 0.21 ? Math.min(blockPunch, 0.22 / rawC) : 1.0;
+    const finalA = outA * boost;
+    const finalB = outB * boost;
+    const [r, g, b] = oklabToRgb(outL, finalA, finalB);
     palette.push({
       id: newId,
       r,
       g,
       b,
       hex: rgbToHex(r, g, b),
-      L: centroids[c].L,
-      a: centroids[c].a,
-      bLab: centroids[c].b,
+      L: outL,
+      a: finalA,
+      bLab: finalB,
       count: pixelCounts[c],
-      isOutline: centroids[c].role === 'outline' || centroids[c].L < 0.22,
-      isShadow: centroids[c].role === 'shadow' || (centroids[c].L >= 0.22 && centroids[c].L < 0.4),
-      isHighlight: centroids[c].role === 'highlight' || centroids[c].L > 0.82,
+      isOutline: centroids[c].role === 'outline' || outL < 0.22,
+      isShadow: centroids[c].role === 'shadow' || (outL >= 0.22 && outL < 0.4),
+      isHighlight: centroids[c].role === 'highlight' || outL > 0.82,
     });
   }
 

@@ -6,6 +6,7 @@ import {
   sceneBounds, snapWorld, stepOnGrid, worldFromGrid,
 } from './scene.js';
 import './iso-scene.css';
+import { fetchSample2DImageFile } from '../../shared/config/sampleImage.js';
 
 const DRAG_TYPE = 'application/x-isb-object';
 const MAX_FILE_BYTES = 30 * 1024 * 1024;
@@ -764,6 +765,22 @@ export function mount(container) {
       renderBank();
       changed();
       fitView();
+      if (!objects.size && !scene.items.length) {
+        try {
+          const sampleFile = await fetchSample2DImageFile();
+          if (!dead && sampleFile && !objects.size && !scene.items.length) {
+            const added = await importFiles([sampleFile]);
+            if (!dead && added.length) {
+              place(added[0], 0, 0);
+              fitView();
+              notice('Loaded our 0° Greenfolk Coin sample onto the grid. Drag it around or add your own PNGs.');
+              return;
+            }
+          }
+        } catch {
+          // Offline or blocked fetch: fall through to the normal empty-bank message.
+        }
+      }
       notice(objects.size
         ? `${objects.size} object${objects.size === 1 ? '' : 's'} in your bank${broken ? ` (${broken} could not be read)` : ''}. Drag them onto the grid.`
         : 'Add your isometric PNGs to start a bank. They stay in this browser, nothing is uploaded.');

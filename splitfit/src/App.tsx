@@ -21,6 +21,7 @@ import {
   autoPlaceFittingsForIslands,
   buildPlaneFrame,
   buildWatertightCappedPart,
+  makeSolidFillMesh,
   measureGeometryDimensions,
   minDistanceToLoops,
   pointInPolygon,
@@ -28,14 +29,17 @@ import {
 } from './three/meshSplitter';
 import {
   createSampleModel,
+  loadRunestoneGuardian,
   parseModelFile,
   scaleGeometryFromRaw,
 } from './three/sampleModels';
 import type {
   CutGizmoMode,
   CutOperation,
+  CutterShape,
   ExportFormat,
   FittingStyle,
+  GizmoTarget,
   ImportUnit,
   LightingPreset,
   ModelStats,
@@ -56,6 +60,7 @@ const PART_COLORS = [
 ];
 
 const SAMPLE_LABELS: Record<SampleModelId, string> = {
+  guardian: 'Runestone Guardian',
   helmet: 'Knight Helm',
   bracket: 'Flanged Bracket',
   obelisk: 'Hex Obelisk',
@@ -97,11 +102,11 @@ export default function App() {
   const [toast, setToast] = useState<ToastState | null>(null);
 
   // Model & Parts State
-  const [selectedSample, setSelectedSample] = useState<SampleModelId | null>('helmet');
+  const [selectedSample, setSelectedSample] = useState<SampleModelId | null>('guardian');
   const [rawUploadedGeo, setRawUploadedGeo] = useState<THREE.BufferGeometry | null>(null);
   const [importUnit, setImportUnit] = useState<ImportUnit>('mm');
   const [modelStats, setModelStats] = useState<ModelStats>({
-    name: SAMPLE_LABELS.helmet,
+    name: SAMPLE_LABELS.guardian,
     source: 'sample',
     rawUnit: 'mm',
     triangleCount: 0,
@@ -118,7 +123,12 @@ export default function App() {
   const [showCutPlane, setShowCutPlane] = useState<boolean>(true);
   const [cutPlanePoint, setCutPlanePoint] = useState<[number, number, number]>([0, 58, 0]);
   const [cutPlaneNormal, setCutPlaneNormal] = useState<[number, number, number]>([0, 1, 0]);
+  const [cutPlaneSizeMm, setCutPlaneSizeMm] = useState<number>(170);
+  const [cutterShape, setCutterShape] = useState<CutterShape>('plane');
+  const [boundedCut, setBoundedCut] = useState<boolean>(false);
+  const [cutAllParts, setCutAllParts] = useState<boolean>(true);
   const [cutGizmoMode, setCutGizmoMode] = useState<CutGizmoMode>('translate');
+  const [gizmoTarget, setGizmoTarget] = useState<GizmoTarget>('cut');
   const [explodeMm, setExplodeMm] = useState<number>(0);
 
   // Push-Fit & Shrinkage Defaults (0.25mm shrinkage compensation by default)
@@ -195,8 +205,18 @@ export default function App() {
   }, []);
 
   const loadSample = useCallback(
-    (id: SampleModelId) => {
-      const geo = createSampleModel(id);
+    async (id: SampleModelId) => {
+      let geo: THREE.BufferGeometry;
+      if (id === 'guardian') {
+        showToast('Loading Runestone Guardian 3D model…', 'info');
+        try {
+          geo = await loadRunestoneGuardian();
+        } catch {
+          geo = createSampleModel('helmet');
+        }
+      } else {
+        geo = createSampleModel(id);
+      }
       const part = makeInitialPart(SAMPLE_LABELS[id], geo);
       const keep = new Set([geo]);
 
@@ -242,22 +262,172 @@ export default function App() {
 
       frameGeometry(geo);
     },
-    [disposeUnusedUndoGeometries, frameGeometry],
+    [disposeUnusedUndoGeometries, frameGeometry, showToast],
   );
 
-  // Load initial helmet sample on mount
+  const handleClearModel = useCallback(() => {
+    setParts((prev) => {
+      for (const p of prev) p.geometry.dispose();
+      return [];
+    });
+    setUndoStack((prev) => {
+      disposeUnusedUndoGeometries(prev, new Set());
+      return [];
+    });
+    setRawUploadedGeo((prev) => {
+      if (prev) prev.dispose();
+      return null;
+    });
+    setSelectedSample(null);
+    setCutOperations([]);
+    setSelectedPartId(null);
+    setSelectedFittingId(null);
+    setExplodeMm(0);
+    setClickToAddFitting(false);
+    setModelStats({
+      name: 'No Model Loaded',
+      source: 'upload',
+      rawUnit: 'mm',
+      triangleCount: 0,
+      dimensionsMm: [0, 0, 0],
+    });
+    showToast('Model removed — drop a .GLB, .STL or .OBJ file onto the print bed', 'info');
+  }, [disposeUnusedUndoGeometries, showToast]);
+
+  const handleRemovePart = useCallback(
+    (partId: string) => {
+      setParts((prev) => {
+        const target = prev.find((p) => p.id === partId);
+        if (target) target.geometry.dispose();
+        const next = prev.filter((p) => p.id !== partId);
+        if (next.length === 0) {
+          setSelectedSample(null);
+          setCutOperations([]);
+          setSelectedPartId(null);
+          setSelectedFittingId(null);
+          setModelStats({
+            name: 'No Model Loaded',
+            source: 'upload',
+            rawUnit: 'mm',
+            triangleCount: 0,
+            dimensionsMm: [0, 0, 0],
+          });
+        } else if (selectedPartId === partId) {
+          setSelectedPartId(next[0].id);
+        }
+        return next;
+      });
+    },
+    [selectedPartId],
+  );
+
+  const handleTransformSelectedPart = useCallback(
+    (
+      partId: string,
+      deltaPos: [number, number, number],
+      deltaQuat: [number, number, number, number],
+      pivot: [number, number, number],
+    ) => {
+      const m = new THREE.Matrix4()
+        .makeTranslation(pivot[0] + deltaPos[0], pivot[1] + deltaPos[1], pivot[2] + deltaPos[2])
+        .multiply(
+          new THREE.Matrix4().makeRotationFromQuaternion(
+            new THREE.Quaternion(deltaQuat[0], deltaQuat[1], deltaQuat[2], deltaQuat[3]),
+          ),
+        )
+        .multiply(new THREE.Matrix4().makeTranslation(-pivot[0], -pivot[1], -pivot[2]));
+
+      setParts((prev) =>
+        prev.map((p) => {
+          if (p.id !== partId) return p;
+          const nextGeo = p.geometry.clone();
+          nextGeo.applyMatrix4(m);
+          nextGeo.computeVertexNormals();
+          nextGeo.computeBoundingBox();
+          nextGeo.computeBoundingSphere();
+          p.geometry.dispose();
+          const dims = measureGeometryDimensions(nextGeo);
+          return {
+            ...p,
+            geometry: nextGeo,
+            dimensionsMm: dims,
+            cutRecord: undefined,
+          };
+        }),
+      );
+    },
+    [],
+  );
+
+  const handleCenterSelectedPart = useCallback(() => {
+    setParts((prev) => {
+      const targetId = selectedPartId ?? prev[0]?.id;
+      if (!targetId) return prev;
+      return prev.map((p) => {
+        if (p.id !== targetId) return p;
+        const nextGeo = p.geometry.clone();
+        nextGeo.computeBoundingBox();
+        const box = nextGeo.boundingBox;
+        if (box) {
+          const cx = (box.min.x + box.max.x) * 0.5;
+          const cz = (box.min.z + box.max.z) * 0.5;
+          nextGeo.translate(-cx, -box.min.y, -cz);
+          nextGeo.computeVertexNormals();
+          nextGeo.computeBoundingBox();
+          nextGeo.computeBoundingSphere();
+        }
+        p.geometry.dispose();
+        const dims = measureGeometryDimensions(nextGeo);
+        return { ...p, geometry: nextGeo, dimensionsMm: dims, cutRecord: undefined };
+      });
+    });
+    showToast('Model centered and dropped to print bed (Y = 0)', 'info');
+  }, [selectedPartId, showToast]);
+
+  const handleMakeSolidSelectedPart = useCallback(() => {
+    const target = parts.find((p) => p.id === selectedPartId) ?? parts[0];
+    if (!target) return;
+    const { geometry: filledGeo, holesFilled, addedTriangles } = makeSolidFillMesh(target.geometry);
+    if (holesFilled === 0) {
+      filledGeo.dispose();
+      showToast(`${target.name} is already solid / watertight (0 open holes found)`, 'success');
+      return;
+    }
+    const dims = measureGeometryDimensions(filledGeo);
+    const triCount = Math.floor((filledGeo.attributes.position?.count ?? 0) / 3);
+    setParts((prev) =>
+      prev.map((p) => {
+        if (p.id !== target.id) return p;
+        p.geometry.dispose();
+        return {
+          ...p,
+          geometry: filledGeo,
+          triangleCount: triCount,
+          dimensionsMm: dims,
+          cutRecord: undefined,
+        };
+      }),
+    );
+    setModelStats((prev) => ({ ...prev, triangleCount: triCount, dimensionsMm: dims }));
+    showToast(
+      `Made solid: sealed ${holesFilled} open hole${holesFilled === 1 ? '' : 's'} (+${addedTriangles} cap tris) — original surface untouched`,
+      'success',
+    );
+  }, [parts, selectedPartId, showToast]);
+
+  // Load Runestone Guardian on mount
   useEffect(() => {
-    loadSample('helmet');
+    void loadSample('guardian');
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  // Upload .STL or .OBJ file
+  // Upload .GLB, .GLTF, .STL or .OBJ file
   const handleUploadModelFile = useCallback(
     async (file: File) => {
       try {
         const { geometry: rawGeo, suggestedUnit } = await parseModelFile(file);
         const scaledGeo = scaleGeometryFromRaw(rawGeo, suggestedUnit);
-        const cleanName = file.name.replace(/\.(stl|obj)$/i, '') || 'Uploaded Model';
+        const cleanName = file.name.replace(/\.(glb|gltf|stl|obj)$/i, '') || 'Uploaded Model';
         const part = makeInitialPart(cleanName, scaledGeo);
         const keep = new Set([scaledGeo]);
 
@@ -358,18 +528,49 @@ export default function App() {
     [parts, selectedPartId],
   );
 
-  // Live slice preview while Cut Plane is visible
-  const slicePreview = useMemo(() => {
-    if (!showCutPlane || !selectedPart) return null;
+  // Live slice preview(s) while Cut Plane is visible (supports cutting all visible parts or just selected part)
+  const slicePreviews = useMemo(() => {
+    if (!showCutPlane || parts.length === 0) return [];
     const p0 = new THREE.Vector3(...cutPlanePoint);
     const n = new THREE.Vector3(...cutPlaneNormal);
-    if (n.lengthSq() < 1e-6) return null;
-    return sliceGeometryByPlane(selectedPart.geometry, p0, n);
-  }, [showCutPlane, selectedPart, cutPlanePoint, cutPlaneNormal]);
+    if (n.lengthSq() < 1e-6) return [];
+    const targets = cutAllParts
+      ? parts.filter((p) => p.visible)
+      : selectedPart
+        ? [selectedPart]
+        : [];
+    const out: { part: SplitPart; result: ReturnType<typeof sliceGeometryByPlane> }[] = [];
+    for (const part of targets) {
+      const result = sliceGeometryByPlane(part.geometry, p0, n, {
+        shape: cutterShape,
+        sizeMm: cutPlaneSizeMm,
+        bounded: boundedCut,
+      });
+      if (result.posTris.length > 0 && result.negTris.length > 0 && result.islands.length > 0) {
+        out.push({ part, result });
+      }
+    }
+    return out;
+  }, [
+    showCutPlane,
+    parts,
+    cutAllParts,
+    selectedPart,
+    cutPlanePoint,
+    cutPlaneNormal,
+    cutterShape,
+    cutPlaneSizeMm,
+    boundedCut,
+  ]);
+
+  const previewIslands = useMemo(
+    () => slicePreviews.flatMap((sp) => sp.result.islands),
+    [slicePreviews],
+  );
 
   const previewFittings = useMemo(() => {
-    if (!slicePreview || slicePreview.islands.length === 0) return [];
-    return autoPlaceFittingsForIslands(slicePreview.islands, {
+    if (previewIslands.length === 0) return [];
+    return autoPlaceFittingsForIslands(previewIslands, {
       countPerIsland: autoCountPerIsland,
       diameterMm: fittingDiameterMm,
       depthMm: fittingDepthMm,
@@ -379,7 +580,7 @@ export default function App() {
       cutId: 'preview',
     });
   }, [
-    slicePreview,
+    previewIslands,
     autoCountPerIsland,
     fittingDiameterMm,
     fittingDepthMm,
@@ -450,120 +651,117 @@ export default function App() {
     [undoStack],
   );
 
-  // Execute Split on selected part
+  // Execute Split across all intersected target parts (supports unlimited sequential multi-cuts)
   const handleSplitNow = useCallback(() => {
-    if (!selectedPart || !slicePreview) return;
-    if (
-      slicePreview.posTris.length === 0 ||
-      slicePreview.negTris.length === 0 ||
-      slicePreview.islands.length === 0
-    ) {
+    if (slicePreviews.length === 0) {
       showToast('Move the cut plane so it intersects the model cleanly.', 'error');
       return;
     }
 
-    const cutId = `cut-${Date.now().toString(36)}`;
-    const fittings = autoPlaceFittingsForIslands(slicePreview.islands, {
-      countPerIsland: autoCountPerIsland,
-      diameterMm: fittingDiameterMm,
-      depthMm: fittingDepthMm,
-      shrinkageMm,
-      style: fittingStyle,
-      toleranceMode,
-      cutId,
+    const batchStamp = Date.now().toString(36);
+    const newCutOps: CutOperation[] = [];
+    const replacements = new Map<string, [SplitPart, SplitPart]>();
+    let totalFittings = 0;
+    let colorCursor = parts.length;
+    let firstNewPartId: string | null = null;
+    let firstNewFittingId: string | null = null;
+
+    slicePreviews.forEach(({ part, result }, sIdx) => {
+      const cutId = `cut-${batchStamp}-${sIdx}`;
+      const fittings = autoPlaceFittingsForIslands(result.islands, {
+        countPerIsland: autoCountPerIsland,
+        diameterMm: fittingDiameterMm,
+        depthMm: fittingDepthMm,
+        shrinkageMm,
+        style: fittingStyle,
+        toleranceMode,
+        cutId,
+      });
+      totalFittings += fittings.length;
+      if (!firstNewFittingId && fittings[0]) firstNewFittingId = fittings[0].id;
+
+      const posGeo = buildWatertightCappedPart(
+        result.posTris,
+        result.islands,
+        result.frame,
+        'pos',
+        fittings,
+      );
+      const negGeo = buildWatertightCappedPart(
+        result.negTris,
+        result.islands,
+        result.frame,
+        'neg',
+        fittings,
+      );
+
+      const parentDir = new THREE.Vector3(...part.explodeOffsetDir);
+      const posDir = parentDir.clone().add(result.frame.normal);
+      if (posDir.lengthSq() < 1e-4) posDir.copy(result.frame.normal);
+      else posDir.normalize();
+
+      const negDir = parentDir.clone().addScaledVector(result.frame.normal, -1);
+      if (negDir.lengthSq() < 1e-4) negDir.copy(result.frame.normal).negate();
+      else negDir.normalize();
+
+      const posColor = part.colorHex;
+      const negColor = PART_COLORS[colorCursor++ % PART_COLORS.length];
+
+      const baseName = part.name.replace(/ \([A-Z0-9]+\)$/, '');
+      const posPart: SplitPart = {
+        id: `${cutId}-pos`,
+        name: `${baseName} (A)`,
+        colorHex: posColor,
+        visible: true,
+        geometry: posGeo,
+        triangleCount: Math.floor((posGeo.attributes.position?.count ?? 0) / 3),
+        dimensionsMm: measureGeometryDimensions(posGeo),
+        explodeOffsetDir: [posDir.x, posDir.y, posDir.z],
+        cutRecord: {
+          cutId,
+          side: 'pos',
+          baseTris: result.posTris,
+          islands: result.islands,
+          planePoint: result.frame.p0.clone(),
+          planeNormal: result.frame.normal.clone(),
+          uAxis: result.frame.uAxis.clone(),
+          vAxis: result.frame.vAxis.clone(),
+        },
+      };
+
+      const negPart: SplitPart = {
+        id: `${cutId}-neg`,
+        name: `${baseName} (B)`,
+        colorHex: negColor,
+        visible: true,
+        geometry: negGeo,
+        triangleCount: Math.floor((negGeo.attributes.position?.count ?? 0) / 3),
+        dimensionsMm: measureGeometryDimensions(negGeo),
+        explodeOffsetDir: [negDir.x, negDir.y, negDir.z],
+        cutRecord: {
+          cutId,
+          side: 'neg',
+          baseTris: result.negTris,
+          islands: result.islands,
+          planePoint: result.frame.p0.clone(),
+          planeNormal: result.frame.normal.clone(),
+          uAxis: result.frame.uAxis.clone(),
+          vAxis: result.frame.vAxis.clone(),
+        },
+      };
+
+      if (!firstNewPartId) firstNewPartId = posPart.id;
+      replacements.set(part.id, [posPart, negPart]);
+
+      newCutOps.push({
+        id: cutId,
+        planePoint: [result.frame.p0.x, result.frame.p0.y, result.frame.p0.z],
+        planeNormal: [result.frame.normal.x, result.frame.normal.y, result.frame.normal.z],
+        uAxis: [result.frame.uAxis.x, result.frame.uAxis.y, result.frame.uAxis.z],
+        vAxis: [result.frame.vAxis.x, result.frame.vAxis.y, result.frame.vAxis.z],
+        fittings,
+      });
     });
-
-    const posGeo = buildWatertightCappedPart(
-      slicePreview.posTris,
-      slicePreview.islands,
-      slicePreview.frame,
-      'pos',
-      fittings,
-    );
-    const negGeo = buildWatertightCappedPart(
-      slicePreview.negTris,
-      slicePreview.islands,
-      slicePreview.frame,
-      'neg',
-      fittings,
-    );
-
-    const parentDir = new THREE.Vector3(...selectedPart.explodeOffsetDir);
-    const posDir = parentDir.clone().add(slicePreview.frame.normal);
-    if (posDir.lengthSq() < 1e-4) posDir.copy(slicePreview.frame.normal);
-    else posDir.normalize();
-
-    const negDir = parentDir.clone().addScaledVector(slicePreview.frame.normal, -1);
-    if (negDir.lengthSq() < 1e-4) negDir.copy(slicePreview.frame.normal).negate();
-    else negDir.normalize();
-
-    const existingCount = parts.length;
-    const posColor = selectedPart.colorHex;
-    const negColor = PART_COLORS[existingCount % PART_COLORS.length];
-
-    const baseName = selectedPart.name.replace(/ \((A|B)\)$/, '');
-    const posPart: SplitPart = {
-      id: `${cutId}-pos`,
-      name: `${baseName} (A)`,
-      colorHex: posColor,
-      visible: true,
-      geometry: posGeo,
-      triangleCount: Math.floor((posGeo.attributes.position?.count ?? 0) / 3),
-      dimensionsMm: measureGeometryDimensions(posGeo),
-      explodeOffsetDir: [posDir.x, posDir.y, posDir.z],
-      cutRecord: {
-        cutId,
-        side: 'pos',
-        baseTris: slicePreview.posTris,
-        islands: slicePreview.islands,
-        planePoint: slicePreview.frame.p0.clone(),
-        planeNormal: slicePreview.frame.normal.clone(),
-        uAxis: slicePreview.frame.uAxis.clone(),
-        vAxis: slicePreview.frame.vAxis.clone(),
-      },
-    };
-
-    const negPart: SplitPart = {
-      id: `${cutId}-neg`,
-      name: `${baseName} (B)`,
-      colorHex: negColor,
-      visible: true,
-      geometry: negGeo,
-      triangleCount: Math.floor((negGeo.attributes.position?.count ?? 0) / 3),
-      dimensionsMm: measureGeometryDimensions(negGeo),
-      explodeOffsetDir: [negDir.x, negDir.y, negDir.z],
-      cutRecord: {
-        cutId,
-        side: 'neg',
-        baseTris: slicePreview.negTris,
-        islands: slicePreview.islands,
-        planePoint: slicePreview.frame.p0.clone(),
-        planeNormal: slicePreview.frame.normal.clone(),
-        uAxis: slicePreview.frame.uAxis.clone(),
-        vAxis: slicePreview.frame.vAxis.clone(),
-      },
-    };
-
-    const cutOp: CutOperation = {
-      id: cutId,
-      planePoint: [slicePreview.frame.p0.x, slicePreview.frame.p0.y, slicePreview.frame.p0.z],
-      planeNormal: [
-        slicePreview.frame.normal.x,
-        slicePreview.frame.normal.y,
-        slicePreview.frame.normal.z,
-      ],
-      uAxis: [
-        slicePreview.frame.uAxis.x,
-        slicePreview.frame.uAxis.y,
-        slicePreview.frame.uAxis.z,
-      ],
-      vAxis: [
-        slicePreview.frame.vAxis.x,
-        slicePreview.frame.vAxis.y,
-        slicePreview.frame.vAxis.z,
-      ],
-      fittings,
-    };
 
     setUndoStack((prev) => [
       ...prev,
@@ -575,21 +773,22 @@ export default function App() {
       },
     ]);
 
-    setCutOperations((prev) => [...prev, cutOp]);
-    setParts((prev) => {
-      const idx = prev.findIndex((p) => p.id === selectedPart.id);
-      if (idx === -1) return [posPart, negPart];
-      const next = [...prev];
-      next.splice(idx, 1, posPart, negPart);
-      return next;
-    });
+    const nextParts: SplitPart[] = [];
+    for (const p of parts) {
+      const rep = replacements.get(p.id);
+      if (rep) nextParts.push(rep[0], rep[1]);
+      else nextParts.push(p);
+    }
 
-    setSelectedPartId(posPart.id);
-    setSelectedFittingId(fittings[0]?.id ?? null);
+    setCutOperations((prev) => [...prev, ...newCutOps]);
+    setParts(nextParts);
+
+    if (firstNewPartId) setSelectedPartId(firstNewPartId);
+    setSelectedFittingId(firstNewFittingId);
     setShowCutPlane(false);
-    setExplodeMm((prev) => (prev < 12 ? 26 : prev));
+    setExplodeMm((prev) => (prev < 12 ? 22 : prev));
     showToast(
-      `Split into ${posPart.name} & ${negPart.name} with ${fittings.length} push-fit fittings (${shrinkageMm.toFixed(2)} mm shrinkage).`,
+      `Cut complete: now ${nextParts.length} parts (${totalFittings} push-fit fittings). Click "+ Another Cut" to split further.`,
       'success',
     );
   }, [
@@ -600,13 +799,24 @@ export default function App() {
     fittingStyle,
     parts,
     selectedFittingId,
-    selectedPart,
     selectedPartId,
     shrinkageMm,
     showToast,
-    slicePreview,
+    slicePreviews,
     toleranceMode,
   ]);
+
+  const handleStartAnotherCut = useCallback(() => {
+    setExplodeMm(0);
+    setGizmoTarget('cut');
+    setShowCutPlane(true);
+    const absY = Math.abs(cutPlaneNormal[1]);
+    const absX = Math.abs(cutPlaneNormal[0]);
+    if (absY >= 0.7) setCutPlaneNormal([1, 0, 0]);
+    else if (absX >= 0.7) setCutPlaneNormal([0, 0, 1]);
+    else setCutPlaneNormal([0, 1, 0]);
+    showToast('Cut plane ready — drag or rotate to place your next cut', 'info');
+  }, [cutPlaneNormal, showToast]);
 
   const handleUndoSplit = useCallback(() => {
     if (undoStack.length === 0) return;
@@ -1023,8 +1233,11 @@ export default function App() {
         showCutPlane={showCutPlane}
         cutPlanePoint={cutPlanePoint}
         cutPlaneNormal={cutPlaneNormal}
+        cutPlaneSizeMm={cutPlaneSizeMm}
+        cutterShape={cutterShape}
         cutGizmoMode={cutGizmoMode}
-        previewIslands={slicePreview?.islands ?? []}
+        gizmoTarget={gizmoTarget}
+        previewIslands={previewIslands}
         previewFittings={previewFittings}
         activeFittings={activeFittings}
         selectedFittingId={selectedFittingId}
@@ -1039,6 +1252,7 @@ export default function App() {
           setCutPlanePoint(pt);
           setCutPlaneNormal(norm);
         }}
+        onTransformSelectedPart={handleTransformSelectedPart}
         onSelectPart={(id) => {
           setSelectedPartId(id);
           const part = parts.find((p) => p.id === id);
@@ -1109,26 +1323,36 @@ export default function App() {
         canUndo={undoStack.length > 0}
         onUndoSplit={handleUndoSplit}
         onResetModel={handleResetModel}
+        onClearModel={handleClearModel}
+        onRemovePart={handleRemovePart}
+        onCenterSelectedPart={handleCenterSelectedPart}
+        onMakeSolidSelectedPart={handleMakeSolidSelectedPart}
+        gizmoTarget={gizmoTarget}
+        onChangeGizmoTarget={setGizmoTarget}
         showCutPlane={showCutPlane}
         onToggleShowCutPlane={() => setShowCutPlane((v) => !v)}
         cutPlanePoint={cutPlanePoint}
         cutPlaneNormal={cutPlaneNormal}
+        cutPlaneSizeMm={cutPlaneSizeMm}
+        onChangeCutPlaneSizeMm={setCutPlaneSizeMm}
+        cutterShape={cutterShape}
+        onChangeCutterShape={(shape) => {
+          setCutterShape(shape);
+          if (shape !== 'plane') setBoundedCut(true);
+        }}
+        boundedCut={boundedCut}
+        onToggleBoundedCut={() => setBoundedCut((v) => !v)}
+        cutAllParts={cutAllParts}
+        onToggleCutAllParts={() => setCutAllParts((v) => !v)}
         cutGizmoMode={cutGizmoMode}
         onChangeCutGizmoMode={setCutGizmoMode}
         onPresetCutAxis={handlePresetCutAxis}
         onChangeCutOffset={handleChangeCutOffset}
-        previewIslandCount={slicePreview?.islands.length ?? 0}
+        previewIslandCount={previewIslands.length}
         previewFittingCount={previewFittings.length}
-        canSplitNow={
-          Boolean(
-            showCutPlane &&
-              slicePreview &&
-              slicePreview.posTris.length > 0 &&
-              slicePreview.negTris.length > 0 &&
-              slicePreview.islands.length > 0,
-          )
-        }
+        canSplitNow={Boolean(showCutPlane && slicePreviews.length > 0)}
         onSplitNow={handleSplitNow}
+        onStartAnotherCut={handleStartAnotherCut}
         explodeMm={explodeMm}
         onChangeExplodeMm={setExplodeMm}
         shrinkageMm={shrinkageMm}

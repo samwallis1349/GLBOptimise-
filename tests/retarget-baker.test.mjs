@@ -736,3 +736,42 @@ test('blendshape normalizer and cleanClipName handle Mixamo, ARKit 52, VRM, and 
   assert.equal(cleanClipName('Armature|mixamo.com|Layer0', 'walking_in_place.fbx', 0), 'Walking In Place');
   assert.equal(cleanClipName('Armature|Run_Forward|BaseLayer', 'character.glb', 0), 'Run Forward');
 });
+
+test('snap to floor: a floating clip is moved so the lowest foot lands on the rest-pose floor (rotated 0.01 armature)', () => {
+  const src = buildSyntheticHumanoid({ style: 'mixamo', scale: 1.0 });
+  const tgt = buildSyntheticHumanoid({ style: 'meshy', armatureScale: 0.01, scale: 1.5 });
+  // Knees bent with the hips left where they are (a crouch keyed on rotations only): the feet lift off the ground
+  const bend = (bone, deg) => {
+    const k = bone.quaternion.clone().multiply(new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(1, 0, 0), THREE.MathUtils.degToRad(deg)));
+    return new THREE.QuaternionKeyframeTrack(`${bone.name}.quaternion`, [0, 0.5, 1], [...k.toArray(), ...k.toArray(), ...k.toArray()]);
+  };
+  const S = src.slotBones;
+  const clip = new THREE.AnimationClip('Crouch', 1.0, [bend(S.leftUpperLeg, -40), bend(S.rightUpperLeg, -40), bend(S.leftLowerLeg, 80), bend(S.rightLowerLeg, 80)]);
+
+  tgt.root.updateMatrixWorld(true);
+  const lf = tgt.slotBones.leftFoot;
+  const rf = tgt.slotBones.rightFoot;
+  const footY = () => Math.min(new THREE.Vector3().setFromMatrixPosition(lf.matrixWorld).y, new THREE.Vector3().setFromMatrixPosition(rf.matrixWorld).y);
+  const restY = footY();
+  const lowestFoot = (baked) => {
+    const mixer = new THREE.AnimationMixer(tgt.root);
+    mixer.clipAction(baked).play();
+    let lo = Infinity;
+    for (let t = 0; t <= 1.0001; t += 0.05) {
+      mixer.setTime(t);
+      tgt.root.updateMatrixWorld(true);
+      lo = Math.min(lo, footY());
+    }
+    mixer.stopAllAction();
+    mixer.uncacheRoot(tgt.root);
+    return lo;
+  };
+
+  const plainLo = lowestFoot(retargetClip(src.root, tgt.root, clip).clip);
+  assert.ok(Math.abs(plainLo - restY) > 0.05, `Without snap the feet leave the floor (got ${plainLo}, floor ${restY})`);
+
+  const snapped = retargetClip(src.root, tgt.root, clip, { snapToFloor: true });
+  const lo = lowestFoot(snapped.clip);
+  assert.ok(Math.abs(lo - restY) < 0.01, `With snap the lowest foot sits on the floor (got ${lo}, floor ${restY})`);
+  assert.ok(snapped.report.notes.some((n) => n.startsWith('Snapped to floor: moved the clip down')), 'Report says it moved the clip down');
+});

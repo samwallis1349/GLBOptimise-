@@ -1,8 +1,8 @@
 /**
- * Interactive Colour Palette & Layer Manager UI.
+ * Interactive Colour Palette & Layer Manager UI (Merch Studio Swatch Card Aesthetic).
  *
  * Connects every colour group directly to real SVG geometry:
- * - Colour selection & highlight
+ * - Circular Merch-Studio swatch selection & highlight
  * - Live colour replacement (color picker + hex)
  * - Layer visibility toggle
  * - Layer rename
@@ -25,27 +25,31 @@ export function createLayerManager(hostEl, callbacks) {
   let highlightedId = null;
 
   hostEl.innerHTML = `
-    <div class="vf-panel-section">
-      <div class="vf-section-head">
-        <h4>Colour Palette</h4>
-        <span class="vf-badge vf-palette-count">0</span>
+    <div class="vf-palette-card">
+      <div class="vf-palette-head">
+        <span class="vf-palette-label">
+          Colour Palette · <strong class="vf-palette-active">0 layers</strong>
+        </span>
+        <span class="vf-palette-hex vf-mono-amber">—</span>
       </div>
-      <div class="vf-palette-strip"></div>
-    </div>
-    <div class="vf-panel-section vf-layers-section">
-      <div class="vf-section-head">
-        <h4>Vector Layers</h4>
+
+      <div class="vf-swatch-grid" role="radiogroup" aria-label="Vector colour palette swatches"></div>
+
+      <div class="vf-layers-subhead">
+        <span class="vf-layers-title">Vector Layers</span>
         <div class="vf-layer-bulk">
-          <button type="button" class="vf-mini-btn vf-merge-btn" disabled title="Select 2+ layers to merge">Merge</button>
-          <button type="button" class="vf-mini-btn vf-show-all-btn" title="Show all layers">Show All</button>
+          <button type="button" class="vf-chip-mini vf-merge-btn" disabled title="Select 2+ layers to merge">Merge</button>
+          <button type="button" class="vf-chip-mini vf-show-all-btn" title="Show all layers">Show All</button>
         </div>
       </div>
-      <div class="vf-layer-list" role="list"></div>
+
+      <div class="vf-layer-list studio-scroll" role="list"></div>
     </div>
   `;
 
-  const paletteCount = hostEl.querySelector('.vf-palette-count');
-  const paletteStrip = hostEl.querySelector('.vf-palette-strip');
+  const paletteActive = hostEl.querySelector('.vf-palette-active');
+  const paletteHex = hostEl.querySelector('.vf-palette-hex');
+  const swatchGrid = hostEl.querySelector('.vf-swatch-grid');
   const layerList = hostEl.querySelector('.vf-layer-list');
   const mergeBtn = hostEl.querySelector('.vf-merge-btn');
   const showAllBtn = hostEl.querySelector('.vf-show-all-btn');
@@ -72,33 +76,37 @@ export function createLayerManager(hostEl, callbacks) {
       callbacks.onHighlightLayer(null);
     }
 
-    paletteCount.textContent = String(layers.length);
+    const activeLayer = layers.find((l) => l.id === highlightedId) || null;
+    paletteActive.textContent = activeLayer
+      ? activeLayer.name
+      : `${layers.length} ${layers.length === 1 ? 'colour' : 'colours'}`;
+    paletteHex.textContent = activeLayer ? activeLayer.color : `${layers.filter((l) => l.visible).length}/${layers.length}`;
     mergeBtn.disabled = selectedIds.size < 2;
 
     if (layers.length === 0) {
-      paletteStrip.innerHTML = '<div class="vf-muted-note">Convert an image to inspect its colour palette.</div>';
+      swatchGrid.innerHTML = '<div class="vf-muted-note">Convert an image to inspect its colour palette.</div>';
       layerList.innerHTML = '<div class="vf-muted-note">No vector layers generated yet.</div>';
       return;
     }
 
-    // 1. Render compact palette swatches
-    paletteStrip.innerHTML = layers
+    // 1. Render Merch-Studio circular colour swatches (click to isolate/highlight)
+    swatchGrid.innerHTML = layers
       .map(
         (l) => `
       <button
         type="button"
-        class="vf-swatch ${highlightedId === l.id ? 'is-active' : ''} ${!l.visible ? 'is-hidden' : ''}"
+        role="radio"
+        aria-checked="${highlightedId === l.id ? 'true' : 'false'}"
+        class="vf-swatch-dot ${highlightedId === l.id ? 'is-active' : ''} ${!l.visible ? 'is-hidden' : ''}"
         data-layer-id="${escapeHtml(l.id)}"
-        title="${escapeHtml(l.name)} (${escapeHtml(l.color)}) — click to isolate/highlight"
-        style="--swatch:${escapeHtml(l.color)}"
-      >
-        <span class="vf-swatch-chip"></span>
-        <span class="vf-swatch-hex">${escapeHtml(l.color)}</span>
-      </button>`,
+        aria-label="${escapeHtml(l.name)} ${escapeHtml(l.color)}"
+        title="${escapeHtml(l.name)} (${escapeHtml(l.color)}) — click to isolate"
+        style="background-color:${escapeHtml(l.color)}"
+      ></button>`,
       )
       .join('');
 
-    paletteStrip.querySelectorAll('.vf-swatch').forEach((btn) => {
+    swatchGrid.querySelectorAll('.vf-swatch-dot').forEach((btn) => {
       btn.addEventListener('click', () => {
         const id = btn.dataset.layerId;
         highlightedId = highlightedId === id ? null : id;
@@ -190,4 +198,3 @@ export function createLayerManager(hostEl, callbacks) {
     },
   };
 }
-

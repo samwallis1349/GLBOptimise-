@@ -5,6 +5,46 @@
  * match. Keep answers true to what the tool actually does.
  */
 export const TOOL_GUIDES = {
+  'texture-rewrapper': {
+    heading: 'How to change and wrap seamless PBR textures on a 3D model',
+    intro: [
+      'Texture Rewrapper lets you swap materials and wrap seamless PBR textures onto any GLB, glTF, OBJ or FBX 3D model straight in your browser. Choose from built-in procedural seamless materials (Carbon Weave, Damascus Steel, Brushed Brass, Obsidian Hex, Hammered Copper, Dark Walnut, Noir Gold Marble, and Tactical Grip), drop a single PNG/JPG/WebP image (which automatically gets a tangent-space normal map), or drop a full PBR texture set or .ZIP material pack.',
+      'When you upload a .ZIP material pack or multi-selected PBR images, Texture Rewrapper automatically matches Albedo/Diffuse, Normal (including DirectX → OpenGL Y-flip), Roughness (or Glossiness), Metallic, Ambient Occlusion, channel-packed ORM/ARM/MRA maps, Displacement/Height, and Emissive channels, binds them all in lockstep across UV, Triplanar or Cylindrical projection, and embeds every channel into your exported GLB or Texture Pack ZIP. Nothing is ever uploaded.',
+    ],
+    steps: [
+      'Pick one of the built-in studio models (Helmet, Orb, Knot, Block) or drop your own GLB, glTF, OBJ or FBX model into the 3D viewport.',
+      'Flick through built-in materials in the optical Fisheye Lens, or drop a single image, multi-selected PBR map files, or a .ZIP PBR material pack.',
+      'Click any part on the model — or run Auto-Split 90° — and dial in UV / Triplanar / Cylindrical projection, Wrap Scale, Mirror tiling, Tint, Roughness, Metallic and Bump.',
+      'Click Download Wrapped GLB for a game-ready 3D file with embedded PBR maps, or Export Texture Pack (.ZIP) for the GLB plus all maps and a studio PNG preview.',
+    ],
+    faqs: [
+      {
+        q: 'Can I upload a .ZIP PBR material pack or multiple PBR maps at once?',
+        a: 'Yes. Drop a .ZIP material pack (from Poly Haven, AmbientCG, Substance, or Asset Bench Pack PBR) or select multiple PBR image files together. Texture Rewrapper automatically classifies Albedo/Diffuse, Normal (auto-flipping DirectX _dx normals to OpenGL), Roughness/Glossiness, Metallic, AO, channel-packed ORM/ARM/MRA maps, Displacement/Height, and Emissive maps, and applies all channels together to your model.',
+      },
+      {
+        q: 'Which 3D model and texture formats are supported?',
+        a: 'You can import GLB, glTF, OBJ and FBX 3D models and wrap PNG, JPEG, WebP, SVG images, multi-map PBR sets, or .ZIP archives onto them. Exports save as binary GLB with embedded PBR maps or a ZIP containing the wrapped GLB, all active PBR map PNGs, and a studio PNG snapshot.',
+      },
+      {
+        q: 'What if my imported 3D model has stretched or missing UVs?',
+        a: 'Switch the bottom viewport projection dock from UV Wrap to Triplanar (Box) or Cylinder. Texture Rewrapper non-destructively re-projects UVs across the mesh so seamless textures wrap cleanly without stretching, and you can toggle Mirror tiling to eliminate repeat seams.',
+      },
+      {
+        q: 'Can I assign different materials to separate parts of one model?',
+        a: 'Yes. Click directly on any part in the 3D viewport or pick a part pill under Target Part. If your model arrived as a single merged mesh, click Auto-Split 90° to segment it into logical parts along sharp creases and normal clusters, and toggle Parts Guide to preview colour-coded zones.',
+      },
+      {
+        q: 'Does Texture Rewrapper create normal maps for uploaded images?',
+        a: 'Yes. Every uploaded texture automatically gets a tileable height-to-normal tangent-space normal map calculated in the browser, controlled live by the Bump slider and included in both the exported GLB and Texture Pack ZIP.',
+      },
+      {
+        q: 'Are my 3D models or textures uploaded to a server?',
+        a: 'No. Everything — 3D rendering, mesh segmentation, UV re-projection, normal-map synthesis and GLB/ZIP export — runs 100% locally in your browser.',
+      },
+    ],
+  },
+
   'image-to-vector': {
     heading: 'How to convert an image into an editable SVG vector',
     intro: [
@@ -181,6 +221,26 @@ export const TOOL_GUIDES = {
         q: 'Is GLB better than glTF?',
         a: 'They hold the same data. GLB packs the model, textures and buffers into one binary file, which is easier to share and load on the web; glTF keeps them as separate files.',
       },
+    ],
+  },
+
+  '3d-model-viewer': {
+    heading: 'How to view GLB, FBX, OBJ and STL files online',
+    intro: [
+      '3D Model Viewer is a free online viewer for GLB, glTF, FBX, OBJ and STL files. Drop a model onto the page and turn it round in 3D: orbit, zoom, switch on wireframe, and play every animation it carries. Rigged characters show their skeleton with one click.',
+      'It runs entirely in your browser, so nothing is uploaded and there is nothing to install. OBJ files can come with their .mtl and textures, or as a ZIP, and FBX files keep their units, rig and animation clips.',
+    ],
+    steps: [
+      'Drag and drop a .glb, .gltf, .fbx, .obj, .stl or .zip file onto the viewer, or click to choose one.',
+      'Drag to orbit, scroll to zoom, and use Wireframe, Grid and Spin to look it over.',
+      'Pick an animation from the list to play it, and press Bones to see the rig.',
+    ],
+    faqs: [
+      { q: 'How do I open a GLB file online?', a: 'Drop the .glb onto the 3D Model Viewer. It opens straight away in your browser with its textures and animations, with no upload or account needed.' },
+      { q: 'Can I view FBX animations without Blender or Maya?', a: 'Yes. Open the FBX in the viewer and pick a clip from the animation list to play it. Mixamo FBX files work too.' },
+      { q: 'Can I see the skeleton or rig of a model?', a: 'Yes. For a rigged model the viewer shows a Bones button that draws the skeleton over the mesh, and the stats show how many bones it has.' },
+      { q: 'Which formats does the viewer open?', a: 'GLB, glTF (with its .bin and textures, or as a ZIP), FBX, OBJ with .mtl and textures, and STL.' },
+      { q: 'Is my model uploaded anywhere?', a: 'No. The file is read on your device and never leaves it.' },
     ],
   },
 
@@ -388,7 +448,7 @@ export const TOOL_GUIDES = {
       'Your bank and the current scene are saved in this browser, and nothing is uploaded. Export the scene as a PNG, as a layout.json for your game, or as a ZIP with both and every object image.',
     ],
     steps: [
-      'Add transparent PNG or WebP objects to your bank. Sprites from Model to Iso Sprites or Alpha Cutout work well.',
+      'Add transparent PNG or WebP objects to your bank. Sprites from Model to Iso Sprites or SpriteSheet Forge work well.',
       'Pick a tile width and a snap mode: tile centres, tile corners, half tiles or off.',
       'Drag objects onto the grid, or click one to drop it in the middle. Arrow keys nudge, F flips, and [ and ] change the layer.',
       'Check each object\'s ground point, the gold dot that sits on the tile. Detect from pixels finds it for you, or set it by hand.',
@@ -410,10 +470,10 @@ export const TOOL_GUIDES = {
     ],
   },
   'alpha-cutout': {
-    heading: 'How to remove a background and split a sprite sheet',
+    heading: 'How to split a sprite sheet and remove its background',
     intro: [
-      'Alpha Cutout lifts sprites, icons and effects off their background and splits a sprite sheet into separate transparent PNGs. It is built for art on white or flat backgrounds, and also handles gradients, noise and soft effects like smoke and splatter.',
-      'Fix any edge by hand with the wand, box, lasso, erase and restore tools, then download every sprite in one ZIP. Processing stays in your browser.',
+      'SpriteSheet Forge is a browser-local sprite sheet splitter, cutter and background remover. It lifts sprites, icons, badges and effects off solid or noisy backgrounds and slices any sheet into separate transparent PNG frames or a packed JSON atlas.',
+      'Refine alpha edges with tolerance, softness, spill decontamination and manual erase/keep brushes, preview graphics on photorealistic apparel mockups, and export every frame in one ZIP — nothing is ever uploaded.',
     ],
     steps: [
       'Drop a PNG, JPG or WebP, or paste one with Ctrl+V.',
@@ -458,38 +518,6 @@ export const TOOL_GUIDES = {
       {
         q: 'Should I use traced vectors or image in SVG?',
         a: 'Traced vectors scale sharply to any size and suit logos, icons and flat game art. Image in SVG wraps a pixel-perfect copy, which is better for painterly sprites and photos.',
-      },
-    ],
-  },
-  'app-store-screenshot-generator': {
-    heading: 'How to make App Store screenshots',
-    intro: [
-      'App Store Screenshot Generator turns raw device captures into finished App Store Connect screenshots. It drops your screenshots into iPhone 16 Pro frames, sets them on a gradient or colour background and adds a headline so each slide sells one feature.',
-      'It exports the 6.9-inch (1320 × 2868) size App Store Connect asks for today, plus the 6.5-inch set, and up to five slides come out as one ZIP. Everything is done in your browser, so your screenshots are never uploaded.',
-      'When to use it: use App Store Screenshot Generator whenever you are preparing a new iOS app launch or store update and need clean, correctly sized marketing slides without opening Figma or Photoshop. Because it formats up to five slides in a single session with matching titanium frames, gradients and typography, your store listing looks cohesive across every iPhone display size.',
-    ],
-    steps: [
-      'Drop in one or more screenshots from your simulator or device.',
-      'Choose the frame style, background and colours.',
-      'Type a short headline for each slide.',
-      'Download the ZIP and upload the PNGs to App Store Connect.',
-    ],
-    faqs: [
-      {
-        q: 'Which sizes do the exports cover?',
-        a: 'The 6.9-inch (1320 × 2868) and 6.5-inch sets, which App Store Connect accepts for all iPhone sizes.',
-      },
-      {
-        q: 'Do my screenshots leave my device?',
-        a: 'No. The frames, gradients and text are composited in your browser and nothing is uploaded.',
-      },
-      {
-        q: 'How many slides can I export at once?',
-        a: 'You can build and export up to five marketing slides together in one ZIP archive, with both 6.9-inch and 6.5-inch PNGs ready for App Store Connect.',
-      },
-      {
-        q: 'Can I use screenshots taken in the Xcode Simulator?',
-        a: 'Yes. Any PNG or JPEG capture from the iOS Simulator or a physical iPhone fits cleanly inside the device frame and scales to the exact App Store dimensions.',
       },
     ],
   },
@@ -940,7 +968,7 @@ export const TOOL_GUIDES = {
     ],
   },
 
-  'retarget-baker': {
+  'fbx-retarget-animation': {
     heading: 'How to retarget animations onto any rigged character',
     intro: [
       'Retarget Baker takes animations made for one skeleton — such as Mixamo FBX clips, motion-capture BVH files, VRM/VRMA animations or an animation pack in a ZIP — and bakes them directly onto your own character’s existing bones.',
@@ -968,6 +996,33 @@ export const TOOL_GUIDES = {
       {
         q: 'How do I stop feet from sliding on the floor when retargeting between characters with different leg lengths?',
         a: 'Retarget Baker scales hip movement by the ratio of standing hip heights measured from where the animation’s feet actually touch down. If a clip still shows foot drift during planted frames, the report flags it with a "Fix with foot locking" button that activates two-bone leg IK to hold planted feet still on the ground.',
+      },
+    ],
+  },
+  'variant-forge': {
+    heading: 'How to generate 3D model colour and texture variations in batches',
+    intro: [
+      'Variant Forge detects separate parts on any 3D model (GLB, glTF, FBX or OBJ) — and can automatically split merged mesh islands — so you can turn a single asset into up to 50 distinct colour and texture variations in seconds.',
+      'Lock key structural parts to keep them fixed across the batch, upload PNG/JPG/WebP textures to extract palettes and apply PBR surfaces, preview every variant in Lens or Grid mode, and export one ZIP with GLB, glTF, OBJ+MTL and PNG renders. Everything runs locally in your browser.',
+    ],
+    steps: [
+      'Start with the built-in Studio Bed (10 parts) or Lounge Chair (7 parts), or click Import 3D to load your own .glb, .gltf, .fbx or .obj model.',
+      'Click any part in the 3D stage or object list to override its colour, assign an imported texture, or lock it so it stays consistent across every generated variation.',
+      'Curate your colour swatch pool, upload texture maps to auto-extract palettes, and switch between Balanced, Accent and Shuffle strategies with 1 to 50 variants.',
+      'Download the active variation as a single GLB or PNG, or click Export All Variants (.ZIP) to package GLB, glTF, OBJ+MTL, PNG previews and a JSON manifest.',
+    ],
+    faqs: [
+      {
+        q: 'What if my 3D model is one merged mesh instead of separate sub-objects?',
+        a: 'Keep Auto-Split turned on before importing. Variant Forge analyses disconnected geometry islands inside a merged mesh and separates them into individually recolourable parts.',
+      },
+      {
+        q: 'Can I keep certain parts (like wood frames or metal trim) the same across all variations?',
+        a: 'Yes. Click the padlock icon next to any detected object to lock its colour or texture so only the unlocked parts vary across the batch.',
+      },
+      {
+        q: 'Which formats are included in the batch ZIP export?',
+        a: 'Choose any combination of binary GLB, JSON glTF, OBJ + MTL (with per-part sRGB materials) and studio PNG preview snapshots, plus a manifest.json index of every variant.',
       },
     ],
   },

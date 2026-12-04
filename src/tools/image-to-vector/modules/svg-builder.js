@@ -73,14 +73,20 @@ export function buildSvg({
     if (!layer.shapes || layer.shapes.length === 0) continue;
 
     const groupId = `${slugId(layer.name, `layer-${i + 1}`)}-${i + 1}`;
-    const strokeAttrs =
-      bleed > 0
-        ? ` stroke="${escapeXmlAttr(layer.color)}" stroke-width="${bleed}" stroke-linejoin="round"`
-        : '';
-
-    lines.push(
-      `  <g id="${escapeXmlAttr(groupId)}" data-layer-id="${escapeXmlAttr(layer.id)}" data-layer-name="${escapeXmlAttr(layer.name)}" fill="${escapeXmlAttr(layer.color)}" fill-rule="evenodd"${strokeAttrs}>`,
-    );
+    if (layer.strokeOnly) {
+      const sw = Number(layer.strokeWidth) || 1.5;
+      lines.push(
+        `  <g id="${escapeXmlAttr(groupId)}" data-layer-id="${escapeXmlAttr(layer.id)}" data-layer-name="${escapeXmlAttr(layer.name)}" fill="none" stroke="${escapeXmlAttr(layer.color)}" stroke-width="${sw}" stroke-linecap="round" stroke-linejoin="round">`,
+      );
+    } else {
+      const strokeAttrs =
+        bleed > 0
+          ? ` stroke="${escapeXmlAttr(layer.color)}" stroke-width="${bleed}" stroke-linejoin="round"`
+          : '';
+      lines.push(
+        `  <g id="${escapeXmlAttr(groupId)}" data-layer-id="${escapeXmlAttr(layer.id)}" data-layer-name="${escapeXmlAttr(layer.name)}" fill="${escapeXmlAttr(layer.color)}" fill-rule="evenodd"${strokeAttrs}>`,
+      );
+    }
 
     for (let s = 0; s < layer.shapes.length; s++) {
       const shape = layer.shapes[s];

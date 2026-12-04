@@ -4,15 +4,15 @@
 export const ARRANGER_CONFIG = {
   maxAssets: 50,
   // Files the library accepts. Model files become assets; the rest (textures,
-  // .bin) travel alongside a .gltf/.fbx so relative paths still resolve.
-  accept: '.glb,.gltf,.fbx,.bin,.png,.jpg,.jpeg,.webp,.tga',
-  modelExtensions: ['glb', 'gltf', 'fbx'],
+  // .bin, .mtl) travel alongside a .gltf/.fbx/.obj so relative paths still resolve.
+  accept: '.glb,.gltf,.fbx,.obj,.mtl,.bin,.png,.jpg,.jpeg,.webp,.tga',
+  modelExtensions: ['glb', 'gltf', 'fbx', 'obj'],
   textureAccept: 'image/png,image/jpeg,image/webp',
   thumbnailSize: 192,
-  planeSizes: [10, 25, 50, 100],
-  defaultPlaneSize: 25,
+  planeSizes: [6, 10, 16, 25, 50],
+  defaultPlaneSize: 10,
   // One ground texture tile covers this many metres, at every plane size.
-  groundTileMetres: 2,
+  groundTileMetres: 1.5,
   defaultGap: 0.5,
   historyLimit: 100,
   maxExportTextureSize: 4096,

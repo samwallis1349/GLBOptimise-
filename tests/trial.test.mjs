@@ -1,27 +1,97 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { ALL_TOOLS_FREE, FREE_USES, hasAccess } from '../src/shared/config/billing.js';
-import { spendUse, usesLeft } from '../src/services/UsesService.js';
+import { ALL_TOOLS_FREE, FREE_USES, FREE_USES_PER_TOOL, LICENSE_PRODUCT_ID, LICENSE_STORE_ID, hasAccess, isUnlocked } from '../src/shared/config/billing.js';
+import { SINGLE_TOOL_PRODUCT_ID, TOOL_DOWNLOADS_LIMIT } from '../src/shared/config/toolProducts.js';
+import { activateLicense } from '../src/services/LicenseService.js';
+import { freeUsesLeftTotal, spendUse, usesLeft } from '../src/services/UsesService.js';
 import worker from '../worker/index.js';
 
-// 14 Nov 2026: the 4-day trial became free downloads per tool (services/UsesService.js); 10, then 3 from 20 Nov.
-test('each tool has its own 3 free downloads, then locks without a key', async () => {
+// 3 free downloads per tool (no site-wide cap; tools always open; clicking download after 3 free shows pricing popup).
+test('visitors get 3 free downloads on every tool, then downloads gate without a key', async () => {
   const originalFetch = globalThis.fetch;
   globalThis.fetch = async () => ({ ok: false, json: async () => ({}) }); // no Worker: this browser's counts stand
   try {
     assert.equal(FREE_USES, 3);
+    assert.equal(FREE_USES_PER_TOOL, 3);
     assert.equal(usesLeft('reduce-polys'), 3);
+    assert.equal(usesLeft('optimise-glb'), 3);
+    assert.equal(freeUsesLeftTotal(), 3);
     assert.equal(hasAccess('reduce-polys'), true);
-    for (let i = 0; i < 2; i++) spendUse('reduce-polys');
+
+    // 3 downloads on reduce-polys spend its 3 per-tool downloads; every other tool still has 3 free downloads.
+    spendUse('reduce-polys');
+    assert.equal(usesLeft('reduce-polys'), 2);
+    spendUse('reduce-polys');
     assert.equal(usesLeft('reduce-polys'), 1);
-    assert.equal(hasAccess('reduce-polys'), true);
     spendUse('reduce-polys');
     assert.equal(usesLeft('reduce-polys'), 0);
     assert.equal(hasAccess('reduce-polys'), ALL_TOOLS_FREE);
-    assert.equal(hasAccess('optimise-glb'), true, 'another tool keeps its own 3');
+    assert.equal(usesLeft('optimise-glb'), 3, 'another tool still has its 3 free downloads');
+    assert.equal(hasAccess('optimise-glb'), true);
+
+    // Every other tool still gets its own 3 free downloads with no site-wide cap.
+    spendUse('optimise-glb');
+    spendUse('optimise-glb');
+    spendUse('optimise-glb');
+    assert.equal(usesLeft('optimise-glb'), 0);
+    assert.equal(usesLeft('generate-lods'), 3);
+    spendUse('generate-lods');
+    spendUse('generate-lods');
+    spendUse('generate-lods');
+    assert.equal(usesLeft('generate-lods'), 0);
+    assert.equal(usesLeft('variant-forge'), 3, 'a 4th tool still has its own 3 free downloads');
+    assert.equal(hasAccess('variant-forge'), true);
     assert.equal(hasAccess(), ALL_TOOLS_FREE, 'without a tool, only a key counts');
   } finally {
     globalThis.fetch = originalFetch;
+  }
+});
+
+test('a £3 single-tool key unlocks that tool unlimited, while All Access unlocks every tool', async () => {
+  const originalFetch = globalThis.fetch;
+  const originalStorage = globalThis.localStorage;
+  const values = new Map();
+  globalThis.localStorage = {
+    getItem: (key) => values.get(key) ?? null,
+    setItem: (key, value) => values.set(key, value),
+    removeItem: (key) => values.delete(key),
+  };
+  globalThis.navigator ??= { userAgent: 'Chrome/1 Windows' };
+  globalThis.fetch = async (url, init) => {
+    const action = String(url).split('/').pop();
+    if (action === 'activate') {
+      const key = Object.fromEntries(init.body).license_key;
+      const productId = key === 'ALL-ACCESS' ? LICENSE_PRODUCT_ID : SINGLE_TOOL_PRODUCT_ID;
+      return {
+        ok: true,
+        json: async () => ({
+          activated: true,
+          instance: { id: 'i1' },
+          license_key: {},
+          meta: { store_id: LICENSE_STORE_ID, product_id: productId, tool_id: productId === SINGLE_TOOL_PRODUCT_ID ? 'reduce-polys' : null },
+        }),
+      };
+    }
+    return { ok: false, json: async () => ({}) };
+  };
+  try {
+    // reduce-polys already spent its 3 free downloads in the test above; activating a £3 key unlocks it unlimited.
+    assert.equal(TOOL_DOWNLOADS_LIMIT, null);
+    assert.equal(usesLeft('reduce-polys'), 0);
+    assert.equal(hasAccess('reduce-polys'), ALL_TOOLS_FREE);
+    assert.deepEqual(await activateLicense('SINGLE-UNLIMITED', 'reduce-polys'), { ok: true, toolId: 'reduce-polys' });
+    assert.equal(isUnlocked('reduce-polys'), true);
+    assert.equal(hasAccess('reduce-polys'), true);
+    assert.equal(isUnlocked('optimise-glb'), false, 'single-tool key only unlocks its own tool');
+
+    // All Access unlocks everything permanently.
+    assert.deepEqual(await activateLicense('ALL-ACCESS'), { ok: true });
+    assert.equal(isUnlocked('reduce-polys'), true);
+    assert.equal(isUnlocked('optimise-glb'), true);
+    assert.equal(hasAccess('optimise-glb'), true);
+  } finally {
+    globalThis.fetch = originalFetch;
+    globalThis.localStorage = originalStorage;
   }
 });
 

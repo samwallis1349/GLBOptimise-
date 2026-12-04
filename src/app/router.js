@@ -41,12 +41,11 @@ export function onRouteChange(listener) {
 }
 
 export function navigate(path) {
-  if (location.pathname === path) {
-    resolveRoute(path);
-    return;
-  }
-  history.pushState({}, '', path);
-  resolveRoute(path);
+  // A ?query or #hash stays in the address bar but isn't part of the route
+  // (e.g. "/reduce-polys?model=…" from a Model Check hand-off).
+  const routePath = path.split(/[?#]/)[0].replace(/\/+$/, '') || '/';
+  if (`${location.pathname}${location.search}${location.hash}` !== path) history.pushState({}, '', path);
+  resolveRoute(routePath);
 }
 
 function normalizePath() {

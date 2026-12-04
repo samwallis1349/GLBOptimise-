@@ -98,8 +98,16 @@ test('team subscription: off when cancelled, back on when paid; single tool carr
   const tk = await S.keyForSession(env, tool);
   const v = await lic(env, 'validate', { license_key: tk });
   assert.equal(v.meta.product_id, 'tool'); assert.equal(v.meta.tool_id, 'reduce-polys');
+  assert.equal(v.license_key.downloads_limit, undefined, '£3 single-tool key has no download cap');
+  assert.equal(v.license_key.downloads_remaining, undefined);
   assert.equal(env.TRIALS.m.has(`apikey:${await S.sha256(tk)}`), false, 'single tool is not an API key');
   assert.ok(env.TRIALS.m.has(`site-sale:${tool.id}`), 'live sale recorded for stats');
+
+  // Single-tool keys are unlimited: spend is a no-op and the key stays valid and activatable forever.
+  const s1 = await lic(env, 'spend', { license_key: tk, count: '1' });
+  assert.equal(s1.ok, true); assert.equal(s1.spent, false);
+  const act = await lic(env, 'activate', { license_key: tk, instance_name: 'Chrome' });
+  assert.equal(act.status, 200); assert.equal(act.activated, true);
 });
 
 test('thank-you page waits for an unpaid session', async () => {
@@ -149,4 +157,41 @@ test('a live key with test product ids finds the live product by name', async ()
   const r = await S.handleCheckout(new Request('https://www.assetbench.co.uk/checkout?plan=allaccess'), env);
   assert.equal(r.status, 303);
   assert.equal(env.last.get('line_items[0][price]'), 'price_live_aa');
+});
+
+test('£5 site-wide 100-download pack: checkout supports inline GBP £5 fallback, issues 100-download key across all tools, and stops at 100', async () => {
+  const calls = [];
+  const f = async (url, init = {}) => {
+    calls.push({ url, init });
+    const path = url.replace('https://api.stripe.com/v1', '');
+    if (path.startsWith('/products?')) return Response.json({ data: [] });
+    if (path === '/customers' && init.method === 'POST') return Response.json({ id: 'cus_sp' });
+    if (path === '/checkout/sessions' && init.method === 'POST') return Response.json({ id: 'cs_test_sitepack00001', url: 'https://checkout.stripe.com/c/pay/cs_test_sitepack00001' });
+    return Response.json({ error: { message: 'unexpected ' + path } }, { status: 400 });
+  };
+  S.resetPriceCache();
+  const env = envOf({ fetch: f, STRIPE_PRODUCTS: { allaccess: 'prod_A', team: 'prod_T', tool: 'prod_S' } });
+  const r = await S.handleCheckout(new Request('https://www.assetbench.co.uk/checkout?plan=sitepack'), env);
+  assert.equal(r.status, 303);
+  const p = new URLSearchParams(calls.find((c) => c.url.endsWith('/checkout/sessions')).init.body);
+  assert.equal(p.get('mode'), 'payment');
+  assert.equal(p.get('metadata[plan]'), 'sitepack');
+  assert.equal(p.get('line_items[0][price_data][currency]'), 'gbp');
+  assert.equal(p.get('line_items[0][price_data][unit_amount]'), '500');
+
+  const spSession = { id: 'cs_test_sitepack00001', payment_status: 'paid', metadata: { plan: 'sitepack' }, payment_intent: 'pi_sp', livemode: true, amount_total: 500, currency: 'gbp' };
+  await hook(env, { type: 'checkout.session.completed', data: { object: spSession } });
+  const key = await S.keyForSession(env, spSession);
+  const v = await lic(env, 'validate', { license_key: key });
+  assert.equal(v.meta.product_id, 'sitepack');
+  assert.equal(v.meta.tool_id, null);
+  assert.equal(v.license_key.downloads_limit, 100);
+  assert.equal(v.license_key.downloads_remaining, 100);
+
+  const s100 = await lic(env, 'spend', { license_key: key, count: '100' });
+  assert.equal(s100.ok, true);
+  assert.equal(s100.license_key.downloads_remaining, 0);
+  const over = await lic(env, 'spend', { license_key: key, count: '1' });
+  assert.equal(over.status, 400);
+  assert.match(over.error, /100 downloads/);
 });

@@ -1,3 +1,12 @@
 # 23 Nov 2026: Model to Isometric merged into Model → Isometric Sprites.
 /model-to-isometric /model-to-iso-sprites 301
 /model-to-isometric/ /model-to-iso-sprites 301
+/retarget-baker /fbx-retarget-animation 301
+/retarget-baker/ /fbx-retarget-animation 301
+/retarget-baker-studio /fbx-retarget-animation 301
+# 1 Dec 2026: Media page removed.
+/media / 301
+/media/ / 301
+# 2 Dec 2026: 2D & Iso page removed; its tools are on /tools.
+/2d-games /tools 301
+/2d-games/ /tools 301

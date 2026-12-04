@@ -14,7 +14,19 @@ import { loadFiles, ACCEPT, UserError } from '../../character-workshop/js/format
 import { suggestCategories } from '../../character-workshop/js/animation.js';
 import { disposeObject } from '../../character-workshop/js/dispose.js';
 
-const SAMPLE = { url: new URL('../../character-workshop/samples/robot-expressive.glb', import.meta.url).href, name: 'RobotExpressive.glb', height: 1.5 };
+// 23 Nov 2026: the Runestone Guardian (rigged, ten clips) is the sample every tool opens with; units are auto-detected.
+const SAMPLE = { url: '/vault/models/runestone-guardian.glb', name: 'runestone-guardian.glb' };
+const CATALOG_MODELS = [
+  { id: 'runestone-guardian', name: 'Runestone Guardian', file: 'runestone-guardian.glb', url: '/vault/models/runestone-guardian.glb', thumb: '/vault/runestone-guardian.webp', tag: 'Rigged · 10 clips', desc: 'Stone-and-rune guardian rigged for 8-direction walk, run, idle and attack sprite sheets.' },
+  { id: 'benchbot-mascot', name: 'BenchBot (Our Robot)', file: 'benchbot-viewer.glb', url: '/vault/models/benchbot-viewer.glb?v=4', thumb: '/vault/benchbot-mascot.webp?v=4', tag: 'Rigged · 25 clips', desc: 'Our Neon Bot AssetBench mascot robot — rigged with Samba Dance, Idle, Walk, Run, Jump & Victory.' },
+  { id: 'brass-knight', name: 'Brass Knight', file: 'brass-knight.glb', url: '/vault/models/brass-knight.glb', thumb: '/vault/brass-knight.webp', tag: 'Rigged · 10 clips', desc: 'Armoured clockwork paladin ready for crisp 8-direction combat and locomotion sprites.' },
+  { id: 'robot-character', name: 'Robot Character', file: 'robot-character.glb', url: '/vault/models/robot-character.glb', thumb: '/vault/robot-character.webp', tag: 'Stylised Character', desc: 'Compact stylised workshop bot ideal for isometric town NPCs and tile-aligned renders.' },
+  { id: 'futuristic-drone', name: 'Futuristic Drone', file: 'futuristic-drone.glb', url: '/vault/models/futuristic-drone.glb', thumb: '/vault/futuristic-drone.webp', tag: 'Sci-Fi Unit', desc: 'Hovering recon drone for isometric sci-fi tactics, base builders and HUD icons.' },
+  { id: 'dual-payload-quadcopter', name: 'Dual Payload Quadcopter', file: 'dual-payload-quadcopter.glb', url: '/vault/models/dual-payload-quadcopter.glb', thumb: '/vault/dual-payload-quadcopter.webp', tag: 'Sci-Fi Vehicle', desc: 'Heavy tactical quadcopter with crisp hard-surface silhouette across all 8 angles.' },
+  { id: 'gilded-guardian-shield', name: 'Gilded Guardian Shield', file: 'gilded-guardian-shield.glb', url: '/vault/models/gilded-guardian-shield.glb', thumb: '/vault/gilded-guardian-shield.webp', tag: 'Fantasy Prop', desc: 'Ornate metallic shield — ideal for single-image isometric inventory & loot icons.' },
+  { id: 'runic-battle-axe', name: 'Runic Battle Axe', file: 'runic-battle-axe.glb', url: '/vault/models/runic-battle-axe.glb', thumb: '/vault/runic-battle-axe.webp', tag: 'Fantasy Weapon', desc: 'Engraved two-handed battle axe ready for crisp 2:1 pixel-aligned weapon sprites.' },
+  { id: 'golden-rococo-chaise', name: 'Golden Rococo Chaise', file: 'golden-rococo-chaise.glb', url: '/vault/models/golden-rococo-chaise.glb', thumb: '/vault/golden-rococo-chaise.webp', tag: 'Environment Prop', desc: 'Detailed ornate lounge prop for isometric interiors and room tilesets.' },
+];
 const $ = (id) => document.getElementById(id);
 const DIR_LABEL = { n: 'N', ne: 'NE', e: 'E', se: 'SE', s: 'S', sw: 'SW', w: 'W', nw: 'NW' };
 
@@ -114,7 +126,7 @@ async function openFiles(files, opts = {}) {
     toast(`Loaded ${loaded.source.fileName}`, `${state.clips.length} animation${state.clips.length === 1 ? '' : 's'}`);
   } catch (error) {
     console.error(error);
-    if (!state.loaded) $('emptyMsg').textContent = 'Drop a model, or try the sample robot.';
+    if (!state.loaded) $('emptyMsg').textContent = 'Drop a model, or try the Runestone Guardian.';
     toast(error instanceof UserError ? error.message : 'Could not open that file.', error.detail || error.message, 'error');
   } finally {
     state.busy = false;
@@ -123,15 +135,93 @@ async function openFiles(files, opts = {}) {
   }
 }
 
-async function loadSample() {
+async function loadCatalogModel(item) {
+  if (!item) return;
   try {
-    const res = await fetch(SAMPLE.url);
+    const res = await fetch(item.url);
     if (!res.ok) throw new Error(`HTTP ${res.status}`);
-    const file = new File([await res.blob()], SAMPLE.name, { type: 'model/gltf-binary' });
-    await openFiles([file], { height: SAMPLE.height });
+    const file = new File([await res.blob()], item.file, { type: 'model/gltf-binary' });
+    await openFiles([file], { height: item.height });
+    syncModelChooserLoaded(item.id);
   } catch (error) {
-    toast('The sample robot could not be loaded', error.message, 'error');
+    toast(`${item.name} could not be loaded`, error.message, 'error');
   }
+}
+
+async function loadSample() {
+  return loadCatalogModel(CATALOG_MODELS[0]);
+}
+
+let chooserIdx = 0;
+let chooserLoadedId = CATALOG_MODELS[0].id;
+
+function syncModelChooserLoaded(id) {
+  chooserLoadedId = id;
+  renderModelChooser(0);
+}
+
+function renderModelChooser(dir = 0) {
+  const track = $('mcTrack');
+  if (!track) return;
+  const n = CATALOG_MODELS.length;
+  const at = (i) => CATALOG_MODELS[((i % n) + n) % n];
+  const cur = at(chooserIdx);
+  const prev = at(chooserIdx - 1);
+  const next = at(chooserIdx + 1);
+
+  $('mcPrev').querySelector('img').src = prev.thumb;
+  $('mcPrev').setAttribute('aria-label', `Previous model: ${prev.name}`);
+  $('mcCurrentImg').src = cur.thumb;
+  $('mcCurrentImg').alt = cur.name;
+  $('mcNext').querySelector('img').src = next.thumb;
+  $('mcNext').setAttribute('aria-label', `Next model: ${next.name}`);
+  $('mcCount').textContent = `${String(chooserIdx + 1).padStart(2, '0')} / ${String(n).padStart(2, '0')}`;
+  $('mcTag').textContent = cur.tag;
+  $('mcName').textContent = cur.name;
+  $('mcDesc').textContent = cur.desc;
+
+  const isLoaded = chooserLoadedId === cur.id;
+  $('mcBadge').textContent = isLoaded ? 'LOADED ✓' : 'SELECT';
+  $('mcLoadBtn').textContent = isLoaded ? 'Loaded on Stage ✓' : `Load ${cur.name} →`;
+  const sel = $('mcSelect');
+  if (sel && sel.value !== cur.id) sel.value = cur.id;
+
+  if (dir !== 0) {
+    track.classList.remove('is-from-right', 'is-from-left');
+    void track.offsetWidth;
+    track.classList.add(dir > 0 ? 'is-from-right' : 'is-from-left');
+  }
+}
+
+function initModelChooser() {
+  const track = $('mcTrack');
+  if (!track) return;
+  const sel = $('mcSelect');
+  if (sel) {
+    sel.innerHTML = CATALOG_MODELS.map((m, i) => `<option value="${m.id}">${String(i + 1).padStart(2, '0')} · ${m.name}</option>`).join('');
+    sel.onchange = () => {
+      const idx = CATALOG_MODELS.findIndex((m) => m.id === sel.value);
+      if (idx >= 0) {
+        const dir = idx >= chooserIdx ? 1 : -1;
+        chooserIdx = idx;
+        renderModelChooser(dir);
+        loadCatalogModel(CATALOG_MODELS[chooserIdx]);
+      }
+    };
+  }
+  const step = (d) => {
+    chooserIdx = (chooserIdx + d + CATALOG_MODELS.length) % CATALOG_MODELS.length;
+    renderModelChooser(d);
+    loadCatalogModel(CATALOG_MODELS[chooserIdx]);
+  };
+  $('mcPrevBtn').onclick = () => step(-1);
+  $('mcNextBtn').onclick = () => step(1);
+  $('mcPrev').onclick = () => step(-1);
+  $('mcNext').onclick = () => step(1);
+  $('mcCurrent').onclick = () => loadCatalogModel(CATALOG_MODELS[chooserIdx]);
+  $('mcLoadBtn').onclick = () => loadCatalogModel(CATALOG_MODELS[chooserIdx]);
+  $('mcUploadBtn').onclick = (e) => { e.stopPropagation(); $('fileInput').click(); };
+  renderModelChooser(0);
 }
 
 function pickDefaultClips() {
@@ -703,8 +793,11 @@ if (window.parent !== window) {
   new ResizeObserver(() => window.parent.postMessage({ type: 'assetbench:height', height: Math.ceil(document.body.getBoundingClientRect().height) + 2 }, '*')).observe(document.body);
 }
 
+initModelChooser();
 refresh();
 requestAnimationFrame(loop);
+// Open with the Guardian loaded, so the tool shows itself working (not on a data-saver connection).
+if (!navigator.connection?.saveData) loadSample();
 
 // Read-only hooks for automated tests.
 window.__modelToIsoSprites = {

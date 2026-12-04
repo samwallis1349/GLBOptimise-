@@ -1302,6 +1302,8 @@ const s = sampleChest();
 install(s.model, s.clips, 'Sample: treasure chest (built in)', [{ t: 'This is a built-in example. Drop your own model to replace it.' }]);
 current.base = 'treasure_chest';
 $('busy').hidden = true;
+// 23 Nov 2026: then the Runestone Guardian, the sample every tool opens with (the chest stays if it can't be fetched).
+if (!navigator.connection?.saveData) fetch('/vault/models/runestone-guardian.glb').then((r) => (r.ok ? r.blob() : Promise.reject(new Error('HTTP ' + r.status)))).then((b) => loadFiles([new File([b], 'runestone-guardian.glb', { type: 'model/gltf-binary' })])).catch(() => {});
 </script>
 
 </body>

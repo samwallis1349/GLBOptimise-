@@ -1,0 +1,43 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1000 1000" width="1000" height="1000" fill="none">
+  <defs>
+    <linearGradient id="isoGold" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#FFF1C7"/>
+      <stop offset="50%" stop-color="#F5C542"/>
+      <stop offset="100%" stop-color="#A8740F"/>
+    </linearGradient>
+  </defs>
+
+  <!-- 2:1 Isometric Diamond Base Grid -->
+  <g stroke="#64748B" stroke-width="2.5" opacity="0.65">
+    <polygon points="500,450 820,610 500,770 180,610"/>
+    <line x1="340" y1="530" x2="660" y2="690"/>
+    <line x1="660" y1="530" x2="340" y2="690"/>
+    <line x1="260" y1="570" x2="580" y2="730"/>
+    <line x1="740" y1="570" x2="420" y2="730"/>
+  </g>
+
+  <!-- Central Isometric Tower -->
+  <g stroke="#0B0E14" stroke-width="4" stroke-linejoin="round">
+    <!-- Top face -->
+    <polygon points="500,190 660,270 500,350 340,270" fill="#FFF1C7"/>
+    <!-- Left face -->
+    <polygon points="340,270 500,350 500,610 340,530" fill="#F5C542"/>
+    <!-- Right face -->
+    <polygon points="660,270 500,350 500,610 660,530" fill="#B87A14"/>
+  </g>
+
+  <!-- Floating Side Cubes -->
+  <g stroke="#0B0E14" stroke-width="3.5" stroke-linejoin="round">
+    <polygon points="270,350 330,380 270,410 210,380" fill="#E2E8F0"/>
+    <polygon points="210,380 270,410 270,480 210,450" fill="#94A3B8"/>
+    <polygon points="330,380 270,410 270,480 330,450" fill="#64748B"/>
+
+    <polygon points="730,310 790,340 730,370 670,340" fill="#E2E8F0"/>
+    <polygon points="670,340 730,370 730,440 670,410" fill="#94A3B8"/>
+    <polygon points="790,340 730,370 730,440 790,410" fill="#64748B"/>
+  </g>
+
+  <!-- Typography -->
+  <text x="500" y="885" text-anchor="middle" font-family="Outfit, 'Segoe UI', Arial, sans-serif" font-weight="800" font-size="54" letter-spacing="8" fill="url(#isoGold)">ISO ARCHITECT</text>
+  <text x="500" y="930" text-anchor="middle" font-family="JetBrains Mono, Consolas, monospace" font-weight="600" font-size="22" letter-spacing="6" fill="#CBD5E1">2:1 PROJECTION · 8 DIRECTIONS</text>
+</svg>

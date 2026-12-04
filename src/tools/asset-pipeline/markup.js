@@ -5,7 +5,7 @@ export function pageMarkup() {
   <div class="ap-page">
     <header class="ap-head">
       <div>
-        <p class="ap-eyebrow">Batch processing · GLB / glTF</p>
+        <p class="ap-eyebrow">Batch processing · GLB / glTF / FBX / OBJ</p>
         <h1>Asset <span>Pipeline</span></h1>
         <p class="ap-lede">Drop a folder of models, set the pipeline once, and get optimised, validated, game-ready GLBs with LODs and reports in one ZIP.</p>
       </div>
@@ -35,8 +35,8 @@ export function pageMarkup() {
           <button type="button" class="ap-btn ap-btn--xs" data-action="expand" aria-pressed="false" title="Show every column">Table view</button>
         </div>
         <div class="ap-drop" data-drop tabindex="0" role="button" aria-label="Add models: drop files, folders or ZIPs, or press Enter to choose files">
-          <strong>Drop models, folders or ZIPs</strong>
-          <small>.glb · .gltf + .bin + textures · .zip</small>
+          <strong>Drag &amp; drop your own models, folders or ZIPs</strong>
+          <small>.glb · .gltf · .fbx · .obj (+ .mtl &amp; textures) · .zip</small>
           <span class="ap-drop-actions">
             <button type="button" class="ap-btn ap-btn--xs" data-action="pick-files">Files / ZIP</button>
             <button type="button" class="ap-btn ap-btn--xs" data-action="pick-folder">Folder</button>

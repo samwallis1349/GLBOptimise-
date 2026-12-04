@@ -8,9 +8,43 @@ import { CATEGORIES } from './tools.js';
 
 export const ADVERT_EVERY = 6;
 
+/** Per-tool slot nudges inside their category grid (positive = move down N slots). */
+// 2 Dec 2026 (user: "order website tools on their runs!"): no nudges, the grid is pure run order. (Was
+// 'image-to-vector': 2 from 1 Dec, "move vector forge down 2".)
+export const GRID_SLOT_OFFSETS = {};
+
+/** The homepage's "every tool" section: one list, most runs first, instead of a section per category. */
+export const ALL_TOOLS_SECTION = { id: 'all', label: 'All tools · most runs first', icon: 'grid' };
+
+/**
+ * The homepage grid's sections (2 Dec 2026, user: "order website tools on their runs!"): every tool in one ranked
+ * list, or just one category's tools when a category pill is picked. `tools` arrive ranked.
+ */
+export function homeSections(tools, categoryId = '') {
+  if (!categoryId) return tools.length ? [{ category: ALL_TOOLS_SECTION, tools: applySlotOffsets(tools) }] : [];
+  return groupByCategory(tools).filter((g) => g.category.id === categoryId);
+}
+
+/** Apply GRID_SLOT_OFFSETS within a single ranked category list. */
+export function applySlotOffsets(list, offsets = GRID_SLOT_OFFSETS) {
+  const out = [...list];
+  for (const [id, delta] of Object.entries(offsets)) {
+    if (!delta) continue;
+    const from = out.findIndex((t) => t.id === id);
+    if (from < 0) continue;
+    const to = Math.max(0, Math.min(out.length - 1, from + delta));
+    if (to === from) continue;
+    const [item] = out.splice(from, 1);
+    out.splice(to, 0, item);
+  }
+  return out;
+}
+
 /** Group the (already ranked) tools by category, in CATEGORIES order; empty categories are left out. */
 export function groupByCategory(tools) {
-  return CATEGORIES.map((category) => ({ category, tools: tools.filter((t) => t.category === category.id) })).filter((g) => g.tools.length);
+  return CATEGORIES
+    .map((category) => ({ category, tools: applySlotOffsets(tools.filter((t) => t.category === category.id)) }))
+    .filter((g) => g.tools.length);
 }
 
 /**

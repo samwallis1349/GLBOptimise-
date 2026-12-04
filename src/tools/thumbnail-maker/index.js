@@ -33,15 +33,23 @@ export function mount(container) {
   el.drop.addEventListener('keydown', (event) => { if (event.key === 'Enter' || event.key === ' ') { event.preventDefault(); openPicker(); } });
   ['dragenter', 'dragover'].forEach((name) => el.drop.addEventListener(name, (event) => { event.preventDefault(); el.drop.classList.add('is-dragover'); }));
   ['dragleave', 'drop'].forEach((name) => el.drop.addEventListener(name, (event) => { event.preventDefault(); el.drop.classList.remove('is-dragover'); }));
-  const selectFiles=files=>files.length>1?batch.select([...files]):loadFile(files[0]);
+  const selectFiles = (fileList) => {
+    const arr = [...fileList];
+    const models = arr.filter((f) => THUMBNAIL_MAKER_CONFIG.acceptedExtensions.includes(f.name.split('.').pop()?.toLowerCase()));
+    if (models.length > 1) return batch.select(models);
+    return loadFile(arr.length > 1 && models.length === 1 ? arr : arr[0]);
+  };
   el.drop.addEventListener('drop', (event) => selectFiles(event.dataTransfer?.files||[]));
   el.file.addEventListener('change', () => { selectFiles(el.file.files); el.file.value = ''; });
 
-  async function loadFile(file) {
+  async function loadFile(fileOrFiles) {
+    if (!fileOrFiles) return;
+    const files = Array.isArray(fileOrFiles) ? fileOrFiles : [fileOrFiles];
+    const file = files.find((f) => THUMBNAIL_MAKER_CONFIG.acceptedExtensions.includes(f.name.split('.').pop()?.toLowerCase())) || files[0];
     if (!file) return;
     if(loading||exporting||batch.isBusy())return showNotice('Wait for the current operation to finish.',true);
     const extension = file.name.split('.').pop()?.toLowerCase();
-    if (!THUMBNAIL_MAKER_CONFIG.acceptedExtensions.includes(extension)) return showNotice('Choose a GLB, glTF or FBX file.', true);
+    if (!THUMBNAIL_MAKER_CONFIG.acceptedExtensions.includes(extension)) return showNotice('Choose a GLB, glTF, FBX or OBJ file.', true);
     if (file.size > THUMBNAIL_MAKER_CONFIG.maxFileSize) return showNotice('That model is larger than the 200 MB limit.', true);
     page.querySelector('.tm-viewport-results')?.remove();loading=true;
     el.drop.hidden = true; el.workspace.hidden = false; el.loading.hidden = false; el.loading.textContent = 'Loading model…'; el.download.disabled = true;
@@ -49,7 +57,7 @@ export function mount(container) {
     baseName = file.name.replace(/\.[^.]+$/, '').replace(/[^a-z0-9_-]+/gi, '-');
     try {
       viewer ||= new ThumbnailViewer(el.viewer);
-      const model=await loadThumbnailModel(file);
+      const model=await loadThumbnailModel(files.length > 1 ? files : file);
       if(dead){disposeThumbnailModel(model);return;}
       viewer.setModel(model);applySettings(true);
       el.loading.hidden = true; el.download.disabled = false;

@@ -18,7 +18,7 @@ import {
   normalizeWeaponGrip,
 } from './sockets.js';
 
-const DEFAULT_CHARACTER_URL = '/vault/models/brass-knight.glb';
+const DEFAULT_CHARACTER_URL = '/vault/models/runestone-guardian.glb';
 const WEAPONS_MANIFEST_URL = '/tools/weapon-baker/weapons/manifest.json';
 
 function injectStylesheet(href) {
@@ -88,7 +88,7 @@ export function mount(container) {
           <h3 class="wb-section-title">1. Character (.glb, .gltf, .fbx)</h3>
           <label class="wb-drop" id="wbCharDrop">
             <input type="file" id="wbCharInput" accept=".glb,.gltf,.fbx" />
-            <strong>Drop character here</strong> or click to browse
+            <strong>Drag &amp; drop your own character</strong> or click to browse
           </label>
         </section>
 
@@ -200,7 +200,7 @@ export function mount(container) {
   scene.add(new THREE.GridHelper(6, 12, 0x334155, 0x1e293b));
 
   const state = {
-    characterName: 'brass-knight',
+    characterName: 'runestone-guardian',
     characterRoot: null,
     characterHeight: 1.8,
     clips: [],
@@ -568,7 +568,7 @@ export function mount(container) {
         btn.addEventListener('click', () => equipStoredWeapon(item, state.activeSlot));
         weaponGrid.appendChild(btn);
       }
-      setCharacter(charLoaded, 'brass-knight.glb');
+      setCharacter(charLoaded, 'runestone-guardian.glb');
       if (manifestRes[0]) await equipStoredWeapon(manifestRes[0], 'right');
     } catch (err) {
       setStatus(`Startup error: ${err.message}`, 'err');

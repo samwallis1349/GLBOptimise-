@@ -5,7 +5,6 @@ import { openPrivacyChoices } from './ConsentBanner.js';
 const FOOTER_LINKS = [
   { label: 'Tools', href: '/tools' },
   { label: 'Guides', href: '/guides' },
-  { label: '2D & Iso Tools', href: '/2d-games' },
   { label: 'About', href: '/about' },
   { label: 'Pricing', href: '/pricing' },
   { label: 'API', href: '/docs/' },
@@ -27,7 +26,7 @@ export function Footer() {
         <button type="button" class="ab-footer__choices">Privacy choices</button>
       </nav>
     </div>
-    <div class="container ab-footer__legal">© ${new Date().getFullYear()} ${OPERATOR_NAME}. ${APP_NAME} is operated by ${OPERATOR_NAME}.</div>
+    <div class="container ab-footer__legal">© ${new Date().getFullYear()} ${OPERATOR_NAME}. ${APP_NAME} is operated by ${OPERATOR_NAME}. <a href="/backroom" class="ab-footer__backroom" style="opacity:0.55;margin-left:10px;text-decoration:none;" title="Step into the indoor Backroom Orb telemetry chamber">· Backroom</a></div>
   `;
 
   footer.querySelector('.ab-footer__choices').addEventListener('click', openPrivacyChoices);

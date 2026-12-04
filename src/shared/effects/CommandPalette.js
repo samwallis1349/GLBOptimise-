@@ -73,6 +73,16 @@ function searchableText(tool) {
   return [tool.name, tool.description, category?.label, ...(tool.keywords || [])].filter(Boolean).join(' ').toLowerCase();
 }
 
+const BACKROOM_ENTRY = {
+  id: 'backroom-orb',
+  name: 'Backroom · Orb Data Model',
+  route: '/backroom',
+  description: 'Step indoors into the website backroom to watch the 3D Orb animate live with every site event.',
+  keywords: ['backroom', 'orb', 'telemetry', 'live', 'pulse', 'indoors', 'core', 'data model', 'stats'],
+  icon: 'gauge',
+  category: 'inspect',
+};
+
 function search(query) {
   const q = query.trim().toLowerCase();
   if (!q) {
@@ -82,7 +92,9 @@ function search(query) {
     if (recents.length) return recents;
     return TOOLS.filter((t) => t.status === 'available').slice(0, MAX_RESULTS);
   }
-  return TOOLS.filter((tool) => tool.status !== 'paused' && searchableText(tool).includes(q)).slice(0, MAX_RESULTS);
+  const results = TOOLS.filter((tool) => tool.status !== 'paused' && searchableText(tool).includes(q));
+  if (searchableText(BACKROOM_ENTRY).includes(q)) results.unshift(BACKROOM_ENTRY);
+  return results.slice(0, MAX_RESULTS);
 }
 
 function build() {

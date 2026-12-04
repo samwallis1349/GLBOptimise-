@@ -14,3 +14,17 @@
   Referrer-Policy: strict-origin-when-cross-origin
   Permissions-Policy: camera=(), microphone=(), geolocation=()
   Content-Security-Policy-Report-Only: default-src 'self'; script-src 'self' 'unsafe-inline' 'wasm-unsafe-eval' blob: https://cdn.jsdelivr.net https://static.cloudflareinsights.com https://pagead2.googlesyndication.com https://*.lemonsqueezy.com; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' data: https://fonts.gstatic.com; img-src 'self' data: blob: https:; media-src 'self' data: blob:; connect-src 'self' data: blob: https:; worker-src 'self' blob:; frame-src 'self' https://www.youtube.com https://*.lemonsqueezy.com https://*.googlesyndication.com https://*.doubleclick.net https://*.google.com; frame-ancestors 'self'; object-src 'none'; base-uri 'self'; form-action 'self' https://*.lemonsqueezy.com https://www.paypal.com
+
+# 23 Nov 2026: the Runestone Guardian sample (and the other Vault models) can be fetched by the tools that run in a
+# sandboxed frame without allow-same-origin (Mobile Ready Checker), whose requests come from a "null" origin. The
+# models are public downloads anyway.
+/vault/models/*
+  Access-Control-Allow-Origin: *
+
+# Initial 0° Vault sample image (and Alpha Cutout's sprite-sheet sample) fetched by sandboxed 2D tool frames
+# (e.g. Alpha Cutout without allow-same-origin, whose requests come from a "null" origin).
+/vault/garden-coin.webp
+  Access-Control-Allow-Origin: *
+
+/vault/icon-sheet.webp
+  Access-Control-Allow-Origin: *

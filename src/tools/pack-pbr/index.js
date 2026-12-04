@@ -3,8 +3,10 @@ import stylesUrl from './pack-pbr.css?url';
 import generatorStylesUrl from './pack-pbr-generator.css?url';
 import { PackPBRPage } from './PackPBRPage.js';
 import { PACK_PBR_CONFIG } from './config.js';
+import { fetchSample2DImageFile } from '../../shared/config/sampleImage.js';
 
 export function mount(container) {
+  let disposed = false;
   const styles = [stylesUrl, generatorStylesUrl].map((href) => { const link = document.createElement('link'); link.rel = 'stylesheet'; link.href = href; document.head.appendChild(link); return link; });
   container.innerHTML = '';
   container.appendChild(PackPBRPage());
@@ -32,6 +34,18 @@ export function mount(container) {
   el.pack.addEventListener('click', packChannels);
   el.download.addEventListener('click', () => { if (!state.outputUrl) return; const a = document.createElement('a'); a.href = state.outputUrl; a.download = `${safeName(el.name.value)}.png`; a.click(); });
   applyPreset('orm');
+
+  // Auto-load our 0° Greenfolk Coin Vault generation so Pack PBR opens with live maps & ORM output ready to inspect.
+  fetchSample2DImageFile()
+    .then(async (file) => {
+      if (disposed || !file || state.generator.bitmap || Object.keys(state.sources).length) return;
+      await loadGeneratorImage(file);
+      if (disposed || !state.generator.bitmap) return;
+      await generateMaterial();
+      if (disposed || !Object.keys(state.sources).length) return;
+      await packChannels();
+    })
+    .catch(() => {});
 
   async function loadSource(id, file) {
     hideNotice();
@@ -84,6 +98,44 @@ export function mount(container) {
     byId('pbr-gen-size').addEventListener('change', clearGenerated);
     el.generate.addEventListener('click', generateMaterial);
     el.downloadSet.addEventListener('click', downloadMaterialSet);
+
+    // Free AI Seamless Texture -> instant PBR maps (POST /api/ai/pbr-texture)
+    const aiPrompt = byId('pbr-ai-prompt');
+    const aiBtn = byId('pbr-ai-btn');
+    const aiStatus = byId('pbr-ai-status');
+    const runAiPbr = async () => {
+      const prompt = aiPrompt?.value?.trim();
+      if (!prompt) { showNotice('Describe a surface material first (e.g. "weathered terracotta roof tiles").'); return; }
+      hideNotice();
+      aiBtn.disabled = true;
+      aiBtn.textContent = 'Generating…';
+      aiStatus.hidden = false;
+      aiStatus.textContent = 'Generating seamless albedo via Workers AI (FLUX.2 Klein)…';
+      try {
+        const res = await fetch('/api/ai/pbr-texture', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ prompt }),
+        });
+        const data = await res.json();
+        if (!res.ok || !data?.ok || !data?.image) throw new Error(data?.error || `HTTP ${res.status}`);
+        const blob = await (await fetch(data.image)).blob();
+        const slug = prompt.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 32) || 'ai-material';
+        const file = new File([blob], `${slug}.png`, { type: blob.type || 'image/png' });
+        await loadGeneratorImage(file);
+        aiStatus.textContent = 'Building Normal, Roughness, Metallic, AO & ORM maps…';
+        await generateMaterial();
+        aiStatus.textContent = `✓ Generated seamless "${prompt}" + full PBR set.`;
+      } catch (err) {
+        aiStatus.hidden = true;
+        showNotice(`AI texture failed: ${err?.message || err}`);
+      } finally {
+        aiBtn.disabled = false;
+        aiBtn.textContent = '✨ Generate Albedo + PBR';
+      }
+    };
+    aiBtn?.addEventListener('click', runAiPbr);
+    aiPrompt?.addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); runAiPbr(); } });
   }
 
   async function loadGeneratorImage(file) {
@@ -191,5 +243,5 @@ export function mount(container) {
   function safeName(value) { return (value.trim() || 'material_packed').replace(/[\\/:*?"<>|]/g, '-'); }
   function formatBytes(bytes) { return bytes < 1024 ** 2 ? `${(bytes / 1024).toFixed(1)} KB` : `${(bytes / 1024 ** 2).toFixed(2)} MB`; }
 
-  return () => { Object.values(state.sources).forEach((source) => { source.bitmap.close?.(); URL.revokeObjectURL(source.url); }); if (state.outputUrl) URL.revokeObjectURL(state.outputUrl); state.generator.bitmap?.close?.(); if (state.generator.sourceUrl) URL.revokeObjectURL(state.generator.sourceUrl); clearGenerated(); styles.forEach((link) => link.remove()); };
+  return () => { disposed = true; Object.values(state.sources).forEach((source) => { source.bitmap.close?.(); URL.revokeObjectURL(source.url); }); if (state.outputUrl) URL.revokeObjectURL(state.outputUrl); state.generator.bitmap?.close?.(); if (state.generator.sourceUrl) URL.revokeObjectURL(state.generator.sourceUrl); clearGenerated(); styles.forEach((link) => link.remove()); };
 }

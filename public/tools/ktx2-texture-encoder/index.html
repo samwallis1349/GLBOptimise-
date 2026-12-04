@@ -15,6 +15,7 @@
   }
 </script>
 <script src="../run-beacon.js"></script>
+<style data-ab-sharp>*,*::before,*::after{border-radius:0!important}input[type=range]::-webkit-slider-thumb,input[type=range]::-moz-range-thumb,.spinner,.split-knob,.dot,.status-dot,.pill::before{border-radius:50%!important}</style>
 </head>
 <body>
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -491,7 +492,15 @@ async function sample(){
   renderQueue(); status('', 'Sample loaded: a crate colour map and normal map. Press Encode.');
 }
 $('sampleBtn').addEventListener('click', sample);
-resetResult(); sample();
+// 23 Nov 2026: open on the Runestone Guardian (every tool's sample), with the crate textures if it can't be fetched.
+async function guardian(){
+  try {
+    const r = await fetch('/vault/models/runestone-guardian.glb');
+    if (!r.ok) throw new Error('HTTP ' + r.status);
+    await loadFiles([new File([await r.blob()], 'runestone-guardian.glb', { type: 'model/gltf-binary' })]);
+  } catch { await sample(); }
+}
+resetResult(); if (navigator.connection?.saveData) sample(); else guardian();
 
 // Embedded on assetbench.co.uk: open the Mobile Ready Checker in the same tab, and tell the page how tall
 // this tool is (content + body margin), so its frame never scrolls on its own.

@@ -1,12 +1,11 @@
-import { BENTO_BANNER_AFTER, CATEGORIES, PINNED_ORDER, getBentoTools, getOrderedTools, getToolDimension } from '../../shared/config/tools.js';
+import { CATEGORIES, getBentoTools, getOrderedTools, getToolDimension } from '../../shared/config/tools.js';
+import { applySlotOffsets } from '../../shared/config/homeLayout.js';
 import { BentoCard, layoutSpans } from '../../shared/components/BentoCard.js';
 import { WinnerCard } from '../../shared/components/WinnerCard.js';
-import { INSTALL, bindMcpCopy } from '../../shared/components/McpLaunchModal.js';
-import { openApiPanel, trackApiEvent } from '../../shared/components/ApiLaunchModal.js';
 import { ApiKeyCard } from '../../shared/components/ToolApiModal.js';
 import { dimensionLegend, escapeHtml } from '../../shared/components/ToolCard.js';
 import { iconSvg } from '../../shared/utils/icons.js';
-import { cachedUsageCounts, fetchUsageCounts, rankByUsage } from '../../services/UsageService.js';
+import { cachedUsageRuns, fetchUsageCounts, rankByUsage } from '../../services/UsageService.js';
 
 /** The filter pills, in order. `cat` is the ?cat= value; `match` decides which tools stay. */
 const FILTERS = [
@@ -15,7 +14,6 @@ const FILTERS = [
   // A 3D → 2D tool (model in, sprites out) shows under both.
   { cat: '3d', label: '3D', match: (tool) => getToolDimension(tool).id !== '2d' },
   { cat: '2d', label: '2D', match: (tool) => getToolDimension(tool).id !== '3d' },
-  { cat: 'mcp', label: 'MCP / Claude-ready', match: (tool) => Boolean(tool.mcp?.length), mcp: true },
 ];
 
 /** The "Utility" dropdown (?use=), from fields the registry already has. */
@@ -59,7 +57,7 @@ export function render(container) {
         <input type="search" name="q" placeholder="Search tools — GLB, sprites, KTX2, app icons…" autocomplete="off" />
       </label>
       <div class="bento-filters__pills" role="group" aria-label="Filter by category">
-        ${FILTERS.map((f) => `<button type="button" class="bento-pill${f.mcp ? ' bento-pill--mcp' : ''}" data-cat="${f.cat}" aria-pressed="false">${escapeHtml(f.label)}</button>`).join('')}
+        ${FILTERS.map((f) => `<button type="button" class="bento-pill" data-cat="${f.cat}" aria-pressed="false">${escapeHtml(f.label)}</button>`).join('')}
       </div>
       <div class="bento-filters__selects">
         <label class="bento-select"><span class="visually-hidden">Category</span>
@@ -91,7 +89,10 @@ export function render(container) {
       <div class="bento"></div>
     `;
     const grid = group.querySelector('.bento');
-    const tools = getBentoTools(category.id);
+    const tools = applySlotOffsets(rankByUsage(
+      getBentoTools(category.id).filter((tool) => !tool.hideFromToolsPage),
+      cachedUsageRuns(),
+    ));
     const spans = layoutSpans(tools.length);
     const own = tools.map((tool, i) => {
       const card = i === 0 ? featureCard(tool, { first: category.id === CATEGORIES[0].id }) : BentoCard(tool);
@@ -105,11 +106,7 @@ export function render(container) {
     return { group, own, count: group.querySelector('.bento-group__count') };
   });
 
-  const banner = McpBanner();
-  for (const { group } of groups) {
-    section.appendChild(group);
-    if (group.getAttribute('aria-labelledby') === `bento-group-${BENTO_BANNER_AFTER}`) section.appendChild(banner);
-  }
+  for (const { group } of groups) section.appendChild(group);
 
   const empty = document.createElement('div');
   empty.className = 'bento-empty';
@@ -120,14 +117,14 @@ export function render(container) {
   page.appendChild(section);
   container.appendChild(page);
 
-  // Phones stack one column: in each section the featured tool, then the rest by usage.
-  const setMobileOrder = (counts) => {
-    const rank = new Map(rankByUsage(getOrderedTools(), counts, PINNED_ORDER).map((tool, i) => [tool.id, i + 1]));
+  // Phones stack one column: in each section the featured tool, then the rest by runs.
+  const setMobileOrder = (runs) => {
+    const rank = new Map(rankByUsage(getOrderedTools(), runs).map((tool, i) => [tool.id, i + 1]));
     for (const { tool, card, featured } of cards) card.style.setProperty('--m-order', featured ? 0 : rank.get(tool.id) ?? 99);
   };
-  setMobileOrder(cachedUsageCounts());
-  // Fresh counts only re-rank where they can't move what's on screen (the desktop grid ignores --m-order).
-  fetchUsageCounts().then((counts) => section.isConnected && !matchMedia(MOBILE).matches && setMobileOrder(counts));
+  setMobileOrder(cachedUsageRuns());
+  // Fresh runs only re-rank where they can't move what's on screen (the desktop grid ignores --m-order).
+  fetchUsageCounts().then(() => section.isConnected && !matchMedia(MOBILE).matches && setMobileOrder(cachedUsageRuns()));
 
   const input = section.querySelector('input[name="q"]');
   const catSelect = section.querySelector('select[name="cat"]');
@@ -153,7 +150,6 @@ export function render(container) {
       group.querySelector('.bento').classList.toggle('is-filtered', filtered);
       groupCount.textContent = filtered ? `${visible} of ${own.length}` : `${own.length} tools`;
     }
-    banner.hidden = filtered && !(state.cat === 'mcp' && !state.use && !words.length);
     empty.hidden = shown > 0;
     count.textContent = filtered ? `Showing ${shown} of ${cards.length} tools` : `${cards.length} tools`;
 
@@ -192,37 +188,7 @@ function featureCard(tool, { first }) {
 
 function searchText(tool) {
   const category = CATEGORIES.find((c) => c.id === tool.category)?.label ?? '';
-  return [tool.name, tool.description, category, ...(tool.keywords ?? []), ...(tool.features ?? []).map((f) => f.label), ...(tool.mcp ?? [])]
+  return [tool.name, tool.description, category, ...(tool.keywords ?? []), ...(tool.features ?? []).map((f) => f.label)]
     .join(' ')
     .toLowerCase();
-}
-
-/** Full-width banner for the assetbench-mcp server, with the same install line and Copy as its launch popup. */
-function McpBanner() {
-  const code = INSTALL['claude-code'].code;
-  const banner = document.createElement('aside');
-  banner.className = 'bento-mcp';
-  banner.setAttribute('aria-labelledby', 'bento-mcp-title');
-  banner.innerHTML = `
-    <div class="bento-mcp__text">
-      <span class="bento-mcp__badge">MCP server</span>
-      <h2 class="bento-mcp__title" id="bento-mcp-title">Your AI agent can <em>use AssetBench</em></h2>
-      <p class="bento-mcp__lede">Works with Claude, Cursor, VS Code and any MCP client. Ask for what you need — tiles marked <span class="bento-card__mcp">MCP</span> can run from your agent.</p>
-    </div>
-    <div class="bento-mcp__install">
-      <div class="bento-mcp__code"><pre><code>${escapeHtml(code)}</code></pre><button type="button" class="bento-mcp__copy">Copy</button></div>
-      <div class="bento-mcp__actions">
-        <a class="bento-mcp__cta" href="/docs/">Get a free key →</a>
-        <a class="bento-mcp__link" href="/docs/">Read the docs</a>
-      </div>
-    </div>
-  `;
-  bindMcpCopy(banner.querySelector('.bento-mcp__copy'), () => code);
-  banner.querySelector('.bento-mcp__cta').addEventListener('click', (e) => {
-    trackApiEvent('mcp_click');
-    // Same as the launch popup: open the playground (where the free key is); the href stays as a fallback.
-    e.preventDefault();
-    openApiPanel();
-  });
-  return banner;
 }

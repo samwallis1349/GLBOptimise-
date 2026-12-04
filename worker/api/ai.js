@@ -11,12 +11,87 @@ import { TOOLS } from '../../src/shared/config/tools.js';
 
 const PLAN_MODEL = '@cf/meta/llama-3.1-8b-instruct-fast';
 const EMBED_MODEL = '@cf/baai/bge-small-en-v1.5';
+const COLOURING_MODEL = '@cf/black-forest-labs/flux-2-klein-4b';
+const OPENAI_COLOURING_MODEL = 'gpt-image-1.5';
 const DAILY_CAP = 40; // AI calls per visitor per day (cached answers don't count)
+const COLOURING_DAILY_CAP = 20; // Free AI colouring page conversions per visitor per day
+const OPENAI_DAILY_CAP = 25; // Paid OpenAI colouring page cap per visitor per day (cost safety guard)
+const PRO_MONTHLY_CREDITS = { allaccess: 50, team: 100, tool: 20, default: 30 };
+
+const SAFE_FALLBACK_PROMPT =
+  'Black and white line art illustration on a pure solid white background. Clean confident black ink outlines only, fillable white shapes, zero colour, zero grey shading, zero gradients, colouring book page style.';
+
+const STYLE_PROMPTS = {
+  clean:
+    'Create a clean, commercial-grade black-and-white colouring book page from this illustration. ' +
+    'Preserve the exact subject proportions, pose, silhouette, outfit details, emblems, and folds with high fidelity. ' +
+    'Use only pure black (#000000) confident, smooth vector-style ink outlines on a pure solid white (#FFFFFF) background. ' +
+    'Convert all coloured and shaded surfaces into clean fillable white interior shapes. ' +
+    'Zero colour, zero grey shading, zero gradients, zero cross-hatching, zero textures, zero background scenery, zero text or watermarks. ' +
+    'Bold clean outer silhouette with crisp corners and smooth continuous internal linework.',
+
+  kids:
+    'Create a bold, simple black-and-white colouring book page from this illustration. ' +
+    'Preserve the exact character proportions, pose, and silhouette while simplifying tiny details into big, clear, easy-to-colour closed shapes. ' +
+    'Use extra-thick, bold, smooth, friendly pure black (#000000) marker-style outlines on a pure solid white (#FFFFFF) background. ' +
+    'Convert all colours and shaded areas into large pure white fillable spaces suitable for crayons and markers. ' +
+    'Zero colour, zero grey shading, zero gradients, zero tiny clutter, zero background pattern, zero text or watermarks.',
+
+  detailed:
+    'Create a detailed, intricate black-and-white ink colouring book page from this illustration. ' +
+    'Preserve the exact proportions, pose, silhouette, and every fine engraving, seam, trim, emblem, and cloth fold with precision. ' +
+    'Use crisp, refined pure black (#000000) technical-pen ink lines on a pure solid white (#FFFFFF) background with clean closed fillable sections. ' +
+    'Convert all coloured and shaded surfaces into pure white fillable areas. ' +
+    'Zero colour, zero grey shading, zero gradients, zero smudging, zero background pattern, zero text or watermarks.',
+
+  manga:
+    'Create a dynamic, professional comic-ink black-and-white colouring page from this illustration. ' +
+    'Preserve the exact proportions, pose, silhouette, and every outfit detail. ' +
+    'Use crisp, confident comic-ink black lines (#000000) with strong bold outer contours, clean tapered line weights, and sharp geometric edges on a pure solid white (#FFFFFF) background. ' +
+    'Convert all coloured and shaded surfaces into clean pure white fillable shapes. ' +
+    'Zero colour, zero grey wash, zero screentones, zero halftones, zero gradients, zero background pattern, zero text or watermarks.',
+};
+
+async function verifyProLicense(request, env, rawKey) {
+  const key = String(rawKey || '').trim();
+  if (!key) return { allowed: false, reason: 'missing' };
+
+  // Owner admin unlock key — unlimited for testing & owner use
+  if (env.ADMIN_UNLOCK_KEY && key === env.ADMIN_UNLOCK_KEY) {
+    return { allowed: true, admin: true, plan: 'admin', limit: 9999, used: 0, remaining: 9999 };
+  }
+
+  if (!env.TRIALS) return { allowed: true, admin: false, plan: 'dev', limit: 50, used: 0, remaining: 50 };
+
+  const hash = await sha(key.toUpperCase());
+  const record = await env.TRIALS.get(`lic:${hash}`, 'json');
+  if (!record || record.status !== 'active') {
+    return { allowed: false, reason: 'invalid' };
+  }
+  // Single-tool key must be for line-studio or image-to-vector (or all-access/team)
+  if (record.plan === 'tool' && record.tool && !['line-studio', 'image-to-vector'].includes(record.tool)) {
+    return { allowed: false, reason: 'wrong_tool' };
+  }
+
+  const limit = PRO_MONTHLY_CREDITS[record.plan] ?? PRO_MONTHLY_CREDITS.default;
+  const month = new Date().toISOString().slice(0, 7);
+  const creditKey = `ai:cp:credits:${month}:${hash.slice(0, 24)}`;
+  const used = Number(await env.TRIALS.get(creditKey)) || 0;
+  if (used >= limit) {
+    return { allowed: false, reason: 'exhausted', plan: record.plan, limit, used, remaining: 0 };
+  }
+  return { allowed: true, admin: false, plan: record.plan, limit, used, remaining: limit - used, creditKey };
+}
 const CACHE_TTL = 7 * 86400;
 const TOOL_BY_SLUG = new Map(TOOLS.map((t) => [t.route?.replace(/^\//, '') ?? t.id, t]));
 const toolName = (slug) => TOOL_BY_SLUG.get(slug)?.name ?? slug;
 
-const json = (body, status = 200) => new Response(JSON.stringify(body), { status, headers: { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' } });
+const CORS_HEADERS = {
+  'Access-Control-Allow-Origin': '*',
+  'Access-Control-Allow-Methods': 'POST, OPTIONS',
+  'Access-Control-Allow-Headers': 'Content-Type, Authorization',
+};
+const json = (body, status = 200) => new Response(JSON.stringify(body), { status, headers: { 'Content-Type': 'application/json', 'Cache-Control': 'no-store', ...CORS_HEADERS } });
 const sha = async (text) => [...new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(text)))].map((b) => b.toString(16).padStart(2, '0')).join('');
 const clip = (v, n) => String(v ?? '').slice(0, n);
 
@@ -117,5 +192,794 @@ export async function routeQuery(request, env) {
     return json({ ok: true, tools });
   } catch {
     return json({ ok: true, tools: [], ai: false });
+  }
+}
+
+// ---- Free AI Artwork -> Colouring Page (@cf/black-forest-labs/flux-2-klein-4b on Workers AI) ----
+async function underColouringCap(request, env) {
+  if (!env.TRIALS) return true;
+  const day = new Date().toISOString().slice(0, 10);
+  const who = await sha(`${request.headers.get('CF-Connecting-IP') || 'local'}|${env.TRIAL_SALT || 'ab'}`);
+  const key = `ai:cp:${day}:${who.slice(0, 24)}`;
+  const n = Number(await env.TRIALS.get(key)) || 0;
+  if (n >= COLOURING_DAILY_CAP) return false;
+  await env.TRIALS.put(key, String(n + 1), { expirationTtl: 2 * 86400 });
+  return true;
+}
+
+function snapDim(v, fallback = 768) {
+  const n = Math.max(512, Math.min(1024, Math.round((Number(v) || fallback) / 16) * 16));
+  return n;
+}
+
+function bytesToBase64(bytes) {
+  let bin = '';
+  const chunk = 0x8000;
+  for (let i = 0; i < bytes.length; i += chunk) {
+    bin += String.fromCharCode(...bytes.subarray(i, i + chunk));
+  }
+  return btoa(bin);
+}
+
+async function underOpenAiCap(request, env) {
+  if (!env.TRIALS) return true;
+  const day = new Date().toISOString().slice(0, 10);
+  const who = await sha(`${request.headers.get('CF-Connecting-IP') || 'local'}|${env.TRIAL_SALT || 'ab'}`);
+  const key = `ai:cp:openai:${day}:${who.slice(0, 24)}`;
+  const n = Number(await env.TRIALS.get(key)) || 0;
+  if (n >= OPENAI_DAILY_CAP) return false;
+  await env.TRIALS.put(key, String(n + 1), { expirationTtl: 2 * 86400 });
+  return true;
+}
+
+export async function colouringPage(request, env) {
+  let formIn;
+  try {
+    formIn = await request.formData();
+  } catch {
+    return json({ ok: false, error: 'Expected multipart/form-data with an image file.' }, 400);
+  }
+
+  const provider = String(formIn.get('provider') || 'cf').toLowerCase();
+  const reqStyle = String(formIn.get('style') || 'clean').toLowerCase();
+  const style = Object.prototype.hasOwnProperty.call(STYLE_PROMPTS, reqStyle) ? reqStyle : 'clean';
+  const prompt = STYLE_PROMPTS[style];
+
+  const file = formIn.get('image');
+  if (!file || typeof file.arrayBuffer !== 'function') {
+    return json({ ok: false, error: 'Missing image file.' }, 400);
+  }
+  if (file.size > 6 * 1024 * 1024) {
+    return json({ ok: false, error: 'Image too large (max 6 MB).' }, 413);
+  }
+
+  const width = snapDim(formIn.get('width'), 768);
+  const height = snapDim(formIn.get('height'), 768);
+
+  // ---- PAID PRO OPTION: OpenAI gpt-image-1.5 / gpt-image-1-mini Image Edit API ----
+  if (provider === 'openai') {
+    const authHeader = request.headers.get('Authorization') || '';
+    const bearerKey = authHeader.startsWith('Bearer ') ? authHeader.slice(7).trim() : '';
+    const licenseKey = String(formIn.get('license_key') || bearerKey || '').trim();
+    const pro = await verifyProLicense(request, env, licenseKey);
+
+    if (!pro.allowed) {
+      if (pro.reason === 'exhausted') {
+        return json({
+          ok: false,
+          paywall: true,
+          limit: true,
+          credits: { used: pro.used, limit: pro.limit, remaining: 0, plan: pro.plan },
+          error: `Monthly Pro AI credit limit reached (${pro.used}/${pro.limit}). Credits reset on the 1st of next month, or use Free AI.`,
+        }, 429);
+      }
+      const msg = pro.reason === 'wrong_tool'
+        ? 'Your single-tool licence is for a different tool. Unlock Line Studio or All-Access to use Pro AI (OpenAI).'
+        : pro.reason === 'invalid'
+          ? 'Licence key not recognised or no longer active. Enter a valid Asset Bench licence key to use Pro AI.'
+          : 'Pro AI (OpenAI) is a paid feature. Enter your Asset Bench licence key or unlock access on the Pricing page.';
+      return json({ ok: false, paywall: true, reason: pro.reason, error: msg }, 402);
+    }
+
+    if (!env.OPENAI_API_KEY) {
+      return json({
+        ok: false,
+        error: 'OpenAI Pro AI is not configured yet. Add your key with: npx wrangler secret put OPENAI_API_KEY',
+        needsKey: true,
+      }, 503);
+    }
+    if (!pro.admin && !(await underOpenAiCap(request, env))) {
+      return json({ ok: false, error: `Daily Pro OpenAI limit reached (${OPENAI_DAILY_CAP}/day).`, limit: true }, 429);
+    }
+
+    const reqModel = String(formIn.get('model') || OPENAI_COLOURING_MODEL);
+    const model = ['gpt-image-1.5', 'gpt-image-1-mini'].includes(reqModel) ? reqModel : OPENAI_COLOURING_MODEL;
+    const reqQuality = String(formIn.get('quality') || 'medium').toLowerCase();
+    const quality = ['low', 'medium', 'high'].includes(reqQuality) ? reqQuality : 'medium';
+    const aspect = width / Math.max(1, height);
+    const size = aspect > 1.2 ? '1536x1024' : aspect < 0.82 ? '1024x1536' : '1024x1024';
+
+    const oaForm = new FormData();
+    oaForm.append('model', model);
+    oaForm.append('image', file, file.name || 'artwork.png');
+    oaForm.append('prompt', prompt);
+    oaForm.append('size', size);
+    oaForm.append('quality', quality);
+    oaForm.append('background', 'opaque');
+    oaForm.append('output_format', 'png');
+    oaForm.append('input_fidelity', 'high');
+
+    try {
+      const res = await fetch('https://api.openai.com/v1/images/edits', {
+        method: 'POST',
+        headers: { Authorization: `Bearer ${env.OPENAI_API_KEY}` },
+        body: oaForm,
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        return json({ ok: false, error: data?.error?.message || `OpenAI API returned ${res.status}` }, res.status >= 400 ? res.status : 502);
+      }
+      const b64 = data?.data?.[0]?.b64_json;
+      if (!b64) return json({ ok: false, error: 'OpenAI returned no image data.' }, 502);
+
+      // Deduct 1 monthly Pro credit on success
+      let used = pro.used;
+      let remaining = pro.remaining;
+      if (!pro.admin && pro.creditKey && env.TRIALS) {
+        used = pro.used + 1;
+        remaining = Math.max(0, pro.limit - used);
+        await env.TRIALS.put(pro.creditKey, String(used), { expirationTtl: 40 * 86400 });
+      }
+
+      const [ow, oh] = size.split('x').map(Number);
+      return json({
+        ok: true,
+        image: `data:image/png;base64,${b64}`,
+        width: ow,
+        height: oh,
+        model,
+        quality,
+        style,
+        provider: 'openai',
+        credits: { used, limit: pro.limit, remaining, plan: pro.plan, admin: pro.admin },
+        usage: data?.usage || null,
+      });
+    } catch (err) {
+      return json({ ok: false, error: err instanceof Error ? err.message : 'OpenAI colouring request failed.' }, 502);
+    }
+  }
+
+  // ---- FREE OPTION: Cloudflare Workers AI FLUX.2 Klein 4B ----
+  if (!env.AI) return json({ ok: false, error: 'Workers AI is not enabled on this deployment.' }, 503);
+  if (!(await underColouringCap(request, env))) {
+    return json({ ok: false, error: 'Daily free AI limit reached (20/day). Try again tomorrow or unlock Pro AI.', limit: true }, 429);
+  }
+
+  const fileBytes = await file.arrayBuffer();
+  const fileName = file.name || 'artwork.png';
+  const fileType = file.type || 'image/png';
+
+  const runCf = async (promptText) => {
+    const aiForm = new FormData();
+    aiForm.append('prompt', promptText);
+    aiForm.append('input_image_0', new Blob([fileBytes], { type: fileType }), fileName);
+    aiForm.append('width', String(width));
+    aiForm.append('height', String(height));
+    const formResponse = new Response(aiForm);
+    const contentType = formResponse.headers.get('content-type') || 'multipart/form-data';
+    return env.AI.run(COLOURING_MODEL, {
+      multipart: {
+        body: formResponse.body,
+        contentType,
+      },
+    });
+  };
+
+  try {
+    let out;
+    try {
+      out = await runCf(prompt);
+    } catch (firstErr) {
+      const msg = String(firstErr?.message || firstErr || '');
+      if (/3030|flagged|safety/i.test(msg)) {
+        // Automatic retry with neutral safe line-art prompt when FLUX.2 false-flags
+        out = await runCf(SAFE_FALLBACK_PROMPT);
+      } else {
+        throw firstErr;
+      }
+    }
+
+    let b64 = '';
+    let mime = 'image/jpeg';
+
+    if (out && typeof out.image === 'string' && out.image.length > 0) {
+      b64 = out.image;
+      if (b64.startsWith('iVBOR')) mime = 'image/png';
+    } else if (out instanceof Uint8Array) {
+      b64 = bytesToBase64(out);
+      if (out[0] === 0x89 && out[1] === 0x50) mime = 'image/png';
+    } else if (out && typeof out.getReader === 'function') {
+      const bytes = new Uint8Array(await new Response(out).arrayBuffer());
+      b64 = bytesToBase64(bytes);
+      if (bytes[0] === 0x89 && bytes[1] === 0x50) mime = 'image/png';
+    } else {
+      return json({ ok: false, error: 'AI model returned an unexpected format.' }, 502);
+    }
+
+    return json({
+      ok: true,
+      image: `data:${mime};base64,${b64}`,
+      width,
+      height,
+      model: COLOURING_MODEL,
+    });
+  } catch (err) {
+    return json({ ok: false, error: err instanceof Error ? err.message : 'AI colouring conversion failed.' }, 502);
+  }
+}
+
+function extractJsonObject(text) {
+  const s = String(text || '');
+  const m = s.match(/\{[\s\S]*\}/);
+  if (!m) return null;
+  try { return JSON.parse(m[0]); } catch { return null; }
+}
+
+async function runFluxTextToImage(env, prompt, width = 768, height = 768) {
+  const aiForm = new FormData();
+  aiForm.append('prompt', prompt);
+  aiForm.append('width', String(width));
+  aiForm.append('height', String(height));
+  const formResponse = new Response(aiForm);
+  const contentType = formResponse.headers.get('content-type') || 'multipart/form-data';
+  const out = await env.AI.run(COLOURING_MODEL, {
+    multipart: { body: formResponse.body, contentType },
+  });
+  let b64 = '';
+  let mime = 'image/jpeg';
+  if (out && typeof out.image === 'string' && out.image.length > 0) {
+    b64 = out.image;
+    if (b64.startsWith('iVBOR')) mime = 'image/png';
+  } else if (out instanceof Uint8Array) {
+    b64 = bytesToBase64(out);
+    if (out[0] === 0x89 && out[1] === 0x50) mime = 'image/png';
+  } else if (out && typeof out.getReader === 'function') {
+    const bytes = new Uint8Array(await new Response(out).arrayBuffer());
+    b64 = bytesToBase64(bytes);
+    if (bytes[0] === 0x89 && bytes[1] === 0x50) mime = 'image/png';
+  } else {
+    throw new Error('AI model returned an unexpected image format.');
+  }
+  return `data:${mime};base64,${b64}`;
+}
+
+/** 1. Free AI Pipeline Configurator for Asset Pipeline (Llama 3.1 8B) */
+export async function pipelineConfig(request, env) {
+  let body;
+  try { body = await request.json(); } catch { return json({ ok: false, error: 'Bad JSON' }, 400); }
+  const goal = clip(body?.goal, 280).trim();
+  if (!goal) return json({ ok: false, error: 'Describe your target platform or goal.' }, 400);
+  if (!env.AI) return json({ ok: false, error: 'Workers AI is not enabled on this deployment.' }, 503);
+  if (!(await underCap(request, env))) return json({ ok: false, error: 'Daily free AI limit reached. Try again tomorrow.' }, 429);
+
+  const summary = body?.summary || {};
+  const prompt = [
+    'You configure a 3D GLB batch optimisation pipeline.',
+    `User goal: "${goal}"`,
+    `Loaded batch summary: ${JSON.stringify(summary).slice(0, 400)}`,
+    'Return ONLY a single JSON object with keys:',
+    '- engine: one of "web" | "unity" | "unreal" | "godot" | "mobile" | "ar" | "custom"',
+    '- mode: one of "safe" | "balanced" | "aggressive"',
+    '- simplify: boolean (enable polygon reduction)',
+    '- keepPercent: integer 20..100',
+    '- allowDeforming: boolean (false if animated/skinned characters should stay safe)',
+    '- textureMaxSize: one of 0 | 512 | 1024 | 2048 | 4096',
+    '- generateLods: boolean',
+    '- reason: short 1-2 sentence plain-English explanation of why these settings fit the goal.',
+  ].join('\n');
+
+  try {
+    const out = await env.AI.run(PLAN_MODEL, {
+      messages: [
+        { role: 'system', content: 'Return strict JSON only. No markdown fences.' },
+        { role: 'user', content: prompt },
+      ],
+      max_tokens: 260,
+    });
+    const parsed = extractJsonObject(out?.response);
+    if (!parsed) return json({ ok: false, error: 'AI returned an unreadable config.' }, 502);
+    const engines = new Set(['web', 'unity', 'unreal', 'godot', 'mobile', 'ar', 'custom']);
+    const modes = new Set(['safe', 'balanced', 'aggressive']);
+    const sizes = new Set([0, 512, 1024, 2048, 4096]);
+    const config = {
+      engine: engines.has(parsed.engine) ? parsed.engine : 'web',
+      mode: modes.has(parsed.mode) ? parsed.mode : 'balanced',
+      simplify: Boolean(parsed.simplify),
+      keepPercent: Math.max(20, Math.min(100, Math.round(Number(parsed.keepPercent) || 65))),
+      allowDeforming: Boolean(parsed.allowDeforming),
+      textureMaxSize: sizes.has(Number(parsed.textureMaxSize)) ? Number(parsed.textureMaxSize) : 1024,
+      generateLods: Boolean(parsed.generateLods),
+      reason: clip(parsed.reason || 'Configured for your target platform.', 240),
+    };
+    return json({ ok: true, config, model: PLAN_MODEL });
+  } catch (err) {
+    return json({ ok: false, error: err instanceof Error ? err.message : 'AI pipeline configuration failed.' }, 502);
+  }
+}
+
+/** 2. Free AI Seamless PBR Albedo Generator for Pack PBR (FLUX.2 Klein 4B) */
+export async function pbrTexture(request, env) {
+  let body;
+  try { body = await request.json(); } catch { return json({ ok: false, error: 'Bad JSON' }, 400); }
+  const userPrompt = clip(body?.prompt, 240).trim();
+  if (!userPrompt) return json({ ok: false, error: 'Describe a surface material first.' }, 400);
+  if (!env.AI) return json({ ok: false, error: 'Workers AI is not enabled on this deployment.' }, 503);
+  if (!(await underColouringCap(request, env))) {
+    return json({ ok: false, error: 'Daily free AI image limit reached (20/day). Try again tomorrow.' }, 429);
+  }
+  const fullPrompt = `Top-down orthographic flat seamless tileable PBR diffuse albedo game texture of ${userPrompt}. Even diffuse studio lighting, zero cast shadows, zero perspective distortion, crisp realistic micro-detail, edge-to-edge full frame material swatch, no borders, no text.`;
+  try {
+    const image = await runFluxTextToImage(env, fullPrompt, 768, 768);
+    return json({ ok: true, image, model: COLOURING_MODEL });
+  } catch (err) {
+    return json({ ok: false, error: err instanceof Error ? err.message : 'AI texture generation failed.' }, 502);
+  }
+}
+
+/** 3. Free AI Bone Auto-Mapper for Retarget Baker (Llama 3.1 8B) */
+export async function boneMap(request, env) {
+  let body;
+  try { body = await request.json(); } catch { return json({ ok: false, error: 'Bad JSON' }, 400); }
+  const bones = Array.isArray(body?.bones) ? body.bones.slice(0, 140) : [];
+  const slots = Array.isArray(body?.slots) ? body.slots.slice(0, 40).map((s) => clip(s, 32)) : [];
+  if (!bones.length || !slots.length) return json({ ok: false, error: 'Provide bones and target humanoid slots.' }, 400);
+  if (!env.AI) return json({ ok: false, error: 'Workers AI is not enabled on this deployment.' }, 503);
+  if (!(await underCap(request, env))) return json({ ok: false, error: 'Daily free AI limit reached. Try again tomorrow.' }, 429);
+
+  const boneSet = new Set(bones.map((b) => String(b?.name ?? b)));
+  const boneLines = bones.map((b) => (typeof b === 'string' ? b : `${b.name}${b.parent ? ` (parent:${b.parent})` : ''}`)).join(', ');
+  const prompt = [
+    'Map this 3D character skeleton to standard humanoid retarget slots.',
+    `Target slots: ${slots.join(', ')}`,
+    `Character bones: ${boneLines}`,
+    'Return ONLY a JSON object: {"mapping": {"slotId": "exactBoneName"}, "notes": "short summary"}.',
+    'Only use exact bone names from Character bones. Omit slots with no clear match.',
+  ].join('\n');
+
+  try {
+    const out = await env.AI.run(PLAN_MODEL, {
+      messages: [
+        { role: 'system', content: 'You are a 3D rigging expert. Return strict JSON only, no markdown.' },
+        { role: 'user', content: prompt },
+      ],
+      max_tokens: 500,
+    });
+    const parsed = extractJsonObject(out?.response);
+    const rawMap = parsed?.mapping && typeof parsed.mapping === 'object' ? parsed.mapping : parsed;
+    const mapping = {};
+    if (rawMap && typeof rawMap === 'object') {
+      for (const slot of slots) {
+        const picked = rawMap[slot];
+        if (typeof picked === 'string' && boneSet.has(picked)) mapping[slot] = picked;
+      }
+    }
+    return json({ ok: true, mapping, matched: Object.keys(mapping).length, notes: clip(parsed?.notes || '', 180), model: PLAN_MODEL });
+  } catch (err) {
+    return json({ ok: false, error: err instanceof Error ? err.message : 'AI bone mapping failed.' }, 502);
+  }
+}
+
+/** 4. Free AI App / Game Icon Generator for Icon Generator (FLUX.2 Klein 4B) */
+export async function iconGenerate(request, env) {
+  let body;
+  try { body = await request.json(); } catch { return json({ ok: false, error: 'Bad JSON' }, 400); }
+  const userPrompt = clip(body?.prompt, 420).trim();
+  if (!userPrompt) return json({ ok: false, error: 'Enter an icon prompt first.' }, 400);
+  if (!env.AI) return json({ ok: false, error: 'Workers AI is not enabled on this deployment.' }, 503);
+  if (!(await underColouringCap(request, env))) {
+    return json({ ok: false, error: 'Daily free AI image limit reached (20/day). Try again tomorrow.' }, 429);
+  }
+  const fullPrompt = `${userPrompt}. Centered iconic emblem composition, clean crisp edges, studio lighting, high contrast, no text, no watermarks, square app icon artwork.`;
+  try {
+    const image = await runFluxTextToImage(env, fullPrompt, 768, 768);
+    return json({ ok: true, image, model: COLOURING_MODEL });
+  } catch (err) {
+    return json({ ok: false, error: err instanceof Error ? err.message : 'AI icon generation failed.' }, 502);
+  }
+}
+
+/** 6. Free AI Colouring Book Front Cover Generator from Model/Character Image (FLUX.2 Klein 4B) */
+export async function bookCover(request, env) {
+  let formIn;
+  try {
+    formIn = await request.formData();
+  } catch {
+    return json({ ok: false, error: 'Expected multipart/form-data with an image file.' }, 400);
+  }
+  const file = formIn.get('image');
+  if (!file || typeof file.arrayBuffer !== 'function') {
+    return json({ ok: false, error: 'Missing model/character image.' }, 400);
+  }
+  if (file.size > 6 * 1024 * 1024) {
+    return json({ ok: false, error: 'Image too large (max 6 MB).' }, 413);
+  }
+  if (!env.AI) return json({ ok: false, error: 'Workers AI is not enabled on this deployment.' }, 503);
+  if (!(await underColouringCap(request, env))) {
+    return json({ ok: false, error: 'Daily free AI image limit reached (20/day). Try again tomorrow.' }, 429);
+  }
+
+  const userPrompt = clip(formIn.get('prompt'), 320).trim();
+  const title = clip(formIn.get('title'), 80).trim();
+  const width = snapDim(formIn.get('width'), 768);
+  const height = snapDim(formIn.get('height'), 1024);
+
+  const mainPrompt =
+    `Vibrant, professional illustrated colouring book front cover artwork featuring this exact character in the center. ` +
+    `${userPrompt ? `Scene and style: ${userPrompt}. ` : 'Rich fantasy storybook background with dramatic warm studio lighting. '}` +
+    `${title ? `Leave clean open breathing space near the top for the book title "${title}". ` : 'Leave clean space near the top for a book title. '}` +
+    `Preserve the exact character proportions, colours, and design. Crisp bold illustration style, rich colour, high contrast, no text, no letters, no watermarks.`;
+
+  const safePrompt =
+    'Vibrant illustrated storybook cover artwork featuring this exact character centered in a colourful scenic background, crisp illustration style, leave clean space at top, no text, no watermarks.';
+
+  const fileBytes = await file.arrayBuffer();
+  const fileName = file.name || 'model.png';
+  const fileType = file.type || 'image/png';
+
+  const runCf = async (promptText) => {
+    const aiForm = new FormData();
+    aiForm.append('prompt', promptText);
+    aiForm.append('input_image_0', new Blob([fileBytes], { type: fileType }), fileName);
+    aiForm.append('width', String(width));
+    aiForm.append('height', String(height));
+    const formResponse = new Response(aiForm);
+    const contentType = formResponse.headers.get('content-type') || 'multipart/form-data';
+    return env.AI.run(COLOURING_MODEL, {
+      multipart: { body: formResponse.body, contentType },
+    });
+  };
+
+  try {
+    let out;
+    try {
+      out = await runCf(mainPrompt);
+    } catch (firstErr) {
+      if (/3030|flagged|safety/i.test(String(firstErr?.message || firstErr || ''))) {
+        out = await runCf(safePrompt);
+      } else {
+        throw firstErr;
+      }
+    }
+    let b64 = '';
+    let mime = 'image/jpeg';
+    if (out && typeof out.image === 'string' && out.image.length > 0) {
+      b64 = out.image;
+      if (b64.startsWith('iVBOR')) mime = 'image/png';
+    } else if (out instanceof Uint8Array) {
+      b64 = bytesToBase64(out);
+      if (out[0] === 0x89 && out[1] === 0x50) mime = 'image/png';
+    } else if (out && typeof out.getReader === 'function') {
+      const bytes = new Uint8Array(await new Response(out).arrayBuffer());
+      b64 = bytesToBase64(bytes);
+      if (bytes[0] === 0x89 && bytes[1] === 0x50) mime = 'image/png';
+    } else {
+      return json({ ok: false, error: 'AI model returned an unexpected image format.' }, 502);
+    }
+    return json({ ok: true, image: `data:${mime};base64,${b64}`, width, height, model: COLOURING_MODEL });
+  } catch (err) {
+    return json({ ok: false, error: err instanceof Error ? err.message : 'AI cover generation failed.' }, 502);
+  }
+}
+
+/** 5. Free AI Marketing Slide Copy for App Store Screenshot Generator (Llama 3.1 8B) */
+export async function screenshotCopy(request, env) {
+  let body;
+  try { body = await request.json(); } catch { return json({ ok: false, error: 'Bad JSON' }, 400); }
+  const pitch = clip(body?.pitch, 300).trim();
+  if (!pitch) return json({ ok: false, error: 'Describe your app in a sentence first.' }, 400);
+  if (!env.AI) return json({ ok: false, error: 'Workers AI is not enabled on this deployment.' }, 503);
+  if (!(await underCap(request, env))) return json({ ok: false, error: 'Daily free AI limit reached. Try again tomorrow.' }, 429);
+
+  const count = Math.max(1, Math.min(5, Number(body?.count) || 5));
+  const prompt = [
+    `Write ${count} high-converting Apple App Store screenshot headlines and subtitles for this app:`,
+    `"${pitch}"`,
+    'Rules: each headline 3-6 punchy words; each subtitle 6-12 words highlighting a clear benefit.',
+    'Return ONLY a JSON object: {"slides":[{"headline":"...","subtitle":"..."}]}',
+  ].join('\n');
+
+  try {
+    const out = await env.AI.run(PLAN_MODEL, {
+      messages: [
+        { role: 'system', content: 'You are an App Store ASO copywriter. Return strict JSON only, no markdown.' },
+        { role: 'user', content: prompt },
+      ],
+      max_tokens: 420,
+    });
+    const parsed = extractJsonObject(out?.response);
+    const slides = (Array.isArray(parsed?.slides) ? parsed.slides : [])
+      .slice(0, count)
+      .map((s) => ({
+        headline: clip(s?.headline, 60).trim(),
+        subtitle: clip(s?.subtitle, 110).trim(),
+      }))
+      .filter((s) => s.headline);
+    if (!slides.length) return json({ ok: false, error: 'AI returned no slide copy.' }, 502);
+    return json({ ok: true, slides, model: PLAN_MODEL });
+  } catch (err) {
+    return json({ ok: false, error: err instanceof Error ? err.message : 'AI copy generation failed.' }, 502);
+  }
+}
+
+/** 6. Multi-view AI 3D Part Segmentation for Variant Forge (POST /api/ai-segment) */
+function stripDataUrl(dataUrl) {
+  const m = String(dataUrl || '').match(/^data:([^;]+);base64,(.+)$/);
+  return m ? { mimeType: m[1], data: m[2] } : { mimeType: 'image/png', data: String(dataUrl || '') };
+}
+
+function clampBox(b) {
+  const clamp = (n, fb) => Math.max(0, Math.min(1000, Math.round(Number.isFinite(Number(n)) ? Number(n) : fb)));
+  const ymin = clamp(b?.ymin, 0);
+  const xmin = clamp(b?.xmin, 0);
+  const ymax = clamp(b?.ymax, 1000);
+  const xmax = clamp(b?.xmax, 1000);
+  return {
+    visible: Boolean(b?.visible),
+    ymin: Math.min(ymin, ymax),
+    xmin: Math.min(xmin, xmax),
+    ymax: Math.max(ymin, ymax),
+    xmax: Math.max(xmin, xmax),
+  };
+}
+
+function normalizeSegmentResult(parsed, fallbackName) {
+  const rawParts = Array.isArray(parsed?.parts) ? parsed.parts : [];
+  const parts = rawParts
+    .slice(0, 10)
+    .map((p) => {
+      const hex = String(p?.dominantHex || '#888888').trim();
+      return {
+        name: clip(p?.name || 'Part', 48).trim() || 'Part',
+        dominantHex: /^#[0-9a-fA-F]{6}$/.test(hex) ? hex.toUpperCase() : '#888888',
+        priority: Math.max(1, Math.min(10, Math.round(Number(p?.priority) || 5))),
+        views: {
+          front: clampBox(p?.views?.front),
+          right: clampBox(p?.views?.right),
+          back: clampBox(p?.views?.back),
+          left: clampBox(p?.views?.left),
+        },
+      };
+    })
+    .filter((p) => p.name);
+  return {
+    objectSummary: clip(parsed?.objectSummary || fallbackName || '3D Object', 120).trim(),
+    parts,
+  };
+}
+
+export async function aiSegment(request, env) {
+  let body;
+  try { body = await request.json(); } catch { return json({ error: 'Invalid JSON request body.' }, 400); }
+
+  const views = body?.views;
+  const validViews = new Set(['front', 'right', 'back', 'left']);
+  if (
+    !Array.isArray(views) ||
+    views.length !== 4 ||
+    !views.every(
+      (v) =>
+        v &&
+        typeof v.view === 'string' &&
+        validViews.has(v.view) &&
+        typeof v.dataUrl === 'string' &&
+        v.dataUrl.length > 32
+    )
+  ) {
+    return json({ error: 'Expected exactly 4 valid orthographic viewport images (front, right, back, left).' }, 400);
+  }
+
+  if (!env.GEMINI_API_KEY && !env.OPENAI_API_KEY) {
+    return json({ error: 'AI vision segmentation is not configured on this server.' }, 503);
+  }
+  if (!(await underCap(request, env))) {
+    return json({ error: 'Daily AI limit reached. Please try again tomorrow.' }, 429);
+  }
+
+  const trimmedTarget = typeof body?.targetQuery === 'string' ? body.targetQuery.trim().slice(0, 120) : '';
+  const safeModelName =
+    typeof body?.modelName === 'string' && body.modelName.trim()
+      ? body.modelName.trim().slice(0, 120)
+      : '3D Object';
+  const isSinglePart = trimmedTarget.length > 0;
+
+  const promptText = isSinglePart
+    ? `You are a precision 3D mesh segmentation vision engine inspecting 4 orthographic renders (FRONT, RIGHT, BACK, LEFT) of a 3D model ("${safeModelName}").
+Locate ONLY the specific requested part: "${trimmedTarget}".
+Return a JSON object with a single entry in "parts" describing "${trimmedTarget}" with tight, accurate 2D bounding boxes [ymin, xmin, ymax, xmax] (integers 0..1000) in each of the 4 views (front, right, back, left), plus its dominant hex color (e.g. "#C82828") and whether it is visible in each view.
+Be tight and accurate around ONLY "${trimmedTarget}" so 3D back-projection isolates it cleanly from adjacent parts (for example, a hat must NOT include the face, beard, or coat).`
+    : `You are a precision 3D mesh segmentation vision engine inspecting 4 orthographic renders (FRONT, RIGHT, BACK, LEFT) of a 3D model ("${safeModelName}").
+Identify all major distinct visual/semantic parts on this 3D object (between 4 and 8 parts — for example on a character: "Hat", "Face", "Coat", "Belt", "Boots"; on a bed: "Headboard", "Pillows", "Duvet", "Frame"; on a prop: its key visible components).
+For EACH part, return:
+- "name": short clear part name
+- "dominantHex": main colour hex of that part as seen in the renders (e.g. "#C82828")
+- "priority": integer 1 to 10 (give smaller/outer/accessory parts higher priority 7-10; give large central body lower priority 2-4 so smaller parts win cleanly at boundaries)
+- "views": tight 2D bounding boxes [ymin, xmin, ymax, xmax] (integers 0..1000) for front, right, back, and left views, with "visible": true/false for each view.`;
+
+  const boxJsonSchema = {
+    type: 'object',
+    additionalProperties: false,
+    properties: {
+      visible: { type: 'boolean' },
+      ymin: { type: 'integer' },
+      xmin: { type: 'integer' },
+      ymax: { type: 'integer' },
+      xmax: { type: 'integer' },
+    },
+    required: ['visible', 'ymin', 'xmin', 'ymax', 'xmax'],
+  };
+
+  try {
+    if (env.GEMINI_API_KEY) {
+      const geminiModel = 'gemini-2.5-flash';
+      const geminiParts = views.flatMap((v) => {
+        const { mimeType, data } = stripDataUrl(v.dataUrl);
+        return [
+          { text: `VIEW: ${v.view.toUpperCase()} (orthographic, coordinates 0..1000 where 0 is top/left and 1000 is bottom/right)` },
+          { inlineData: { mimeType, data } },
+        ];
+      });
+      geminiParts.push({ text: promptText });
+
+      const geminiBox = {
+        type: 'OBJECT',
+        properties: {
+          visible: { type: 'BOOLEAN' },
+          ymin: { type: 'INTEGER' },
+          xmin: { type: 'INTEGER' },
+          ymax: { type: 'INTEGER' },
+          xmax: { type: 'INTEGER' },
+        },
+        required: ['visible', 'ymin', 'xmin', 'ymax', 'xmax'],
+      };
+
+      const res = await fetch(
+        `https://generativelanguage.googleapis.com/v1beta/models/${geminiModel}:generateContent?key=${encodeURIComponent(env.GEMINI_API_KEY)}`,
+        {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            contents: [{ role: 'user', parts: geminiParts }],
+            generationConfig: {
+              responseMimeType: 'application/json',
+              responseSchema: {
+                type: 'OBJECT',
+                properties: {
+                  objectSummary: { type: 'STRING' },
+                  parts: {
+                    type: 'ARRAY',
+                    items: {
+                      type: 'OBJECT',
+                      properties: {
+                        name: { type: 'STRING' },
+                        dominantHex: { type: 'STRING' },
+                        priority: { type: 'INTEGER' },
+                        views: {
+                          type: 'OBJECT',
+                          properties: { front: geminiBox, right: geminiBox, back: geminiBox, left: geminiBox },
+                          required: ['front', 'right', 'back', 'left'],
+                        },
+                      },
+                      required: ['name', 'dominantHex', 'priority', 'views'],
+                    },
+                  },
+                },
+                required: ['objectSummary', 'parts'],
+              },
+            },
+          }),
+        }
+      );
+
+      if (res.ok) {
+        const data = await res.json();
+        const rawText = data?.candidates?.[0]?.content?.parts?.[0]?.text || '';
+        const parsed = extractJsonObject(rawText);
+        if (parsed && Array.isArray(parsed.parts) && parsed.parts.length > 0) {
+          return json({ ...normalizeSegmentResult(parsed, safeModelName), modelUsed: geminiModel });
+        }
+      }
+      // Fall through to OpenAI if available
+      if (!env.OPENAI_API_KEY) {
+        return json({ error: `Gemini vision request failed (HTTP ${res.status}).` }, 502);
+      }
+    }
+
+    // OpenAI gpt-4o-mini strict JSON vision
+    const openaiModel = 'gpt-4o-mini';
+    const content = views.flatMap((v) => [
+      {
+        type: 'text',
+        text: `VIEW: ${v.view.toUpperCase()} (orthographic, coordinates 0..1000 where 0 is top/left and 1000 is bottom/right)`,
+      },
+      {
+        type: 'image_url',
+        image_url: { url: v.dataUrl, detail: 'low' },
+      },
+    ]);
+    content.push({ type: 'text', text: promptText });
+
+    const oaiRes = await fetch('https://api.openai.com/v1/chat/completions', {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        Authorization: `Bearer ${env.OPENAI_API_KEY}`,
+      },
+      body: JSON.stringify({
+        model: openaiModel,
+        temperature: 0.1,
+        max_tokens: 1800,
+        messages: [
+          {
+            role: 'system',
+            content: 'You are a precision 3D mesh segmentation vision engine. Return strict JSON matching the schema.',
+          },
+          { role: 'user', content },
+        ],
+        response_format: {
+          type: 'json_schema',
+          json_schema: {
+            name: 'ai_segment',
+            strict: true,
+            schema: {
+              type: 'object',
+              additionalProperties: false,
+              properties: {
+                objectSummary: { type: 'string' },
+                parts: {
+                  type: 'array',
+                  items: {
+                    type: 'object',
+                    additionalProperties: false,
+                    properties: {
+                      name: { type: 'string' },
+                      dominantHex: { type: 'string' },
+                      priority: { type: 'integer' },
+                      views: {
+                        type: 'object',
+                        additionalProperties: false,
+                        properties: {
+                          front: boxJsonSchema,
+                          right: boxJsonSchema,
+                          back: boxJsonSchema,
+                          left: boxJsonSchema,
+                        },
+                        required: ['front', 'right', 'back', 'left'],
+                      },
+                    },
+                    required: ['name', 'dominantHex', 'priority', 'views'],
+                  },
+                },
+              },
+              required: ['objectSummary', 'parts'],
+            },
+          },
+        },
+      }),
+    });
+
+    if (!oaiRes.ok) {
+      const errText = await oaiRes.text().catch(() => '');
+      return json({ error: `AI vision request failed (HTTP ${oaiRes.status}): ${clip(errText, 160)}` }, 502);
+    }
+
+    const oaiData = await oaiRes.json();
+    const rawContent = oaiData?.choices?.[0]?.message?.content || '';
+    const parsed = extractJsonObject(rawContent);
+    if (!parsed || !Array.isArray(parsed.parts) || parsed.parts.length === 0) {
+      return json({ error: 'AI did not detect any distinct parts for this model.' }, 502);
+    }
+    return json({ ...normalizeSegmentResult(parsed, safeModelName), modelUsed: openaiModel });
+  } catch (err) {
+    return json({ error: err instanceof Error ? err.message : 'AI multi-view segmentation failed.' }, 502);
   }
 }

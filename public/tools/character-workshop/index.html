@@ -19,6 +19,7 @@
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@500;600&display=swap">
 <link rel="stylesheet" href="./character-workshop.css">
 <script src="../run-beacon.js"></script>
+<style data-ab-sharp>*,*::before,*::after{border-radius:0!important}input[type=range]::-webkit-slider-thumb,input[type=range]::-moz-range-thumb,.spinner,.split-knob,.dot,.status-dot,.pill::before{border-radius:50%!important}</style>
 </head>
 <body>
 <div class="app" id="app">
@@ -51,7 +52,7 @@
         <span class="hint">For glTF/OBJ/FBX with separate textures, select all files together.</span>
       </div>
       <input type="file" id="fileInput" multiple hidden>
-      <button class="link sample-link" data-sample>No file to hand? Load the sample robot</button>
+      <button class="link sample-link" data-sample>No file to hand? Load the Runestone Guardian</button>
       <div id="charInfo" hidden>
         <div class="file-row">
           <div class="file-name" id="fileName">—</div>
@@ -168,7 +169,7 @@
           <span>GLB · glTF · FBX · OBJ · STL · PLY · DAE · 3MF · USDZ</span>
           <div class="ov-actions">
             <button class="btn btn-primary" id="browseBtn">Browse files</button>
-            <button class="btn" data-sample>Try the sample robot</button>
+            <button class="btn" data-sample>Load the Runestone Guardian</button>
           </div>
           <span class="ov-foot">Sample: RobotExpressive by Tomás Laulhé, CC0. Your files never leave this device.</span>
         </div>

@@ -26,8 +26,10 @@ import {
 import { getFittingRadii } from '../three/meshSplitter';
 import type {
   CutGizmoMode,
+  CutterShape,
   ExportFormat,
   FittingStyle,
+  GizmoTarget,
   ImportUnit,
   LightingPreset,
   ModelStats,
@@ -58,12 +60,26 @@ interface BottomDockProps {
   canUndo: boolean;
   onUndoSplit: () => void;
   onResetModel: () => void;
+  onClearModel: () => void;
+  onRemovePart: (id: string) => void;
+  onCenterSelectedPart: () => void;
+  onMakeSolidSelectedPart: () => void;
+  gizmoTarget: GizmoTarget;
+  onChangeGizmoTarget: (target: GizmoTarget) => void;
 
   // Cut Plane tab
   showCutPlane: boolean;
   onToggleShowCutPlane: () => void;
   cutPlanePoint: [number, number, number];
   cutPlaneNormal: [number, number, number];
+  cutPlaneSizeMm: number;
+  onChangeCutPlaneSizeMm: (val: number) => void;
+  cutterShape: CutterShape;
+  onChangeCutterShape: (shape: CutterShape) => void;
+  boundedCut: boolean;
+  onToggleBoundedCut: () => void;
+  cutAllParts: boolean;
+  onToggleCutAllParts: () => void;
   cutGizmoMode: CutGizmoMode;
   onChangeCutGizmoMode: (mode: CutGizmoMode) => void;
   onPresetCutAxis: (axis: 'y' | 'x' | 'z') => void;
@@ -72,6 +88,7 @@ interface BottomDockProps {
   previewFittingCount: number;
   canSplitNow: boolean;
   onSplitNow: () => void;
+  onStartAnotherCut: () => void;
   explodeMm: number;
   onChangeExplodeMm: (val: number) => void;
 
@@ -122,6 +139,7 @@ interface BottomDockProps {
 }
 
 const SAMPLE_CARDS: { id: SampleModelId; label: string; desc: string }[] = [
+  { id: 'guardian', label: 'Runestone Guardian', desc: '145 mm 3D character' },
   { id: 'helmet', label: 'Knight Helm', desc: '116 mm armored bust' },
   { id: 'bracket', label: 'Flanged Bracket', desc: '140 mm mechanical truss' },
   { id: 'obelisk', label: 'Hex Obelisk', desc: '148 mm faceted spire' },
@@ -132,6 +150,19 @@ const FITTING_STYLES: { id: FittingStyle; label: string }[] = [
   { id: 'cylinder', label: 'Smooth Dowel' },
   { id: 'hex', label: 'Hex Keyed' },
   { id: 'd-pin', label: 'D-Pin' },
+  { id: 'square', label: 'Square Tenon' },
+  { id: 'dovetail', label: 'Dovetail Key' },
+  { id: 'cross', label: 'Cross Pin' },
+  { id: 'magnet', label: 'Magnet Recess' },
+  { id: 'snap-tab', label: 'Snap-Fit Taper' },
+];
+
+const CUTTER_SHAPES: { id: CutterShape; label: string }[] = [
+  { id: 'plane', label: 'Plane' },
+  { id: 'circle', label: 'Circle' },
+  { id: 'hex', label: 'Hex' },
+  { id: 'blade', label: 'Blade' },
+  { id: 'oval', label: 'Oval' },
 ];
 
 const TOLERANCE_MODES: { id: ToleranceMode; label: string; hint: string }[] = [
@@ -226,7 +257,7 @@ export function BottomDock(props: BottomDockProps) {
                   <input
                     ref={fileInputRef}
                     type="file"
-                    accept=".stl,.obj"
+                    accept=".glb,.gltf,.stl,.obj"
                     className="hidden"
                     onChange={(e) => {
                       const f = e.target.files?.[0];
@@ -240,7 +271,7 @@ export function BottomDock(props: BottomDockProps) {
                     className="flex-1 inline-flex items-center justify-center gap-2 rounded-md border border-amber-500/50 bg-amber-500/15 px-3 py-2 text-xs font-semibold text-amber-200 hover:bg-amber-500/25 transition-colors cursor-pointer"
                   >
                     <Upload className="h-3.5 w-3.5" />
-                    <span>Upload .STL / .OBJ</span>
+                    <span>Upload .GLB / .STL / .OBJ</span>
                   </button>
 
                   <div className="flex items-center gap-1 rounded-md border border-white/10 bg-[#0E1218] p-1">
@@ -268,7 +299,7 @@ export function BottomDock(props: BottomDockProps) {
                 </div>
 
                 {/* Built-in Samples */}
-                <div className="grid grid-cols-3 gap-2">
+                <div className="grid grid-cols-2 gap-1.5">
                   {SAMPLE_CARDS.map((sample) => {
                     const active = props.selectedSample === sample.id;
                     return (
@@ -298,7 +329,42 @@ export function BottomDock(props: BottomDockProps) {
                   <span className="text-slate-400">
                     Active Parts ({props.parts.length}) — select any part to split further
                   </span>
-                  <div className="flex items-center gap-2">
+                  <div className="flex items-center gap-1.5 flex-wrap">
+                    <button
+                      type="button"
+                      disabled={props.parts.length === 0}
+                      onClick={() =>
+                        props.onChangeGizmoTarget(props.gizmoTarget === 'model' ? 'cut' : 'model')
+                      }
+                      className={`inline-flex items-center gap-1 rounded border px-2.5 py-1 text-[11px] cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed ${
+                        props.gizmoTarget === 'model'
+                          ? 'border-amber-500 bg-amber-500/20 text-amber-200 font-semibold'
+                          : 'border-white/10 bg-[#0E1218] text-slate-300 hover:text-white'
+                      }`}
+                    >
+                      <Move className="h-3 w-3" />
+                      <span>{props.gizmoTarget === 'model' ? 'Moving Model' : 'Move Model'}</span>
+                    </button>
+                    <button
+                      type="button"
+                      disabled={props.parts.length === 0}
+                      onClick={props.onMakeSolidSelectedPart}
+                      title="Seal open holes so hollow GLB/OBJ meshes become watertight & solid without altering original geometry"
+                      className="inline-flex items-center gap-1 rounded border border-emerald-500/50 bg-emerald-500/15 px-2.5 py-1 text-[11px] font-semibold text-emerald-200 hover:bg-emerald-500/25 disabled:opacity-40 cursor-pointer disabled:cursor-not-allowed"
+                    >
+                      <Layers className="h-3 w-3" />
+                      <span>Make Solid</span>
+                    </button>
+                    <button
+                      type="button"
+                      disabled={props.parts.length === 0}
+                      onClick={props.onCenterSelectedPart}
+                      title="Center on bed and drop bottom to Y = 0"
+                      className="inline-flex items-center gap-1 rounded border border-white/10 bg-[#0E1218] px-2.5 py-1 text-[11px] text-slate-300 hover:text-white disabled:opacity-40 cursor-pointer disabled:cursor-not-allowed"
+                    >
+                      <Crosshair className="h-3 w-3" />
+                      <span>Drop to Bed</span>
+                    </button>
                     <button
                       type="button"
                       disabled={!props.canUndo}
@@ -306,7 +372,7 @@ export function BottomDock(props: BottomDockProps) {
                       className="inline-flex items-center gap-1 rounded border border-white/10 bg-[#0E1218] px-2.5 py-1 text-[11px] text-slate-300 hover:text-white disabled:opacity-40 cursor-pointer disabled:cursor-not-allowed"
                     >
                       <Undo2 className="h-3 w-3" />
-                      <span>Undo Split</span>
+                      <span>Undo</span>
                     </button>
                     <button
                       type="button"
@@ -315,12 +381,27 @@ export function BottomDock(props: BottomDockProps) {
                       className="inline-flex items-center gap-1 rounded border border-white/10 bg-[#0E1218] px-2.5 py-1 text-[11px] text-slate-300 hover:text-white disabled:opacity-40 cursor-pointer disabled:cursor-not-allowed"
                     >
                       <RotateCcw className="h-3 w-3" />
-                      <span>Reset Whole</span>
+                      <span>Reset</span>
+                    </button>
+                    <button
+                      type="button"
+                      disabled={props.parts.length === 0}
+                      onClick={props.onClearModel}
+                      title="Remove current model from the print bed"
+                      className="inline-flex items-center gap-1 rounded border border-red-500/40 bg-red-500/10 px-2.5 py-1 text-[11px] text-red-300 hover:bg-red-500/20 hover:text-red-200 disabled:opacity-40 cursor-pointer disabled:cursor-not-allowed"
+                    >
+                      <Trash2 className="h-3 w-3" />
+                      <span>Remove Model</span>
                     </button>
                   </div>
                 </div>
 
                 <div className="max-h-28 overflow-y-auto studio-scroll space-y-1.5 pr-1">
+                  {props.parts.length === 0 && (
+                    <div className="rounded-md border border-dashed border-white/15 bg-[#0E1218] px-3 py-4 text-center text-xs text-slate-400">
+                      Print bed empty — upload a .GLB, .STL or .OBJ model or pick a sample on the left.
+                    </div>
+                  )}
                   {props.parts.map((part) => {
                     const isSel = part.id === props.selectedPartId;
                     return (
@@ -364,6 +445,15 @@ export function BottomDock(props: BottomDockProps) {
                             <EyeOff className="h-3.5 w-3.5 text-slate-600" />
                           )}
                         </button>
+                        <button
+                          type="button"
+                          onClick={() => props.onRemovePart(part.id)}
+                          aria-label={`Remove ${part.name}`}
+                          title={`Remove ${part.name}`}
+                          className="rounded p-1 text-slate-500 hover:bg-red-500/15 hover:text-red-300 cursor-pointer"
+                        >
+                          <Trash2 className="h-3.5 w-3.5" />
+                        </button>
                       </div>
                     );
                   })}
@@ -401,7 +491,20 @@ export function BottomDock(props: BottomDockProps) {
 
                 <div className="flex items-center justify-between gap-2">
                   <span className="text-xs text-slate-400">3D Gizmo</span>
-                  <div className="flex items-center gap-1">
+                  <div className="flex items-center gap-1 flex-wrap justify-end">
+                    <button
+                      type="button"
+                      onClick={() =>
+                        props.onChangeGizmoTarget(props.gizmoTarget === 'model' ? 'cut' : 'model')
+                      }
+                      className={`inline-flex items-center gap-1 rounded border px-2 py-1 text-[11px] cursor-pointer ${
+                        props.gizmoTarget === 'model'
+                          ? 'border-sky-400 bg-sky-500/20 text-sky-200 font-semibold'
+                          : 'border-white/12 bg-[#0E1218] text-slate-300 hover:text-white'
+                      }`}
+                    >
+                      <span>{props.gizmoTarget === 'model' ? 'Target: Model' : 'Target: Cutter'}</span>
+                    </button>
                     <button
                       type="button"
                       onClick={() => props.onChangeCutGizmoMode('translate')}
@@ -439,9 +542,51 @@ export function BottomDock(props: BottomDockProps) {
                     </button>
                   </div>
                 </div>
+
+                {/* Cutter Shape & Bounded Cut */}
+                <div className="flex items-center justify-between gap-2">
+                  <span className="text-xs text-slate-400">Cutter Shape</span>
+                  <div className="flex items-center gap-1 flex-wrap justify-end">
+                    {CUTTER_SHAPES.map((cs) => (
+                      <button
+                        key={cs.id}
+                        type="button"
+                        onClick={() => props.onChangeCutterShape(cs.id)}
+                        className={`rounded border px-2 py-1 text-[11px] cursor-pointer ${
+                          props.cutterShape === cs.id
+                            ? 'border-amber-500 bg-amber-500/15 text-amber-200 font-medium'
+                            : 'border-white/12 bg-[#0E1218] text-slate-300 hover:text-white'
+                        }`}
+                      >
+                        {cs.label}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+
+                <div className="flex items-center justify-between gap-3 text-xs text-slate-400">
+                  <label className="inline-flex items-center gap-1.5 cursor-pointer">
+                    <input
+                      type="checkbox"
+                      checked={props.cutAllParts}
+                      onChange={props.onToggleCutAllParts}
+                      className="accent-amber-500 h-3.5 w-3.5"
+                    />
+                    <span>Cut all visible parts</span>
+                  </label>
+                  <label className="inline-flex items-center gap-1.5 cursor-pointer">
+                    <input
+                      type="checkbox"
+                      checked={props.boundedCut}
+                      onChange={props.onToggleBoundedCut}
+                      className="accent-amber-500 h-3.5 w-3.5"
+                    />
+                    <span>Limit to shape</span>
+                  </label>
+                </div>
               </div>
 
-              {/* Offset Scrubber & Exploded View */}
+              {/* Offset Scrubber, Plane Size & Exploded View */}
               <div className="md:col-span-4 space-y-2.5">
                 <label className="block space-y-1">
                   <div className="flex items-center justify-between text-xs">
@@ -457,6 +602,24 @@ export function BottomDock(props: BottomDockProps) {
                     step={0.5}
                     value={currentAxisOffset}
                     onChange={(e) => props.onChangeCutOffset(Number(e.target.value))}
+                    className="studio-range w-full"
+                  />
+                </label>
+
+                <label className="block space-y-1">
+                  <div className="flex items-center justify-between text-xs">
+                    <span className="text-slate-400">Cutter Size</span>
+                    <span className="font-mono-tabular text-amber-300">
+                      {props.cutPlaneSizeMm.toFixed(0)} mm
+                    </span>
+                  </div>
+                  <input
+                    type="range"
+                    min={40}
+                    max={400}
+                    step={5}
+                    value={props.cutPlaneSizeMm}
+                    onChange={(e) => props.onChangeCutPlaneSizeMm(Number(e.target.value))}
                     className="studio-range w-full"
                   />
                 </label>
@@ -497,15 +660,27 @@ export function BottomDock(props: BottomDockProps) {
                   </div>
                 </div>
 
-                <button
-                  type="button"
-                  disabled={!props.canSplitNow}
-                  onClick={props.onSplitNow}
-                  className="w-full inline-flex items-center justify-center gap-2 rounded-md bg-amber-500 px-3.5 py-2 text-xs font-semibold text-white hover:bg-amber-400 disabled:opacity-40 cursor-pointer disabled:cursor-not-allowed"
-                >
-                  <Scissors className="h-3.5 w-3.5" />
-                  <span>Split Model (Enter)</span>
-                </button>
+                {props.showCutPlane ? (
+                  <button
+                    type="button"
+                    disabled={!props.canSplitNow}
+                    onClick={props.onSplitNow}
+                    className="w-full inline-flex items-center justify-center gap-2 rounded-md bg-amber-500 px-3.5 py-2 text-xs font-semibold text-white hover:bg-amber-400 disabled:opacity-40 cursor-pointer disabled:cursor-not-allowed"
+                  >
+                    <Scissors className="h-3.5 w-3.5" />
+                    <span>Split Model (Enter)</span>
+                  </button>
+                ) : (
+                  <button
+                    type="button"
+                    disabled={props.parts.length === 0}
+                    onClick={props.onStartAnotherCut}
+                    className="w-full inline-flex items-center justify-center gap-2 rounded-md bg-sky-500 px-3.5 py-2 text-xs font-semibold text-white hover:bg-sky-400 disabled:opacity-40 cursor-pointer disabled:cursor-not-allowed"
+                  >
+                    <Plus className="h-3.5 w-3.5" />
+                    <span>+ Another Cut ({props.parts.length} parts)</span>
+                  </button>
+                )}
               </div>
             </div>
           )}
@@ -589,13 +764,13 @@ export function BottomDock(props: BottomDockProps) {
 
               {/* Column 2: Fitting Profile Style & Dimensions */}
               <div className="md:col-span-4 space-y-2.5">
-                <div className="grid grid-cols-2 gap-1.5">
+                <div className="grid grid-cols-3 gap-1">
                   {FITTING_STYLES.map((st) => (
                     <button
                       key={st.id}
                       type="button"
                       onClick={() => props.onChangeFittingStyle(st.id)}
-                      className={`rounded border px-2.5 py-1.5 text-[11px] text-left transition-colors cursor-pointer ${
+                      className={`rounded border px-2 py-1.5 text-[10.5px] text-left truncate transition-colors cursor-pointer ${
                         props.fittingStyle === st.id
                           ? 'border-amber-500/70 bg-amber-500/15 text-amber-200 font-medium'
                           : 'border-white/10 bg-[#0E1218] text-slate-300 hover:text-white'

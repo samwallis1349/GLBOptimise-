@@ -27,6 +27,7 @@ export function worldBox(object, precise = false, target = new THREE.Box3()) {
       } else {
         let box;
         if (node.isSkinnedMesh) {
+          node.skeleton?.update();
           node.computeBoundingBox();
           box = node.boundingBox;
         } else {

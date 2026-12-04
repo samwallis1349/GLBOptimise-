@@ -65,7 +65,7 @@ function isLive(tool) {
 function pricePitch() {
   if (hasStoredLicense()) return "You've got All Access — every tool and the Cloud API are unlocked. Thanks for backing Asset Bench!";
   if (ALL_TOOLS_FREE) return 'Every tool is free for everyone at the moment — no trial, no key needed.';
-  return `Every tool gives you ${FREE_USES} free downloads, no card needed. After that, All Access is ${PRICE_LABEL} for every Asset Bench tool, forever, plus the Cloud API (1,000 ops/mo) — no subscriptione, and browser tools never upload your files.`;
+  return `Every tool works freely in your browser, with ${FREE_USES} free downloads per tool, no card needed. After that, unlock any single tool unlimited for £3 once, grab 100 site-wide downloads for £5, or All Access (${PRICE_LABEL}) for every Asset Bench tool forever plus the Cloud API (1,000 ops/mo) — no subscription, and browser tools never upload your files.`;
 }
 
 /** Scores tools against the message: goal hints first, then registry text overlap. */
@@ -115,7 +115,7 @@ function reply(raw) {
   if (tools.length) {
     const live = tools.filter(isLive);
     const lead = live.length
-      ? `Try ${live.length === 1 ? 'this' : 'these'} — ${hasStoredLicense() || ALL_TOOLS_FREE ? 'unlocked for you' : `${FREE_USES} free downloads each`}:`
+      ? `Try ${live.length === 1 ? 'this' : 'these'} — ${hasStoredLicense() || ALL_TOOLS_FREE ? 'unlocked for you' : `${FREE_USES} free downloads per tool`}:`
       : "That one's on the way — here's what's coming:";
     return { text: lead, tools };
   }
@@ -230,7 +230,7 @@ function build() {
   });
 
   addMessage('bot', {
-    text: `Hi, I'm Bench Bot. What are you trying to do with your model? ${!ALL_TOOLS_FREE && !hasStoredLicense() ? `(Every tool has ${FREE_USES} free downloads.)` : ''}`.trim(),
+    text: `Hi, I'm Bench Bot. What are you trying to do with your model? ${!ALL_TOOLS_FREE && !hasStoredLicense() ? `(${FREE_USES} free downloads on every tool, no card needed.)` : ''}`.trim(),
     quick: true,
   });
 }
@@ -276,7 +276,7 @@ function scheduleNudge() {
     nudge.innerHTML = `
       <button type="button" class="promo-bot__nudge-text">${escapeHtml(
         !ALL_TOOLS_FREE && !hasStoredLicense()
-          ? `${FREE_USES} free downloads from every tool — want help picking one?`
+          ? `${FREE_USES} free downloads on every tool — want help picking one?`
           : 'Not sure which tool you need? Ask me.',
       )}</button>
       <button type="button" class="promo-bot__nudge-close" aria-label="Dismiss">&times;</button>

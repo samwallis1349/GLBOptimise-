@@ -28,7 +28,7 @@ export function render(container) {
       <div>
         <h1 class="tool-page__title">2D &amp; Isometric Game Tools</h1>
         <p class="tool-page__description">Tools for sprite-based games, from isometric scenes to 2D sprite sheets. Each one runs in your browser, with a quick how-to below.</p>
-        <p class="game-2d__price"><b>${TOOL_PRICE_LABEL}</b> per tool, paid once and yours to keep. Or every tool in <a href="/pricing">All Access, ${PRICE_LABEL}</a>.</p>
+        <p class="game-2d__price"><b>${TOOL_PRICE_LABEL}</b> once unlocks any single tool unlimited, no subscription. Or every tool forever in <a href="/pricing">All Access, ${PRICE_LABEL}</a>.</p>
       </div>
     </div>
     <nav class="game-2d__index" aria-label="Tools on this page">
@@ -82,7 +82,7 @@ function ToolHowTo(tool) {
   const guide = getToolGuide(tool.id);
   const clip = toolClip(tool.id);
   const gives = EXPORTS.find((e) => e.tool === tool.id)?.gives;
-  const price = tool.free ? 'Free' : `${TOOL_PRICE_LABEL} once`;
+  const price = tool.free ? 'Free' : `${TOOL_PRICE_LABEL} · unlimited`;
 
   const article = document.createElement('article');
   article.className = 'game-2d__tool';

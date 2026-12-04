@@ -1,0 +1,17 @@
+{
+  "name": "Asset Bench 3D Viewer",
+  "short_name": "3D Viewer",
+  "description": "Free GLB, glTF, FBX, OBJ and STL viewer. Runs in your browser - nothing is uploaded.",
+  "id": "/shop?app=viewer",
+  "start_url": "/shop?app=viewer#vlt-tools",
+  "scope": "/",
+  "display": "standalone",
+  "background_color": "#0b1220",
+  "theme_color": "#0b1220",
+  "icons": [
+    { "src": "/icons/viewer-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "/icons/viewer-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+    { "src": "/icons/viewer-maskable-192.png", "sizes": "192x192", "type": "image/png", "purpose": "maskable" },
+    { "src": "/icons/viewer-maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ]
+}

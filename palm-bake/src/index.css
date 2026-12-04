@@ -20,6 +20,13 @@
     background-color: #060A13;
     color: #F1F5F9;
   }
+
+  /* Square up all rounded corners across Weapon Bake for a crisp studio CAD look */
+  *,
+  *::before,
+  *::after {
+    border-radius: 0 !important;
+  }
 }
 
 .font-display {
@@ -41,7 +48,7 @@ input[type='range'].studio-range {
 
 input[type='range'].studio-range::-webkit-slider-runnable-track {
   height: 4px;
-  border-radius: 2px;
+  border-radius: 0;
   background: rgba(255, 255, 255, 0.14);
 }
 
@@ -50,7 +57,7 @@ input[type='range'].studio-range::-webkit-slider-thumb {
   appearance: none;
   width: 14px;
   height: 14px;
-  border-radius: 3px;
+  border-radius: 0;
   background: #EF4444;
   margin-top: -5px;
   border: 1px solid #060A13;
@@ -81,7 +88,7 @@ input[type='range'].studio-range:focus-visible::-webkit-slider-thumb {
 
 .studio-scroll::-webkit-scrollbar-thumb {
   background: rgba(255, 255, 255, 0.15);
-  border-radius: 3px;
+  border-radius: 0;
 }
 
 .studio-scroll::-webkit-scrollbar-thumb:hover {

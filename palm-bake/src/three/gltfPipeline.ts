@@ -44,6 +44,48 @@ export interface BakeExportOptions {
   resetToBindPose: boolean;
   socketName: string;
   attachedItemCount: number;
+  /** Finger curl offsets (local rotation, post-multiplied) baked into the rest pose and every rotation key. */
+  boneOffsets?: Array<{ bone: THREE.Object3D; offset: THREE.Quaternion }>;
+}
+
+/**
+ * Copies of `clips` with each offset bone's quaternion keys multiplied by its offset, so a finger pose made in the
+ * editor plays on top of every exported animation. Clips without a track for a bone keep the (offset) rest pose.
+ */
+function applyBoneOffsetsToClips(
+  clips: THREE.AnimationClip[],
+  boneOffsets: Array<{ bone: THREE.Object3D; offset: THREE.Quaternion }>,
+): THREE.AnimationClip[] {
+  if (!boneOffsets.length) return clips;
+  const byName = new Map<string, THREE.Quaternion>();
+  const byUuid = new Map<string, THREE.Quaternion>();
+  for (const { bone, offset } of boneOffsets) {
+    if (bone.name) byName.set(bone.name, offset);
+    byUuid.set(bone.uuid, offset);
+  }
+  const q = new THREE.Quaternion();
+  return clips.map((clip) => {
+    let changed = false;
+    const tracks = clip.tracks.map((track) => {
+      let parsed: { nodeName?: string; propertyName?: string };
+      try {
+        parsed = THREE.PropertyBinding.parseTrackName(track.name);
+      } catch {
+        return track;
+      }
+      if (parsed.propertyName !== 'quaternion' || !parsed.nodeName) return track;
+      const offset = byName.get(parsed.nodeName) ?? byUuid.get(parsed.nodeName);
+      if (!offset || track.values.length !== track.times.length * 4) return track;
+      const copy = track.clone();
+      const v = copy.values;
+      for (let i = 0; i < v.length; i += 4) {
+        q.fromArray(v, i).multiply(offset).toArray(v, i);
+      }
+      changed = true;
+      return copy;
+    });
+    return changed ? new THREE.AnimationClip(clip.name, clip.duration, tracks, clip.blendMode) : clip;
+  });
 }
 
 export async function bakeAndExportGLB(options: BakeExportOptions): Promise<{
@@ -58,6 +100,7 @@ export async function bakeAndExportGLB(options: BakeExportOptions): Promise<{
     socketName,
     attachedItemCount,
   } = options;
+  const boneOffsets = options.boneOffsets ?? [];
 
   // Snapshot current bone transforms so export never visually pops or alters editor state
   const boneSnapshots: Array<{
@@ -67,9 +110,10 @@ export async function bakeAndExportGLB(options: BakeExportOptions): Promise<{
     scale: THREE.Vector3;
   }> = [];
 
-  if (resetToBindPose) {
+  if (resetToBindPose || boneOffsets.length > 0) {
+    const offsetNodes = new Set(boneOffsets.map((o) => o.bone));
     characterRoot.traverse((obj) => {
-      if ((obj as THREE.Bone).isBone) {
+      if ((obj as THREE.Bone).isBone || offsetNodes.has(obj)) {
         boneSnapshots.push({
           obj,
           pos: obj.position.clone(),
@@ -78,7 +122,9 @@ export async function bakeAndExportGLB(options: BakeExportOptions): Promise<{
         });
       }
     });
+  }
 
+  if (resetToBindPose) {
     characterRoot.traverse((obj) => {
       if ((obj as THREE.SkinnedMesh).isSkinnedMesh) {
         const sm = obj as THREE.SkinnedMesh;
@@ -87,7 +133,14 @@ export async function bakeAndExportGLB(options: BakeExportOptions): Promise<{
     });
   }
 
+  // Finger pose: rest pose gets the curl too, so clips without finger keys still hold the grip
+  for (const { bone, offset } of boneOffsets) {
+    bone.quaternion.multiply(offset);
+  }
+
   characterRoot.updateMatrixWorld(true);
+
+  const exportClips = includeAnimations ? applyBoneOffsetsToClips(animations, boneOffsets) : [];
 
   const exporter = new GLTFExporter();
   let buffer: ArrayBuffer;
@@ -98,7 +151,7 @@ export async function bakeAndExportGLB(options: BakeExportOptions): Promise<{
       trs: true,
       onlyVisible: true,
       embedImages: true,
-      animations: includeAnimations && animations.length > 0 ? animations : undefined,
+      animations: exportClips.length > 0 ? exportClips : undefined,
     });
 
     if (!(result instanceof ArrayBuffer)) {
@@ -185,6 +238,8 @@ export interface BakedZipManifest {
     visible: boolean;
     transform: SocketTransform;
   }>;
+  /** Finger curl per hand (0 = as rigged, 1 = fist), when any were set. */
+  fingerPose?: Array<{ hand: string; curls: Record<string, number> }>;
   verification: VerificationReport;
 }
 

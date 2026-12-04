@@ -18,7 +18,8 @@ import { disposeObject } from './dispose.js';
 import { exportClipList, makeInPlace } from './agent.js';
 import { $, el, formatBytes, formatSeconds, statRows, statusPill, toast, ICONS } from './ui.js';
 
-const SAMPLE = { url: new URL('../samples/robot-expressive.glb', import.meta.url).href, name: 'RobotExpressive.glb' };
+// 23 Nov 2026: the Runestone Guardian (rigged, ten clips) is the sample every tool opens with.
+const SAMPLE = { url: '/vault/models/runestone-guardian.glb', name: 'runestone-guardian.glb' };
 
 const DEFAULT_SETTINGS = { scale: 1, rotationX: 0, rotationY: 0, groundFeet: true, shadows: true, grid: true, background: 'charcoal', skeleton: false };
 
@@ -86,17 +87,19 @@ window.addEventListener('drop', (e) => {
 });
 
 async function loadSample() {
-  overlay('loading', { text: 'Loading the sample robot…' });
+  overlay('loading', { text: 'Loading the Runestone Guardian…' });
   try {
     const res = await fetch(SAMPLE.url);
     if (!res.ok) throw new Error(`HTTP ${res.status}`);
     const blob = await res.blob();
     await importFiles([new File([blob], SAMPLE.name, { type: 'model/gltf-binary' })]);
   } catch (error) {
-    overlay('error', { title: 'The sample could not be loaded', detail: `${error.message}. Check that samples/robot-expressive.glb sits next to this tool.` });
+    overlay('error', { title: 'The sample could not be loaded', detail: `${error.message}. Check that ${SAMPLE.url} is on the site.` });
   }
 }
 document.querySelectorAll('[data-sample]').forEach((b) => b.addEventListener('click', loadSample));
+// Open with the Guardian loaded, so the tool shows itself working (not on a data-saver connection).
+if (!navigator.connection?.saveData) loadSample();
 
 let importToken = 0;
 async function importFiles(fileList) {

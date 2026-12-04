@@ -1,6 +1,6 @@
 import { APP_NAME, APP_TAGLINE, CONTACT_EMAIL, OPERATOR_NAME } from '../../shared/config/app.js';
 import { CATEGORIES, TOOLS } from '../../shared/config/tools.js';
-import { ALL_TOOLS_FREE, PRICE_LABEL, LICENSE_MACHINE_LIMIT, FREE_USES, DONATE_URL } from '../../shared/config/billing.js';
+import { ALL_TOOLS_FREE, FREE_USES, PRICE_LABEL, LICENSE_MACHINE_LIMIT, SITE_PACK_DOWNLOADS_LIMIT, SITE_PACK_PRICE_LABEL, DONATE_URL } from '../../shared/config/billing.js';
 
 const LIVE_STATUSES = new Set(['available', 'beta']);
 
@@ -76,9 +76,11 @@ export function render(container) {
       <div class="panel info-page info-page--wide">
         <h2>Free downloads and paid access</h2>
         <p>
-          Every ${APP_NAME} tool can be tried before you pay: each one gives you
-          ${FREE_USES} free downloads, with no card and no time limit. After
-          that, All Access (${PRICE_LABEL}, no subscription) unlocks
+          Try ${APP_NAME} before you pay: every tool stays open and fully usable, with ${FREE_USES} free
+          downloads per tool, no card and no time limit. After
+          that, clicking download opens the pricing popup where you can unlock that tool unlimited for £3 once,
+          grab a ${SITE_PACK_PRICE_LABEL} Site Pack (${SITE_PACK_DOWNLOADS_LIMIT} downloads across every tool),
+          or All Access (${PRICE_LABEL}, no subscription) unlocking
           every current and future browser tool on up to ${LICENSE_MACHINE_LIMIT}
           machines plus the <a href="/docs/">Cloud API</a> (1,000 operations/month using the same licence key) for good, with no account.
           ${ALL_TOOLS_FREE ? 'At the moment, every tool is temporarily unlocked for everyone.' : ''}
@@ -89,7 +91,7 @@ export function render(container) {
         <p>
           ${APP_NAME} is built and operated independently by <strong>Sam</strong> under
           <strong>${OPERATOR_NAME}</strong> in the <strong>United Kingdom</strong>. Every browser tool,
-          optimisation guide, Cloud API endpoint and in-house Vault asset is developed and maintained directly
+          optimisation guide, Cloud API endpoint and in-house Shop asset is developed and maintained directly
           by ${OPERATOR_NAME} for indie game developers, technical artists and web 3D creators.
         </p>
         <p>

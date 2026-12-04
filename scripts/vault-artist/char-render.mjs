@@ -33,13 +33,23 @@ const scene = new THREE.Scene();
 scene.add(new THREE.HemisphereLight(0xffffff, 0x404858, 1.6));
 const key = new THREE.DirectionalLight(0xffffff, 2.2); key.position.set(2.5, 4, 3); scene.add(key);
 const rim = new THREE.DirectionalLight(0xbcd4ff, 1.2); rim.position.set(-3, 2.5, -3); scene.add(rim);
-const cam = new THREE.PerspectiveCamera(28, 1, 0.01, 100);
-const frame = (obj, v, pad = 1.18) => {
-  const box = new THREE.Box3().setFromObject(obj);
-  const c = box.getCenter(new THREE.Vector3()), s = box.getSize(new THREE.Vector3());
-  const dist = (Math.max(s.y, s.x * 1.2, s.z * 1.2) / 2) / Math.tan((28 * Math.PI) / 360) * pad;
+const cam = new THREE.PerspectiveCamera(28, 1, 0.01, 200);
+const HALF_FOV = (28 * Math.PI) / 360;
+const frameBox = (box, v, pad = 1.14) => {
+  const sphere = box.getBoundingSphere(new THREE.Sphere());
+  const c = sphere.center;
+  const r = Math.max(sphere.radius, 0.01);
+  // Bounding-sphere distance guarantees 100% of the character stays inside the perspective frustum from every angle.
+  const dist = (r / Math.sin(HALF_FOV)) * pad;
+  cam.near = Math.max(0.01, dist - r * 3);
+  cam.far = Math.max(100, dist + r * 4);
+  cam.updateProjectionMatrix();
   cam.position.copy(c).add(new THREE.Vector3(...v).normalize().multiplyScalar(dist));
   cam.lookAt(c);
+};
+const frame = (obj, v, pad = 1.14) => {
+  obj.updateMatrixWorld(true);
+  frameBox(new THREE.Box3().setFromObject(obj, true), v, pad);
 };
 const shots = {};
 // Product views in the idle pose when there is one (a rig's bind pose can look odd), else the model as it is.
@@ -63,14 +73,10 @@ for (const file of ${JSON.stringify(anims)}) {
   if (!clip) continue;
   const mixer = new THREE.AnimationMixer(g);
   mixer.clipAction(clip).play();
-  // Frame the whole movement: the union of its poses.
+  // Frame the whole movement: the union of its skinned poses.
   const all = new THREE.Box3();
-  for (let i = 0; i <= 8; i++) { mixer.setTime((clip.duration * i) / 8); g.updateMatrixWorld(true); all.union(new THREE.Box3().setFromObject(g)); }
-  const helper = new THREE.Object3D(); helper.position.copy(all.getCenter(new THREE.Vector3()));
-  const s = all.getSize(new THREE.Vector3());
-  const c = all.getCenter(new THREE.Vector3());
-  const dist = (Math.max(s.y, s.x * 1.2, s.z * 1.2) / 2) / Math.tan((28 * Math.PI) / 360) * 1.15;
-  cam.position.copy(c).add(new THREE.Vector3(0.75, 0.22, 0.95).normalize().multiplyScalar(dist)); cam.lookAt(c);
+  for (let i = 0; i <= 8; i++) { mixer.setTime((clip.duration * i) / 8); g.updateMatrixWorld(true); all.union(new THREE.Box3().setFromObject(g, true)); }
+  frameBox(all, [0.75, 0.22, 0.95], 1.14);
   strips[file] = [];
   // Does the mesh hold together? Its skinned size at each frame against the first (precise: through the bones).
   mixer.setTime(0); g.updateMatrixWorld(true);

@@ -26,6 +26,11 @@
     if (e.dataTransfer && e.dataTransfer.files && e.dataTransfer.files.length) report();
   }, true);
 
+  // 2 Dec 2026 (user: check the tool run counts across habitat are correct): <script ... data-runs-only> counts runs
+  // but leaves downloads alone, for the built tools (palm-bake, model-splitter, mockup-studio) that never had the
+  // beacon - their runs were never counted - without also switching on the free-download limit there.
+  if (document.currentScript && document.currentScript.hasAttribute('data-runs-only')) return;
+
   // ── Free downloads ──
   var left = null; // null until the page answers (then let downloads through and report them)
   var spentAt = 0;

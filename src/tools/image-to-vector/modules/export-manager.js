@@ -35,7 +35,7 @@ function hexToRgb01(hex) {
  * Convert an SVG path `d` string (with M, L, C, Z commands) into PDF 1.4 vector operators.
  * Flips Y coordinate into PDF bottom-left origin.
  */
-function svgPathToPdfOps(d, pageHeight) {
+function svgPathToPdfOps(d, pageHeight, strokeOnly = false) {
   const tokens = d.match(/[MLCZmlcz]|-?\d+(?:\.\d+)?/g);
   if (!tokens) return '';
 
@@ -74,8 +74,8 @@ function svgPathToPdfOps(d, pageHeight) {
     }
   }
 
-  // Even-odd fill (`f*`) preserves all interior holes accurately
-  ops.push('f*');
+  // Stroke (`S`) for stroke-only paths, even-odd fill (`f*`) for solid colour layers
+  ops.push(strokeOnly ? 'S' : 'f*');
   return ops.join('\n');
 }
 
@@ -99,9 +99,15 @@ export function buildVectorPdfBytes({ layers, width, height, backgroundMode = 't
   for (const layer of layers) {
     if (!layer.visible || !layer.shapes || layer.shapes.length === 0) continue;
     const [r, g, b] = hexToRgb01(layer.color);
-    streamLines.push(`${r} ${g} ${b} rg`);
+    if (layer.strokeOnly) {
+      const sw = Number(layer.strokeWidth) || 1.5;
+      streamLines.push(`${r} ${g} ${b} RG`);
+      streamLines.push(`${sw} w 1 J 1 j`);
+    } else {
+      streamLines.push(`${r} ${g} ${b} rg`);
+    }
     for (const shape of layer.shapes) {
-      const ops = svgPathToPdfOps(shape.d, h);
+      const ops = svgPathToPdfOps(shape.d, h, Boolean(layer.strokeOnly));
       if (ops) streamLines.push(ops);
     }
   }

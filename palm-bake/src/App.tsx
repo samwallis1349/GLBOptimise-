@@ -25,26 +25,81 @@ import type {
   CharacterPresetId,
   CharacterStats,
   DockTab,
+  FingerCurls,
   GizmoMode,
   GizmoSpace,
   GripPresetId,
+  HandFingerInfo,
   ItemPresetId,
   LightingPreset,
   SocketItemEntry,
   SocketTransform,
   VerificationReport,
+  ViewportPick,
 } from './types/baker';
 
-// 20 Nov (user: "make this rune good the default character"): the Vault's Runestone Guardian, served by the site.
-// Loaded at start and from the Files tab; if it can't be fetched (offline, or opened outside the site) the built-in
-// Sentinel Knight is used instead.
-const RUNESTONE_URL = '/vault/models/runestone-guardian-classic.glb'; // 21 Nov: the Vault listing moved to the re-rigged model; Weapon Bake keeps the rig its grip is tuned to
+// Default character: Brass Clock Knight from the Vault; Runestone Guardian is also available as a preset.
+// If a Vault GLB can't be fetched (offline, or opened outside the site), the built-in Sentinel Knight is used instead.
+const BRASS_KNIGHT_URL = '/vault/models/brass-knight.glb';
+const BRASS_KNIGHT_NAME = 'Brass Clock Knight';
+const RUNESTONE_URL = '/vault/models/runestone-guardian.glb';
 const RUNESTONE_NAME = 'Runestone Guardian';
 const TUTORIAL_KEY = 'palmbake.tutorial.v1';
+
+const WEBSITE_WEAPON_PRESETS: Record<
+  'runic-battle-axe' | 'ornate-handaxe' | 'gilded-guardian-shield',
+  { name: string; url: string; grip: GripPresetId; preferredHand: 'right' | 'left' }
+> = {
+  'runic-battle-axe': {
+    name: 'Runic Battle Axe',
+    url: '/vault/models/runic-battle-axe.glb',
+    grip: 'sword-grip',
+    preferredHand: 'right',
+  },
+  'ornate-handaxe': {
+    name: 'Ornate Handaxe',
+    url: '/vault/models/ornate-handaxe.glb',
+    grip: 'sword-grip',
+    preferredHand: 'right',
+  },
+  'gilded-guardian-shield': {
+    name: 'Gilded Guardian Shield',
+    url: '/vault/models/gilded-guardian-shield.glb',
+    grip: 'shield-mount',
+    preferredHand: 'left',
+  },
+};
+
+function isWebsiteWeaponPreset(
+  id: ItemPresetId,
+): id is 'runic-battle-axe' | 'ornate-handaxe' | 'gilded-guardian-shield' {
+  return id in WEBSITE_WEAPON_PRESETS;
+}
 
 interface NoticeState {
   message: string;
   tone: 'info' | 'error' | 'success';
+}
+
+/**
+ * A prop's largest side in its own units (its scale and whatever it hangs from taken off): the size Auto-Fit works
+ * from. Measured in the prop's local frame because, while a character swaps, it still hangs off the old rig's bone.
+ */
+function unscaledMaxDim(obj: THREE.Object3D): number {
+  obj.updateMatrixWorld(true);
+  const toLocal = obj.matrixWorld.clone().invert();
+  const box = new THREE.Box3();
+  const rel = new THREE.Matrix4();
+  obj.traverse((child) => {
+    const geo = (child as THREE.Mesh).geometry as THREE.BufferGeometry | undefined;
+    if (!(child as THREE.Mesh).isMesh || !geo) return;
+    if (!geo.boundingBox) geo.computeBoundingBox();
+    if (!geo.boundingBox) return;
+    rel.multiplyMatrices(toLocal, child.matrixWorld);
+    box.union(geo.boundingBox.clone().applyMatrix4(rel));
+  });
+  const size = box.isEmpty() ? new THREE.Vector3(0.2, 0.2, 0.2) : box.getSize(new THREE.Vector3());
+  return Math.max(size.x, size.y, size.z, 0.001);
 }
 
 export default function App() {
@@ -56,18 +111,20 @@ export default function App() {
   const [notice, setNotice] = useState<NoticeState | null>(null);
 
   // Character State
-  const [characterPreset, setCharacterPreset] = useState<CharacterPresetId | 'upload'>('runestone');
+  const [characterPreset, setCharacterPreset] = useState<CharacterPresetId | 'upload'>('brass-knight');
   const [characterStats, setCharacterStats] = useState<CharacterStats>({
-    name: RUNESTONE_NAME,
+    name: BRASS_KNIGHT_NAME,
     source: 'preset',
     meshCount: 1,
     skinnedMeshCount: 1,
-    boneCount: 21,
+    boneCount: 24,
     triangleCount: 0,
     height: 1.8,
   });
   const [bones, setBones] = useState<BoneInfo[]>([]);
   const [targetBoneUuid, setTargetBoneUuid] = useState<string>('');
+  const [rightBoneUuid, setRightBoneUuid] = useState<string>('');
+  const [leftBoneUuid, setLeftBoneUuid] = useState<string>('');
   const [socketName, setSocketName] = useState<string>('Socket_RightPalm');
 
   // Keep live reference to loaded THREE.Object3D bones by uuid for scale math
@@ -99,7 +156,7 @@ export default function App() {
   const [animDuration, setAnimDuration] = useState<number>(3);
 
   // Export, Temp Bake & Verification State
-  const [exportFilename, setExportFilename] = useState<string>('Runestone_Guardian_baked.glb');
+  const [exportFilename, setExportFilename] = useState<string>('Brass_Clock_Knight_baked.glb');
   // First-visit tutorial (TutorialOverlay): shown once, reopened from the ? in the top bar.
   const [tutorialOpen, setTutorialOpen] = useState<boolean>(() => {
     try { return !window.localStorage.getItem(TUTORIAL_KEY); } catch { return false; }
@@ -115,6 +172,11 @@ export default function App() {
   const [isTempBaking, setIsTempBaking] = useState<boolean>(false);
   const [verificationReport, setVerificationReport] = useState<VerificationReport | null>(null);
   const [lastBakedBuffer, setLastBakedBuffer] = useState<ArrayBuffer | null>(null);
+
+  // Finger pose for the hands holding props (keyed by hand bone uuid)
+  const [fingerHands, setFingerHands] = useState<HandFingerInfo[]>([]);
+  const [fingerCurls, setFingerCurls] = useState<Record<string, FingerCurls>>({});
+  const [fingerHandPick, setFingerHandPick] = useState<string | null>(null);
 
   const showNotice = useCallback((message: string, tone: NoticeState['tone'] = 'info') => {
     setNotice({ message, tone });
@@ -137,7 +199,7 @@ export default function App() {
       const vp = viewportRef.current;
       if (!vp) return '';
 
-      const { bones: analyzedBones, bestBone } = analyzeRigHierarchy(sceneRoot);
+      const { bones: analyzedBones, bestBone, bestLeftBone } = analyzeRigHierarchy(sceneRoot);
 
       const map = new Map<string, THREE.Object3D>();
       sceneRoot.traverse((obj) => {
@@ -165,7 +227,10 @@ export default function App() {
       setBones(analyzedBones);
 
       const chosenBoneUuid = bestBone?.uuid ?? analyzedBones[0]?.uuid ?? '';
+      const chosenLeftUuid = bestLeftBone?.uuid ?? '';
       setTargetBoneUuid(chosenBoneUuid);
+      setRightBoneUuid(chosenBoneUuid);
+      setLeftBoneUuid(chosenLeftUuid);
       vp.setTargetBone(chosenBoneUuid, socketName);
 
       const clipInfos: AnimationClipInfo[] = animations.map((clip, index) => ({
@@ -184,11 +249,29 @@ export default function App() {
       setVerificationReport(null);
       setLastBakedBuffer(null);
       setIsTempBaked(false);
+      setFingerCurls({});
 
-      // Re-attach existing items to the newly bound Right Palm bone
+      // Re-attach existing items to the newly bound hand bones (preserving left/right side)
+      // 2 Dec 2026 (user: "track down and fix it"): props used to keep their old scale here, but that scale is in the
+      // OLD hand bone's units. On a rig built at another scale (BenchBot, Mixamo at 0.01) the default axe came out ~75 m
+      // wide and Temp Bake then lifted the whole model off-screen to stand the axe on the ground. Each prop is now
+      // re-fitted to the new hand: sized to the new character's height and put back in its fist.
       setItems((prev) => {
-        vp.syncItems(prev, prev[0]?.id ?? null);
-        return prev;
+        const rebound = prev.map((it) => {
+          const boneUuid = it.handSide === 'left' && chosenLeftUuid ? chosenLeftUuid : chosenBoneUuid;
+          const bone = map.get(boneUuid) ?? null;
+          const fit = computeAutoFitScale(unscaledMaxDim(it.object3D), height, bone);
+          const ratio = fit / (it.transform.scale[0] || 1);
+          const transform: SocketTransform = computeRigGripTransform(bone, fit) ?? {
+            ...it.transform,
+            position: it.transform.position.map((v) => v * ratio) as [number, number, number],
+            scale: [fit, fit, fit],
+            uniformScale: true,
+          };
+          return { ...it, boneUuid, transform };
+        });
+        vp.syncItems(rebound, rebound[0]?.id ?? null);
+        return rebound;
       });
       return chosenBoneUuid;
     },
@@ -210,47 +293,171 @@ export default function App() {
     vp.syncItems(items, activeItemId);
   }, [items, activeItemId, isTempBaked]);
 
-  /** The Runestone Guardian from the site; the built-in Sentinel Knight if it can't be loaded. */
-  const loadRunestone = useCallback(async (): Promise<{ ok: boolean; boneUuid: string }> => {
-    try {
-      const res = await fetch(RUNESTONE_URL);
-      if (!res.ok) throw new Error(`HTTP ${res.status}`);
-      const gltf = await parseGLBBuffer(await res.arrayBuffer());
-      return { ok: true, boneUuid: applyCharacterScene(gltf.scene, gltf.animations, RUNESTONE_NAME, 'preset', 'runestone') };
-    } catch {
-      const { scene, animations } = createRiggedCharacter('sentinel');
-      return { ok: false, boneUuid: applyCharacterScene(scene, animations, 'Sentinel_Knight_Rig', 'preset', 'sentinel') };
+  // Find the finger bones of every hand that holds a prop (re-run when props move hands or the character changes)
+  const heldHandsKey = useMemo(() => {
+    const seen = new Map<string, HandFingerInfo['side']>();
+    for (const it of items) {
+      const uuid = it.boneUuid || targetBoneUuid;
+      if (uuid && !seen.has(uuid)) seen.set(uuid, it.handSide ?? 'custom');
     }
-  }, [applyCharacterScene]);
+    return JSON.stringify([...seen.entries()]);
+  }, [items, targetBoneUuid]);
 
-  // Initial Boot: the Runestone Guardian + a Longsword in the right palm
+  useEffect(() => {
+    const vp = viewportRef.current;
+    if (!vp) return;
+    const hands = (JSON.parse(heldHandsKey) as Array<[string, HandFingerInfo['side']]>).map(([uuid, side]) => ({
+      uuid,
+      side,
+    }));
+    setFingerHands(vp.detectFingerRigs(hands));
+  }, [heldHandsKey, bones]);
+
+  useEffect(() => {
+    viewportRef.current?.setFingerCurls(fingerCurls);
+  }, [fingerCurls, fingerHands]);
+
+  const handleChangeFingerCurls = useCallback((handUuid: string, curls: FingerCurls) => {
+    setFingerCurls((prev) => ({ ...prev, [handUuid]: curls }));
+  }, []);
+
+  /**
+   * A click in the viewport (2 Dec 2026, user: "select the elements in viewport and make them live under current tool
+   * selection"): what was clicked becomes the thing the open tab works on.
+   *  - a prop: selected (gizmo, Transform, Fingers follow it) on every tab;
+   *  - the character on Socket (the "Hand bone" tab): that bone becomes the socket bone;
+   *  - the character on Fingers: the hand that owns the clicked finger/hand bone is the one posed.
+   */
+  const handleViewportPick = useCallback(
+    (pick: ViewportPick) => {
+      if (pick.kind === 'item') {
+        const item = items.find((i) => i.id === pick.itemId);
+        if (!item) return;
+        setActiveItemId(item.id);
+        if (activeTab === 'fingers') setFingerHandPick(null);
+        if (activeTab === 'files' || activeTab === 'socket' || activeTab === 'transform' || activeTab === 'fingers') {
+          showNotice(`Selected "${item.name}".`, 'info');
+        }
+        return;
+      }
+      if (activeTab === 'socket') {
+        const found = bones.find((b) => b.uuid === pick.boneUuid);
+        if (!found) return;
+        setTargetBoneUuid(found.uuid);
+        showNotice(`Socket moved to "${found.name}".`, 'info');
+        return;
+      }
+      if (activeTab === 'fingers') {
+        const handIds = new Set(fingerHands.map((h) => h.handUuid));
+        let o: THREE.Object3D | null = boneMapRef.current.get(pick.boneUuid) ?? null;
+        while (o && !handIds.has(o.uuid)) o = o.parent;
+        const hand = o ? fingerHands.find((h) => h.handUuid === o!.uuid) : undefined;
+        if (hand) {
+          setFingerHandPick(hand.handUuid);
+          showNotice(`Posing the fingers of "${hand.handName}".`, 'info');
+        } else {
+          showNotice(`"${pick.boneName}" is not a hand holding a prop. Click the fingers of a hand with a prop in it.`, 'info');
+        }
+        return;
+      }
+      if (activeTab === 'files' || activeTab === 'transform') {
+        showNotice(`Clicked "${pick.boneName}". Open the Hand bone tab and click the character to hold props there.`, 'info');
+      }
+    },
+    [activeTab, bones, fingerHands, items, showNotice],
+  );
+
+  /** Load a Vault character GLB; fall back to Sentinel Knight if offline. */
+  const loadVaultCharacter = useCallback(
+    async (
+      url: string,
+      displayName: string,
+      presetId: 'brass-knight' | 'runestone',
+    ): Promise<{ ok: boolean; boneUuid: string }> => {
+      try {
+        const res = await fetch(url);
+        if (!res.ok) throw new Error(`HTTP ${res.status}`);
+        const gltf = await parseGLBBuffer(await res.arrayBuffer());
+        return {
+          ok: true,
+          boneUuid: applyCharacterScene(gltf.scene, gltf.animations, displayName, 'preset', presetId),
+        };
+      } catch {
+        const { scene, animations } = createRiggedCharacter('sentinel');
+        return {
+          ok: false,
+          boneUuid: applyCharacterScene(scene, animations, 'Sentinel_Knight_Rig', 'preset', 'sentinel'),
+        };
+      }
+    },
+    [applyCharacterScene],
+  );
+
+  // Initial Boot: Brass Clock Knight + Runic Battle Axe (or procedural Longsword if offline) in the right palm
   useEffect(() => {
     void (async () => {
-    const { boneUuid } = await loadRunestone();
+      const { boneUuid } = await loadVaultCharacter(BRASS_KNIGHT_URL, BRASS_KNIGHT_NAME, 'brass-knight');
+      const maxAniso = viewportRef.current?.getMaxAnisotropy() ?? 4;
+      const targetBone = boneMapRef.current.get(boneUuid) ?? null;
 
-    const sword = createProceduralItem('longsword');
-    const maxAniso = viewportRef.current?.getMaxAnisotropy() ?? 4;
-    const prep = prepareItemForSocket(sword, maxAniso);
-    const initialEntry: SocketItemEntry = {
-      id: `item-${Date.now()}`,
-      name: 'Longsword',
-      source: 'preset',
-      presetId: 'longsword',
-      object3D: sword,
-      visible: true,
-      // In the closed fist, worked out from this rig's hand bones; the old fixed grip if it has none.
-      transform: computeRigGripTransform(boneMapRef.current.get(boneUuid) ?? null) ?? {
-        position: [0, 0.01, 0.03],
-        rotationDeg: [85, 0, 0],
-        scale: [1, 1, 1],
-        uniformScale: true,
-      },
-      meshCount: prep.meshCount,
-      triangleCount: prep.triangleCount,
-    };
+      let initialObj: THREE.Object3D | null = null;
+      let initialName = 'Runic Battle Axe';
+      let initialPresetId: ItemPresetId = 'runic-battle-axe';
+      let fitScale = 1;
 
-    setItems([initialEntry]);
-    setActiveItemId(initialEntry.id);
+      try {
+        const wRes = await fetch(WEBSITE_WEAPON_PRESETS['runic-battle-axe'].url);
+        if (!wRes.ok) throw new Error(`HTTP ${wRes.status}`);
+        const wGltf = await parseGLBBuffer(await wRes.arrayBuffer());
+        wGltf.scene.name = 'Runic_Battle_Axe';
+        initialObj = wGltf.scene;
+        const prep = prepareItemForSocket(initialObj, maxAniso);
+        fitScale = computeAutoFitScale(prep.maxDim, 1.8, targetBone);
+        const initialEntry: SocketItemEntry = {
+          id: `item-${Date.now()}`,
+          name: initialName,
+          source: 'preset',
+          presetId: initialPresetId,
+          object3D: initialObj,
+          boneUuid,
+          handSide: 'right',
+          visible: true,
+          transform:
+            computeRigGripTransform(targetBone, fitScale) ??
+            getGripPresetTransform('sword-grip', fitScale),
+          meshCount: prep.meshCount,
+          triangleCount: prep.triangleCount,
+        };
+        setItems([initialEntry]);
+        setActiveItemId(initialEntry.id);
+        return;
+      } catch {
+        // Fallback to procedural Longsword if static weapon GLB cannot be fetched
+      }
+
+      const sword = createProceduralItem('longsword');
+      const prep = prepareItemForSocket(sword, maxAniso);
+      const initialEntry: SocketItemEntry = {
+        id: `item-${Date.now()}`,
+        name: 'Longsword',
+        source: 'preset',
+        presetId: 'longsword',
+        object3D: sword,
+        boneUuid,
+        handSide: 'right',
+        visible: true,
+        transform: computeRigGripTransform(targetBone) ?? {
+          position: [0, 0.01, 0.03],
+          rotationDeg: [85, 0, 0],
+          scale: [1, 1, 1],
+          uniformScale: true,
+        },
+        meshCount: prep.meshCount,
+        triangleCount: prep.triangleCount,
+      };
+
+      setItems([initialEntry]);
+      setActiveItemId(initialEntry.id);
     })();
   }, []);
 
@@ -289,8 +496,22 @@ export default function App() {
 
   const handleSelectCharacterPreset = useCallback(
     (preset: CharacterPresetId) => {
+      if (preset === 'brass-knight') {
+        void loadVaultCharacter(BRASS_KNIGHT_URL, BRASS_KNIGHT_NAME, 'brass-knight').then(({ ok }) =>
+          showNotice(
+            ok ? `Loaded ${BRASS_KNIGHT_NAME}.` : `Couldn't load ${BRASS_KNIGHT_NAME}; using the Sentinel Knight.`,
+            ok ? 'success' : 'error',
+          ),
+        );
+        return;
+      }
       if (preset === 'runestone') {
-        void loadRunestone().then((ok) => showNotice(ok ? `Loaded ${RUNESTONE_NAME}.` : `Couldn't load ${RUNESTONE_NAME}; using the Sentinel Knight.`, ok ? 'success' : 'error'));
+        void loadVaultCharacter(RUNESTONE_URL, RUNESTONE_NAME, 'runestone').then(({ ok }) =>
+          showNotice(
+            ok ? `Loaded ${RUNESTONE_NAME}.` : `Couldn't load ${RUNESTONE_NAME}; using the Sentinel Knight.`,
+            ok ? 'success' : 'error',
+          ),
+        );
         return;
       }
       const { scene, animations } = createRiggedCharacter(preset);
@@ -298,7 +519,7 @@ export default function App() {
       applyCharacterScene(scene, animations, label, 'preset', preset);
       showNotice(`Loaded ${label} and auto-bound RightPalm socket.`, 'success');
     },
-    [applyCharacterScene, loadRunestone, showNotice],
+    [applyCharacterScene, loadVaultCharacter, showNotice],
   );
 
   const handleUploadCharacterFile = useCallback(
@@ -323,30 +544,46 @@ export default function App() {
       name: string,
       source: 'preset' | 'upload',
       presetId?: ItemPresetId,
+      opts?: { boneUuid?: string; handSide?: 'right' | 'left' | 'custom'; autoFit?: boolean },
     ) => {
       const maxAniso = viewportRef.current?.getMaxAnisotropy() ?? 4;
       const prep = prepareItemForSocket(obj, maxAniso);
-      const targetBone = boneMapRef.current.get(targetBoneUuid) ?? null;
+      const chosenBoneUuid = opts?.boneUuid || targetBoneUuid;
+      const targetBone = boneMapRef.current.get(chosenBoneUuid) ?? null;
 
-      const fitScale =
-        source === 'upload'
-          ? computeAutoFitScale(prep.maxDim, characterStats.height, targetBone)
-          : 1;
+      const shouldAutoFit = opts?.autoFit ?? source === 'upload';
+      const fitScale = shouldAutoFit
+        ? computeAutoFitScale(prep.maxDim, characterStats.height, targetBone)
+        : 1;
 
       const defaultGrip: GripPresetId =
-        presetId === 'longsword'
+        presetId === 'longsword' || presetId === 'runic-battle-axe' || presetId === 'ornate-handaxe'
           ? 'sword-grip'
           : presetId === 'staff'
             ? 'staff-grip'
-            : presetId === 'buckler'
+            : presetId === 'buckler' || presetId === 'gilded-guardian-shield'
               ? 'shield-mount'
               : presetId === 'torch'
                 ? 'tool-grip'
                 : 'palm-center';
 
-      // Held props (blades, staffs, torches, your own GLBs) go in the fist using this rig's hand bones when it has them.
-      const heldInFist = defaultGrip === 'sword-grip' || defaultGrip === 'staff-grip' || defaultGrip === 'tool-grip' || source === 'upload';
-      const transform = (heldInFist && computeRigGripTransform(targetBone, fitScale)) || getGripPresetTransform(defaultGrip, fitScale);
+      // Held props (blades, axes, staffs, torches, your own GLBs) go in the fist using this rig's hand bones when it has them.
+      const heldInFist =
+        defaultGrip === 'sword-grip' ||
+        defaultGrip === 'staff-grip' ||
+        defaultGrip === 'tool-grip' ||
+        source === 'upload';
+      const transform =
+        (heldInFist && computeRigGripTransform(targetBone, fitScale)) ||
+        getGripPresetTransform(defaultGrip, fitScale);
+
+      const inferredSide: 'right' | 'left' | 'custom' =
+        opts?.handSide ??
+        (chosenBoneUuid === leftBoneUuid
+          ? 'left'
+          : chosenBoneUuid === rightBoneUuid
+            ? 'right'
+            : 'custom');
 
       const entry: SocketItemEntry = {
         id: `item-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
@@ -354,6 +591,8 @@ export default function App() {
         source,
         presetId,
         object3D: obj,
+        boneUuid: chosenBoneUuid,
+        handSide: inferredSide,
         visible: true,
         transform,
         meshCount: prep.meshCount,
@@ -363,13 +602,41 @@ export default function App() {
       setItems((prev) => [...prev, entry]);
       setActiveItemId(entry.id);
     },
-    [characterStats.height, targetBoneUuid],
+    [characterStats.height, leftBoneUuid, rightBoneUuid, targetBoneUuid],
   );
 
   const handleAddItemPreset = useCallback(
-    (preset: ItemPresetId) => {
+    async (preset: ItemPresetId) => {
+      if (isWebsiteWeaponPreset(preset)) {
+        const meta = WEBSITE_WEAPON_PRESETS[preset];
+        try {
+          showNotice(`Loading ${meta.name}…`, 'info');
+          const res = await fetch(meta.url);
+          if (!res.ok) throw new Error(`HTTP ${res.status}`);
+          const gltf = await parseGLBBuffer(await res.arrayBuffer());
+          gltf.scene.name = meta.name.replace(/[^a-zA-Z0-9_]+/g, '_');
+          const useLeft = meta.preferredHand === 'left' && Boolean(leftBoneUuid);
+          const boneUuid = useLeft ? leftBoneUuid : targetBoneUuid;
+          attachObjectAsSocketItem(gltf.scene, meta.name, 'preset', preset, {
+            boneUuid,
+            handSide: useLeft ? 'left' : boneUuid === leftBoneUuid ? 'left' : 'right',
+            autoFit: true,
+          });
+          showNotice(
+            `Attached ${meta.name} to ${useLeft ? 'Left Hand' : socketName}.`,
+            'success',
+          );
+        } catch (err) {
+          showNotice(
+            `Failed to load ${meta.name}: ${err instanceof Error ? err.message : 'Network error'}`,
+            'error',
+          );
+        }
+        return;
+      }
+
       const obj = createProceduralItem(preset);
-      const labels: Record<ItemPresetId, string> = {
+      const labels: Record<Exclude<ItemPresetId, keyof typeof WEBSITE_WEAPON_PRESETS>, string> = {
         longsword: 'Longsword',
         staff: 'Arcane Staff',
         torch: 'Plasma Torch',
@@ -379,7 +646,77 @@ export default function App() {
       attachObjectAsSocketItem(obj, labels[preset], 'preset', preset);
       showNotice(`Attached ${labels[preset]} to ${socketName}.`, 'success');
     },
-    [attachObjectAsSocketItem, showNotice, socketName],
+    [attachObjectAsSocketItem, leftBoneUuid, showNotice, socketName, targetBoneUuid],
+  );
+
+  const handleDuplicateItemToOtherHand = useCallback(
+    (itemId: string) => {
+      const sourceItem = items.find((i) => i.id === itemId);
+      if (!sourceItem) return;
+
+      const isCurrentlyLeft =
+        sourceItem.handSide === 'left' ||
+        (Boolean(leftBoneUuid) && sourceItem.boneUuid === leftBoneUuid);
+      const otherBoneUuid = isCurrentlyLeft ? rightBoneUuid : leftBoneUuid;
+      const otherSide: 'right' | 'left' = isCurrentlyLeft ? 'right' : 'left';
+
+      if (!otherBoneUuid) {
+        showNotice(`Could not find an opposite hand bone on this rig.`, 'error');
+        return;
+      }
+
+      const cloned = sourceItem.object3D.clone(true);
+      cloned.name = `${sourceItem.object3D.name || 'Weapon'}_${otherSide === 'left' ? 'L' : 'R'}`;
+      const maxAniso = viewportRef.current?.getMaxAnisotropy() ?? 4;
+      const prep = prepareItemForSocket(cloned, maxAniso);
+      const otherBone = boneMapRef.current.get(otherBoneUuid) ?? null;
+
+      // Mirror grip cleanly onto the opposite hand bone while keeping the exact scale
+      const rigGrip = computeRigGripTransform(otherBone, sourceItem.transform.scale[0]);
+      const mirroredTransform: SocketTransform = rigGrip
+        ? {
+            ...rigGrip,
+            scale: [...sourceItem.transform.scale] as [number, number, number],
+            uniformScale: sourceItem.transform.uniformScale,
+          }
+        : {
+            position: [
+              -sourceItem.transform.position[0],
+              sourceItem.transform.position[1],
+              sourceItem.transform.position[2],
+            ],
+            rotationDeg: [
+              sourceItem.transform.rotationDeg[0],
+              -sourceItem.transform.rotationDeg[1],
+              -sourceItem.transform.rotationDeg[2],
+            ],
+            scale: [...sourceItem.transform.scale] as [number, number, number],
+            uniformScale: sourceItem.transform.uniformScale,
+          };
+
+      const baseName = sourceItem.name.replace(/\s*\((L|R)\)$/i, '');
+      const dupEntry: SocketItemEntry = {
+        id: `item-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+        name: `${baseName} (${otherSide === 'left' ? 'L' : 'R'})`,
+        source: sourceItem.source,
+        presetId: sourceItem.presetId,
+        object3D: cloned,
+        boneUuid: otherBoneUuid,
+        handSide: otherSide,
+        visible: true,
+        transform: mirroredTransform,
+        meshCount: prep.meshCount,
+        triangleCount: prep.triangleCount,
+      };
+
+      setItems((prev) => [...prev, dupEntry]);
+      setActiveItemId(dupEntry.id);
+      showNotice(
+        `Duplicated "${baseName}" into ${otherSide === 'left' ? 'Left Hand' : 'Right Hand'} — dual-wielding both hands!`,
+        'success',
+      );
+    },
+    [items, leftBoneUuid, rightBoneUuid, showNotice],
   );
 
   const handleUploadItemFile = useCallback(
@@ -531,6 +868,9 @@ export default function App() {
               visible: item.visible,
               transform: item.transform,
             })),
+            fingerPose: fingerHands
+              .filter((h) => fingerCurls[h.handUuid])
+              .map((h) => ({ hand: h.handName, curls: { ...fingerCurls[h.handUuid] } })),
             verification: report,
           });
           showNotice(
@@ -560,6 +900,8 @@ export default function App() {
       bones,
       characterStats.name,
       exportFilename,
+      fingerCurls,
+      fingerHands,
       includeAnimations,
       items,
       resetToBindPose,
@@ -741,6 +1083,7 @@ export default function App() {
             setAnimDuration(d);
           }}
           onDropFiles={handleDropFiles}
+          onViewportPick={handleViewportPick}
         />
       </main>
 
@@ -822,6 +1165,7 @@ export default function App() {
         items={items}
         activeItemId={activeItemId}
         onSelectItem={setActiveItemId}
+        onDuplicateItemToOtherHand={handleDuplicateItemToOtherHand}
         onToggleItemVisible={(id) =>
           setItems((prev) =>
             prev.map((item) => (item.id === id ? { ...item, visible: !item.visible } : item)),
@@ -861,6 +1205,11 @@ export default function App() {
         onUpdateActiveTransform={handleUpdateActiveTransform}
         onApplyGripPreset={handleApplyGripPreset}
         onAutoFitActiveItem={handleAutoFitActiveItem}
+        fingerHands={fingerHands}
+        fingerCurls={fingerCurls}
+        onChangeFingerCurls={handleChangeFingerCurls}
+        fingerHandPick={fingerHandPick}
+        onPickFingerHand={setFingerHandPick}
         clips={clips}
         activeClipIndex={activeClipIndex}
         onSelectClip={(idx) => {

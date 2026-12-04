@@ -1,13 +1,14 @@
 import { hasStoredLicense, hasToolLicense } from '../../services/LicenseService.js';
-import { FREE_USES, usesLeft } from '../../services/UsesService.js';
+import { FREE_USES, FREE_USES_PER_TOOL, usesLeft } from '../../services/UsesService.js';
 import { getToolById } from './tools.js';
 
 /**
- * Every visitor gets FREE_USES downloads from each tool, no card needed (14 Nov 2026; this replaced the 4-day
- * trial). After that the tool shows the pricing block: All Access, or just that tool once it's on sale by itself.
+ * Every visitor gets FREE_USES_PER_TOOL (3) free downloads per tool, no card needed. Every tool always opens
+ * and fully functions; once a tool's free downloads are used, clicking download opens the pricing popup
+ * (£3 once to unlock that tool unlimited, £5 Site Pack for 100 site-wide downloads, or £15 All Access forever).
  * The counts live in services/UsesService.js and services/DownloadGate.js spends them.
  */
-export { FREE_USES };
+export { FREE_USES, FREE_USES_PER_TOOL };
 
 /**
  * Temporary: unlocks every tool for everyone and covers the welcome popup with
@@ -50,6 +51,13 @@ export const CHECKOUT_URL = '/checkout?plan=allaccess';
 
 export const DISCOUNT_CODE = 'G0MTE1NA';
 
+/** Site-wide download pack: £5 once for 100 downloads usable across every gated tool on up to 2 devices. */
+export const SITE_PACK_PRODUCT_ID = 'sitepack';
+export const SITE_PACK_PRICE_LABEL = '£5';
+export const SITE_PACK_DOWNLOADS_LIMIT = 100;
+export const SITE_PACK_DEVICE_LIMIT = 2;
+export const SITE_PACK_CHECKOUT_URL = '/checkout?plan=sitepack';
+
 /**
  * Team: every tool + 5,000 Cloud API operations/month on one key for a studio.
  * It is the Lemon Squeezy product the API calls Studio (worker/api/plans.js
@@ -81,15 +89,16 @@ export const KEY_EMAILS = false;
 /** Stripe's customer portal login (invoices, card, cancelling Team). Set once the portal is switched on in Stripe. */
 export const STRIPE_PORTAL_URL = '';
 
-/** True if the visitor has paid for this tool: All Access, a single-tool key for it, or everything is free. */
+/** True if this tool has unlimited downloads: free tool, All Access / Team key, £3 single-tool key, or everything is free. */
 export function isUnlocked(toolId) {
   if (toolId != null && getToolById(toolId)?.free) return true; // tools marked `free` in tools.js are never gated
-  return ALL_TOOLS_FREE || hasStoredLicense() || (toolId != null && hasToolLicense(toolId));
+  if (toolId != null && hasToolLicense(toolId)) return true; // £3 single-tool key unlocks this tool unlimited
+  return ALL_TOOLS_FREE || hasStoredLicense();
 }
 
 /**
- * True if the visitor can use this tool now: it's unlocked, or it still has free downloads left. Without a tool
- * ID it only asks about a paid key (All Access).
+ * True if the visitor can use this tool now: unlimited access (All Access / Team / single-tool key / free tool),
+ * or remaining downloads (free download or £5 site-wide pack). Without a tool ID it only asks about All Access.
  */
 export function hasAccess(toolId) {
   return isUnlocked(toolId) || (toolId != null && usesLeft(toolId) > 0);

@@ -1,0 +1,39 @@
+<!doctype html>
+<html lang="en" class="dark">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <!-- Embedded at /alpha-cutout: index its content as part of that page, not as a page of its own. -->
+    <meta name="robots" content="noindex, indexifembedded">
+    <script>
+      if (window.top === window.self && !location.search.includes('standalone=true') && !location.search.includes('widget=1')) {
+        var h = location.hostname;
+        if (h.includes('assetbench') || h.includes('workers.dev') || h === 'localhost' || h === '127.0.0.1') location.replace('/alpha-cutout');
+      }
+    </script>
+    <script src="../run-beacon.js"></script>
+    <title>ASSET BENCH — SpriteSheet Forge</title>
+    <meta
+      name="description"
+      content="Asset Bench SpriteSheet Forge — Local browser sprite sheet splitter, cutter, background remover, and alpha edge refiner."
+    />
+    <meta property="og:title" content="ASSET BENCH — SpriteSheet Forge" />
+    <meta
+      property="og:description"
+      content="Asset Bench SpriteSheet Forge — Local browser sprite sheet splitter, cutter, background remover, and alpha edge refiner."
+    />
+    <meta property="og:type" content="website" />
+    <meta name="twitter:card" content="summary_large_image" />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=DM+Sans:ital,opsz,wght@0,9..40,400;0,9..40,500;0,9..40,600;0,9..40,700&family=JetBrains+Mono:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@600;700;800&display=swap"
+      rel="stylesheet"
+    />
+    <style data-ab-sharp>*,*::before,*::after{border-radius:0!important}input[type=range]::-webkit-slider-thumb,input[type=range]::-moz-range-thumb,.rounded-full{border-radius:9999px!important}</style>
+  </head>
+  <body class="bg-[#07090F] text-[#F1F5F9] antialiased selection:bg-[#E5A93C]/25 selection:text-[#F8D070]">
+    <div id="root"></div>
+    <script type="module" src="/src/main.tsx"></script>
+  </body>
+</html>

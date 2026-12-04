@@ -109,7 +109,7 @@ export function sortClipsIdleFirst(clips) {
  * allowing a lossless key-for-key track copy.
  */
 export function canUseSameSkeletonFastPath(sourceDetection, targetDetection, clip, options = {}) {
-  if (options.mirror || options.lockFeet || options.keepHands) return false;
+  if (options.mirror || options.lockFeet || options.keepHands || options.snapToFloor) return false;
   if (options.rootMotion && options.rootMotion !== 'keep') return false;
   if (options.trimStart && options.trimStart > 1e-4) return false;
   if (options.trimEnd && options.trimEnd < clip.duration - 1e-4) return false;
@@ -263,6 +263,7 @@ export function retargetClip(sourceRoot, targetRoot, clip, options = {}) {
   const mirror = Boolean(options.mirror);
   const lockFeet = Boolean(options.lockFeet);
   const keepHands = Boolean(options.keepHands);
+  const snapToFloor = Boolean(options.snapToFloor); // 30 Nov (user: "add a snap to floor function on the retargeter")
   const pruneRedundant = options.pruneRedundant !== false;
 
   const mapping = buildBoneMapping(sourceDetection, targetDetection, options.customMapping || {});
@@ -750,7 +751,7 @@ export function retargetClip(sourceRoot, targetRoot, clip, options = {}) {
     for (const bName of activeRotTargetBones) {
       rotTrackData.set(bName, new Float32Array(numFrames * 4));
     }
-    if (tHipsBone && (movedPositionBones.has(sourceRootBoneName) || effectiveSourceFloorY !== restFloorY)) {
+    if (tHipsBone && (snapToFloor || movedPositionBones.has(sourceRootBoneName) || effectiveSourceFloorY !== restFloorY)) {
       posTrackData.set(tHipsBone.name, new Float32Array(numFrames * 3));
     }
     if (dedicatedRootNode && rootMotion === 'root-bone') {
@@ -839,6 +840,38 @@ export function retargetClip(sourceRoot, targetRoot, clip, options = {}) {
       }
     }
 
+    // Snap to floor: shift the whole clip up/down (one constant offset, so jumps keep their air time) until the
+    // lowest foot over the clip sits at the character's rest-pose foot height, i.e. standing on the ground.
+    let snapShift = null;
+    if (snapToFloor && tHipsBone && posTrackData.has(tHipsBone.name) && (tLFoot || tRFoot)) {
+      let lowest = Infinity;
+      for (let f = 0; f < numFrames; f++) {
+        if (tLFoot) lowest = Math.min(lowest, finalLeftFootPos[f].y);
+        if (tRFoot) lowest = Math.min(lowest, finalRightFootPos[f].y);
+      }
+      const restLowest = Math.min(tLFoot ? tLFootRestY : Infinity, tRFoot ? tRFootRestY : Infinity);
+      const dy = restLowest - lowest;
+      if (Number.isFinite(dy) && Math.abs(dy) > 1e-5) {
+        // World-space up/down offset -> hips' local space (FBX armatures are often rotated/scaled)
+        const parent = tHipsBone.parent;
+        const hipsWorld = new THREE.Vector3().setFromMatrixPosition(tHipsBone.matrixWorld);
+        const localDelta = new THREE.Vector3(0, dy, 0);
+        if (parent) {
+          parent.updateMatrixWorld(true);
+          localDelta.copy(parent.worldToLocal(hipsWorld.clone().add(new THREE.Vector3(0, dy, 0)))).sub(parent.worldToLocal(hipsWorld.clone()));
+        }
+        const arr = posTrackData.get(tHipsBone.name);
+        for (let f = 0; f < numFrames; f++) {
+          arr[f * 3] += localDelta.x;
+          arr[f * 3 + 1] += localDelta.y;
+          arr[f * 3 + 2] += localDelta.z;
+          finalLeftFootPos[f].y += dy;
+          finalRightFootPos[f].y += dy;
+        }
+      }
+      snapShift = Number.isFinite(dy) ? dy : 0;
+    }
+
     // Build output keyframe tracks and losslessly remove redundant keys
     const timesArray = new Float32Array(outTimes);
     const rawTracks = [];
@@ -899,6 +932,14 @@ export function retargetClip(sourceRoot, targetRoot, clip, options = {}) {
     }
     if (lockFeet) {
       notes.push('Two-bone leg IK foot locking applied during planted frames.');
+    }
+    if (snapToFloor) {
+      if (snapShift === null) warnings.push('Snap to floor skipped: no hips or foot bones found on the character.');
+      else if (Math.abs(snapShift) <= 1e-5) notes.push('Snap to floor: feet were already on the ground.');
+      else {
+        const pct = ((Math.abs(snapShift) / Math.max(targetStandingHipHeight, 1e-4)) * 100).toFixed(1);
+        notes.push(`Snapped to floor: moved the clip ${snapShift > 0 ? 'up' : 'down'} ${pct}% of hip height so the lowest foot touches the ground.`);
+      }
     }
     if (keepHands) {
       notes.push('Two-bone arm IK applied to keep hands on target relative to chest.');

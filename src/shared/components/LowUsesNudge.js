@@ -38,14 +38,14 @@ export function showLowUsesNudge(tool) {
   card = document.createElement('aside');
   card.className = 'uses-nudge';
   card.setAttribute('role', 'status');
-  card.setAttribute('aria-label', `${left} free downloads left in ${tool.name}`);
+  card.setAttribute('aria-label', `${left} downloads left in ${tool.name}`);
   card.innerHTML = `
     <button type="button" class="uses-nudge__x" aria-label="Close">×</button>
-    <p class="uses-nudge__eyebrow"><b>${left}</b> free download${left === 1 ? '' : 's'} left</p>
-    <p class="uses-nudge__title">${product ? `Keep ${esc(tool.name)} for ${TOOL_PRICE_LABEL}` : `Keep ${esc(tool.name)} going`}</p>
-    <p class="uses-nudge__text">${product ? 'Yours for good, no subscription. Or' : 'Get it'} every tool for ${PRICE_LABEL}, unlocked forever.</p>
+    <p class="uses-nudge__eyebrow"><b>${left}</b> download${left === 1 ? '' : 's'} left</p>
+    <p class="uses-nudge__title">${product ? `Unlock ${esc(tool.name)} unlimited for ${TOOL_PRICE_LABEL}` : `Keep ${esc(tool.name)} going`}</p>
+    <p class="uses-nudge__text">${product ? 'Pay once, unlimited forever. Or get' : 'Get'} every tool for ${PRICE_LABEL}, unlocked forever.</p>
     <div class="uses-nudge__actions">
-      ${product ? `<a class="btn btn--primary uses-nudge__btn" href="${esc(product.checkoutUrl)}" target="_blank" rel="noopener">Keep it · ${TOOL_PRICE_LABEL}</a>` : ''}
+      ${product ? `<a class="btn btn--primary uses-nudge__btn" href="${esc(product.checkoutUrl)}" target="_blank" rel="noopener">Unlock unlimited · ${TOOL_PRICE_LABEL}</a>` : ''}
       <a class="btn ${product ? 'btn--secondary' : 'btn--primary'} uses-nudge__btn" href="${esc(CHECKOUT_URL)}" target="_blank" rel="noopener">All Access · ${PRICE_LABEL.replace(' once', '')}</a>
       <button type="button" class="uses-nudge__later">Not now</button>
     </div>`;

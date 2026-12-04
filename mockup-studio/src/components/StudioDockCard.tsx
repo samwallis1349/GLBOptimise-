@@ -5,10 +5,13 @@ import {
   ChevronDown,
   Coffee,
   Contrast,
+  Download,
   Eye,
+  FolderArchive,
   Frame,
   Grid2x2,
   Image as ImageIcon,
+  Loader2,
   Lock,
   Minus,
   Move,
@@ -64,6 +67,10 @@ interface StudioDockCardProps {
   backdropId: BackdropId;
   onSelectBackdrop: (id: BackdropId) => void;
   isTightEmbed?: boolean;
+  isToolMode?: boolean;
+  onExportAllMockups?: () => void;
+  isExportingAll?: boolean;
+  exportAllProgress?: string;
   movePrintMode: boolean;
   onToggleMovePrint: () => void;
   activeCamera: CameraPreset;
@@ -76,6 +83,11 @@ interface StudioDockCardProps {
   onSelectDesign: (id: string) => void;
   onUploadFiles: (files: FileList) => void;
   onDeleteDesign: (id: string) => void;
+  /** Remove background from an uploaded design (strength 1 or 2) / undo it (3 Dec 2026). */
+  onRemoveBackground: (id: string, strength?: number) => void;
+  onRestoreBackground: (id: string) => void;
+  bgBusy: boolean;
+  bgNote: string;
   isOwnerMode: boolean;
   onRequestOwnerUnlock: () => void;
   onExitOwnerMode: () => void;
@@ -171,6 +183,10 @@ export const StudioDockCard: React.FC<StudioDockCardProps> = ({
   backdropId,
   onSelectBackdrop,
   isTightEmbed = false,
+  isToolMode = false,
+  onExportAllMockups,
+  isExportingAll = false,
+  exportAllProgress = '',
   movePrintMode,
   onToggleMovePrint,
   activeCamera,
@@ -183,6 +199,10 @@ export const StudioDockCard: React.FC<StudioDockCardProps> = ({
   onSelectDesign,
   onUploadFiles,
   onDeleteDesign,
+  onRemoveBackground,
+  onRestoreBackground,
+  bgBusy,
+  bgNote,
   isOwnerMode,
   onRequestOwnerUnlock,
   onExitOwnerMode,
@@ -912,7 +932,7 @@ export const StudioDockCard: React.FC<StudioDockCardProps> = ({
                                   <Check className="h-3 w-3 text-amber-400 shrink-0" />
                                 )}
                               </button>
-                              {isOwnerMode && design.isUploaded && (
+                              {design.isUploaded && (
                                 <button
                                   type="button"
                                   onClick={() => onDeleteDesign(design.id)}
@@ -1011,7 +1031,7 @@ export const StudioDockCard: React.FC<StudioDockCardProps> = ({
                           {design.name}
                         </p>
                       </button>
-                      {isOwnerMode && design.isUploaded && (
+                      {design.isUploaded && (
                         <button
                           type="button"
                           onClick={() => onDeleteDesign(design.id)}
@@ -1093,8 +1113,9 @@ export const StudioDockCard: React.FC<StudioDockCardProps> = ({
             </div>
           </div>
 
-          {/* Hidden Owner-Only Upload Bar */}
-          {isOwnerMode && (
+          {/* Upload Bar: visible to everyone since 3 Dec 2026 (user: "add an upload image feature"); the image stays in
+              the visitor's browser. Logo + lock stay owner-only. */}
+          {true && (
             <div
               onDragOver={(e) => {
                 e.preventDefault();
@@ -1108,41 +1129,45 @@ export const StudioDockCard: React.FC<StudioDockCardProps> = ({
                   onUploadFiles(e.dataTransfer.files);
                 }
               }}
-              className={`flex flex-wrap items-center justify-between gap-2 rounded-xl border border-dashed px-2.5 py-1.5 transition-all ${
+              className={`flex flex-wrap items-center justify-between gap-2 rounded-xl border border-dashed px-2.5 py-2 transition-all ${
                 isDraggingUpload
                   ? 'border-amber-400 bg-amber-500/18'
                   : 'border-amber-400/45 bg-amber-500/10'
               }`}
             >
-              <span className="text-[10px] font-semibold text-amber-300 truncate">
-                Owner Mode · Drop PNG/JPG
+              <span className="text-[11px] font-semibold text-amber-300 truncate">
+                {isOwnerMode && !isToolMode ? 'Owner Mode · Drop PNG/JPG' : 'Drop your own image (PNG / JPG / SVG)'}
               </span>
               <div className="flex items-center gap-1.5 shrink-0">
-                <button
-                  type="button"
-                  onClick={() => brandLogoInputRef.current?.click()}
-                  title="Upload custom AssetBench promo-pack brand logo"
-                  className="flex items-center gap-1 rounded-md border border-amber-400/50 bg-amber-500/15 hover:bg-amber-500/25 px-2 py-1 text-[10px] font-semibold text-amber-200 transition-colors whitespace-nowrap cursor-pointer"
-                >
-                  <Upload className="h-3 w-3" />
-                  Logo
-                </button>
+                {isOwnerMode && !isToolMode && (
+                  <button
+                    type="button"
+                    onClick={() => brandLogoInputRef.current?.click()}
+                    title="Upload custom AssetBench promo-pack brand logo"
+                    className="flex items-center gap-1 rounded-md border border-amber-400/50 bg-amber-500/15 hover:bg-amber-500/25 px-2 py-1 text-[10px] font-semibold text-amber-200 transition-colors whitespace-nowrap cursor-pointer"
+                  >
+                    <Upload className="h-3 w-3" />
+                    Logo
+                  </button>
+                )}
                 <button
                   type="button"
                   onClick={() => fileInputRef.current?.click()}
-                  className="flex items-center gap-1 rounded-md bg-[#EE3E38] hover:bg-[#F5544E] px-2 py-1 text-[10px] font-semibold text-white transition-colors whitespace-nowrap cursor-pointer"
+                  className="flex items-center gap-1 rounded-md bg-[#EE3E38] hover:bg-[#F5544E] px-2.5 py-1 text-[11px] font-semibold text-white transition-colors whitespace-nowrap cursor-pointer"
                 >
                   <Upload className="h-3 w-3" />
-                  Upload
+                  Upload Image
                 </button>
-                <button
-                  type="button"
-                  onClick={onExitOwnerMode}
-                  title="Lock owner upload mode"
-                  className="flex items-center gap-1 rounded-md border border-slate-700 bg-[#0A1019] px-1.5 py-1 text-[10px] font-medium text-slate-300 hover:text-white transition-colors cursor-pointer"
-                >
-                  <Lock className="h-3 w-3 text-amber-400" />
-                </button>
+                {isOwnerMode && !isToolMode && (
+                  <button
+                    type="button"
+                    onClick={onExitOwnerMode}
+                    title="Lock owner upload mode"
+                    className="flex items-center gap-1 rounded-md border border-slate-700 bg-[#0A1019] px-1.5 py-1 text-[10px] font-medium text-slate-300 hover:text-white transition-colors cursor-pointer"
+                  >
+                    <Lock className="h-3 w-3 text-amber-400" />
+                  </button>
+                )}
               </div>
               <input
                 ref={brandLogoInputRef}
@@ -1168,6 +1193,47 @@ export const StudioDockCard: React.FC<StudioDockCardProps> = ({
                   e.target.value = '';
                 }}
               />
+              {selectedDesign?.isUploaded && (
+                <div className="flex w-full flex-wrap items-center gap-1.5 pt-1.5 border-t border-amber-400/20">
+                  <span className="text-[10.5px] text-slate-300 truncate mr-auto">
+                    {bgBusy ? 'Removing background…' : bgNote || `${selectedDesign.name}: take the background off?`}
+                  </span>
+                  {!selectedDesign.bgRemoved ? (
+                    <button
+                      type="button"
+                      disabled={bgBusy}
+                      onClick={() => onRemoveBackground(selectedDesign.id, 1)}
+                      className="flex items-center gap-1 border border-amber-400/60 bg-amber-500/15 hover:bg-amber-500/25 px-2 py-1 text-[10.5px] font-semibold text-amber-200 transition-colors whitespace-nowrap cursor-pointer disabled:opacity-50"
+                    >
+                      <Scissors className="h-3 w-3" />
+                      Remove background
+                    </button>
+                  ) : (
+                    <>
+                      {selectedDesign.bgRemoved < 2 && (
+                        <button
+                          type="button"
+                          disabled={bgBusy}
+                          onClick={() => onRemoveBackground(selectedDesign.id, 2)}
+                          title="Takes more of the background - for gradients or noisy photos"
+                          className="flex items-center gap-1 border border-amber-400/60 bg-amber-500/15 hover:bg-amber-500/25 px-2 py-1 text-[10.5px] font-semibold text-amber-200 transition-colors whitespace-nowrap cursor-pointer disabled:opacity-50"
+                        >
+                          <Scissors className="h-3 w-3" />
+                          Stronger
+                        </button>
+                      )}
+                      <button
+                        type="button"
+                        disabled={bgBusy}
+                        onClick={() => onRestoreBackground(selectedDesign.id)}
+                        className="flex items-center gap-1 border border-slate-600 bg-[#0A1019] px-2 py-1 text-[10.5px] font-medium text-slate-200 hover:text-white transition-colors whitespace-nowrap cursor-pointer disabled:opacity-50"
+                      >
+                        Undo
+                      </button>
+                    </>
+                  )}
+                </div>
+              )}
             </div>
           )}
         </div>
@@ -1265,8 +1331,9 @@ export const StudioDockCard: React.FC<StudioDockCardProps> = ({
             </div>
           </div>
 
-          {/* Quantity + Bulk Savings + Bundle Add-ons */}
-          <div className="rounded-xl border border-slate-800/85 bg-[#080D16] px-2.5 py-2.5 space-y-2 text-[11px]">
+          {/* Quantity + Bulk Savings + Bundle Add-ons (Merch Card only) */}
+          {!isToolMode && (
+            <div className="rounded-xl border border-slate-800/85 bg-[#080D16] px-2.5 py-2.5 space-y-2 text-[11px]">
             <div className="flex items-center justify-between gap-2">
               <div className="flex items-center rounded-lg border border-slate-700/80 bg-[#060A13] h-7">
                 <button
@@ -1331,24 +1398,73 @@ export const StudioDockCard: React.FC<StudioDockCardProps> = ({
               })}
             </div>
           </div>
+          )}
 
-          {/* Primary Glowing CTA: OPEN LIVE STRIPE CHECKOUT & SHIPPING POLICY */}
-          <div className="flex flex-col">
-            <button
-              type="button"
-              onClick={onOpenCheckout}
-              className="ab-orange-btn flex items-center justify-center gap-2 rounded-full px-4 py-3.5 text-sm font-extrabold tracking-wide text-white active:scale-[0.99] transition-all whitespace-nowrap cursor-pointer"
-            >
-              <ShoppingCart className="h-4 w-4 shrink-0" />
-              <span className="font-mono tabular-nums">
-                BUY NOW — £{totalPrice.toFixed(2)}
-              </span>
-            </button>
+          {/* Primary CTA: Download PNG + Export All Mockups in Tool Mode, Buy Now in Merch Card */}
+          <div className="flex flex-col gap-2">
+            {isToolMode ? (
+              <>
+                <button
+                  type="button"
+                  onClick={onExportSnapshot}
+                  disabled={isExportingAll}
+                  className="ab-orange-btn flex items-center justify-center gap-2 rounded-full px-4 py-3 text-sm font-extrabold tracking-wide text-white active:scale-[0.99] transition-all whitespace-nowrap cursor-pointer disabled:opacity-60"
+                >
+                  <Download className="h-4 w-4 shrink-0" />
+                  <span>DOWNLOAD MOCKUP PNG</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={onExportAllMockups}
+                  disabled={isExportingAll}
+                  className="flex items-center justify-center gap-2 rounded-full border border-amber-400/55 bg-amber-500/15 hover:bg-amber-500/25 px-4 py-2.5 text-xs font-bold tracking-wide text-amber-200 active:scale-[0.99] transition-all whitespace-nowrap cursor-pointer disabled:opacity-60"
+                >
+                  {isExportingAll ? (
+                    <Loader2 className="h-4 w-4 shrink-0 animate-spin" />
+                  ) : (
+                    <FolderArchive className="h-4 w-4 shrink-0" />
+                  )}
+                  <span>
+                    {isExportingAll
+                      ? `EXPORTING ${exportAllProgress || 'ALL MOCKUPS…'}`
+                      : `EXPORT ALL ${PRODUCTS.length} MOCKUPS (.ZIP)`}
+                  </span>
+                </button>
+              </>
+            ) : selectedDesign?.isUploaded ? (
+              // 3 Dec 2026: a visitor's own upload never leaves their browser, so it can't be printed from an order
+              // (the order would only carry its id). They get the mockup PNG instead.
+              <>
+                <button
+                  type="button"
+                  onClick={onExportSnapshot}
+                  className="ab-orange-btn flex items-center justify-center gap-2 rounded-full px-4 py-3.5 text-sm font-extrabold tracking-wide text-white active:scale-[0.99] transition-all whitespace-nowrap cursor-pointer"
+                >
+                  <Download className="h-4 w-4 shrink-0" />
+                  <span>DOWNLOAD MOCKUP PNG</span>
+                </button>
+                <p className="text-[10.5px] text-slate-400 text-center leading-snug">
+                  Your own images are for mockups. To order merch, pick one of our designs.
+                </p>
+              </>
+            ) : (
+              <button
+                type="button"
+                onClick={onOpenCheckout}
+                className="ab-orange-btn flex items-center justify-center gap-2 rounded-full px-4 py-3.5 text-sm font-extrabold tracking-wide text-white active:scale-[0.99] transition-all whitespace-nowrap cursor-pointer"
+              >
+                <ShoppingCart className="h-4 w-4 shrink-0" />
+                <span className="font-mono tabular-nums">
+                  BUY NOW — £{totalPrice.toFixed(2)}
+                </span>
+              </button>
+            )}
           </div>
         </div>
       </div>
 
-      {/* ==================== VISIBLE SHIPPING POLICY BAR (UK & INTERNATIONAL RATES) ==================== */}
+      {/* ==================== VISIBLE SHIPPING POLICY BAR (Merch Card only) ==================== */}
+      {!isToolMode && (
       <section
         aria-label="Shipping Policy"
         className="rounded-xl border border-slate-800/85 bg-[#080D16]/95 px-3.5 py-2.5 flex flex-col @[780px]:flex-row @[780px]:items-center justify-between gap-3"
@@ -1405,8 +1521,10 @@ export const StudioDockCard: React.FC<StudioDockCardProps> = ({
           </table>
         </div>
       </section>
+      )}
 
       {/* ==================== COMPACT TRUST & SPEC FOOTER ==================== */}
+      {!isToolMode && (
       <footer className="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-slate-800/80 text-[10px] text-slate-300/90">
         <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1">
           <span className="inline-flex items-center gap-1 whitespace-nowrap">
@@ -1432,6 +1550,7 @@ export const StudioDockCard: React.FC<StudioDockCardProps> = ({
           {activeProduct.materialSpec} · {activeProduct.printAreaSpec}
         </span>
       </footer>
+      )}
     </section>
   );
 };

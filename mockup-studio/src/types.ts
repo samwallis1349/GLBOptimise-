@@ -11,6 +11,10 @@ export interface DesignAsset {
   preferCutout?: boolean;
   /** Optional thumbnail backdrop contrast for dark-text transparent brand marks */
   thumbBg?: 'light' | 'dark';
+  /** The image as uploaded, kept after Remove background so it can be undone (3 Dec 2026). */
+  originalSrc?: string;
+  /** How hard the background was removed (1 = normal, 2 = stronger); unset = not removed. */
+  bgRemoved?: number;
 }
 
 export interface PrintZone {

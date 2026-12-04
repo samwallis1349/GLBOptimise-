@@ -8,6 +8,8 @@ import { worldBox } from './arranger/bounds.js';
 import { adaptClip, disposeAsset, groupFiles, loadAsset, loadClipsFromFiles, renderThumbnails } from './arranger/library.js';
 import { disposeGroundTextures, getGroundTexture, loadCustomGroundTexture } from './arranger/groundTextures.js';
 import { exportInstances } from './arranger/exportScene.js';
+import { cloneWalkConfig, computeWalkPreviewPoints, measureAnimationStride, summarizeWalk } from './arranger/walkTravel.js';
+import { buildCharacterSceneClip, cloneSceneAnim, computeFaceYaw, computeWalkToTargetPoint } from './arranger/sceneTimeline.js';
 import { icon } from './arranger/icons.js';
 import { downloadBlob } from '../../shared/utils/download.js';
 
@@ -45,7 +47,7 @@ export function mount(container) {
     filter: 'all',
     assetSearch: '',
     sceneSearch: '',
-    mode: 'select',
+    mode: 'move',
     scaleLock: true,
     arrangeAxis: 'x',
     format: 'glb',
@@ -58,21 +60,27 @@ export function mount(container) {
     lastOffset: null,
     gizmoStart: null,
     animExpanded: false,
+    animTab: 'actions',
     renamingId: null,
     draggingAssetId: null,
     busy: 0,
+    scenePlaying: false,
+    sceneTime: 0,
+    sceneDuration: 0,
   };
 
   cacheElements();
   viewer = new ArrangerViewer(el.canvas, {
     onPick: handlePick,
+    onWalkPoint: handleWalkPoint,
+    onFrame: handleSceneFrame,
     onGizmoStart: handleGizmoStart,
     onGizmoChange: handleGizmoChange,
     onGizmoEnd: () => { s.gizmoStart = null; commit(); },
   });
   applyGround();
   wireEvents();
-  setMode('select');
+  setMode('move');
   commit();
   renderAll();
   return unmount;
@@ -91,17 +99,35 @@ function unmount() {
 }
 
 function cacheElements() {
-  const q = (selector) => document.querySelector(selector);
+  const app = document.getElementById('aa-app');
+  const q = (selector) => app.querySelector(selector);
+  const qa = (selector) => [...app.querySelectorAll(selector)];
   const id = (name) => document.getElementById(`aa-${name}`);
   el = {
-    app: id('app'), canvas: id('canvas'), viewport: id('viewport'), library: id('library'),
+    app, canvas: id('canvas'), viewport: id('viewport'), library: id('library'),
     file: id('file'), drop: id('drop'), addAssets: id('add-assets'), assetCount: id('asset-count'),
     assetSearch: id('asset-search'), assets: id('assets'), assetsEmpty: id('assets-empty'),
     outliner: id('outliner'), instanceCount: id('instance-count'), sceneSearch: id('scene-search'),
+    selectAll: id('select-all'), clearScene: id('clear-scene'),
     transformTarget: id('transform-target'), snapFloor: id('snap-floor'), scaleLockBtn: id('scale-lock'),
     anim: id('anim'), animToggle: id('anim-toggle'), animBody: id('anim-body'), animCount: id('anim-count'),
-    animSummary: id('anim-summary'), animClip: id('anim-clip'), animPlay: id('anim-play'), animPause: id('anim-pause'),
-    animRestart: id('anim-restart'), animLoop: id('anim-loop'), animSpeed: id('anim-speed'),
+    animSummary: id('anim-summary'), animClip: id('anim-clip'), addClip: id('add-clip'), clipFile: id('clip-file'),
+    animPlay: id('anim-play'), animRestart: id('anim-restart'), animSpeed: id('anim-speed'),
+    panelActions: id('panel-actions'), panelWalk: id('panel-walk'),
+    tabActionsBadge: id('tab-actions-badge'), tabWalkBadge: id('tab-walk-badge'),
+    storyWalkLink: id('story-walk-link'), storyWalkText: id('story-walk-text'),
+    scenebar: id('scenebar'), scenePlay: id('scene-play'), sceneReset: id('scene-reset'), sceneScrub: id('scene-scrub'), sceneTime: id('scene-time'),
+    scClipSep: id('sc-clip-sep'), scClip: id('sc-clip'),
+    endPills: id('end-pills'), startDelay: id('start-delay'), delayNow: id('delay-now'),
+    targetRow: id('target-row'), targetSelect: id('target-select'), faceTarget: id('face-target'), walkToTarget: id('walk-to-target'),
+    addStep: id('add-step'), stepsList: id('steps-list'),
+    walkOpts: id('walk-opts'), walkModes: id('walk-modes'), walkDist: id('walk-dist'), walkDistSlider: id('walk-dist-slider'), walkDistWrap: id('walk-dist-wrap'),
+    walkPace: id('walk-pace'), walkPaceVal: id('walk-pace-val'), walkPaceAuto: id('walk-pace-auto'),
+    walkFwdPills: id('walk-fwd-pills'), walkDrift: id('walk-drift'), walkSeam: id('walk-seam'), walkMeta: id('walk-meta'),
+    walkPill: id('walk-pill'), walkDraw: id('walk-draw'), walkWpSection: id('walk-wp-section'),
+    walkWpUndo: id('walk-wp-undo'), walkWpClear: id('walk-wp-clear'), walkLoop: id('walk-loop'),
+    walkbar: id('walkbar'), walkbarLabel: id('walkbar-label'), walkbarInfo: id('walkbar-info'),
+    wbUndo: id('wb-undo'), wbLoop: id('wb-loop'), wbClear: id('wb-clear'), wbPlay: id('wb-play'), wbDone: id('wb-done'),
     groundTexture: id('ground-texture'), uploadTexture: id('upload-texture'), textureFile: id('texture-file'),
     planeDown: id('plane-down'), planeUp: id('plane-up'), planeSize: id('plane-size'), planePreview: id('plane-preview'),
     gridVisible: id('grid-visible'), groundVisible: id('ground-visible'), gridToggle: id('grid-toggle'),
@@ -111,8 +137,9 @@ function cacheElements() {
     snapMove: id('snap-move'), snapRotate: id('snap-rotate'), shadows: id('shadows'),
     dropOverlay: id('drop-overlay'), dropLabel: id('drop-label'), hint: id('hint'), busy: id('busy'), busyLabel: id('busy-label'),
     toasts: id('toasts'),
-    fields: [...document.querySelectorAll('.aa-transform input[data-field]')],
+    fields: qa('.aa-transform input[data-field]'),
     q,
+    qa,
   };
 }
 
@@ -127,7 +154,8 @@ function wireEvents() {
   const pick = () => el.file.click();
   on(el.drop, 'click', pick);
   on(el.addAssets, 'click', pick);
-  on(el.file, 'change', () => { importFiles([...el.file.files]); el.file.value = ''; });
+  // Newly uploaded models (including the Runestone Guardian sample) go straight onto the stage so visitors see them immediately.
+  on(el.file, 'change', () => { importFiles([...el.file.files], { place: true, isSample: !!el.file.dataset.abSample }); el.file.value = ''; });
 
   // Library panel accepts file drops anywhere.
   on(el.library, 'dragover', (event) => {
@@ -140,13 +168,13 @@ function wireEvents() {
     if (!event.dataTransfer.files.length) return;
     event.preventDefault();
     el.drop.classList.remove('is-dragging');
-    importFiles([...event.dataTransfer.files]);
+    importFiles([...event.dataTransfer.files], { place: true });
   });
 
   on(el.assetSearch, 'input', () => { s.assetSearch = el.assetSearch.value.trim().toLowerCase(); renderLibrary(); });
-  document.querySelectorAll('.aa-filter').forEach((button) => on(button, 'click', () => {
+  el.qa('.aa-filter').forEach((button) => on(button, 'click', () => {
     s.filter = button.dataset.filter;
-    document.querySelectorAll('.aa-filter').forEach((b) => b.classList.toggle('is-active', b === button));
+    el.qa('.aa-filter').forEach((b) => b.classList.toggle('is-active', b === button));
     renderLibrary();
   }));
 
@@ -184,19 +212,20 @@ function wireEvents() {
   on(el.viewport, 'drop', (event) => {
     event.preventDefault();
     hideDropOverlay();
+    const dropPoint = viewer.groundPoint(event.clientX, event.clientY);
     const assetId = Number(event.dataTransfer.getData(DRAG_TYPE));
     if (assetId) {
       const asset = s.assets.find((a) => a.id === assetId);
-      if (asset) addInstance(asset, viewer.groundPoint(event.clientX, event.clientY));
+      if (asset) addInstance(asset, dropPoint);
     } else if (event.dataTransfer.files.length) {
-      handleViewportFiles([...event.dataTransfer.files]);
+      handleViewportFiles([...event.dataTransfer.files], dropPoint);
     }
   });
 
-  document.querySelectorAll('[data-mode]').forEach((button) => on(button, 'click', () => setMode(button.dataset.mode)));
-  document.querySelectorAll('[data-action]').forEach((button) => on(button, 'click', () => runAction(button.dataset.action)));
-  document.querySelectorAll('[data-view]').forEach((button) => on(button, 'click', () => {
-    document.querySelectorAll('[data-view]').forEach((b) => b.classList.toggle('is-active', b === button));
+  el.qa('[data-mode]').forEach((button) => on(button, 'click', () => setMode(button.dataset.mode)));
+  el.qa('[data-action]').forEach((button) => on(button, 'click', () => runAction(button.dataset.action)));
+  el.qa('[data-view]').forEach((button) => on(button, 'click', () => {
+    el.qa('[data-view]').forEach((b) => b.classList.toggle('is-active', b === button));
     viewer.setView(button.dataset.view);
   }));
   on(el.q('#aa-frame-selected'), 'click', frameSelected);
@@ -217,6 +246,14 @@ function wireEvents() {
   });
 
   // Outliner
+  on(el.selectAll, 'click', selectAllVisible);
+  on(el.clearScene, 'click', () => {
+    if (!s.instances.length) return;
+    el.settings.hidden = true;
+    el.settingsBtn.setAttribute('aria-expanded', 'false');
+    deleteInstances(s.instances.map((i) => i.id));
+    toast('Scene cleared — press Ctrl+Z to undo.');
+  });
   on(el.sceneSearch, 'input', () => { s.sceneSearch = el.sceneSearch.value.trim().toLowerCase(); renderOutliner(); });
   on(el.outliner, 'click', (event) => {
     const row = event.target.closest('[data-instance]');
@@ -235,31 +272,312 @@ function wireEvents() {
 
   // Animations
   on(el.animToggle, 'click', () => { s.animExpanded = !s.animExpanded; updateAnimPanel(); });
-  on(el.animClip, 'change', () => {
+  on(el.addClip, 'click', () => {
+    const instance = primary();
+    if (!instance) { toast('Select a rigged model first.'); return; }
+    el.clipFile.click();
+  });
+  on(el.clipFile, 'change', () => {
+    const files = [...el.clipFile.files];
+    el.clipFile.value = '';
+    if (files.length) attachClipsToSelected(files);
+  });
+  on(el.anim, 'dragover', (event) => {
+    if (!event.dataTransfer.types.includes('Files')) return;
+    const instance = primary();
+    if (!instance || !(instance.source.skinned || instance.source.clips.length)) return;
+    event.preventDefault();
+    el.anim.classList.add('is-clip-drop');
+  });
+  on(el.anim, 'dragleave', (event) => { if (!el.anim.contains(event.relatedTarget)) el.anim.classList.remove('is-clip-drop'); });
+  on(el.anim, 'drop', (event) => {
+    el.anim.classList.remove('is-clip-drop');
+    if (!event.dataTransfer.files.length) return;
+    const instance = primary();
+    if (!instance || !(instance.source.skinned || instance.source.clips.length)) return;
+    event.preventDefault();
+    attachClipsToSelected([...event.dataTransfer.files]);
+  });
+  const selectMainClip = (clipIndex) => {
     const instance = primary();
     if (!instance) return;
     const wasPlaying = instance.playing;
     stopMixer(instance);
-    instance.clipIndex = Number(el.animClip.value);
+    instance.clipIndex = Number(clipIndex) || 0;
     if (wasPlaying) playAnimation(instance);
+    commit();
     updateAnimPanel();
+  };
+  on(el.animClip, 'change', () => selectMainClip(el.animClip.value));
+  on(el.scClip, 'change', () => selectMainClip(el.scClip.value));
+  on(el.animPlay, 'click', () => {
+    const inst = primary();
+    if (!inst) return;
+    if (inst.playing) pauseAnimation(inst);
+    else playAnimation(inst);
   });
-  on(el.animPlay, 'click', () => primary() && playAnimation(primary()));
-  on(el.animPause, 'click', () => primary() && pauseAnimation(primary()));
   on(el.animRestart, 'click', () => primary() && restartAnimation(primary()));
-  on(el.animLoop, 'click', () => {
-    const instance = primary();
-    if (!instance) return;
-    instance.loop = !instance.loop;
-    if (instance.action) applyActionSettings(instance);
-    updateAnimPanel();
+  el.qa('[data-anim-tab]').forEach((btn) => on(btn, 'click', () => setAnimTab(btn.dataset.animTab)));
+  on(el.storyWalkLink, 'click', () => {
+    setAnimTab('walk');
+    const inst = primary();
+    if (inst && inst.walk.mode === 'off') {
+      setWalkMode('waypoints');
+    }
   });
   on(el.animSpeed, 'change', () => {
     const instance = primary();
     if (!instance) return;
     instance.speed = Number(el.animSpeed.value);
     if (instance.action) instance.action.timeScale = instance.speed;
+    commit();
+    updateSceneBar();
   });
+
+  // Scene Bar (Play All / Reset / Scrub) & Per-Character Scene Actions
+  on(el.scenePlay, 'click', () => {
+    if (s.scenePlaying) pauseScenePlayback();
+    else playSceneAll();
+  });
+  on(el.sceneReset, 'click', () => resetScenePlayback());
+  on(el.sceneScrub, 'input', () => scrubSceneTo(Number(el.sceneScrub.value) || 0));
+
+  el.endPills?.querySelectorAll('[data-end]').forEach((btn) => on(btn, 'click', () => {
+    const instance = primary();
+    if (!instance) return;
+    const wasPlaying = instance.playing;
+    stopMixer(instance);
+    instance.sceneAnim.endMode = btn.dataset.end;
+    instance.loop = instance.sceneAnim.endMode === 'loop';
+    if (wasPlaying) playAnimation(instance);
+    commit();
+    updateAnimPanel();
+  }));
+  on(el.startDelay, 'change', () => {
+    const instance = primary();
+    if (!instance) return;
+    stopMixer(instance);
+    instance.sceneAnim.startDelay = Math.max(0, Math.min(60, Number(el.startDelay.value) || 0));
+    commit();
+    updateAnimPanel();
+  });
+  on(el.delayNow, 'click', () => {
+    const instance = primary();
+    if (!instance) return;
+    stopMixer(instance);
+    instance.sceneAnim.startDelay = Number(s.sceneTime.toFixed(2));
+    toast(`${instance.name} now starts at ${instance.sceneAnim.startDelay.toFixed(1)}s`);
+    commit();
+    updateAnimPanel();
+  });
+  on(el.faceTarget, 'click', () => {
+    const instance = primary();
+    const tgt = getInstance(Number(el.targetSelect.value));
+    if (!instance || !tgt || tgt === instance) return;
+    stopMixer(instance);
+    const tgtPos = tgt.walkAnchor ? tgt.walkAnchor.position : tgt.object.position;
+    const yaw = computeFaceYaw(instance.object.position, tgtPos, instance.walk?.forward || '+z');
+    if (yaw != null) {
+      instance.object.rotation.y = yaw;
+      viewer.refreshSelectionBoxes();
+      refreshWalkPath();
+      updateTransformPanel();
+      commit();
+      toast(`${instance.name} is now facing ${tgt.name}`);
+    }
+  });
+  on(el.walkToTarget, 'click', () => {
+    const instance = primary();
+    const tgt = getInstance(Number(el.targetSelect.value));
+    if (!instance || !tgt || tgt === instance) return;
+    stopMixer(instance);
+    const tgtPos = tgt.walkAnchor ? tgt.walkAnchor.position : tgt.object.position;
+    const yaw = computeFaceYaw(instance.object.position, tgtPos, instance.walk?.forward || '+z');
+    if (yaw != null) instance.object.rotation.y = yaw;
+    const moverSize = worldBox(instance.object, false).getSize(new THREE.Vector3());
+    const tgtSize = worldBox(tgt.object, false).getSize(new THREE.Vector3());
+    const stopGap = THREE.MathUtils.clamp((Math.max(moverSize.x, moverSize.z) + Math.max(tgtSize.x, tgtSize.z)) * 0.55, 0.45, 2.2);
+    const stopPt = computeWalkToTargetPoint(instance.object.position, tgtPos, stopGap);
+    if (!stopPt) {
+      toast(`${instance.name} is already right next to ${tgt.name}.`);
+      return;
+    }
+    instance.walk.mode = 'waypoints';
+    instance.walk.closeLoop = false;
+    instance.walk.waypoints = [stopPt];
+    viewer.refreshSelectionBoxes();
+    updateTransformPanel();
+    updateAnimPanel();
+    renderOutliner();
+    commit();
+    toast(`${instance.name} will walk up to ${tgt.name} — press Space or Play Scene to preview.`);
+  });
+  on(el.addStep, 'click', () => {
+    const instance = primary();
+    if (!instance || !instance.source.clips.length) return;
+    stopMixer(instance);
+    const clips = instance.source.clips;
+    // Smart default: pick a different clip than Step 1 if one exists (e.g. Die / Attack / Idle)
+    const nextIdx = clips.length > 1 ? (instance.clipIndex + instance.sceneAnim.steps.length + 1) % clips.length : instance.clipIndex;
+    instance.sceneAnim.steps.push({ clipIndex: nextIdx, wait: 0 });
+    commit();
+    updateAnimPanel();
+  });
+  on(el.stepsList, 'change', (event) => {
+    const instance = primary();
+    if (!instance) return;
+    const row = event.target.closest('[data-step-idx]');
+    if (!row) return;
+    const idx = Number(row.dataset.stepIdx);
+    const st = instance.sceneAnim.steps[idx];
+    if (!st) return;
+    stopMixer(instance);
+    if (event.target.matches('[data-step-clip]')) st.clipIndex = Number(event.target.value) || 0;
+    else if (event.target.matches('[data-step-wait]')) st.wait = Math.max(0, Math.min(30, Number(event.target.value) || 0));
+    commit();
+    updateAnimPanel();
+  });
+  on(el.stepsList, 'click', (event) => {
+    const del = event.target.closest('[data-step-del]');
+    const instance = primary();
+    if (!del || !instance) return;
+    stopMixer(instance);
+    instance.sceneAnim.steps.splice(Number(del.dataset.stepDel), 1);
+    commit();
+    updateAnimPanel();
+  });
+
+  // Walk Travel (extend any uploaded walk clip beyond its original frames; speed auto-matched to animation)
+  const setWalkMode = (mode) => {
+    const instance = primary();
+    if (!instance || !instance.source.clips.length) return;
+    const wasPlaying = instance.playing;
+    stopMixer(instance);
+    instance.walk.mode = mode;
+    if (mode === 'waypoints' && !instance.walk.waypoints.length) setMode('walkpath');
+    else if (mode !== 'waypoints' && s.mode === 'walkpath') setMode('move');
+    if (wasPlaying && mode !== 'waypoints') playAnimation(instance);
+    commit();
+    renderOutliner();
+    updateAnimPanel();
+  };
+  el.walkModes?.querySelectorAll('[data-walk-mode]').forEach((btn) => on(btn, 'click', () => setWalkMode(btn.dataset.walkMode)));
+  el.walkFwdPills?.querySelectorAll('[data-fwd]').forEach((btn) => on(btn, 'click', () => {
+    const instance = primary();
+    if (!instance) return;
+    const wasPlaying = instance.playing;
+    stopMixer(instance);
+    instance.walk.forward = btn.dataset.fwd;
+    if (wasPlaying) playAnimation(instance);
+    commit();
+    updateAnimPanel();
+  }));
+  const onWalkOptToggle = () => {
+    const instance = primary();
+    if (!instance) return;
+    const wasPlaying = instance.playing;
+    stopMixer(instance);
+    instance.walk.closeLoop = el.walkLoop.checked;
+    instance.walk.stripDrift = el.walkDrift.checked;
+    instance.walk.blendSeam = el.walkSeam.checked;
+    if (wasPlaying) playAnimation(instance);
+    commit();
+    updateAnimPanel();
+  };
+  for (const ctrl of [el.walkLoop, el.walkDrift, el.walkSeam]) {
+    on(ctrl, 'change', onWalkOptToggle);
+  }
+  const setWalkDist = (val, { commitChange = false } = {}) => {
+    const instance = primary();
+    if (!instance) return;
+    const dist = Math.max(0.5, Math.min(100, Number(val) || 6));
+    if (instance.walkAnchor) stopMixer(instance);
+    instance.walk.distance = dist;
+    if (el.walkDist) el.walkDist.value = String(dist);
+    if (el.walkDistSlider) el.walkDistSlider.value = String(Math.min(25, dist));
+    refreshWalkPath();
+    updateWalkMeta(instance);
+    updateSceneBar();
+    if (commitChange) commit();
+  };
+  on(el.walkDist, 'input', () => setWalkDist(el.walkDist.value));
+  on(el.walkDist, 'change', () => setWalkDist(el.walkDist.value, { commitChange: true }));
+  on(el.walkDistSlider, 'input', () => setWalkDist(el.walkDistSlider.value));
+  on(el.walkDistSlider, 'change', () => setWalkDist(el.walkDistSlider.value, { commitChange: true }));
+  const applyWalkPace = (scale, { commitChange = false } = {}) => {
+    const instance = primary();
+    if (!instance) return;
+    const clamped = THREE.MathUtils.clamp(Number(scale) || 1, 0.25, 2.5);
+    instance.walk.strideScale = Number(clamped.toFixed(2));
+    const wasPlaying = instance.playing;
+    const progress = wasPlaying && instance.action && instance.walkClip?.duration
+      ? (instance.action.time / instance.walkClip.duration) % 1
+      : null;
+    if (wasPlaying) {
+      stopMixer(instance);
+      playAnimation(instance);
+      if (progress != null && instance.walkClip?.duration && instance.mixer) {
+        instance.mixer.setTime(progress * instance.walkClip.duration);
+      }
+    } else if (instance.walkAnchor) {
+      stopMixer(instance);
+    }
+    updateWalkMeta(instance);
+    updateSceneBar();
+    if (commitChange) commit();
+  };
+  on(el.walkPace, 'input', () => applyWalkPace(el.walkPace.value));
+  on(el.walkPace, 'change', () => applyWalkPace(el.walkPace.value, { commitChange: true }));
+  on(el.walkPaceAuto, 'click', () => {
+    el.walkPace.value = '1';
+    applyWalkPace(1, { commitChange: true });
+  });
+  const toggleWalkDraw = () => {
+    if (s.mode === 'walkpath') {
+      setMode('move');
+    } else {
+      setMode('walkpath');
+    }
+    updateAnimPanel();
+  };
+  on(el.walkDraw, 'click', toggleWalkDraw);
+  const undoWaypoint = () => {
+    const instance = primary();
+    if (!instance || !instance.walk.waypoints.length) return;
+    stopMixer(instance);
+    instance.walk.waypoints.pop();
+    commit();
+    renderOutliner();
+    updateAnimPanel();
+  };
+  const clearWaypoints = () => {
+    const instance = primary();
+    if (!instance) return;
+    stopMixer(instance);
+    instance.walk.waypoints = [];
+    commit();
+    renderOutliner();
+    updateAnimPanel();
+  };
+  on(el.walkWpUndo, 'click', undoWaypoint);
+  on(el.wbUndo, 'click', undoWaypoint);
+  on(el.walkWpClear, 'click', clearWaypoints);
+  on(el.wbClear, 'click', clearWaypoints);
+  on(el.wbLoop, 'click', () => {
+    const instance = primary();
+    if (!instance) return;
+    stopMixer(instance);
+    instance.walk.closeLoop = !instance.walk.closeLoop;
+    commit();
+    updateAnimPanel();
+  });
+  on(el.wbPlay, 'click', () => {
+    const instance = primary();
+    if (!instance || !instance.walk.waypoints.length) return;
+    setMode('move');
+    playAnimation(instance);
+  });
+  on(el.wbDone, 'click', () => { setMode('move'); updateAnimPanel(); });
 
   // Ground
   on(el.groundTexture, 'change', () => {
@@ -292,16 +610,16 @@ function wireEvents() {
   on(el.groundVisible, 'change', () => viewer.setGroundVisible(el.groundVisible.checked));
 
   // Arrange
-  document.querySelectorAll('[data-arrange-axis]').forEach((button) => on(button, 'click', () => {
+  el.qa('[data-arrange-axis]').forEach((button) => on(button, 'click', () => {
     s.arrangeAxis = button.dataset.arrangeAxis;
-    document.querySelectorAll('[data-arrange-axis]').forEach((b) => b.classList.toggle('is-active', b === button));
+    el.qa('[data-arrange-axis]').forEach((b) => b.classList.toggle('is-active', b === button));
   }));
 
   // Export
-  document.querySelectorAll('[data-format]').forEach((button) => on(button, 'click', () => {
+  el.qa('[data-format]').forEach((button) => on(button, 'click', () => {
     if (button.disabled) return;
     s.format = button.dataset.format;
-    document.querySelectorAll('[data-format]').forEach((b) => b.classList.toggle('is-active', b === button));
+    el.qa('[data-format]').forEach((b) => b.classList.toggle('is-active', b === button));
   }));
   on(el.downloadSelected, 'click', () => exportSelection());
   on(el.exportScene, 'click', () => exportWholeScene());
@@ -309,11 +627,10 @@ function wireEvents() {
   // Top bar
   on(el.undo, 'click', undo);
   on(el.redo, 'click', redo);
-  document.querySelectorAll('[data-tab]').forEach((button) => on(button, 'click', () => {
-    document.querySelectorAll('[data-tab]').forEach((b) => b.classList.toggle('is-active', b === button));
-    if (button.dataset.tab === 'import') el.file.click();
-    if (button.dataset.tab === 'export') flash(el.exportPanel);
-    if (button.dataset.tab === 'arrange') flash(el.q('.aa-toolbar'));
+  el.qa('[data-tab]').forEach((button) => on(button, 'click', () => {
+    if (button.dataset.tab === 'import') { el.file.click(); return; }
+    if (button.dataset.tab === 'export') { flash(el.exportPanel); return; }
+    if (button.dataset.tab === 'arrange') { flash(el.q('.aa-toolbar')); return; }
   }));
   on(el.settingsBtn, 'click', (event) => {
     event.stopPropagation();
@@ -347,34 +664,52 @@ function handleKey(event) {
   if (mod && key === 'z') { event.preventDefault(); if (event.shiftKey) redo(); else undo(); return; }
   if (mod && key === 'y') { event.preventDefault(); redo(); return; }
   if (mod && key === 'd') { event.preventDefault(); runAction('duplicate'); return; }
+  if (mod && key === 'a') { event.preventDefault(); selectAllVisible(); return; }
   if (mod || event.altKey) return;
+  if (event.code === 'Space') {
+    const hasAnim = s.instances.some((i) => i.object.visible && i.source.clips.length);
+    if (hasAnim) {
+      event.preventDefault();
+      if (s.scenePlaying) pauseScenePlayback();
+      else playSceneAll();
+    }
+    return;
+  }
   if (key === 'w') setMode('move');
   else if (key === 'e') setMode('rotate');
   else if (key === 'r') setMode('scale');
+  else if (key === 'p') setMode(s.mode === 'walkpath' ? 'move' : 'walkpath');
   else if (key === 'q') setMode('select');
   else if (key === 'f') frameSelected();
-  else if (key === 'escape') setSelection([]);
+  else if (key === 'escape') { if (s.mode === 'walkpath') setMode('move'); else setSelection([]); }
   else if (key === 'delete' || key === 'backspace') { if (s.selection.length) { event.preventDefault(); runAction('delete'); } }
   else return;
 }
 
 // ---------------------------------------------------------------- library
 
-async function importFiles(files) {
+async function importFiles(files, { place = false, dropPoint = null, isSample = false } = {}) {
   const { jobs, skipped } = groupFiles(files);
   if (!jobs.length) {
-    toast(skipped.length ? 'Drop a .glb, .gltf or .fbx file (textures can come along with it).' : 'No files to import.', 'error');
+    toast(skipped.length ? 'Drop a .glb, .gltf, .fbx or .obj file (.mtl and textures can come along with it).' : 'No files to import.', 'error');
     return;
   }
   const room = ARRANGER_CONFIG.maxAssets - s.assets.length;
   if (room <= 0) { toast(`The library holds ${ARRANGER_CONFIG.maxAssets} assets per session.`, 'error'); return; }
   if (jobs.length > room) toast(`Only ${room} more asset${room === 1 ? '' : 's'} fit — the library holds ${ARRANGER_CONFIG.maxAssets}.`, 'error');
   const loaded = [];
+  const reused = [];
+  const wasEmpty = s.instances.length === 0;
   setBusy(true, 'Loading assets…');
   try {
     for (const [index, job] of jobs.slice(0, room).entries()) {
       const main = job[0];
-      if (s.assets.some((a) => a.filename === main.name && a.size === main.size)) { toast(`${main.name} is already in the library.`); continue; }
+      const existing = s.assets.find((a) => a.filename === main.name && a.size === main.size);
+      if (existing) {
+        if (place) reused.push(existing);
+        else toast(`${main.name} is already in the library.`);
+        continue;
+      }
       setBusy(true, `Loading ${main.name} (${index + 1}/${Math.min(jobs.length, room)})`);
       try {
         const asset = await loadAsset(job);
@@ -384,18 +719,49 @@ async function importFiles(files) {
         asset.notes?.forEach((note) => toast(`${main.name}: ${note.text}`));
       } catch (error) {
         console.error('[Arranger] load', error);
-        toast(error.message === 'NO_MESH_WITH_CLIPS'
-          ? `${main.name} only contains animation — select a rigged model and drop it on the viewport.`
-          : `${main.name} could not be loaded: ${error.message || 'unknown error'}`, 'error');
+        if (error.message === 'NO_MESH_WITH_CLIPS') {
+          const target = primary();
+          if (target && (target.source.skinned || target.source.clips.length)) {
+            await attachClipsToSelected(job);
+          } else {
+            toast(`${main.name} only contains animation — select a rigged model and click + Add Clip in Animation.`, 'error');
+          }
+        } else {
+          toast(`${main.name} could not be loaded: ${error.message || 'unknown error'}`, 'error');
+        }
       }
     }
     renderLibrary();
-    setBusy(true, 'Rendering thumbnails…');
-    await renderThumbnails(loaded, () => renderLibrary());
+    if (loaded.length) {
+      setBusy(true, 'Rendering thumbnails…');
+      await renderThumbnails(loaded, () => renderLibrary());
+    }
   } finally {
     setBusy(false);
   }
-  if (loaded.length) toast(`${loaded.length} asset${loaded.length === 1 ? '' : 's'} added to the library`);
+  const toPlace = place ? [...loaded, ...reused].slice(0, 10) : [];
+  if (toPlace.length) {
+    const placedIds = [];
+    for (let i = 0; i < toPlace.length; i += 1) {
+      const pt = i === 0 && dropPoint ? dropPoint : null;
+      const inst = addInstance(toPlace[i], pt, { silent: true });
+      placedIds.push(inst.id);
+    }
+    setSelection(placedIds);
+    commit();
+    if (wasEmpty) {
+      const frame = () => viewer?.frameObjects(s.instances.filter((i) => i.object.visible).map((i) => i.object));
+      frame();
+      requestAnimationFrame(frame);
+    }
+    if (!isSample) {
+      toast(toPlace.length === 1
+        ? `Placed ${toPlace[0].name} in scene`
+        : `Placed ${toPlace.length} models in scene`);
+    }
+  } else if (loaded.length) {
+    toast(`${loaded.length} asset${loaded.length === 1 ? '' : 's'} added to the library`);
+  }
   renderAll();
 }
 
@@ -414,7 +780,7 @@ function renderLibrary() {
   const count = (fn) => s.assets.filter(fn).length;
   el.assetCount.textContent = `${s.assets.length} / ${ARRANGER_CONFIG.maxAssets}`;
   const counts = { all: s.assets.length, models: count((a) => !a.clips.length), animated: count((a) => a.clips.length) };
-  document.querySelectorAll('.aa-filter').forEach((b) => { b.querySelector('span').textContent = counts[b.dataset.filter]; });
+  el.qa('.aa-filter').forEach((b) => { b.querySelector('span').textContent = counts[b.dataset.filter]; });
   const visible = s.assets.filter((a) => {
     if (s.filter === 'models' && a.clips.length) return false;
     if (s.filter === 'animated' && !a.clips.length) return false;
@@ -427,7 +793,7 @@ function renderLibrary() {
     return `
     <article class="aa-card${uses ? ' is-used' : ''}" draggable="true" data-asset="${asset.id}" title="Drag into the viewport, or press +">
       <div class="aa-thumb">${asset.thumbnail ? `<img src="${asset.thumbnail}" alt="" draggable="false">` : '<span class="aa-spinner"></span>'}
-        ${asset.clips.length ? `<span class="aa-badge">${icon('film')}Animated</span>` : ''}
+        ${asset.clips.length ? `<span class="aa-badge">${icon('film')}${asset.clips.length} ${asset.clips.length === 1 ? 'clip' : 'clips'}</span>` : ''}
         ${uses ? '' : `<button class="aa-card-remove" type="button" data-remove aria-label="Remove ${escapeAttr(asset.filename)} from library">${icon('x')}</button>`}
       </div>
       <div class="aa-card-foot">
@@ -460,7 +826,7 @@ function createInstance(asset, { id = s.nextInstanceId++, name = nextName(asset)
   if (scale) object.scale.copy(scale);
   object.visible = visible;
   viewer.addObject(object);
-  const instance = { id, source: asset, name, object, mixer: null, action: null, clipIndex: 0, loop: true, speed: 1, playing: false };
+  const instance = { id, source: asset, name, object, mixer: null, action: null, clipIndex: 0, loop: false, speed: 1, playing: false, walk: cloneWalkConfig(), sceneAnim: cloneSceneAnim(), walkAnchor: null, walkClip: null };
   s.instances.push(instance);
   s.nextInstanceId = Math.max(s.nextInstanceId, id + 1);
   return instance;
@@ -487,19 +853,23 @@ function freeSpot(asset) {
   return new THREE.Vector3();
 }
 
-function addInstance(asset, point) {
+function addInstance(asset, point, { silent = false } = {}) {
   const instance = createInstance(asset, {});
   const target = point || freeSpot(asset);
-  // Place so the model's visual centre lands on the target X/Z; height stays as authored.
-  const box = worldBox(instance.object, false);
+  // Place so the model's visual centre lands on the target X/Z and its feet rest cleanly on the floor (Y = 0).
+  const box = worldBox(instance.object, true);
   if (!box.isEmpty()) {
     const centre = box.getCenter(new THREE.Vector3());
     instance.object.position.x += target.x - centre.x;
     instance.object.position.z += target.z - centre.z;
+    instance.object.position.y -= box.min.y;
   }
-  setSelection([instance.id]);
-  commit();
-  renderAll();
+  if (!silent) {
+    setSelection([instance.id]);
+    commit();
+    renderAll();
+  }
+  return instance;
 }
 
 function deleteInstances(ids) {
@@ -526,6 +896,8 @@ function duplicate(instances) {
     copy.loop = instance.loop;
     copy.speed = instance.speed;
     copy.clipIndex = instance.clipIndex;
+    copy.walk = cloneWalkConfig(instance.walk);
+    copy.sceneAnim = cloneSceneAnim(instance.sceneAnim);
     return copy;
   });
 }
@@ -554,18 +926,59 @@ function selectInstance(id, { additive = false } = {}) {
   } else setSelection([id]);
 }
 
+function selectAllVisible() {
+  const visible = s.instances.filter((i) => i.object.visible).map((i) => i.id);
+  if (!visible.length) return;
+  setSelection(visible);
+}
+
 function setSelection(ids) {
   const before = primary();
   s.selection = ids.filter((id) => getInstance(id));
   viewer.setSelection(selectedInstances().map((i) => i.object));
-  if (primary() !== before) s.animExpanded = Boolean(primary()?.playing);
+  const now = primary();
+  if (now !== before) {
+    s.animExpanded = Boolean(now?.source?.clips?.length);
+    if (s.mode === 'walkpath' && !now?.source?.clips?.length) setMode('move');
+  }
   updateSelectionUi();
 }
 
 function setMode(mode) {
+  if (mode === 'walkpath') {
+    let inst = primary();
+    if (!inst || !inst.source.clips.length) {
+      const firstAnim = s.instances.find((i) => i.object.visible && i.source.clips.length);
+      if (firstAnim) {
+        setSelection([firstAnim.id]);
+        inst = firstAnim;
+      } else {
+        toast('Add an animated character first to draw a walk path.');
+        return;
+      }
+    }
+    stopMixer(inst);
+    inst.walk.mode = 'waypoints';
+    s.animExpanded = true;
+    s.animTab = 'walk';
+    toast(`Click on the floor to plot waypoints for ${inst.name}. Press Esc or Done when finished.`);
+  }
   s.mode = mode;
   viewer.setMode(mode);
-  document.querySelectorAll('[data-mode]').forEach((b) => b.classList.toggle('is-active', b.dataset.mode === mode));
+  el.qa('[data-mode]').forEach((b) => b.classList.toggle('is-active', b.dataset.mode === mode));
+  updateWalkBar();
+  updateAnimPanel();
+}
+
+function handleWalkPoint(point) {
+  const inst = primary();
+  if (!inst || !inst.source.clips.length) return;
+  stopMixer(inst);
+  inst.walk.mode = 'waypoints';
+  inst.walk.waypoints.push({ x: Number(point.x.toFixed(2)), z: Number(point.z.toFixed(2)) });
+  commit();
+  renderOutliner();
+  updateAnimPanel();
 }
 
 function frameSelected() {
@@ -576,6 +989,9 @@ function frameSelected() {
 // ---------------------------------------------------------------- gizmo
 
 function handleGizmoStart() {
+  for (const inst of selectedInstances()) {
+    if (inst.walkAnchor) stopMixer(inst);
+  }
   s.gizmoStart = new Map(selectedInstances().map((i) => [i.id, {
     position: i.object.position.clone(),
     scale: i.object.scale.clone(),
@@ -599,6 +1015,7 @@ function handleGizmoChange(mode) {
     main.object.scale.copy(start.scale).multiplyScalar(ratio);
   }
   viewer.refreshSelectionBoxes();
+  refreshWalkPath();
   scheduleTransformPanel();
 }
 
@@ -613,6 +1030,7 @@ function scheduleTransformPanel() {
 function applyField(field) {
   const instance = primary();
   if (!instance) return;
+  if (instance.walkAnchor) stopMixer(instance);
   const value = Number(field.value);
   if (field.value === '' || !Number.isFinite(value)) return;
   const { field: group, axis } = field.dataset;
@@ -657,12 +1075,17 @@ function runAction(action) {
   const main = primary();
   if (!selected.length) { toast('Select an object first.'); return; }
 
+  // Reset any active walk preview anchor before changing object transforms so edits persist cleanly.
+  if (action !== 'delete') {
+    for (const inst of selected) if (inst.walkAnchor) stopMixer(inst);
+  }
+
   switch (action) {
     case 'duplicate': {
       const copies = duplicate(selected);
       s.dupMemory = copies.length === 1 ? { fromId: main.id, toId: copies[0].id } : null;
       setSelection(copies.map((c) => c.id));
-      toast(copies.length === 1 ? 'Duplicated in place — move it, then Duplicate + Gap repeats that offset.' : `Duplicated ${copies.length} objects`);
+      toast(copies.length === 1 ? 'Duplicated — move it, then Dup + Gap repeats the spacing.' : `Duplicated ${copies.length} objects`);
       break;
     }
     case 'duplicate-gap': {
@@ -682,6 +1105,12 @@ function runAction(action) {
         const box = worldBox(instance.object, true);
         if (!box.isEmpty()) instance.object.position.y -= box.min.y;
       }
+      break;
+    case 'rot-y-ccw':
+      for (const instance of selected) instance.object.rotation.y += Math.PI / 2;
+      break;
+    case 'rot-y-cw':
+      for (const instance of selected) instance.object.rotation.y -= Math.PI / 2;
       break;
     case 'reset':
       for (const instance of selected) {
@@ -795,9 +1224,14 @@ function snapshot() {
       sourceId: i.source.id,
       name: i.name,
       visible: i.object.visible,
-      position: i.object.position.clone(),
-      quaternion: i.object.quaternion.clone(),
+      position: (i.walkAnchor ? i.walkAnchor.position : i.object.position).clone(),
+      quaternion: (i.walkAnchor ? i.walkAnchor.quaternion : i.object.quaternion).clone(),
       scale: i.object.scale.clone(),
+      clipIndex: i.clipIndex,
+      speed: i.speed,
+      loop: i.loop,
+      walk: cloneWalkConfig(i.walk),
+      sceneAnim: cloneSceneAnim(i.sceneAnim),
     })),
     selection: [...s.selection],
   };
@@ -819,15 +1253,19 @@ function sameState(a, b) {
   return a.instances.every((x, k) => {
     const y = b.instances[k];
     return x.id === y.id && x.name === y.name && x.visible === y.visible
-      && x.position.equals(y.position) && x.quaternion.equals(y.quaternion) && x.scale.equals(y.scale);
+      && x.position.equals(y.position) && x.quaternion.equals(y.quaternion) && x.scale.equals(y.scale)
+      && x.clipIndex === y.clipIndex && x.speed === y.speed && x.loop === y.loop
+      && JSON.stringify(x.walk) === JSON.stringify(y.walk)
+      && JSON.stringify(x.sceneAnim) === JSON.stringify(y.sceneAnim);
   });
 }
 
 function restore(state) {
+  s.scenePlaying = false;
   const keep = new Set(state.instances.map((i) => i.id));
   for (const instance of [...s.instances]) {
+    stopMixer(instance);
     if (!keep.has(instance.id)) {
-      stopMixer(instance);
       viewer.removeObject(instance.object);
       s.instances = s.instances.filter((i) => i !== instance);
     }
@@ -844,6 +1282,11 @@ function restore(state) {
     instance.object.position.copy(saved.position);
     instance.object.quaternion.copy(saved.quaternion);
     instance.object.scale.copy(saved.scale);
+    instance.clipIndex = saved.clipIndex ?? 0;
+    instance.speed = saved.speed ?? 1;
+    instance.loop = Boolean(saved.loop);
+    instance.walk = cloneWalkConfig(saved.walk);
+    instance.sceneAnim = cloneSceneAnim(saved.sceneAnim);
     ordered.push(instance);
   }
   s.instances = ordered;
@@ -881,18 +1324,22 @@ function renderOutliner() {
   const rows = s.instances.filter((i) => !s.sceneSearch || i.name.toLowerCase().includes(s.sceneSearch));
   el.outliner.innerHTML = `
     <li class="aa-tree-root">${icon('folder')}<span>Scene</span></li>
-    ${rows.map((i) => `
+    ${rows.map((i) => {
+      const hasWalk = Boolean(i.source.clips.length && i.walk?.mode && i.walk.mode !== 'off' && (i.walk.mode !== 'waypoints' || i.walk.waypoints.length > 0));
+      const tag = hasWalk ? '<span class="aa-tree-tag aa-tree-tag--walk">Walk</span>' : i.source.clips.length ? '<span class="aa-tree-tag">Anim</span>' : '';
+      return `
     <li class="aa-tree-row${selected.has(i.id) ? ' is-selected' : ''}${i === main ? ' is-primary' : ''}${i.object.visible ? '' : ' is-hidden'}" data-instance="${i.id}" role="treeitem" aria-selected="${selected.has(i.id)}">
       <button class="aa-eye" type="button" data-eye aria-label="${i.object.visible ? 'Hide' : 'Show'} ${escapeAttr(i.name)}">${icon(i.object.visible ? 'eye' : 'eyeOff')}</button>
       ${icon(i.source.skinned ? 'person' : 'box', 'aa-tree-icon')}
       ${s.renamingId === i.id
         ? `<input class="aa-rename" type="text" value="${escapeAttr(i.name)}" maxlength="64" aria-label="Rename">`
-        : `<span class="aa-tree-name">${escapeHtml(i.name)}</span>`}
+        : `<span class="aa-tree-name">${escapeHtml(i.name)}</span>${tag}`}
       <span class="aa-tree-actions">
-        <button type="button" data-rename title="Rename" aria-label="Rename ${escapeAttr(i.name)}">${icon('more')}</button>
+        <button type="button" data-rename title="Rename (Double-click)" aria-label="Rename ${escapeAttr(i.name)}">${icon('edit')}</button>
         <button type="button" data-del title="Delete" aria-label="Delete ${escapeAttr(i.name)}">${icon('trash')}</button>
       </span>
-    </li>`).join('')}
+    </li>`;
+    }).join('')}
     ${s.instances.length ? '' : '<li class="aa-tree-empty">No objects in the scene yet.</li>'}`;
   const input = el.outliner.querySelector('.aa-rename');
   if (input) {
@@ -932,33 +1379,228 @@ function clipOf(instance) {
 
 function applyActionSettings(instance) {
   const action = instance.action;
-  action.setLoop(instance.loop ? THREE.LoopRepeat : THREE.LoopOnce, Infinity);
-  action.clampWhenFinished = !instance.loop;
+  const endMode = instance.sceneAnim?.endMode || 'hold';
+  if (endMode === 'loop') {
+    action.setLoop(THREE.LoopRepeat, Infinity);
+    action.clampWhenFinished = false;
+  } else if (endMode === 'reset') {
+    action.setLoop(THREE.LoopOnce, 1);
+    action.clampWhenFinished = false;
+  } else {
+    // 'hold' — stays in final pose (e.g. fallen character stays on the floor!)
+    action.setLoop(THREE.LoopOnce, 1);
+    action.clampWhenFinished = true;
+  }
   action.timeScale = instance.speed;
 }
 
-function playAnimation(instance) {
+function getStrideInfo(instance) {
   const clip = clipOf(instance);
-  if (!clip) return;
+  if (!clip) return null;
+  const scaleKey = `${instance.clipIndex}|${instance.object.scale.x.toFixed(3)},${instance.object.scale.y.toFixed(3)},${instance.object.scale.z.toFixed(3)}`;
+  if (instance._strideCache && instance._strideCache.key === scaleKey) return instance._strideCache.info;
+  const info = measureAnimationStride(instance.object, clip);
+  instance._strideCache = { key: scaleKey, info };
+  return info;
+}
+
+function ensureInstanceTimelineClip(instance, padToDuration = 0) {
+  if (!instance.source.clips.length) return null;
+  if (!instance.walkAnchor) {
+    instance.walkAnchor = {
+      position: instance.object.position.clone(),
+      quaternion: instance.object.quaternion.clone(),
+    };
+  }
+  const built = buildCharacterSceneClip({
+    clips: instance.source.clips,
+    primaryClipIndex: instance.clipIndex,
+    walk: instance.walk,
+    sceneAnim: instance.sceneAnim,
+    wrapperTargetName: instance.object.uuid,
+    anchorPos: instance.walkAnchor.position,
+    anchorQuat: instance.walkAnchor.quaternion,
+    strideInfo: getStrideInfo(instance),
+    padToDuration,
+  });
+  instance.walkClip = built?.clip || null;
+  return built;
+}
+
+function computeTotalSceneDuration() {
+  let maxD = 0;
+  for (const inst of s.instances) {
+    if (!inst.object.visible || !inst.source.clips.length) continue;
+    const anchorPos = inst.walkAnchor ? inst.walkAnchor.position : inst.object.position;
+    const anchorQuat = inst.walkAnchor ? inst.walkAnchor.quaternion : inst.object.quaternion;
+    const built = buildCharacterSceneClip({
+      clips: inst.source.clips,
+      primaryClipIndex: inst.clipIndex,
+      walk: inst.walk,
+      sceneAnim: inst.sceneAnim,
+      wrapperTargetName: inst.object.uuid,
+      anchorPos,
+      anchorQuat,
+      strideInfo: getStrideInfo(inst),
+    });
+    if (built) maxD = Math.max(maxD, built.naturalEnd / Math.max(0.1, inst.speed || 1));
+  }
+  return maxD;
+}
+
+function playAnimation(instance, { padToDuration = 0, syncStartTime = null } = {}) {
+  if (!instance.source.clips.length) return;
+  const built = ensureInstanceTimelineClip(instance, padToDuration);
+  const playClip = built?.clip;
+  if (!playClip) return;
   if (!instance.mixer) {
     instance.mixer = new THREE.AnimationMixer(instance.object);
     instance.mixer.addEventListener('finished', () => {
       instance.playing = false;
       viewer.mixers.delete(instance.mixer);
+      if (instance.sceneAnim?.endMode === 'reset' && instance.walkAnchor) {
+        instance.object.position.copy(instance.walkAnchor.position);
+        instance.object.quaternion.copy(instance.walkAnchor.quaternion);
+      }
       if (primary() === instance) updateAnimPanel();
     });
   }
-  if (!instance.action || instance.action.getClip() !== clip) {
+  if (!instance.action || instance.action.getClip() !== playClip) {
     instance.action?.stop();
-    instance.action = instance.mixer.clipAction(clip);
+    instance.action = instance.mixer.clipAction(playClip);
   }
   applyActionSettings(instance);
-  if (!instance.action.isRunning() && instance.action.time >= clip.duration - 1e-3) instance.action.reset();
-  instance.action.paused = false;
-  instance.action.play();
+  if (syncStartTime !== null) {
+    instance.action.reset();
+    instance.action.play();
+    instance.mixer.setTime(syncStartTime * (instance.speed || 1));
+  } else {
+    if (!instance.action.isRunning() && instance.action.time >= playClip.duration - 1e-3) instance.action.reset();
+    instance.action.paused = false;
+    instance.action.play();
+  }
   instance.playing = true;
   viewer.mixers.add(instance.mixer);
+  if (syncStartTime === null) updateAnimPanel();
+}
+
+function playSceneAll() {
+  const animated = s.instances.filter((i) => i.object.visible && i.source.clips.length);
+  if (!animated.length) return;
+  if (s.mode === 'walkpath') setMode('move');
+  const totalDur = computeTotalSceneDuration();
+  s.sceneDuration = totalDur;
+  if (s.sceneTime >= totalDur - 0.05) s.sceneTime = 0;
+  for (const inst of animated) {
+    stopMixer(inst);
+    playAnimation(inst, { padToDuration: totalDur, syncStartTime: s.sceneTime });
+  }
+  s.scenePlaying = true;
+  updateSceneBar();
   updateAnimPanel();
+}
+
+function pauseScenePlayback() {
+  s.scenePlaying = false;
+  for (const inst of s.instances) {
+    if (inst.playing) pauseAnimation(inst);
+  }
+  updateSceneBar();
+}
+
+function resetScenePlayback() {
+  s.scenePlaying = false;
+  s.sceneTime = 0;
+  for (const inst of s.instances) stopMixer(inst);
+  updateSceneBar();
+  updateAnimPanel();
+}
+
+function scrubSceneTo(timeSec) {
+  const animated = s.instances.filter((i) => i.object.visible && i.source.clips.length);
+  if (!animated.length) return;
+  s.scenePlaying = false;
+  const totalDur = computeTotalSceneDuration();
+  s.sceneDuration = totalDur;
+  s.sceneTime = THREE.MathUtils.clamp(timeSec, 0, Math.max(0.05, totalDur));
+  for (const inst of animated) {
+    const built = ensureInstanceTimelineClip(inst, totalDur);
+    if (!built?.clip) continue;
+    if (!inst.mixer) inst.mixer = new THREE.AnimationMixer(inst.object);
+    if (!inst.action || inst.action.getClip() !== built.clip) {
+      inst.action?.stop();
+      inst.action = inst.mixer.clipAction(built.clip);
+    }
+    applyActionSettings(inst);
+    inst.action.reset();
+    inst.action.play();
+    inst.action.paused = false;
+    inst.mixer.setTime(s.sceneTime * (inst.speed || 1));
+    inst.action.paused = true;
+    inst.playing = false;
+    viewer.mixers.delete(inst.mixer);
+  }
+  viewer.refreshSelectionBoxes();
+  viewer.invalidate();
+  if (el.delayNow) el.delayNow.textContent = `Use ${s.sceneTime.toFixed(1)}s`;
+  updateSceneBar();
+}
+
+function handleSceneFrame(delta) {
+  if (!s.scenePlaying) return false;
+  s.sceneTime = Math.min(s.sceneDuration, s.sceneTime + delta);
+  el.sceneScrub.value = String(s.sceneTime.toFixed(2));
+  el.sceneTime.textContent = `${s.sceneTime.toFixed(1)}s / ${s.sceneDuration.toFixed(1)}s`;
+  if (el.delayNow) el.delayNow.textContent = `Use ${s.sceneTime.toFixed(1)}s`;
+  if (s.sceneTime >= s.sceneDuration && s.sceneDuration > 0) {
+    const anyLooping = s.instances.some((i) => i.playing && i.sceneAnim?.endMode === 'loop');
+    if (!anyLooping) {
+      s.scenePlaying = false;
+      updateSceneBar();
+    } else {
+      s.sceneTime = 0;
+    }
+  }
+  return true;
+}
+
+function setAnimTab(tab) {
+  s.animTab = tab === 'walk' ? 'walk' : 'actions';
+  el.qa('[data-anim-tab]').forEach((b) => {
+    const active = b.dataset.animTab === s.animTab;
+    b.classList.toggle('is-active', active);
+    b.setAttribute('aria-selected', String(active));
+  });
+  if (el.panelActions) el.panelActions.hidden = s.animTab !== 'actions';
+  if (el.panelWalk) el.panelWalk.hidden = s.animTab !== 'walk';
+}
+
+function updateSceneBar() {
+  if (!el.scenebar) return;
+  const animated = s.instances.filter((i) => i.object.visible && i.source.clips.length);
+  el.scenebar.hidden = animated.length === 0;
+  if (!animated.length) return;
+  const total = computeTotalSceneDuration();
+  s.sceneDuration = total;
+  el.sceneScrub.max = String(Math.max(0.1, total).toFixed(2));
+  el.sceneScrub.value = String(Math.min(s.sceneTime, total).toFixed(2));
+  el.sceneTime.textContent = `${Math.min(s.sceneTime, total).toFixed(1)}s / ${total.toFixed(1)}s`;
+  el.scenePlay.classList.toggle('is-playing', s.scenePlaying);
+  el.scenePlay.innerHTML = `${icon(s.scenePlaying ? 'pause' : 'play')}<span>${s.scenePlaying ? 'Pause' : 'Play Scene'}</span>`;
+
+  // Sync ergonomic quick-clip selector in the viewport Scene Bar for the selected animated model
+  const main = primary();
+  const clips = main?.source?.clips || [];
+  const showQuickClip = clips.length > 0;
+  if (el.scClipSep) el.scClipSep.hidden = !showQuickClip;
+  if (el.scClip) {
+    el.scClip.hidden = !showQuickClip;
+    if (showQuickClip) {
+      const html = clips.map((c, k) => `<option value="${k}"${k === main.clipIndex ? ' selected' : ''}>${escapeHtml(c.name || `Clip ${k + 1}`)}</option>`).join('');
+      if (el.scClip.innerHTML !== html) el.scClip.innerHTML = html;
+      el.scClip.value = String(main.clipIndex);
+    }
+  }
 }
 
 function pauseAnimation(instance) {
@@ -977,88 +1619,302 @@ function restartAnimation(instance) {
 }
 
 function stopMixer(instance) {
-  if (!instance.mixer) return;
-  instance.mixer.stopAllAction();
-  instance.mixer.uncacheRoot(instance.object);
-  viewer?.mixers.delete(instance.mixer);
-  instance.mixer = null;
-  instance.action = null;
-  instance.playing = false;
+  if (instance.mixer) {
+    instance.mixer.stopAllAction();
+    instance.mixer.uncacheRoot(instance.object);
+    viewer?.mixers.delete(instance.mixer);
+    instance.mixer = null;
+    instance.action = null;
+    instance.playing = false;
+  }
+  if (instance.walkAnchor) {
+    instance.object.position.copy(instance.walkAnchor.position);
+    instance.object.quaternion.copy(instance.walkAnchor.quaternion);
+    instance.walkAnchor = null;
+  }
+  instance.walkClip = null;
+  viewer?.refreshSelectionBoxes();
   viewer?.invalidate();
+}
+
+function refreshWalkPath() {
+  const instance = primary();
+  if (!viewer) return;
+  if (!instance || !instance.source.clips.length || !instance.walk || instance.walk.mode === 'off') {
+    viewer.setWalkPath([]);
+    return;
+  }
+  const anchorPos = instance.walkAnchor ? instance.walkAnchor.position : instance.object.position;
+  const anchorQuat = instance.walkAnchor ? instance.walkAnchor.quaternion : instance.object.quaternion;
+  viewer.setWalkPath(computeWalkPreviewPoints(anchorPos, anchorQuat, instance.walk));
+}
+
+function updateWalkBar() {
+  if (!el.walkbar) return;
+  const instance = primary();
+  const active = s.mode === 'walkpath' && Boolean(instance?.source?.clips?.length);
+  el.walkbar.hidden = !active;
+  if (!active) return;
+  const n = instance.walk.waypoints.length;
+  const anchorPos = instance.walkAnchor ? instance.walkAnchor.position : instance.object.position;
+  const anchorQuat = instance.walkAnchor ? instance.walkAnchor.quaternion : instance.object.quaternion;
+  const info = summarizeWalk(clipOf(instance), instance.walk, anchorPos, anchorQuat, getStrideInfo(instance));
+  el.walkbarLabel.textContent = n === 0 ? `Click floor to drop waypoints for ${instance.name}` : `Click floor to extend path (${instance.name})`;
+  el.walkbarInfo.textContent = n === 0 ? '0 pts' : `${n} pt${n === 1 ? '' : 's'} · ${info.totalDistance.toFixed(1)}m · ${info.totalDuration.toFixed(1)}s`;
+  el.wbUndo.disabled = n === 0;
+  el.wbClear.disabled = n === 0;
+  el.wbPlay.disabled = n === 0;
+  el.wbLoop.setAttribute('aria-pressed', String(instance.walk.closeLoop));
+  el.wbLoop.textContent = instance.walk.closeLoop ? 'Loop: ON' : 'Loop: Off';
+}
+
+function updateWalkMeta(instance) {
+  const clip = clipOf(instance);
+  if (!clip || !instance.walk || instance.walk.mode === 'off') {
+    el.walkMeta.textContent = '';
+    return;
+  }
+  const anchorPos = instance.walkAnchor ? instance.walkAnchor.position : instance.object.position;
+  const anchorQuat = instance.walkAnchor ? instance.walkAnchor.quaternion : instance.object.quaternion;
+  const info = summarizeWalk(clip, instance.walk, anchorPos, anchorQuat, getStrideInfo(instance));
+  const scale = instance.walk.strideScale ?? 1;
+  const isAuto = Math.abs(scale - 1) < 0.01;
+  if (el.walkPace) el.walkPace.value = String(scale);
+  if (el.walkPaceVal) el.walkPaceVal.textContent = `${info.speed.toFixed(2)} m/s${isAuto ? ' · Auto' : ` · ${scale.toFixed(2)}×`}`;
+  if (el.walkPaceAuto) el.walkPaceAuto.hidden = isAuto;
+  if (instance.walk.mode === 'waypoints' && !instance.walk.waypoints.length) {
+    el.walkMeta.textContent = 'Click anywhere on the floor to add waypoints.';
+    el.walkMeta.title = `Auto-measured from ${info.strideSource}: ${info.baseStride.toFixed(2)} m/cycle`;
+    return;
+  }
+  el.walkMeta.textContent = `${info.totalDistance.toFixed(1)} m · ${info.totalDuration.toFixed(1)} s · ${info.exactCycles.toFixed(1)}× clip`;
+  el.walkMeta.title = `Foot speed: ${info.speed.toFixed(2)} m/s (base ${info.baseStride.toFixed(2)} m/cycle via ${info.strideSource})`;
 }
 
 function updateAnimPanel() {
   const instance = primary();
   const clips = instance?.source.clips || [];
+  const rigged = Boolean(instance && (instance.source.skinned || clips.length));
   el.animCount.textContent = `(${clips.length})`;
-  el.animToggle.disabled = !clips.length;
+  el.animToggle.disabled = !rigged;
   el.anim.classList.toggle('has-clips', clips.length > 0);
-  el.animSummary.textContent = !instance ? 'Select an object' : clips.length ? `${clips.length} available` : 'No animations on this object';
-  const expanded = s.animExpanded && clips.length > 0;
+  const walk = instance?.walk || cloneWalkConfig();
+  const sAnim = instance?.sceneAnim || cloneSceneAnim();
+  const walkActive = Boolean(instance && clips.length && walk.mode && walk.mode !== 'off' && (walk.mode !== 'waypoints' || walk.waypoints.length > 0));
+  const activeClipName = clips[instance?.clipIndex || 0]?.name || 'Clip 1';
+  const stepCount = 1 + (sAnim.steps?.length || 0);
+  el.animSummary.textContent = !instance
+    ? 'Select an object'
+    : clips.length
+      ? (stepCount > 1 ? `${stepCount} steps${walkActive ? ' · Walk' : ''}` : walkActive ? `${activeClipName} · Walk` : activeClipName)
+      : rigged ? 'Rigged · + Add clip' : 'No animations';
+  const expanded = s.animExpanded && rigged;
   el.animBody.hidden = !expanded;
   el.animToggle.setAttribute('aria-expanded', String(expanded));
+  refreshWalkPath();
+  updateWalkBar();
+  updateSceneBar();
   if (!expanded) return;
-  el.animClip.innerHTML = clips.map((clip, k) => `<option value="${k}"${k === instance.clipIndex ? ' selected' : ''}>${escapeHtml(clip.name || `Clip ${k + 1}`)} · ${clip.duration.toFixed(2)}s</option>`).join('');
-  el.animPlay.classList.toggle('is-on', instance.playing);
-  el.animLoop.classList.toggle('is-on', instance.loop);
-  el.animLoop.setAttribute('aria-pressed', String(instance.loop));
-  el.animLoop.innerHTML = `${icon('loop')}Loop ${instance.loop ? 'ON' : 'OFF'}`;
+
+  setAnimTab(s.animTab);
+  if (el.tabActionsBadge) el.tabActionsBadge.textContent = String(clips.length ? stepCount : 0);
+  if (el.tabWalkBadge) {
+    const badgeLabel = { off: 'Off', straight: 'Line', patrol: 'Patrol', square: 'Square' }[walk.mode]
+      || (walk.waypoints.length ? `${walk.waypoints.length} pts` : 'Draw');
+    el.tabWalkBadge.textContent = badgeLabel;
+    el.tabWalkBadge.classList.toggle('is-on', walkActive);
+  }
+
+  el.animClip.innerHTML = clips.length
+    ? clips.map((clip, k) => `<option value="${k}"${k === instance.clipIndex ? ' selected' : ''}>${escapeHtml(clip.name || `Clip ${k + 1}`)} · ${clip.duration.toFixed(2)}s</option>`).join('')
+    : '<option value="0">No clips yet — click + to add</option>';
+  el.animClip.disabled = !clips.length;
+  el.animPlay.disabled = !clips.length;
+  el.animRestart.disabled = !clips.length;
+  el.animSpeed.disabled = !clips.length;
+  el.animPlay.classList.toggle('is-playing', instance.playing);
+  el.animPlay.innerHTML = `${icon(instance.playing ? 'pause' : 'play')}<span>${instance.playing ? 'Pause' : 'Preview'}</span>`;
   el.animSpeed.value = String(instance.speed);
+
+  // Storyboard walk link on Step 1 card
+  if (el.storyWalkLink && el.storyWalkText) {
+    el.storyWalkLink.classList.toggle('is-active', walkActive);
+    if (walkActive) {
+      const anchorPos = instance.walkAnchor ? instance.walkAnchor.position : instance.object.position;
+      const anchorQuat = instance.walkAnchor ? instance.walkAnchor.quaternion : instance.object.quaternion;
+      const info = summarizeWalk(clipOf(instance), walk, anchorPos, anchorQuat, getStrideInfo(instance));
+      el.storyWalkText.textContent = `Walking ${info.totalDistance.toFixed(1)}m (${info.totalDuration.toFixed(1)}s) · Edit path`;
+    } else {
+      el.storyWalkText.textContent = 'Standing in place · Add walk path';
+    }
+  }
+
+  // End behaviour pills (Hold / Loop / Reset)
+  el.endPills?.querySelectorAll('[data-end]').forEach((b) => {
+    const active = b.dataset.end === sAnim.endMode;
+    b.classList.toggle('is-active', active);
+    b.setAttribute('aria-pressed', String(active));
+  });
+  el.startDelay.value = String(sAnim.startDelay);
+  el.delayNow.textContent = `Use ${s.sceneTime.toFixed(1)}s`;
+
+  // Target character dropdown (for 1-click Face / Walk To!)
+  const others = s.instances.filter((i) => i !== instance && i.object.visible);
+  el.targetRow.hidden = others.length === 0 || !clips.length;
+  if (others.length) {
+    const prev = el.targetSelect.value;
+    el.targetSelect.innerHTML = others.map((o) => `<option value="${o.id}">${escapeHtml(o.name)}</option>`).join('');
+    if (others.some((o) => String(o.id) === prev)) el.targetSelect.value = prev;
+  }
+
+  // Chained action steps in clean 2-row storyboard cards with visual connectors
+  el.stepsList.innerHTML = sAnim.steps.map((st, idx) => `
+    <div class="aa-story-arrow" aria-hidden="true">↓</div>
+    <div class="aa-story-card" data-step-idx="${idx}">
+      <div class="aa-story-top">
+        <span class="aa-story-badge">${idx + 2}</span>
+        <select data-step-clip class="aa-select" aria-label="Step ${idx + 2} animation">${clips.map((c, k) => `<option value="${k}"${k === st.clipIndex ? ' selected' : ''}>${escapeHtml(c.name || `Clip ${k + 1}`)} · ${c.duration.toFixed(2)}s</option>`).join('')}</select>
+        <button type="button" class="aa-step-del" data-step-del="${idx}" title="Remove step" aria-label="Remove step">${icon('x')}</button>
+      </div>
+      <div class="aa-story-sub">
+        <label class="aa-inline-num" title="Pause before playing this step">
+          <span>Wait</span>
+          <input type="number" min="0" max="30" step="0.1" value="${st.wait}" data-step-wait>
+          <em>s</em>
+        </label>
+        <span class="aa-story-hint">after step ${idx + 1}</span>
+      </div>
+    </div>`).join('');
+
+  const isDrawing = s.mode === 'walkpath';
+  el.walkPill.textContent = walk.mode === 'off' ? 'OFF' : walk.mode === 'waypoints' ? `${walk.waypoints.length} PTS` : walk.mode.toUpperCase();
+  el.walkPill.classList.toggle('is-on', walk.mode !== 'off');
+  el.walkModes?.querySelectorAll('[data-walk-mode]').forEach((b) => {
+    const active = b.dataset.walkMode === walk.mode;
+    b.classList.toggle('is-active', active);
+    b.setAttribute('aria-pressed', String(active));
+    b.disabled = !clips.length;
+  });
+  el.walkFwdPills?.querySelectorAll('[data-fwd]').forEach((b) => {
+    const active = b.dataset.fwd === walk.forward;
+    b.classList.toggle('is-active', active);
+    b.setAttribute('aria-pressed', String(active));
+  });
+  el.walkDraw.classList.toggle('is-drawing', isDrawing);
+  el.walkDraw.disabled = !clips.length;
+  el.walkDraw.innerHTML = `${icon(isDrawing ? 'check' : 'walk')}${isDrawing ? 'Done Plotting Points' : 'Click Floor to Plot Points'}`;
+  el.walkDist.value = String(walk.distance);
+  if (el.walkDistSlider) el.walkDistSlider.value = String(Math.min(25, walk.distance));
+  el.walkDistWrap.hidden = walk.mode === 'waypoints';
+  if (el.walkWpSection) el.walkWpSection.hidden = walk.mode !== 'waypoints';
+  el.walkWpUndo.disabled = !walk.waypoints.length;
+  el.walkWpClear.disabled = !walk.waypoints.length;
+  el.walkLoop.checked = Boolean(walk.closeLoop);
+  el.walkDrift.checked = Boolean(walk.stripDrift);
+  el.walkSeam.checked = Boolean(walk.blendSeam);
+  el.walkOpts.hidden = walk.mode === 'off';
+  updateWalkMeta(instance);
 }
 
-async function handleViewportFiles(files) {
+async function attachClipsToSelected(files) {
   const instance = primary();
-  const rigged = instance && (instance.source.skinned || instance.source.clips.length);
-  if (!rigged) { importFiles(files); return; }
-  const { jobs } = groupFiles(files);
-  if (!jobs.length) { toast('Drop a .glb, .gltf or .fbx file.', 'error'); return; }
-  setBusy(true, `Reading animation for ${instance.name}…`);
-  let loaded;
-  try {
-    loaded = await loadClipsFromFiles(jobs[0]);
-  } catch (error) {
-    setBusy(false);
-    toast(`Could not read ${jobs[0][0].name}: ${error.message}`, 'error');
+  if (!instance || !(instance.source.skinned || instance.source.clips.length)) {
+    toast('Select a rigged character first to add animation clips.', 'error');
     return;
   }
-  setBusy(false);
+  const { jobs } = groupFiles(files);
+  if (!jobs.length) { toast('Choose a .glb, .gltf or .fbx animation file.', 'error'); return; }
+  let totalAdded = 0;
+  setBusy(true, `Adding animation to ${instance.name}…`);
   try {
-    if (!loaded.clips.length) {
-      // No clips: it's a model — import it instead.
-      importFiles(files);
-      return;
+    for (const job of jobs) {
+      let loaded;
+      try {
+        loaded = await loadClipsFromFiles(job);
+      } catch (error) {
+        toast(`Could not read ${job[0].name}: ${error.message}`, 'error');
+        continue;
+      }
+      try {
+        if (!loaded.clips.length) {
+          toast(`${job[0].name} has no animation clips.`, 'error');
+          continue;
+        }
+        const adapted = loaded.clips.map((clip) => adaptClip(clip, instance.source.template)).filter(Boolean);
+        if (!adapted.length) {
+          toast(`${job[0].name} rig does not match ${instance.name}.`, 'error');
+          continue;
+        }
+        const names = new Set(instance.source.clips.map((c) => c.name));
+        for (const clip of adapted) {
+          let name = clip.name;
+          for (let n = 2; names.has(name); n++) name = `${clip.name} ${n}`;
+          clip.name = name;
+          names.add(name);
+          instance.source.clips.push(clip);
+        }
+        totalAdded += adapted.length;
+      } finally {
+        loaded.dispose();
+      }
     }
-    const adapted = loaded.clips.map((clip) => adaptClip(clip, instance.source.template)).filter(Boolean);
-    if (!adapted.length) { toast('Animation is not compatible with this model.', 'error'); return; }
-    const names = new Set(instance.source.clips.map((c) => c.name));
-    for (const clip of adapted) {
-      let name = clip.name;
-      for (let n = 2; names.has(name); n++) name = `${clip.name} ${n}`;
-      clip.name = name;
-      names.add(name);
-      instance.source.clips.push(clip);
-    }
-    instance.clipIndex = instance.source.clips.length - adapted.length;
+  } finally {
+    setBusy(false);
+  }
+  if (totalAdded > 0) {
+    instance.clipIndex = instance.source.clips.length - totalAdded;
     s.animExpanded = true;
     stopMixer(instance);
     playAnimation(instance);
+    commit();
     renderLibrary();
-    toast(`Added ${adapted.length} animation${adapted.length === 1 ? '' : 's'} to ${instance.source.filename}`);
-  } finally {
-    loaded.dispose();
+    renderOutliner();
+    updateAnimPanel();
+    toast(`Added ${totalAdded} clip${totalAdded === 1 ? '' : 's'} to ${instance.name}`);
   }
 }
 
-function showDropOverlay(kind) {
+async function handleViewportFiles(files, dropPoint = null) {
   const instance = primary();
-  let label = 'Drop to place in scene';
+  const rigged = instance && (instance.source.skinned || instance.source.clips.length);
+  const { jobs } = groupFiles(files);
+  if (!jobs.length) { toast('Drop a .glb, .gltf, .fbx or .obj file.', 'error'); return; }
+
+  // If a single animation-only file (0 meshes, has clips) is dropped while a rigged character is selected,
+  // attach its clips directly to that character. Otherwise import & place the dropped model(s) on the floor!
+  if (rigged && jobs.length === 1) {
+    setBusy(true, `Inspecting ${jobs[0][0].name}…`);
+    let hasMesh = true;
+    let hasClips = false;
+    try {
+      const probe = await loadClipsFromFiles(jobs[0]);
+      try {
+        hasMesh = false;
+        probe.model.traverse((n) => { if (n.isMesh) hasMesh = true; });
+        hasClips = probe.clips.length > 0;
+      } finally {
+        probe.dispose();
+      }
+    } catch {
+      // Let importFiles handle any error reporting cleanly
+    } finally {
+      setBusy(false);
+    }
+    if (!hasMesh && hasClips) {
+      await attachClipsToSelected(jobs[0]);
+      return;
+    }
+  }
+  await importFiles(files, { place: true, dropPoint });
+}
+
+function showDropOverlay(kind) {
+  let label = 'Drop to place on floor';
   if (kind === 'files') {
-    label = instance && (instance.source.skinned || instance.source.clips.length)
-      ? `Drop Animation → ${instance.name}`
-      : 'Drop to add to the Asset Library';
+    label = 'Drop 3D models to place on floor';
   } else if (s.draggingAssetId) {
     const asset = s.assets.find((a) => a.id === s.draggingAssetId);
-    if (asset) label = `Drop to place ${asset.filename}`;
+    if (asset) label = `Drop to place ${asset.name}`;
   }
   el.dropLabel.textContent = label;
   el.dropOverlay.hidden = false;
@@ -1131,9 +1987,14 @@ async function runExport(instances, options) {
 // ---------------------------------------------------------------- ui
 
 function renderAll() {
-  // Steps light up as the workflow progresses.
-  el.q('[data-tab="import"]').classList.toggle('is-done', s.assets.length > 0);
-  el.q('[data-tab="arrange"]').classList.toggle('is-done', s.instances.length > 0);
+  // Steps light up naturally as the workflow progresses.
+  const hasAssets = s.assets.length > 0;
+  const hasInstances = s.instances.length > 0;
+  el.q('[data-tab="import"]').classList.toggle('is-done', hasAssets);
+  el.q('[data-tab="import"]').classList.toggle('is-active', !hasAssets);
+  el.q('[data-tab="arrange"]').classList.toggle('is-done', hasInstances);
+  el.q('[data-tab="arrange"]').classList.toggle('is-active', hasAssets);
+  el.q('[data-tab="export"]').classList.toggle('is-active', false);
   renderLibrary();
   renderOutliner();
   updateSelectionUi();
@@ -1145,7 +2006,9 @@ function updateSelectionUi() {
   const has = selected.length > 0;
   el.transformTarget.textContent = main ? (selected.length > 1 ? `${main.name} +${selected.length - 1}` : main.name) : 'Nothing selected';
   el.snapFloor.disabled = !has;
-  document.querySelectorAll('.aa-transform [data-action], .aa-toolbar [data-action], .aa-arrange [data-action]').forEach((button) => {
+  if (el.selectAll) el.selectAll.disabled = s.instances.filter((i) => i.object.visible).length === 0;
+  if (el.clearScene) el.clearScene.disabled = s.instances.length === 0;
+  el.qa('.aa-transform [data-action], .aa-toolbar [data-action], .aa-arrange [data-action]').forEach((button) => {
     const needs = { 'align-x': 2, 'align-z': 2, arrange: 2, distribute: 3 }[button.dataset.action] || 1;
     button.disabled = selected.length < needs;
   });

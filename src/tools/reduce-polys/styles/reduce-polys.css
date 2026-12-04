@@ -1341,3 +1341,8 @@
 @media (max-width: 480px) {
   .rp-target-cap { flex-wrap: wrap; justify-content: center; row-gap: 3px; }
 }
+
+/* Upload button in the viewer bar + the viewport as a drop target (1 Dec 2026) */
+.rp-upload-btn { display: inline-flex; align-items: center; gap: 6px; height: 32px; padding: 0 10px; font-size: 0.75rem; white-space: nowrap; }
+.rp-upload-btn svg { width: 14px; height: 14px; }
+#rp-stage.drag-active { outline: 2px dashed #ef4444; outline-offset: -6px; }

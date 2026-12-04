@@ -1,24 +1,27 @@
 import { getToolById } from './tools.js';
 
 /**
- * Single tools sold on their own for £3. A tool's key unlocks just that tool
- * in the browser, on up to TOOL_DEVICE_LIMIT devices (e.g. phone + computer),
- * via services/LicenseService.js. The All Access / lifetime license still unlocks all.
+ * Single-tool licences sold on their own for £3 once (unlimited downloads on that tool forever).
+ * A tool's key unlocks that tool permanently in the browser, on up to TOOL_DEVICE_LIMIT devices
+ * (e.g. phone + computer), via services/LicenseService.js.
+ * The All Access / lifetime license unlocks every tool forever plus the Cloud API.
  *
  * 💳 Since 16 Nov 2026 every tool is sold through the one Stripe "Single Tool" product: /checkout?plan=tool&tool=<id>
- * (worker/stripe.js) makes a key that unlocks just that tool. TOOL_PRODUCTS below is kept for a tool that ever
+ * (worker/stripe.js) makes a key for just that tool. TOOL_PRODUCTS below is kept for a tool that ever
  * needs its own product. (desktop/build.mjs can also build an optional Windows app from
  * the same product, but nothing on the site offers it.)
  */
 
-export const TOOL_PRICE_LABEL = '£3'; // 22 Nov 2026: £3 (was 99p); Stripe default price price_1UeclADI4yFTZUk49UaxWlXj
+export const TOOL_PRICE_LABEL = '£3'; // 22 Nov 2026: £3 once (unlimited on that tool); Stripe default price price_1UeclADI4yFTZUk49UaxWlXj
 
-/** Devices one tool key unlocks. Must match STRIPE_PLANS.tool.limit in worker/stripe.js. */
+/** Single-tool £3 licences have no download cap (null = unlimited). Matches STRIPE_PLANS.tool in worker/stripe.js. */
+export const TOOL_DOWNLOADS_LIMIT = null;
+
+/** Devices one tool key can be used on. Must match STRIPE_PLANS.tool.limit in worker/stripe.js. */
 export const TOOL_DEVICE_LIMIT = 2;
 
 export const TOOL_PRODUCTS = {
   'app-icon-generator': { productId: null, checkoutUrl: null },
-  'app-store-screenshot-generator': { productId: null, checkoutUrl: null },
   'xcassets-generator': { productId: null, checkoutUrl: null },
   'alpha-cutout': { productId: null, checkoutUrl: null },
   'line-studio': { productId: null, checkoutUrl: null },
@@ -47,8 +50,10 @@ export const TOOL_PRODUCTS = {
   'character-workshop': { productId: null, checkoutUrl: null },
   'model-to-iso-sprites': { productId: null, checkoutUrl: null },
   'palm-bake': { productId: null, checkoutUrl: null },
+  'texture-rewrapper': { productId: null, checkoutUrl: null },
   'merch-studio': { productId: null, checkoutUrl: null }, // free (21 Nov)
-  'retarget-baker': { productId: null, checkoutUrl: null },
+  'fbx-retarget-animation': { productId: null, checkoutUrl: null },
+  'variant-forge': { productId: null, checkoutUrl: null },
 };
 
 export const SINGLE_TOOL_PRODUCT_ID = 'tool'; // licence API product_id (worker/stripe.js)

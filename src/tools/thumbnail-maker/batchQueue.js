@@ -1,7 +1,7 @@
 export function validateBatch(files) {
-  if (!files.length) throw new Error('Choose at least one GLB.');
-  if (files.length > 200) throw new Error('Choose no more than 200 GLBs per batch.');
-  if (files.some(f => !/\.glb$/i.test(f.name))) throw new Error('Batch mode supports self-contained GLB files only.');
+  if (!files.length) throw new Error('Choose at least one GLB, FBX or OBJ.');
+  if (files.length > 200) throw new Error('Choose no more than 200 models per batch.');
+  if (files.some(f => !/\.(glb|fbx|obj)$/i.test(f.name))) throw new Error('Batch mode supports GLB, FBX and OBJ files.');
   if (files.some(f => f.size > 200 * 1024 * 1024)) throw new Error('Each model must be 200 MB or smaller.');
   if (files.reduce((sum,f) => sum+f.size,0) > 1024 * 1024 * 1024) throw new Error('Keep each batch below 1 GB in total.');
 }

@@ -48,7 +48,7 @@ export function rigInspectorMarkup() {
              data-layout-id="ri-stage-panel" data-layout-name="Rig Inspector Viewport">
           <div class="dropzone ri-dropzone" id="ri-dropzone" tabindex="0" role="button" aria-label="Upload a rigged 3D model">
             ${ICON('<path d="M7 18a4.5 4.5 0 0 1-1.2-8.84A5.5 5.5 0 0 1 16.3 8a4 4 0 0 1 .7 7.94"/><path d="M12 12v7"/><path d="m9 15 3-3 3 3"/>', 'class="dropzone-icon" stroke-width="1.5"')}
-            <p class="dropzone-title">Drop a rigged model here</p>
+            <p class="dropzone-title">Drag &amp; drop your own rigged model</p>
             <p class="dropzone-sub">GLB / GLTF</p>
             <button class="ri-btn ri-btn-primary ri-btn-lg dropzone-btn" id="ri-choose" type="button">
               ${ICON('<path d="M4 20h16"/><path d="M4 20V8a2 2 0 0 1 2-2h3l2-2h2l2 2h3a2 2 0 0 1 2 2v12"/>')}

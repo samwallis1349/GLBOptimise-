@@ -1,0 +1,46 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1000 1000" width="1000" height="1000" fill="none">
+  <defs>
+    <linearGradient id="bladeGold" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#FFF1C7"/>
+      <stop offset="50%" stop-color="#F5C542"/>
+      <stop offset="100%" stop-color="#A8740F"/>
+    </linearGradient>
+    <linearGradient id="steel" x1="0%" y1="0%" x2="100%" y2="0%">
+      <stop offset="0%" stop-color="#F8FAFC"/>
+      <stop offset="50%" stop-color="#CBD5E1"/>
+      <stop offset="100%" stop-color="#64748B"/>
+    </linearGradient>
+  </defs>
+
+  <!-- Socket orbital rings -->
+  <ellipse cx="500" cy="520" rx="280" ry="95" transform="rotate(-24 500 520)" stroke="url(#bladeGold)" stroke-width="4" stroke-dasharray="10 8" opacity="0.85"/>
+  <ellipse cx="500" cy="520" rx="230" ry="75" transform="rotate(24 500 520)" stroke="#94A3B8" stroke-width="2.5" opacity="0.55"/>
+
+  <!-- Diagonal Faceted Longsword -->
+  <g transform="rotate(35 500 470)">
+    <!-- Blade left/right facets -->
+    <polygon points="500,110 536,200 500,560" fill="#F8FAFC" stroke="#0B0E14" stroke-width="4" stroke-linejoin="round"/>
+    <polygon points="500,110 464,200 500,560" fill="#94A3B8" stroke="#0B0E14" stroke-width="4" stroke-linejoin="round"/>
+    <!-- Crossguard -->
+    <polygon points="410,555 590,555 572,585 428,585" fill="url(#bladeGold)" stroke="#0B0E14" stroke-width="4" stroke-linejoin="round"/>
+    <!-- Grip -->
+    <rect x="484" y="585" width="32" height="125" rx="6" fill="#1E293B" stroke="url(#bladeGold)" stroke-width="4"/>
+    <!-- Pommel -->
+    <polygon points="500,710 526,736 500,762 474,736" fill="url(#bladeGold)" stroke="#0B0E14" stroke-width="4"/>
+  </g>
+
+  <!-- Stylized Skeletal Palm & Bone Socket Nodes -->
+  <g stroke="#0B0E14" stroke-width="4" stroke-linejoin="round">
+    <circle cx="500" cy="520" r="22" fill="url(#bladeGold)"/>
+    <circle cx="500" cy="520" r="8" fill="#0B0E14"/>
+    <!-- Bone segments -->
+    <rect x="425" y="545" width="70" height="22" rx="11" transform="rotate(-22 460 556)" fill="#E2E8F0"/>
+    <rect x="505" y="485" width="75" height="20" rx="10" transform="rotate(-22 542 495)" fill="#E2E8F0"/>
+    <circle cx="425" cy="570" r="11" fill="#F5C542"/>
+    <circle cx="578" cy="480" r="11" fill="#F5C542"/>
+  </g>
+
+  <!-- Typography -->
+  <text x="500" y="885" text-anchor="middle" font-family="Outfit, 'Segoe UI', Arial, sans-serif" font-weight="800" font-size="56" letter-spacing="10" fill="url(#bladeGold)">PALM BAKE</text>
+  <text x="500" y="930" text-anchor="middle" font-family="JetBrains Mono, Consolas, monospace" font-weight="600" font-size="22" letter-spacing="6" fill="#CBD5E1">SOCKET_RIGHTPALM · UNIFIED GLB</text>
+</svg>

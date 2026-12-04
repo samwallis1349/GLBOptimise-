@@ -2,7 +2,7 @@
 // Meshy exports are 0.1-1.2 M triangles with up to 8192 px textures - too heavy for the page's 3D viewer and for most
 // games. Each GLB: duplicates merged, welded, simplified to at most --tris triangles (shape and UV seams kept),
 // textures resized to at most 2048 px as WebP, geometry Meshopt-compressed (the site's viewers decode it).
-//   node scripts/vault-models/optimise-static.mjs --in <model.glb> --out <file.glb> [--tris 50000]
+//   node scripts/vault-models/optimise-static.mjs --in <model.glb> --out <file.glb> [--tris 50000] [--tex 2048] [--quality 88]
 // Prints one JSON line: { in: { tris, bytes }, out: { tris, bytes }, size: [x, y, z] }.
 import fs from 'node:fs';
 import { NodeIO } from '@gltf-transform/core';
@@ -14,6 +14,8 @@ import sharp from 'sharp';
 const arg = (k, d) => { const i = process.argv.indexOf(`--${k}`); return i > 0 ? process.argv[i + 1] : d; };
 const input = arg('in'), output = arg('out');
 const target = Number(arg('tris', 50000));
+const texMax = Number(arg('tex', 2048)); // 30 Nov: --tex 4096 for "super crisp" rooms (Habitat live 3D)
+const texQuality = Number(arg('quality', 88));
 if (!input || !output) { console.error('--in and --out needed'); process.exit(1); }
 
 await Promise.all([MeshoptSimplifier.ready, MeshoptEncoder.ready, MeshoptDecoder.ready]);
@@ -36,7 +38,7 @@ if (tris() > target) {
 }
 await doc.transform(
   prune(),
-  textureCompress({ encoder: sharp, targetFormat: 'webp', resize: [2048, 2048], quality: 88 }),
+  textureCompress({ encoder: sharp, targetFormat: 'webp', resize: [texMax, texMax], quality: texQuality }),
   meshopt({ encoder: MeshoptEncoder, level: 'medium' }),
 );
 await io.write(output, doc);

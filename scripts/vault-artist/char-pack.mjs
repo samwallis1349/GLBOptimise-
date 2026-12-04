@@ -91,11 +91,51 @@ for (const f of has('textures') ? fs.readdirSync(path.join(dir, 'textures')).fil
 }
 const missingMaps = ['BaseColour', 'Normal', 'Roughness', 'Metallic', 'AmbientOcclusion'].filter((k) => !textures.some((t) => t.map === k));
 
-// 04 / Artwork
+// 04 / Artwork — Promotional renders, Character Art & Colouring Page (Line Studio)
+const putUnique = (rel, folder, base, ext) => {
+  if (!rel || !has(rel)) return null;
+  let candidate = `${folder}/${base}${ext}`;
+  for (let i = 2; files[candidate]; i++) candidate = `${folder}/${base}_${i}${ext}`;
+  return put(rel, candidate) ? candidate : null;
+};
 if (meta.splash) put(meta.splash, `${F.art}/Main_Promotional_Render${path.extname(meta.splash)}`);
 for (const [v, as] of [['front', 'Front'], ['side', 'Side'], ['back', 'Rear'], ['three-quarter', 'Three_Quarter']]) if ((meta.previews ?? []).includes(v)) put(`previews/${v}.png`, `${F.art}/${as}.png`);
 for (const a of (meta.animPreviews ?? []).filter((k) => clips.some((c) => c.slot === k))) put(`previews/anim-${a}.png`, `${F.art}/Animation_Previews/${clipName(a, (meta.clips ?? []).find((c) => c.slot === a)?.name)}.png`);
-for (const u of meta.artwork ?? []) put(u.file, `${F.art}/${fileName(u.label || path.parse(u.file).name)}${path.extname(u.file)}`); // your own artwork
+
+const characterArtFiles = [];
+const colouringPageFiles = [];
+const seenArtSrc = new Set();
+// Concept / reference character art
+for (const [view, rel] of Object.entries(meta.concept ?? {})) {
+  if (!rel || seenArtSrc.has(rel)) continue;
+  const as = putUnique(rel, `${F.art}/Character_Art`, `Concept_${fileName(view)}`, path.extname(rel));
+  if (as) { seenArtSrc.add(rel); characterArtFiles.push(as); }
+}
+// Character artwork + Line Studio colouring pages
+for (const u of meta.artwork ?? []) {
+  if (!u?.file || seenArtSrc.has(u.file)) continue;
+  const isColouring = u.kind === 'colouring' || /colou?ring/i.test(`${u.label ?? ''} ${u.file}`);
+  const base = fileName(u.label || path.parse(u.file).name) || (isColouring ? 'Colouring_Page' : 'Character_Art');
+  if (isColouring) {
+    const as = putUnique(u.file, `${F.art}/Colouring_Page`, `${base}_Print`, path.extname(u.file) || '.png');
+    if (as) { seenArtSrc.add(u.file); colouringPageFiles.push(as); }
+    if (u.transparentFile && has(u.transparentFile)) {
+      const asT = putUnique(u.transparentFile, `${F.art}/Colouring_Page`, `${base}_Transparent`, path.extname(u.transparentFile) || '.png');
+      if (asT) colouringPageFiles.push(asT);
+    }
+    if (u.svgFile && has(u.svgFile)) {
+      const asS = putUnique(u.svgFile, `${F.art}/Colouring_Page`, base, '.svg');
+      if (asS) colouringPageFiles.push(asS);
+    }
+  } else {
+    const as = putUnique(u.file, `${F.art}/Character_Art`, base, path.extname(u.file));
+    if (as) { seenArtSrc.add(u.file); characterArtFiles.push(as); }
+  }
+}
+if (meta.splash && !seenArtSrc.has(meta.splash) && has(meta.splash)) {
+  const as = putUnique(meta.splash, `${F.art}/Character_Art`, 'Character_Key_Art', path.extname(meta.splash));
+  if (as) characterArtFiles.push(as);
+}
 if (meta.video) put(meta.video, `${F.art}/Action_Video.mp4`);
 
 // Figures for the documents
@@ -110,7 +150,7 @@ const fig = meta.qc?.figures ?? {};
 const sk = meta.process?.skeleton ?? meta.inspect?.skeleton ?? null;
 const checks = meta.qc?.checks ?? [];
 const counts = { passed: checks.filter((c) => c.level === 'ok').length, warnings: checks.filter((c) => c.level === 'warn').length, failed: checks.filter((c) => c.level === 'bad').length };
-const formats = [...new Set(Object.keys(files).map((k) => path.extname(k).slice(1).toUpperCase()))].filter((x) => ['GLB', 'FBX', 'PNG', 'JPG', 'MP4'].includes(x));
+const formats = [...new Set(Object.keys(files).map((k) => path.extname(k).slice(1).toUpperCase()))].filter((x) => ['GLB', 'FBX', 'PNG', 'JPG', 'WEBP', 'SVG', 'MP4'].includes(x));
 const size = meta.process?.size ?? null;
 const specs = {
   name: title, character: meta.name, made: meta.made, source: premium ? `Your model (${meta.original})` : 'Made in Asset Bench (concept art → Meshy 3D)',
@@ -121,6 +161,8 @@ const specs = {
   textures: textures.map((t) => ({ file: t.file, map: t.map, resolution: t.width ? `${t.width}x${t.height}` : null })), textures_missing: missingMaps,
   rig: fig.joints || sk ? { bones: fig.joints ?? sk?.bones ?? null, humanoid: sk?.humanoid ?? null, rest_pose: sk?.rest?.pose ?? null, rigged_by: meta.rigBy === 'original' ? 'original rig, kept' : 'Meshy auto-rigging' } : null,
   animations: clips.map((c) => ({ name: c.name, file: c.file, seconds: c.seconds, formats: c.formats })),
+  character_art: characterArtFiles,
+  colouring_pages: colouringPageFiles,
   formats, quality_check: counts,
   files: Object.keys(files).sort(),
 };
@@ -195,6 +237,8 @@ const esc = (v) => String(v ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<
 const hero = meta.splash && has(meta.splash) ? `data:image/jpeg;base64,${(await sharp(path.join(dir, meta.splash)).resize(1400, 700, { fit: 'inside' }).flatten({ background: '#ffffff' }).jpeg({ quality: 82 }).toBuffer()).toString('base64')}` : null;
 const views = [];
 for (const v of ['front', 'side', 'back', 'three-quarter']) if (has(`previews/${v}.png`)) views.push(`data:image/png;base64,${(await sharp(path.join(dir, 'previews', `${v}.png`)).resize(300, 300).png().toBuffer()).toString('base64')}`);
+const colouringRel = (meta.artwork ?? []).find((a) => a?.file && has(a.file) && (a.kind === 'colouring' || /colou?ring/i.test(`${a.label ?? ''} ${a.file}`)))?.file ?? null;
+const colouringPreview = colouringRel ? `data:image/png;base64,${(await sharp(path.join(dir, colouringRel)).resize(700, 700, { fit: 'inside' }).flatten({ background: '#ffffff' }).png().toBuffer()).toString('base64')}` : null;
 const md2html = (md) => md.split('\n').map((l) => (l.startsWith('## ') ? `<h3>${esc(l.slice(3))}</h3>` : l.startsWith('# ') ? '' : /^\d+\. /.test(l) ? `<p class="li">${esc(l)}</p>` : l.trim() ? `<p>${esc(l).replace(/\*\*(.+?)\*\*/g, '<b>$1</b>').replace(/`(.+?)`/g, '<code>$1</code>')}</p>` : '')).join('');
 const pdfHtml = `<!doctype html><html><head><meta charset="utf-8"><style>
 @page { size: A4; margin: 16mm 14mm; }
@@ -217,6 +261,7 @@ ${views.length ? `<div class="views">${views.map((v) => `<img src="${v}">`).join
 <tr><th>Skeleton</th><td>${esc(specs.rig ? `${specs.rig.bones} bones${specs.rig.humanoid ? ', humanoid' : ''}${specs.rig.rest_pose ? `, ${specs.rig.rest_pose}` : ''} (${specs.rig.rigged_by})` : 'none')}</td></tr>
 <tr><th>Formats</th><td>${esc(formats.join(', '))}</td></tr></table>
 <h2>Animations (${clips.length})</h2><table><tr><th>Clip</th><th>File</th><th>Length</th><th>Formats</th></tr>${clips.map((c) => `<tr><td>${esc(c.name)}</td><td>${esc(c.file)}</td><td>${c.seconds ?? '-'} s</td><td>${esc(c.formats.join(', '))}</td></tr>`).join('') || '<tr><td colspan="4">None</td></tr>'}</table>
+${colouringPreview ? `<h2>Character Art &amp; Colouring Page</h2><p>Includes character artwork (${characterArtFiles.length} file${characterArtFiles.length === 1 ? '' : 's'}) and printable Line Studio colouring page (${colouringPageFiles.length} file${colouringPageFiles.length === 1 ? '' : 's'}) in <code>${esc(F.art)}/</code>.</p><img class="hero" style="max-height:360px;object-fit:contain;border:1px solid #e3e6ec" src="${colouringPreview}">` : ''}
 <h2>What's inside</h2><div class="tree">${Object.keys(files).sort().map((k) => `${esc(k)}<br>`).join('')}</div>
 ${left.length ? `<p class="bad">Left out (failed the quality check): ${esc(left.join(', '))}</p>` : ''}
 <h2>Importing</h2>${md2html(importMd)}
