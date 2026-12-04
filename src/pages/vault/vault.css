@@ -2438,3 +2438,4 @@ a.vlt-cam__pick:hover { border-color: rgba(240, 84, 84, 0.55); }
 .sws-lair__free { bottom: 6px; }
 .sws-lair__free .sws-lair__free-ico { display: none; }
 .sws-lair__drop-txt { font-size: 0.72rem; }
+.sws-lair__engine[hidden] { display: none !important; }

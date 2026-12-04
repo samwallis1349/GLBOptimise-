@@ -361,9 +361,9 @@ export function mountRobotLair(host, { onOrder = () => {} } = {}) {
     <div class="sws-lair__free" data-free-colouring>
       <span class="sws-lair__panel-title">Free Gift</span>
       <span class="sws-lair__free-ico" aria-hidden="true">🎨</span>
-      <span class="sws-lair__free-txt"><b>Free colouring page</b><small>Your picture, made into a page by ColouringStudio</small></span>
+      <span class="sws-lair__free-txt"><b>Free Christmas colouring page</b><small>Your picture, drawn by Claude</small></span>
       <span class="sws-lair__free-tag">FREE</span>
-      <div class="sws-lair__engine" role="group" aria-label="Which AI makes the page">
+      <div class="sws-lair__engine" role="group" aria-label="Which AI makes the page" hidden>
         <button type="button" class="sws-lair__eng" data-engine="free" aria-pressed="true" title="ColouringStudio's free AI">Free AI</button>
         <button type="button" class="sws-lair__eng is-pro" data-engine="pro" aria-pressed="false" title="ColouringStudio's Pro AI (OpenAI) - free here in the lair">★ Pro AI · free</button>
         <button type="button" class="sws-lair__eng is-claude" data-engine="claude" aria-pressed="false" title="Claude looks at your picture and draws the colouring page as SVG line art - free here in the lair">✳ Claude</button>
@@ -372,7 +372,7 @@ export function mountRobotLair(host, { onOrder = () => {} } = {}) {
       <label class="sws-lair__drop" data-free-drop>
         <input type="file" accept="image/png,image/jpeg,image/webp" class="sws-lair__drop-input">
         <img class="sws-lair__drop-thumb" alt="" hidden>
-        <span class="sws-lair__drop-txt">⬆ Drop an image here, or click to choose</span>
+        <span class="sws-lair__drop-txt">⬆ Drop a picture: Claude draws your Christmas colouring page</span>
       </label>
     </div>`);
   wrap.querySelector('[data-lair-nav="down"]').addEventListener('click', onOrder);
@@ -468,7 +468,7 @@ export function mountRobotLair(host, { onOrder = () => {} } = {}) {
   // ★ Pro AI (user, 4 Dec 2026: "a button to use the paid AI ... licence only"): ColouringStudio's OpenAI converter,
   // the same request its own Pro AI button makes; the Worker checks the licence and counts the Pro credit, so it costs
   // the site nothing unless a paying customer runs it (~3p a page, gpt-image-1.5 at medium quality)
-  let engine = 'free';
+  let engine = 'claude'; // user, 4 Dec 2026: "hide the choice of AI, go with claude" - the free AI is only the fallback
   const licenceKey = () => {
     try {
       const main = JSON.parse(localStorage.getItem('assetbench_license_v1') || 'null');

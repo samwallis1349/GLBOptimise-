@@ -863,6 +863,17 @@ function addInstance(asset, point, { silent = false } = {}) {
     instance.object.position.x += target.x - centre.x;
     instance.object.position.z += target.z - centre.z;
     instance.object.position.y -= box.min.y;
+    // 4 Dec 2026 (user: "fix the arranger robot sinking into the floor"): a rigged model's first measure can be taken
+    // before its skeleton has its shown pose (the AssetBench Robot came in 0.951 m under the floor, though Snap to Floor
+    // a moment later was right). Measure again once it has rendered, unless it's been moved since.
+    const placedY = instance.object.position.y;
+    requestAnimationFrame(() => requestAnimationFrame(() => {
+      if (!s.instances.includes(instance) || Math.abs(instance.object.position.y - placedY) > 1e-6) return;
+      const again = worldBox(instance.object, true);
+      if (again.isEmpty() || Math.abs(again.min.y) < 1e-4) return;
+      instance.object.position.y -= again.min.y;
+      if (primary() === instance) renderAll();
+    }));
   }
   if (!silent) {
     setSelection([instance.id]);

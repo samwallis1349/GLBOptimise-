@@ -24,16 +24,22 @@ const LAIR_FREE_OPENAI_DAILY_CAP = 5;
 // Claude in the lair's AI rack (user, 4 Dec 2026: "add a claude option to the AI rack in free gift"). Claude doesn't
 // make pictures, so it looks at the visitor's picture and draws the colouring page as SVG line art. Needs the Worker
 // secret ANTHROPIC_API_KEY (npx wrangler secret put ANTHROPIC_API_KEY); without it the lair falls back to the free AI.
-// Roughly 1.5k tokens in + up to ~10k out (thinking + SVG): ~10-20p a page on Opus 5.5 at low effort.
+// Roughly 2k tokens in + ~10-25k out (thinking + a detailed SVG): ~20-45p a page on Opus 5.5 at low effort.
 const CLAUDE_COLOURING_MODEL = 'claude-opus-5-5';
 const LAIR_FREE_CLAUDE_DAILY_CAP = 5;
-const CLAUDE_SVG_PROMPT =
-  'Turn this picture into a colouring page for children, drawn as SVG line art. ' +
-  'Reply with ONE complete SVG document and nothing else: start with <svg and end with </svg>. ' +
-  'Use viewBox="0 0 1024 1024", a white background rect, and only black strokes (stroke="#000", fill="none" or fill="#fff"), ' +
-  'stroke-width 3 to 6 for outlines and 2 to 3 for details. Draw the main subject large and centred with clean, closed ' +
-  'shapes that are easy to colour in, keep its recognisable features and pose, add a few simple background shapes. ' +
-  'No text, no gradients, no grey, no shading, no hatching, no images, no scripts, no external references.';
+// the colouring page brief (user, 4 Dec 2026: "use that prompt with claude"), then how to hand it back as SVG
+const CLAUDE_BRIEF = `Create a clean black-and-white children's colouring book page based on the uploaded character reference. Show the character in a heroic, joyful action pose—wide stance, arms flung out, leaping straight toward the viewer—bursting right through the open "25" door of a giant tilted Christmas advent calendar.
+Character: Keep the exact likeness, hair, and recognizable features of the uploaded character, translated into friendly, bold comic-book line art (optionally wearing a Santa hat and chunky winter boots).
+Scene & Props: Behind the character is an oversized advent calendar with clearly numbered square doors (21, 22, 23, 24, and a shattered open 25) and a big ribbon bow on top. Surrounding the character in mid-air are crisp, un-blurred wrapped gift boxes of various sizes with big bows, stripes, and polka dots, plus swirling ribbons, snowflakes, stars, and dynamic comic-style starburst action lines. The character's boots are planted in simple, wavy snowdrifts along the bottom.
+Optional Text: At the top, add bold, hollow bubble-letter outline text reading "ULTIMATE CHRISTMAS DELIVERY" and "DECEMBER 25" at the bottom so the letters can be coloured in. No movie credits, no watermarks.
+Style Rules: Pure crisp black ink outlines on a solid pure white background. Thick, clean, closed vector-like linework suitable for crayons and markers. NO shading, NO grey tones, NO gradients, NO cross-hatching, NO blurry motion effects, and NO photorealistic smoke or dust speckles. Vertical portrait 2:3 poster aspect ratio.`;
+const CLAUDE_SVG_PROMPT = `${CLAUDE_BRIEF}
+
+Draw it as SVG. Reply with ONE complete SVG document and nothing else: start with <svg and end with </svg>.
+Use viewBox="0 0 1024 1536" (portrait 2:3) and a white background rect. Only black outlines: stroke="#000" with
+fill="none" or fill="#fff"; stroke-width 4 to 8 for main outlines, 2 to 4 for details. For the hollow bubble letters use
+<text> with fill="#fff" stroke="#000" and a heavy rounded font-family such as "Arial Black", sans-serif. Keep every
+shape closed so it can be coloured in. No gradients, no grey, no filters, no images, no scripts, no external references.`;
 
 // keep only drawing: no scripts, event handlers, foreign content or outside links in what we hand back
 function cleanSvg(text) {
@@ -304,7 +310,7 @@ export async function colouringPage(request, env) {
       const client = new Anthropic({ apiKey: env.ANTHROPIC_API_KEY });
       const stream = client.messages.stream({
         model: CLAUDE_COLOURING_MODEL,
-        max_tokens: 16000,
+        max_tokens: 32000,
         output_config: { effort: 'low' },
         messages: [{
           role: 'user',
@@ -324,7 +330,7 @@ export async function colouringPage(request, env) {
         image: `data:image/svg+xml;base64,${bytesToBase64(new TextEncoder().encode(svg))}`,
         format: 'svg',
         width: 1024,
-        height: 1024,
+        height: 1536,
         provider: 'claude',
         model: CLAUDE_COLOURING_MODEL,
         credits: { admin },
