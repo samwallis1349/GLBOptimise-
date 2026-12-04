@@ -374,6 +374,10 @@ export function mountRobotLair(host, { onOrder = () => {} } = {}) {
         <img class="sws-lair__drop-thumb" alt="" hidden>
         <span class="sws-lair__drop-txt">⬆ Drop a picture: get your Christmas colouring page</span>
       </label>
+      <button type="button" class="sws-lair__pipe-btn" data-pipe aria-pressed="false" title="Run your picture through the AI pipeline: a vision AI studies it, a text AI writes the colouring page prompt, then the image AI draws it">⚙ AI pipeline</button>
+      <ol class="sws-lair__pipe" hidden>
+        <li data-st="in">Image in</li><li data-st="analyse">Analysis</li><li data-st="prompt">Prompt</li><li data-st="generate">Generation</li>
+      </ol>
     </div>`);
   wrap.querySelector('[data-lair-nav="down"]').addEventListener('click', onOrder);
   wrap.querySelector('[data-lair-nav="top"]').addEventListener('click', () => window.scrollTo({ top: 0, behavior: 'smooth' }));
@@ -463,6 +467,63 @@ export function mountRobotLair(host, { onOrder = () => {} } = {}) {
   const dropTxt = drop.querySelector('.sws-lair__drop-txt');
   const dropThumb = drop.querySelector('.sws-lair__drop-thumb');
   const say = (t, bad = false) => { dropTxt.textContent = t; drop.classList.toggle('is-bad', bad); };
+  // the AI pipeline (user, 4 Dec 2026: "add a pipeline to the lair via button: image in - image analysis - prompt for
+  // colouring page - generation"): POST /api/ai/colouring-pipeline streams one line per step; each step lights up
+  // here, and what the AIs saw and wrote scrolls through the left monitor's log
+  const pipeBtn = wrap.querySelector('[data-pipe]');
+  const pipeList = wrap.querySelector('.sws-lair__pipe');
+  let usePipe = false;
+  const pipeStep = (st, state, tip = '') => {
+    const li = pipeList.querySelector(`[data-st="${st}"]`);
+    if (!li) return;
+    li.className = state ? `is-${state}` : '';
+    if (tip) li.title = tip;
+  };
+  const pipeReset = () => pipeList.querySelectorAll('li').forEach((li) => { li.className = ''; li.removeAttribute('title'); });
+  pipeBtn.addEventListener('click', () => {
+    usePipe = !usePipe;
+    pipeBtn.setAttribute('aria-pressed', String(usePipe));
+    pipeList.hidden = !usePipe;
+    pipeReset();
+    say(usePipe ? '⚙ Pipeline on: drop a picture - the AIs study it, write the prompt, then draw' : '⬆ Drop a picture: get your Christmas colouring page');
+  });
+  const askPipe = async (img) => {
+    const fd = new FormData();
+    fd.append('image', img, 'artwork.jpg');
+    pipeStep('in', 'done');
+    pipeStep('analyse', 'run');
+    const res = await fetch('/api/ai/colouring-pipeline', { method: 'POST', body: fd });
+    if (!res.ok || !res.body) {
+      const d = await res.json().catch(() => ({}));
+      throw new Error(d.error || `The pipeline could not start (${res.status})`);
+    }
+    const reader = res.body.getReader();
+    const dec = new TextDecoder();
+    let buf = '';
+    let result = null;
+    const NEXT = { analyse: 'prompt', prompt: 'generate' };
+    for (;;) {
+      const { value, done } = await reader.read();
+      if (value) buf += dec.decode(value, { stream: true });
+      let nl;
+      while ((nl = buf.indexOf('\n')) >= 0) {
+        const line = buf.slice(0, nl).trim();
+        buf = buf.slice(nl + 1);
+        if (!line) continue;
+        let o;
+        try { o = JSON.parse(line); } catch { continue; }
+        if (o.error) { pipeStep(o.step, 'bad', o.error); throw new Error(o.error); }
+        pipeStep(o.step, 'done', o.text || '');
+        if (NEXT[o.step]) pipeStep(NEXT[o.step], 'run');
+        if (o.step === 'analyse') { logPush('👁 Analysis:', '#38bdf8'); logPush(o.text.slice(0, 120), '#9ccfe8'); say('Analysed - writing the colouring page prompt…'); }
+        if (o.step === 'prompt') { logPush('✍ Prompt:', '#a855f7'); logPush(o.text.slice(0, 120), '#cdb3f0'); say('Prompt written - generating the page…'); }
+        if (o.step === 'generate') result = { ok: true, image: o.image, provider: 'cf', format: 'jpg' };
+      }
+      if (done) break;
+    }
+    if (!result) throw new Error('The pipeline stopped before the page was made - please try again.');
+    return result;
+  };
   let srcUrl = '';
   let pageUrl = '';
   // ★ Pro AI (user, 4 Dec 2026: "a button to use the paid AI ... licence only"): ColouringStudio's OpenAI converter,
@@ -593,7 +654,10 @@ export function mountRobotLair(host, { onOrder = () => {} } = {}) {
       };
       let data;
       try {
-        data = await ask(provider);
+        if (usePipe) {
+          pipeReset();
+          data = await askPipe(await new Promise((r) => up.toBlob(r, 'image/jpeg', 0.92)));
+        } else data = await ask(provider);
       } catch (e) {
         if (!pro) throw e;
         // Pro unavailable (daily limit, or the OpenAI balance has run out): the free AI makes it instead

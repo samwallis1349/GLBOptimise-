@@ -30,7 +30,7 @@ import { TOOLS, getOrderedTools } from '../src/shared/config/tools.js';
 import { homeSections, advertPlaces, advertName } from '../src/shared/config/homeLayout.js';
 import { TRIPO_URL } from '../src/shared/config/tripo.js';
 import { bump } from './api/stats.js';
-import { fixPlan, routeQuery, colouringPage, pipelineConfig, pbrTexture, boneMap, iconGenerate, screenshotCopy, bookCover, aiSegment } from './api/ai.js';
+import { fixPlan, routeQuery, colouringPage, colouringPipeline, pipelineConfig, pbrTexture, boneMap, iconGenerate, screenshotCopy, bookCover, aiSegment } from './api/ai.js';
 import { handleApiV1 } from './api/index.js';
 import { handleCheckout, handleCheckoutResult, handleStripeWebhook, handleLicenses, handleResendKeys, sha256 as sha256Hex2 } from './stripe.js';
 import { handleShopOrdersApi, markShopOrderPaid } from './shopOrders.js';
@@ -920,6 +920,7 @@ async function route(request, env, ctx) {
   if (pathname === '/api/ai/fixplan' && request.method === 'POST') return fixPlan(request, env);
   if (pathname === '/api/ai/route' && request.method === 'POST') return routeQuery(request, env);
   if (pathname === '/api/ai/colouring-page' && request.method === 'POST') return colouringPage(request, env);
+  if (pathname === '/api/ai/colouring-pipeline' && request.method === 'POST') return colouringPipeline(request, env);
   if (pathname === '/api/ai/pipeline-config' && request.method === 'POST') return pipelineConfig(request, env);
   if (pathname === '/api/ai/pbr-texture' && request.method === 'POST') return pbrTexture(request, env);
   if (pathname === '/api/ai/bone-map' && request.method === 'POST') return boneMap(request, env);

@@ -1093,3 +1093,113 @@ For EACH part, return:
     return json({ error: err instanceof Error ? err.message : 'AI multi-view segmentation failed.' }, 502);
   }
 }
+
+/**
+ * Robot Lair colouring pipeline (user, 4 Dec 2026: "add a pipeline to the lair via button: image in - image analysis -
+ * prompt for colouring page - generation"). All on the free Workers AI allowance:
+ *   1. analyse  - a vision model describes the character in the picture (what it is, hair, face, outfit, colours)
+ *   2. prompt   - a small text model writes the colouring page prompt: the Christmas brief with that character in it
+ *   3. generate - FLUX.2 Klein draws the page from the picture + that prompt (titles are stamped on by the lair)
+ * POST /api/ai/colouring-pipeline (multipart: image) -> NDJSON, one line per step as it finishes:
+ *   {step:'analyse', text} {step:'prompt', text} {step:'generate', image, width, height} | {step, error}
+ */
+const VISION_MODEL = '@cf/meta/llama-3.2-11b-vision-instruct';
+const PIPE_W = 688, PIPE_H = 1024;
+// colour words in the description made FLUX paint the page (a blue cape, a pink bow): out they go, and every prompt
+// ends with the ink-only rule
+const COLOUR_WORDS = /\b(red|blue|green|yellow|orange|purple|violet|pink|brown|black|white|grey|gray|silver|golden|gold|teal|cyan|turquoise|beige|tan|cream|navy|maroon|crimson|bronze|brass|copper|colou?rful|colou?red|bright|dark|light|glowing|shiny)\b\s*/gi;
+const INK_ONLY = ' Pure black ink line art on pure white only: zero colour anywhere, every area left white to colour in, no grey, no shading, no tints.';
+const ANALYSE_ASK =
+  'Describe the main character in this picture for an illustrator who must redraw it recognisably. In 2-4 short ' +
+  'sentences: what it is (person, robot, animal, creature...), body shape, head/face/hair, outfit or armour, ' +
+  'held items, and 3-5 distinctive features. Shapes only: do not mention any colours. No opinions.';
+const PROMPT_SYSTEM =
+  'You write prompts for an AI that draws black-and-white children\'s colouring book pages. Given a character ' +
+  'description, write ONE prompt of 90-140 words: the character (keep its distinctive features, described concretely) ' +
+  'leaping joyfully toward the viewer, arms flung out, bursting through the open "25" door of a giant tilted Christmas ' +
+  'advent calendar with numbered doors 21-24 and a big ribbon bow on top; wrapped gift boxes with bows, stripes and ' +
+  'polka dots, ribbons, snowflakes, stars and comic starburst lines around it; boots in wavy snowdrifts. Style: thick ' +
+  'clean closed black outlines on pure white, no shading, no grey, no gradients, no hatching, portrait 2:3. Leave the ' +
+  'top 20% and bottom 12% of the page empty white, no words or letters. Never use any colour words. Reply with the prompt only.';
+
+export async function colouringPipeline(request, env) {
+  let form;
+  try { form = await request.formData(); } catch { return json({ ok: false, error: 'Expected multipart/form-data with an image.' }, 400); }
+  const file = form.get('image');
+  if (!file || typeof file.arrayBuffer !== 'function') return json({ ok: false, error: 'Missing image file.' }, 400);
+  if (file.size > 6 * 1024 * 1024) return json({ ok: false, error: 'Image too large (max 6 MB).' }, 413);
+  if (!env.AI) return json({ ok: false, error: 'Workers AI is not enabled on this deployment.' }, 503);
+  if (!(await underColouringCap(request, env))) return json({ ok: false, limit: true, error: `Daily free AI limit reached (${COLOURING_DAILY_CAP}/day). Try again tomorrow.` }, 429);
+  const bytes = new Uint8Array(await file.arrayBuffer());
+  const type = file.type || 'image/jpeg';
+
+  const { readable, writable } = new TransformStream();
+  const w = writable.getWriter();
+  const enc = new TextEncoder();
+  const send = (o) => w.write(enc.encode(`${JSON.stringify(o)}\n`));
+  const textOf = (out) => String(out?.response ?? out?.result?.response ?? out?.description ?? '').trim();
+
+  (async () => {
+    // 1. analyse
+    let description = '';
+    let visionErr = '';
+    try {
+      const ask = { prompt: ANALYSE_ASK, image: [...bytes], max_tokens: 220 };
+      let out;
+      try { out = await env.AI.run(VISION_MODEL, ask); } catch (e) {
+        // Meta's model wants its licence accepted once per account
+        if (!/agree/i.test(String(e?.message || e))) throw e;
+        await env.AI.run(VISION_MODEL, { prompt: 'agree' }).catch(() => {});
+        out = await env.AI.run(VISION_MODEL, ask);
+      }
+      description = textOf(out).replace(/\*/g, '').replace(COLOUR_WORDS, '').replace(/\s+/g, ' ').trim().slice(0, 700);
+    } catch (e) { visionErr = String(e?.message || e).slice(0, 300); }
+    const seen = Boolean(description); // only a real description goes to the prompt writer (it invents otherwise)
+    if (!description) description = 'the character from the reference picture, with its recognisable shape, face and outfit';
+    if (visionErr) console.warn('colouring-pipeline vision:', visionErr);
+    await send({ step: 'analyse', text: description });
+
+    // 2. prompt
+    let prompt = '';
+    if (seen) try {
+      const out = await env.AI.run(PLAN_MODEL, {
+        messages: [{ role: 'system', content: PROMPT_SYSTEM }, { role: 'user', content: `Character: ${description}` }],
+        max_tokens: 320,
+      });
+      prompt = textOf(out).replace(/^["'\s]+|["'\s]+$/g, '').slice(0, 1400);
+    } catch { /* template below */ }
+    if (prompt.length < 60) prompt = `${XMAS_FREE_PROMPT}\nThe character: ${description}`;
+    prompt = prompt.replace(COLOUR_WORDS, '').replace(/[ \t]+/g, ' ').trim() + INK_ONLY;
+    await send({ step: 'prompt', text: prompt });
+
+    // 3. generate (same FLUX.2 call as the colouring page; gentler prompts if the safety filter trips)
+    const run = async (p) => {
+      const f = new FormData();
+      f.append('prompt', p);
+      f.append('input_image_0', new Blob([bytes], { type }), file.name || 'artwork.jpg');
+      f.append('width', String(PIPE_W));
+      f.append('height', String(PIPE_H));
+      const r = new Response(f);
+      return env.AI.run(COLOURING_MODEL, { multipart: { body: r.body, contentType: r.headers.get('content-type') || 'multipart/form-data' } });
+    };
+    const flagged = (e) => /3030|flagged|safety|nsfw/i.test(String(e?.message || e || ''));
+    let out = null;
+    let failed = false;
+    for (const p of [prompt, XMAS_GENTLE_PROMPT, SAFE_FALLBACK_PROMPT]) {
+      try { out = await run(p); break; } catch (e) {
+        if (!flagged(e)) { failed = true; await send({ step: 'generate', error: 'The free AI could not draw it - please try again.' }); break; }
+      }
+    }
+    if (out) {
+      let b64 = '', mime = 'image/jpeg';
+      if (typeof out.image === 'string') { b64 = out.image; if (b64.startsWith('iVBOR')) mime = 'image/png'; }
+      else if (out instanceof Uint8Array) { b64 = bytesToBase64(out); if (out[0] === 0x89) mime = 'image/png'; }
+      else if (typeof out?.getReader === 'function') { const u = new Uint8Array(await new Response(out).arrayBuffer()); b64 = bytesToBase64(u); if (u[0] === 0x89) mime = 'image/png'; }
+      await send(b64 ? { step: 'generate', image: `data:${mime};base64,${b64}`, width: PIPE_W, height: PIPE_H } : { step: 'generate', error: 'The free AI returned no picture.' });
+    } else if (!failed) {
+      await send({ step: 'generate', error: "The free AI's safety filter turned this picture down - please try a different picture." });
+    }
+  })().catch((e) => send({ step: 'error', error: String(e?.message || e) })).finally(() => w.close());
+
+  return new Response(readable, { headers: { 'content-type': 'application/x-ndjson; charset=utf-8', 'cache-control': 'no-store', ...CORS_HEADERS } });
+}
