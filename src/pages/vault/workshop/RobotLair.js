@@ -17,15 +17,16 @@
  *  - Mail screen (the armchair machine, left): an envelope flies in for every new order.
  *  - Conveyor: a parcel rolls along the belt while an order is built, its name written onto it as it goes.
  *  - Jobs: a real Studio order the order card is tracking (ShopGadget.js fires 'ab:lair-order' on each status poll); a
- *    free preview build from the selector (bottom left); a free colouring page (the button, bottom right), picked from
- *    the ColouringStudio gallery (/api/colouring/pages). The walkers go to the conveyor and work; once built the product
+ *    free preview build from the selector (bottom left); a free colouring page from the visitor's own picture (the drop
+ *    box, bottom right): the lair agent takes it to ColouringStudio's free AI (/api/ai/colouring-page) and brings the
+ *    page back to the bench. The walkers go to the conveyor and work; once built the product
  *    spins over the bench as a ready object - click: download (real order / colouring page) or order it (preview).
  */
 import { SHOP_PRODUCTS } from '../../../shared/config/shopProducts.js';
 import { TOOLS } from '../../../shared/config/tools.js';
 import { fetchUsageCounts, cachedUsageRuns } from '../../../services/UsageService.js';
 import { onSitePulse, getRecentPulses } from '../../../services/SitePulseBus.js';
-import { ROOM, SCREENS, CONVEYOR, SEAT, WORK_SPOTS, BENCH, cellToPx, pxToCell, walkableCells } from './lairGeometry.js';
+import { ROOM, SCREENS, CONVEYOR, SEAT, WORK_SPOTS, BENCH, SHELF, SHELF_SLOTS, cellToPx, pxToCell, walkableCells } from './lairGeometry.js';
 
 const NS = 'http://www.w3.org/2000/svg';
 const el = (tag, attrs = {}, kids = []) => {
@@ -38,8 +39,9 @@ const BOT = { dir: '/vault/lair/benchbot', frame: 320, frames: 12, foot: [0.5, 0
 const TICK = 50; // ms
 const SPEED = 105; // room px per second along the floor
 const PREVIEW_MS = 12000;
-const COLOURING_MS = 11000;
-const COLOURING_FALLBACK = { image: '/thumbnails/line-studio.webp', href: '/colouring-studio' };
+const COLOURING_MS = 16000; // a typical ColouringStudio round trip; progress holds at 85% until the page is back
+const DRAW_MS = 3500; // the page drawing itself in on the monitor once it's back
+const MAX_UPLOAD = 15 * 1024 * 1024;
 const uid = (p) => `${p}-${Math.random().toString(36).slice(2, 8)}`;
 
 // a screen: a <g> mapped onto the picture's parallelogram, in local units of about one room px
@@ -174,6 +176,45 @@ export function mountRobotLair(host, { onOrder = () => {} } = {}) {
   ]);
   svg.append(belt, parcel);
 
+  // the shelf: every finished order is stored on the workbench's lower shelf as a labelled box (kept between visits)
+  const SHELF_KEY = 'ab-lair-shelf-v1';
+  const shelfG = el('g', { class: 'sws-lair__shelf' });
+  svg.append(shelfG);
+  const [s0, s1] = SHELF;
+  const shelfAng = (Math.atan2(s1[1] - s0[1], s1[0] - s0[0]) * 180) / Math.PI;
+  let shelf = [];
+  try { shelf = JSON.parse(localStorage.getItem(SHELF_KEY) || '[]').filter((b) => b && b.name).slice(-SHELF_SLOTS * 2); } catch { shelf = []; }
+  const drawShelf = (fresh = -1) => {
+    shelfG.replaceChildren(...shelf.map((b, i) => {
+      const row = Math.floor(i / SHELF_SLOTS);
+      const t = (i % SHELF_SLOTS) / (SHELF_SLOTS - 1);
+      const x = s0[0] + (s1[0] - s0[0]) * t;
+      const y = s0[1] + (s1[1] - s0[1]) * t - row * 30;
+      const label = b.name.toUpperCase().slice(0, 11);
+      return el('g', { transform: `translate(${x} ${y})` }, [
+        el('g', { class: `sws-lair__box${i === fresh ? ' is-new' : ''}` }, [
+          el('g', { transform: `rotate(${shelfAng})` }, [
+            el('polygon', { class: 'sws-lair__box-top', points: '-21,-28 21,-28 27,-34 -15,-34' }),
+            el('polygon', { class: 'sws-lair__box-side', points: '21,-28 27,-34 27,-6 21,0' }),
+            el('rect', { class: 'sws-lair__box-face', x: -21, y: -28, width: 42, height: 28 }),
+            el('rect', { class: 'sws-lair__box-tag', x: -18, y: -20, width: 36, height: 11 }),
+            el('text', { class: 'sws-lair__box-txt', x: 0, y: -11.8, 'text-anchor': 'middle' }, [label]),
+          ]),
+          el('title', {}, [`${b.name} - built in the Robot Lair`]),
+        ]),
+      ]);
+    }));
+  };
+  const toShelf = (name, id = '') => {
+    if (id && shelf.some((b) => b.id === id)) return; // a delivered order seen again on a later visit
+    shelf.push({ name, id, at: Date.now() });
+    if (shelf.length > SHELF_SLOTS * 2) shelf = shelf.slice(-SHELF_SLOTS * 2);
+    try { localStorage.setItem(SHELF_KEY, JSON.stringify(shelf)); } catch { /* private mode */ }
+    drawShelf(shelf.length - 1);
+    logPush(`📦 ${name} stored on the shelf`, '#c9973f');
+  };
+  drawShelf();
+
   // --- robots -----------------------------------------------------------------------------------------
   const botLayer = el('g');
   svg.append(botLayer);
@@ -215,12 +256,13 @@ export function mountRobotLair(host, { onOrder = () => {} } = {}) {
     { idx: i, cell: c, path: [], yaw: 90, state: 'idle', until: performance.now() + 800 + i * 1800, wait: 0, goal: null },
   ));
   // robot-to-robot collision: the cells round the other walker (where he stands, its four neighbours, the one he's
-  // stepping into) are off limits, so they keep a body's width apart
-  const NEAR = [[0, 0], [1, 0], [-1, 0], [0, 1], [0, -1]];
+  // stepping into, and three cells round each) are off limits, so they keep apart
+  const NEAR = [];
+  for (let du = -3; du <= 3; du++) for (let dv = -3; dv <= 3; dv++) if (Math.abs(du) + Math.abs(dv) <= 3) NEAR.push([du, dv]); // three cells round
   const around = (c) => NEAR.map(([du, dv]) => key([c[0] + du, c[1] + dv]));
   const held = (me) => {
     const s = new Set();
-    for (const o of walkers) if (o !== me) { for (const k of around(o.cell)) s.add(k); if (o.path[0]) s.add(key(o.path[0])); }
+    for (const o of walkers) if (o !== me) { for (const k of around(o.cell)) s.add(k); if (o.path[0]) for (const k of around(o.path[0])) s.add(k); }
     return s;
   };
   // A* over the floor cells, 4-way, so every step runs along the room's isometric axes
@@ -284,12 +326,12 @@ export function mountRobotLair(host, { onOrder = () => {} } = {}) {
   svg.append(jobG, readyG);
   wrap.append(svg);
   wrap.insertAdjacentHTML('beforeend', `
-    <div class="sws-lair__cap">
-      <p class="sws-lair__eyebrow">🤖 Robot Lair</p>
-      <p class="sws-lair__line">The AssetBench Robot builds every Studio order in here.</p>
-      <button type="button" class="sws-lair__cta">Order from the Studio →</button>
+    <div class="sws-lair__nav">
+      <button type="button" class="sws-lair__knob" data-lair-nav="down" title="Go to the Studio" aria-label="Go to the Studio">↓</button>
+      <button type="button" class="sws-lair__knob" data-lair-nav="top" title="Back to the top of the Shop" aria-label="Back to the top of the Shop">←</button>
     </div>
     <div class="sws-lair__pick" role="group" aria-label="Pick a product for the robots to build">
+      <p class="sws-lair__panel-title">Build Selection</p>
       <button type="button" class="sws-lair__arrow" data-pick="-1" aria-label="Previous product">‹</button>
       <div class="sws-lair__strip">
         <img class="sws-lair__ghost" data-ghost="-1" alt="" aria-hidden="true">
@@ -302,12 +344,24 @@ export function mountRobotLair(host, { onOrder = () => {} } = {}) {
       </div>
       <button type="button" class="sws-lair__arrow" data-pick="1" aria-label="Next product">›</button>
     </div>
-    <button type="button" class="sws-lair__free" data-free-colouring>
+    <div class="sws-lair__free" data-free-colouring>
+      <span class="sws-lair__panel-title">Free Gift</span>
       <span class="sws-lair__free-ico" aria-hidden="true">🎨</span>
-      <span class="sws-lair__free-txt"><b>Free colouring page</b><small>The robots make you one to download</small></span>
+      <span class="sws-lair__free-txt"><b>Free colouring page</b><small>Your picture, made into a page by ColouringStudio</small></span>
       <span class="sws-lair__free-tag">FREE</span>
-    </button>`);
-  wrap.querySelector('.sws-lair__cta').addEventListener('click', onOrder);
+      <div class="sws-lair__engine" role="group" aria-label="Which AI makes the page">
+        <button type="button" class="sws-lair__eng" data-engine="free" aria-pressed="true" title="ColouringStudio's free AI">Free AI</button>
+        <button type="button" class="sws-lair__eng is-pro" data-engine="pro" aria-pressed="false" title="ColouringStudio's Pro AI (OpenAI) - for licence holders, uses one of your monthly Pro credits">★ Pro AI</button>
+        <a class="sws-lair__eng-link" href="/pricing" hidden>Get a licence →</a>
+      </div>
+      <label class="sws-lair__drop" data-free-drop>
+        <input type="file" accept="image/png,image/jpeg,image/webp" class="sws-lair__drop-input">
+        <img class="sws-lair__drop-thumb" alt="" hidden>
+        <span class="sws-lair__drop-txt">⬆ Drop an image here, or click to choose</span>
+      </label>
+    </div>`);
+  wrap.querySelector('[data-lair-nav="down"]').addEventListener('click', onOrder);
+  wrap.querySelector('[data-lair-nav="top"]').addEventListener('click', () => window.scrollTo({ top: 0, behavior: 'smooth' }));
   host.append(wrap);
 
   // --- jobs -------------------------------------------------------------------------------------------
@@ -320,16 +374,27 @@ export function mountRobotLair(host, { onOrder = () => {} } = {}) {
   const drawClipId = uid('lair-draw');
   const drawClip = el('rect', { x: 0, y: 0, width: 0, height: CH });
   const pen = el('rect', { class: 'sws-lair__pen', x: 0, y: 0, width: 2, height: CH });
-  drawG.append(el('rect', { width: CW, height: CH, fill: '#fff' }), el('clipPath', { id: drawClipId }, [drawClip]), el('g', { 'clip-path': `url(#${drawClipId})` }, [colourImg]), pen);
-  const drawColouring = () => {
+  const srcImg = el('image', { x: 0, y: 0, width: CW, height: CH, preserveAspectRatio: 'xMidYMid meet', class: 'sws-lair__draw-src' });
+  const sendTxt = el('text', { class: 'sws-lair__draw-send', x: CW / 2, y: CH - 6, 'text-anchor': 'middle' }, ['→ COLOURINGSTUDIO']);
+  drawG.append(
+    el('rect', { width: CW, height: CH, fill: '#fff' }), srcImg,
+    el('clipPath', { id: drawClipId }, [drawClip]),
+    el('g', { 'clip-path': `url(#${drawClipId})` }, [el('rect', { width: CW, height: CH, fill: '#fff' }), colourImg]),
+    pen, sendTxt,
+  );
+  // while it's away at ColouringStudio: the customer's picture, faded, a scan line going over it; once the page is
+  // back: the page drawing itself in over the picture, left to right
+  const drawColouring = (now = performance.now()) => {
     const on = job?.kind === 'colouring';
     drawG.setAttribute('visibility', on ? 'visible' : 'hidden');
     statsG.setAttribute('visibility', on ? 'hidden' : 'visible');
     if (!on) return;
-    const w = (CW * Math.min(100, job.progress)) / 100;
-    drawClip.setAttribute('width', w);
-    pen.setAttribute('x', w - 1);
+    const sending = job.phase === 'sending';
+    const d = sending ? 0 : job.status === 'ready' ? 1 : Math.min(1, (now - job.drawStart) / DRAW_MS);
+    drawClip.setAttribute('width', CW * d);
+    pen.setAttribute('x', sending ? (CW - 2) * (0.5 + 0.5 * Math.sin(now / 350)) : CW * d - 1);
     pen.setAttribute('visibility', job.status === 'ready' ? 'hidden' : 'visible');
+    sendTxt.setAttribute('visibility', sending ? 'visible' : 'hidden');
   };
 
   const showJob = () => {
@@ -343,15 +408,18 @@ export function mountRobotLair(host, { onOrder = () => {} } = {}) {
     parcel.setAttribute('visibility', 'visible');
     if (building) {
       const pct = Math.round(job.progress);
-      jobG.querySelector('text').textContent = `🔧 ${job.kind === 'colouring' ? 'Drawing' : 'Building'} ${job.name} · ${pct}%`;
+      jobG.querySelector('text').textContent = job.kind === 'colouring'
+        ? (job.phase === 'sending' ? `🤖 At ColouringStudio · ${pct}%` : `✏ Drawing your page · ${pct}%`)
+        : `🔧 Building ${job.name} · ${pct}%`;
       jobG.querySelector('.sws-lair__job-bar').setAttribute('width', (340 * pct) / 100);
       const t = Math.min(1, job.progress / 100);
       parcel.setAttribute('transform', `translate(${c0[0] + (c1[0] - c0[0]) * t} ${c0[1] + (c1[1] - c0[1]) * t - 8})`);
       parcelTxt.textContent = label.slice(0, Math.max(1, Math.ceil(label.length * Math.min(1, t * 2.2)))); // written as it rolls
       belt.classList.add('is-moving');
     } else {
-      parcel.setAttribute('transform', `translate(${c1[0]} ${c1[1] - 8})`);
-      parcelTxt.textContent = label;
+      // done: the parcel leaves the belt and is stored as a box on the shelf
+      parcel.setAttribute('visibility', 'hidden');
+      if (!job.shelved) { job.shelved = true; toShelf(job.name, job.orderId || ''); }
       belt.classList.remove('is-moving');
       readyG.querySelector('image').setAttribute('href', job.image);
       readyG.querySelector('text').textContent = `✓ ${job.name} ready · click to ${job.kind === 'preview' ? 'order' : 'download'}`;
@@ -370,28 +438,124 @@ export function mountRobotLair(host, { onOrder = () => {} } = {}) {
     begin({ kind: 'preview', name: p.shortName || p.name, image: p.image, productId: p.id, ms: PREVIEW_MS });
   };
 
-  // the free colouring page: one from the ColouringStudio gallery, made "to order" by the robots
-  const freeBtn = wrap.querySelector('[data-free-colouring]');
-  const startColouring = async () => {
-    if (job && job.status !== 'ready') return;
-    freeBtn.disabled = true;
-    let page = null;
+  // the colouring page (user: "user has to upload an image, the lair agent sends it to ColouringStudio, it makes
+  // the colouring page then returns it to our lair"): the picture goes to ColouringStudio's own free AI engine
+  // (POST /api/ai/colouring-page, provider 'cf' - never the paid OpenAI one) and the page comes back to the bench.
+  // Clicking the finished page downloads it (user: "a click on the finished colouring page just downloads it").
+  const freeEl = wrap.querySelector('[data-free-colouring]');
+  const drop = wrap.querySelector('[data-free-drop]');
+  const dropInput = drop.querySelector('input');
+  const dropTxt = drop.querySelector('.sws-lair__drop-txt');
+  const dropThumb = drop.querySelector('.sws-lair__drop-thumb');
+  const say = (t, bad = false) => { dropTxt.textContent = t; drop.classList.toggle('is-bad', bad); };
+  let srcUrl = '';
+  let pageUrl = '';
+  // ★ Pro AI (user, 4 Dec 2026: "a button to use the paid AI ... licence only"): ColouringStudio's OpenAI converter,
+  // the same request its own Pro AI button makes; the Worker checks the licence and counts the Pro credit, so it costs
+  // the site nothing unless a paying customer runs it (~3p a page, gpt-image-1.5 at medium quality)
+  let engine = 'free';
+  const licenceKey = () => {
     try {
-      const r = await fetch('/api/colouring/pages');
-      const d = r.ok && /json/.test(r.headers.get('content-type') || '') ? await r.json() : null;
-      const pages = Array.isArray(d?.pages) ? d.pages.filter((p) => p?.src) : [];
-      if (pages.length) page = pages[Math.floor(Math.random() * pages.length)];
-    } catch { /* offline, or vite dev (no Worker): the fallback below */ }
-    const image = page?.src || COLOURING_FALLBACK.image;
-    colourImg.setAttribute('href', image);
-    begin({
-      kind: 'colouring', name: 'Colouring page', image, ms: COLOURING_MS,
-      href: page ? page.src : COLOURING_FALLBACK.href,
-      download: page ? `${page.id}.png` : '',
-    });
-    freeBtn.disabled = false;
+      const main = JSON.parse(localStorage.getItem('assetbench_license_v1') || 'null');
+      if (main?.valid && main?.key) return String(main.key).trim();
+      const tools = JSON.parse(localStorage.getItem('assetbench_tool_licenses_v1') || '{}');
+      if (tools?.['line-studio']?.valid && tools['line-studio']?.key) return String(tools['line-studio'].key).trim();
+    } catch { /* storage blocked */ }
+    return '';
   };
-  freeBtn.addEventListener('click', startColouring);
+  // the owner (browser unlocked with the ab-admin- passcode, see LicenseService) runs Pro free: the Worker sees the
+  // admin key, takes no credit and has no limit (user, 4 Dec 2026: "make free for me to use")
+  const isOwner = () => {
+    try { const m = JSON.parse(localStorage.getItem('assetbench_license_v1') || 'null'); return Boolean(m?.admin && m?.valid); } catch { return false; }
+  };
+  const engLink = freeEl.querySelector('.sws-lair__eng-link');
+  freeEl.querySelectorAll('[data-engine]').forEach((b) => b.addEventListener('click', () => {
+    engine = b.dataset.engine;
+    freeEl.querySelectorAll('[data-engine]').forEach((x) => x.setAttribute('aria-pressed', String(x === b)));
+    const needKey = engine === 'pro' && !licenceKey();
+    engLink.hidden = !needKey;
+    freeEl.classList.toggle('is-pro', engine === 'pro');
+    say(engine === 'pro'
+      ? (needKey ? '★ Pro AI is for licence holders - free AI is still free'
+        : isOwner() ? '★ Pro AI: free for you (owner) - drop a picture' : '★ Pro AI: drop a picture (uses 1 Pro credit)')
+      : '⬆ Drop an image here, or click to choose', needKey);
+  }));
+  const startColouring = async (file) => {
+    if (!file) return;
+    if (job && job.status !== 'ready') { say('The robots are busy - try again in a moment', true); return; }
+    if (!/^image\/(png|jpeg|webp)$/.test(file.type)) { say('Use a PNG, JPG or WebP picture', true); return; }
+    if (file.size > MAX_UPLOAD) { say('That picture is over 15 MB', true); return; }
+    const pro = engine === 'pro';
+    const key = pro ? licenceKey() : '';
+    if (pro && !key) { say('★ Pro AI needs a licence - switch to Free AI, or get one', true); engLink.hidden = false; return; }
+    let bmp;
+    try { bmp = await createImageBitmap(file); } catch { say('Could not read that picture', true); return; }
+    // the same upload ColouringStudio makes: up to 1024 px, on white, as a JPEG; the size it asks for in 16s
+    const sc = Math.min(1, 1024 / Math.max(bmp.width, bmp.height));
+    const up = document.createElement('canvas');
+    up.width = Math.max(1, Math.round(bmp.width * sc));
+    up.height = Math.max(1, Math.round(bmp.height * sc));
+    const g = up.getContext('2d');
+    g.fillStyle = '#fff';
+    g.fillRect(0, 0, up.width, up.height);
+    g.drawImage(bmp, 0, 0, up.width, up.height);
+    const blob = await new Promise((r) => up.toBlob(r, pro ? 'image/png' : 'image/jpeg', 0.92));
+    const side = (n) => Math.max(512, Math.min(1024, Math.round(n / 16) * 16));
+    if (srcUrl) URL.revokeObjectURL(srcUrl);
+    srcUrl = URL.createObjectURL(blob);
+    dropThumb.src = srcUrl;
+    dropThumb.hidden = false;
+    srcImg.setAttribute('href', srcUrl);
+    colourImg.removeAttribute('href');
+    freeEl.classList.add('is-busy');
+    say(pro ? 'The lair agent is taking it to ColouringStudio ★ Pro…' : 'The lair agent is taking it to ColouringStudio…');
+    begin({ kind: 'colouring', name: 'Colouring page', image: srcUrl, ms: COLOURING_MS, phase: 'sending' });
+    logPush('🤖 Agent → ColouringStudio', '#a855f7');
+    const mine = job;
+    try {
+      const fd = new FormData();
+      fd.append('image', blob, pro ? 'artwork.png' : 'artwork.jpg');
+      fd.append('width', String(side(up.width)));
+      fd.append('height', String(side(up.height)));
+      fd.append('provider', pro ? 'openai' : 'cf');
+      fd.append('style', 'clean');
+      if (pro) {
+        fd.append('license_key', key);
+        fd.append('model', 'gpt-image-1.5');
+        fd.append('quality', 'medium');
+      }
+      const res = await fetch('/api/ai/colouring-page', { method: 'POST', body: fd });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok || !data.ok || !data.image) {
+        if (data.paywall) engLink.hidden = false;
+        throw new Error(data.error || `ColouringStudio could not make it (${res.status})`);
+      }
+      if (pro && data.credits?.admin) logPush('★ Pro page · owner, free', '#f59e0b');
+      else if (pro && data.credits) logPush(`★ Pro credits left: ${data.credits.remaining}/${data.credits.limit}`, '#f59e0b');
+      if (job !== mine) return;
+      const out = await (await fetch(data.image)).blob();
+      if (pageUrl) URL.revokeObjectURL(pageUrl);
+      pageUrl = URL.createObjectURL(out);
+      colourImg.setAttribute('href', pageUrl);
+      Object.assign(job, { phase: 'drawing', drawStart: performance.now(), image: pageUrl, href: pageUrl, download: 'assetbench-colouring-page.png' });
+      logPush('📄 Page back from ColouringStudio', '#34d399');
+      say('Your page is back - drawing it in…');
+    } catch (err) {
+      if (job !== mine) return;
+      logPush('✗ ColouringStudio: try again', '#ff4d4d');
+      say(String(err.message || err).slice(0, 80), true);
+      job = null;
+      parcel.setAttribute('visibility', 'hidden');
+      belt.classList.remove('is-moving');
+      showJob();
+    } finally {
+      freeEl.classList.remove('is-busy');
+    }
+  };
+  dropInput.addEventListener('change', () => { startColouring(dropInput.files?.[0]); dropInput.value = ''; });
+  for (const ev of ['dragenter', 'dragover']) drop.addEventListener(ev, (e) => { e.preventDefault(); drop.classList.add('is-over'); });
+  for (const ev of ['dragleave', 'drop']) drop.addEventListener(ev, () => drop.classList.remove('is-over'));
+  drop.addEventListener('drop', (e) => { e.preventDefault(); startColouring(e.dataTransfer?.files?.[0]); });
 
   // the selector: a square of the chosen product, the ones either side faint, arrows to step through them
   let pick = 0;
@@ -453,7 +617,7 @@ export function mountRobotLair(host, { onOrder = () => {} } = {}) {
       const [tx, ty] = cellToPx(...next);
       const [hx, hy] = cellToPx(...b.cell);
       const leaving = Math.hypot(hx - b.pos[0], hy - b.pos[1]) < 0.5;
-      if (leaving && walkers.some((o) => o !== b && (around(o.cell).includes(key(next)) || (o.path[0] && key(o.path[0]) === key(next))))) {
+      if (leaving && walkers.some((o) => o !== b && (around(o.cell).includes(key(next)) || (o.path[0] && around(o.path[0]).includes(key(next)))))) {
         // the other robot is standing in the way: wait a moment, then find another way round
         setSprite(b, `idle-${b.yaw}`);
         if (++b.wait > 20) { const goal = b.goal; b.state = 'idle'; b.path = []; b.goal = null; b.until = goal === 'work' ? now : now + 300; }
@@ -493,8 +657,17 @@ export function mountRobotLair(host, { onOrder = () => {} } = {}) {
     last = now;
     tick++;
     if (job && job.kind !== 'order' && job.status === 'building') {
-      job.progress = Math.min(100, ((now - job.started) / job.ms) * 100);
-      if (job.progress >= 100) { job.status = 'ready'; logPush(`✓ ${job.name} ready`, '#34d399'); }
+      if (job.kind === 'colouring') {
+        job.progress = job.phase === 'sending'
+          ? Math.min(85, ((now - job.started) / job.ms) * 100)
+          : 85 + 15 * Math.min(1, (now - job.drawStart) / DRAW_MS);
+        drawColouring(now);
+      } else job.progress = Math.min(100, ((now - job.started) / job.ms) * 100);
+      if (job.progress >= 100) {
+        job.status = 'ready';
+        logPush(`✓ ${job.name} ready`, '#34d399');
+        if (job.kind === 'colouring') say('✓ Ready - click the spinning page to download it');
+      }
       if (tick % 4 === 0 || job.status === 'ready') showJob();
     }
     const busy = !!job && job.status === 'building';

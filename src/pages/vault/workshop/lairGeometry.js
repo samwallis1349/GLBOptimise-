@@ -67,3 +67,7 @@ export const SCREENS = {
 };
 // the conveyor belt's centre line, from its upper-left end to its lower-right end
 export const CONVEYOR = [[1205, 648], [1560, 784]];
+// the workbench's lower shelf: finished orders are stored here as boxes (user: "objects end up as boxes on shelf, not
+// just at the conveyor end"). SHELF[0] -> SHELF[1] is the line their bottoms stand on, behind the shelf's front lip.
+export const SHELF = [[1392, 556], [1606, 632]];
+export const SHELF_SLOTS = 5; // per row; a second row stacks on top

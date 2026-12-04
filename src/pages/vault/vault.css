@@ -2320,3 +2320,110 @@ a.vlt-cam__pick:hover { border-color: rgba(240, 84, 84, 0.55); }
 @keyframes sws-lair-shine { 0%, 55% { transform: translateX(-120%); } 85%, 100% { transform: translateX(120%); } }
 @media (prefers-reduced-motion: reduce) { .sws-lair__free::after, .sws-lair__env, .sws-lair__belt { animation: none !important; } }
 @media (max-width: 760px) { .sws-lair__free { right: 8px; bottom: 8px; padding: 6px 8px 6px 6px; } .sws-lair__free-ico { width: 32px; height: 32px; font-size: 1.1rem; } .sws-lair__free-txt small, .sws-lair__free-tag { display: none; } }
+/* Robot Lair, steampunk panels (4 Dec 2026, user: "make lair look like this" - Scrape Christmas Posters (4).png):
+   dark leather panels in riveted brass frames with corner plates and a crest on top, gold serif titles, round brass knobs */
+.sws-lair__cap, .sws-lair__pick, .sws-lair__free {
+  --brass: #c9973f; --brass-hi: #f3cf7a; --brass-lo: #6b4a1c;
+  border: 3px solid var(--brass);
+  border-image: linear-gradient(135deg, var(--brass-hi), var(--brass) 30%, var(--brass-lo) 55%, var(--brass) 75%, var(--brass-hi)) 1;
+  background:
+    radial-gradient(circle at 9px 9px, var(--brass-hi) 0 2.5px, var(--brass-lo) 3.5px, transparent 4.5px),
+    radial-gradient(circle at calc(100% - 9px) 9px, var(--brass-hi) 0 2.5px, var(--brass-lo) 3.5px, transparent 4.5px),
+    radial-gradient(circle at 9px calc(100% - 9px), var(--brass-hi) 0 2.5px, var(--brass-lo) 3.5px, transparent 4.5px),
+    radial-gradient(circle at calc(100% - 9px) calc(100% - 9px), var(--brass-hi) 0 2.5px, var(--brass-lo) 3.5px, transparent 4.5px),
+    radial-gradient(120% 90% at 50% 0%, #3a2419 0%, #24150f 55%, #170d09 100%);
+  box-shadow: inset 0 0 0 1px rgba(0, 0, 0, 0.7), inset 0 0 0 5px rgba(201, 151, 63, 0.18), inset 0 0 24px rgba(0, 0, 0, 0.65), 0 12px 30px rgba(0, 0, 0, 0.6);
+  outline: 1px solid rgba(0, 0, 0, 0.8); outline-offset: 0;
+}
+.sws-lair__cap::before, .sws-lair__pick::before, .sws-lair__free::before {
+  /* the crest on top */
+  content: ''; position: absolute; left: 50%; top: -11px; width: 18px; height: 18px; transform: translateX(-50%) rotate(45deg);
+  background: linear-gradient(135deg, var(--brass-hi), var(--brass-lo)); border: 2px solid #170d09; box-shadow: 0 0 6px rgba(243, 207, 122, 0.5);
+}
+.sws-lair__cap { left: 14px; top: 14px; padding: 14px 18px 16px; max-width: 280px; position: absolute; }
+.sws-lair__eyebrow { font: 900 0.95rem/1.1 Georgia, 'Palatino Linotype', serif; letter-spacing: 0.08em; color: var(--brass-hi); text-shadow: 0 1px 0 #000, 0 0 8px rgba(243, 207, 122, 0.35); }
+.sws-lair__line { font: 600 0.86rem/1.4 Georgia, 'Palatino Linotype', serif; color: #f1e4cf; margin: 6px 0 10px; }
+.sws-lair__cta, .sws-lair__tile-go {
+  background: linear-gradient(#f7c768, #d99a2b 55%, #b9791c); color: #2a1605; font-family: Georgia, 'Palatino Linotype', serif;
+  box-shadow: inset 0 1px 0 rgba(255, 240, 200, 0.8), inset 0 -2px 0 rgba(90, 50, 10, 0.6), 0 2px 0 #000;
+}
+.sws-lair__cta { padding: 7px 14px; font-size: 0.86rem; border: 1px solid #5a3a10; }
+.sws-lair__cta:hover, .sws-lair__tile:hover .sws-lair__tile-go { background: linear-gradient(#ffd98a, #e8ad40 55%, #c98a25); }
+.sws-lair__pick { flex-wrap: wrap; justify-content: center; padding: 10px 14px 14px; gap: 8px 10px; }
+.sws-lair__panel-title { flex-basis: 100%; margin: 0 0 2px; text-align: center; font: 900 0.98rem/1.2 Georgia, 'Palatino Linotype', serif; letter-spacing: 0.04em; color: var(--brass-hi, #f3cf7a); text-shadow: 0 1px 0 #000, 0 0 8px rgba(243, 207, 122, 0.35); }
+.sws-lair__arrow { width: 30px; height: 150px; border: 0; background: transparent; color: var(--brass-hi); font-size: 2.2rem; text-shadow: 0 0 8px rgba(243, 207, 122, 0.6); }
+.sws-lair__arrow:hover { background: transparent; color: #fff3cf; }
+.sws-lair__ghost { opacity: 0.65; filter: sepia(0.35) brightness(0.8); border: 2px solid var(--brass-lo); width: 96px; height: 96px; }
+.sws-lair__ghost:hover { opacity: 0.95; }
+.sws-lair__tile { border: 3px solid var(--brass); box-shadow: 0 0 0 1px #000, 0 0 18px rgba(243, 207, 122, 0.35); width: 160px; height: 170px; }
+.sws-lair__tile-name { background: linear-gradient(rgba(23, 13, 9, 0.9), rgba(23, 13, 9, 0.55)); color: var(--brass-hi); font-family: Georgia, serif; }
+.sws-lair__tile-go { font-size: 1.05rem; font-weight: 900; padding: 8px 0; }
+.sws-lair__free { flex-wrap: wrap; padding: 12px 16px 14px 14px; color: #f1e4cf; overflow: visible; position: absolute; }
+.sws-lair__free::after { inset: 4px; }
+.sws-lair__free .sws-lair__panel-title { margin-bottom: 4px; }
+.sws-lair__free-ico { background: radial-gradient(#3a2419, #170d09); box-shadow: inset 0 0 0 2px var(--brass), 0 0 0 1px #000; width: 50px; height: 50px; }
+.sws-lair__free-txt b { font-family: Georgia, 'Palatino Linotype', serif; color: #fff3dc; font-size: 1.05rem; }
+.sws-lair__free-txt small { color: #d9c3a0; font-family: Georgia, serif; }
+.sws-lair__free-tag { background: linear-gradient(#22c55e, #15803d); box-shadow: 0 0 0 1px #000; }
+.sws-lair__free:hover { box-shadow: inset 0 0 0 1px rgba(0, 0, 0, 0.7), inset 0 0 0 5px rgba(201, 151, 63, 0.3), inset 0 0 24px rgba(0, 0, 0, 0.5), 0 14px 34px rgba(0, 0, 0, 0.6), 0 0 18px rgba(243, 207, 122, 0.35); }
+.sws-lair__nav { position: absolute; right: 16px; top: 16px; z-index: 6; display: flex; flex-direction: column; gap: 12px; }
+.sws-lair__knob {
+  width: 48px; height: 48px; border-radius: 50%; cursor: pointer; color: #f3cf7a; font: 900 1.3rem/1 system-ui, sans-serif;
+  border: 3px solid #c9973f; background: radial-gradient(circle at 40% 35%, #4a2e1f, #1c100b 70%);
+  box-shadow: 0 0 0 2px #000, inset 0 0 0 2px rgba(0, 0, 0, 0.6), inset 0 2px 6px rgba(243, 207, 122, 0.25), 0 6px 14px rgba(0, 0, 0, 0.6);
+}
+.sws-lair__knob:hover { color: #fff3cf; border-color: #f3cf7a; }
+@media (max-width: 760px) {
+  .sws-lair__cap { max-width: 200px; padding: 10px 12px; }
+  .sws-lair__ghost { width: 46px; height: 46px; } .sws-lair__tile { width: 96px; height: 104px; }
+  .sws-lair__knob { width: 36px; height: 36px; font-size: 1rem; }
+  .sws-lair__free .sws-lair__panel-title, .sws-lair__pick .sws-lair__panel-title { display: none; }
+}
+.sws-lair__knob { border-radius: 50% !important; }
+.sws-lair__ghost { width: 78px; height: 78px; }
+.sws-lair__tile { width: 136px; height: 146px; }
+.sws-lair__arrow { height: 120px; width: 24px; }
+.sws-lair__pick { padding: 8px 10px 10px; gap: 6px 8px; }
+.sws-lair__panel-title { font-size: 0.88rem; }
+.sws-lair__free { max-width: 330px; padding: 9px 12px 11px; gap: 4px 10px; }
+.sws-lair__free-ico { width: 42px; height: 42px; }
+/* the shine sweeps inside the panel (it overflows now so the crest can sit on top) */
+.sws-lair__free::after { transform: none !important; background: linear-gradient(105deg, transparent 40%, rgba(255, 230, 170, 0.28) 50%, transparent 60%) no-repeat; background-size: 300% 100%; animation: sws-lair-shine2 3.2s ease-in-out infinite; }
+@keyframes sws-lair-shine2 { 0%, 55% { background-position: 100% 0; } 85%, 100% { background-position: 0% 0; } }
+/* finished orders stored as boxes on the workbench shelf */
+.sws-lair__box { cursor: default; }
+.sws-lair__box.is-new { animation: sws-lair-box-drop 0.9s cubic-bezier(.3,1.4,.5,1) both; }
+.sws-lair__box-face { fill: #b07a3e; stroke: #3b2410; stroke-width: 1.6; }
+.sws-lair__box-top { fill: #d9a865; stroke: #3b2410; stroke-width: 1.4; }
+.sws-lair__box-side { fill: #7c5228; stroke: #3b2410; stroke-width: 1.4; }
+.sws-lair__box-tag { fill: #f6ead2; stroke: #5a3a10; stroke-width: 0.8; }
+.sws-lair__box-txt { fill: #2a1605; font: 900 7px ui-monospace, Consolas, monospace; }
+@keyframes sws-lair-box-drop { from { transform: translate(-60px, 90px) scale(0.6); opacity: 0; } 60% { opacity: 1; } to { transform: none; opacity: 1; } }
+@media (prefers-reduced-motion: reduce) { .sws-lair__box.is-new { animation: none; } }
+/* the free colouring page's drop box: the visitor's picture goes to ColouringStudio via the lair agent */
+.sws-lair__free { cursor: default; }
+.sws-lair__free:hover { transform: none; }
+.sws-lair__drop {
+  position: relative; flex-basis: 100%; display: flex; align-items: center; gap: 8px; min-height: 40px; margin-top: 4px; padding: 6px 10px;
+  border: 2px dashed rgba(243, 207, 122, 0.6); background: rgba(10, 6, 4, 0.55); color: #f1e4cf; cursor: pointer;
+  font: 700 0.78rem/1.25 Georgia, 'Palatino Linotype', serif; transition: border-color 0.15s, background 0.15s;
+}
+.sws-lair__drop:hover, .sws-lair__drop.is-over { border-color: #f3cf7a; background: rgba(201, 151, 63, 0.18); }
+.sws-lair__drop.is-bad { border-color: #f87171; color: #fecaca; }
+.sws-lair__drop-input { position: absolute; width: 1px; height: 1px; opacity: 0; pointer-events: none; }
+.sws-lair__drop:focus-within { outline: 2px solid #f3cf7a; outline-offset: 2px; }
+.sws-lair__drop-thumb { width: 34px; height: 34px; object-fit: cover; border: 1px solid #c9973f; flex: none; }
+.sws-lair__free.is-busy .sws-lair__drop { cursor: progress; border-style: solid; animation: sws-lair-blink 1.2s ease-in-out infinite; }
+.sws-lair__draw-src { opacity: 0.45; filter: grayscale(1); }
+.sws-lair__draw-send { fill: #7c3aed; font: 900 7px ui-monospace, Consolas, monospace; paint-order: stroke; stroke: #fff; stroke-width: 2px; }
+@media (max-width: 760px) { .sws-lair__drop { min-height: 32px; font-size: 0.7rem; } }
+.sws-lair__free { max-width: 370px; align-items: center; }
+.sws-lair__free-txt { flex: 1; min-width: 0; }
+.sws-lair__drop-thumb[hidden] { display: none !important; }
+/* Free AI / ★ Pro AI switch on the colouring panel */
+.sws-lair__engine { flex-basis: 100%; display: flex; align-items: center; gap: 6px; margin-top: 4px; }
+.sws-lair__eng { padding: 4px 10px; border: 1px solid rgba(243, 207, 122, 0.5); border-radius: 0; background: rgba(10, 6, 4, 0.55); color: #f1e4cf; font: 800 0.74rem Georgia, 'Palatino Linotype', serif; cursor: pointer; }
+.sws-lair__eng[aria-pressed='true'] { background: linear-gradient(#f7c768, #d99a2b 55%, #b9791c); color: #2a1605; border-color: #5a3a10; }
+.sws-lair__eng.is-pro[aria-pressed='true'] { background: linear-gradient(#e9d5ff, #a855f7 60%, #7e22ce); color: #1e0a33; border-color: #3b0764; box-shadow: 0 0 10px rgba(168, 85, 247, 0.6); }
+.sws-lair__eng-link { margin-left: auto; color: #f3cf7a; font: 800 0.74rem Georgia, serif; }
+.sws-lair__free.is-pro .sws-lair__drop { border-color: rgba(192, 132, 252, 0.8); }
