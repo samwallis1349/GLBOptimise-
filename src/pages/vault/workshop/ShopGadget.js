@@ -396,6 +396,9 @@ export function mountShopGadget(payCard, { onOrderQueued } = {}) {
       const data = await res.json().catch(() => ({}));
       if (!res.ok || !data.ok || !data.order) throw new Error(data.error || 'Could not load order status.');
       renderOrderBody(data.order);
+      // the Robot Lair (RobotLair.js) acts the order out: BenchBots at work while it's in production, the product
+      // spinning on the workbench once it's delivered
+      window.dispatchEvent(new CustomEvent('ab:lair-order', { detail: { orderId, productId: data.order.productId, status: data.order.status, progress: data.order.progress, downloadUrl: data.order.downloadUrl || '' } }));
       if (['queued_for_habitat', 'in_production', 'quality_check', 'awaiting_payment'].includes(data.order.status)) {
         clearTimeout(pollTimer);
         pollTimer = setTimeout(() => refreshActiveOrder(''), 6000);
