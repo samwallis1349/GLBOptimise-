@@ -2427,3 +2427,14 @@ a.vlt-cam__pick:hover { border-color: rgba(240, 84, 84, 0.55); }
 .sws-lair__eng.is-pro[aria-pressed='true'] { background: linear-gradient(#e9d5ff, #a855f7 60%, #7e22ce); color: #1e0a33; border-color: #3b0764; box-shadow: 0 0 10px rgba(168, 85, 247, 0.6); }
 .sws-lair__eng-link { margin-left: auto; color: #f3cf7a; font: 800 0.74rem Georgia, serif; }
 .sws-lair__free.is-pro .sws-lair__drop { border-color: rgba(192, 132, 252, 0.8); }
+/* ✳ Claude in the AI rack (4 Dec 2026): Anthropic clay */
+.sws-lair__eng.is-claude[aria-pressed='true'] { background: linear-gradient(#f2b49a, #d97757 60%, #b25a3c); color: #2a0f05; border-color: #5c2a17; box-shadow: 0 0 10px rgba(217, 119, 87, 0.6); }
+/* compact Free Gift panel so the robot arm by the conveyor shows (user: arm puts parcels on the shelf) */
+.sws-lair__free { padding: 8px 12px 10px 10px; gap: 6px 8px; }
+.sws-lair__free-ico { width: 36px; height: 36px; font-size: 1.2rem; }
+.sws-lair__free-txt small { display: none; }
+.sws-lair__engine { margin-top: 0; }
+.sws-lair__eng { padding: 3px 8px; }
+.sws-lair__free { bottom: 6px; }
+.sws-lair__free .sws-lair__free-ico { display: none; }
+.sws-lair__drop-txt { font-size: 0.72rem; }

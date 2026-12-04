@@ -7,6 +7,7 @@
  *        -> { ok, steps: [{ text, tool, toolName }], ai } - ai: false = the rule-based plan (AI off, over the cap or failed)
  *   POST /api/ai/route   <- { q } -> { ok, tools: [{ id, name, route, score }] } - the tools that best match what you typed
  */
+import Anthropic from '@anthropic-ai/sdk';
 import { TOOLS } from '../../src/shared/config/tools.js';
 
 const PLAN_MODEL = '@cf/meta/llama-3.1-8b-instruct-fast';
@@ -16,6 +17,38 @@ const OPENAI_COLOURING_MODEL = 'gpt-image-1.5';
 const DAILY_CAP = 40; // AI calls per visitor per day (cached answers don't count)
 const COLOURING_DAILY_CAP = 20; // Free AI colouring page conversions per visitor per day
 const OPENAI_DAILY_CAP = 25; // Paid OpenAI colouring page cap per visitor per day (cost safety guard)
+// Robot Lair (shop page): Pro AI free to everyone, paid from the site's OpenAI balance (user, 4 Dec 2026: "make the
+// open ai free on the website for the lair, it'll run out when I run out"). Per visitor per day, so one person can't
+// drain the balance; when OpenAI refuses (balance gone) the lair falls back to the free AI by itself.
+const LAIR_FREE_OPENAI_DAILY_CAP = 5;
+// Claude in the lair's AI rack (user, 4 Dec 2026: "add a claude option to the AI rack in free gift"). Claude doesn't
+// make pictures, so it looks at the visitor's picture and draws the colouring page as SVG line art. Needs the Worker
+// secret ANTHROPIC_API_KEY (npx wrangler secret put ANTHROPIC_API_KEY); without it the lair falls back to the free AI.
+// Roughly 1.5k tokens in + up to ~10k out (thinking + SVG): ~10-20p a page on Opus 5.5 at low effort.
+const CLAUDE_COLOURING_MODEL = 'claude-opus-5-5';
+const LAIR_FREE_CLAUDE_DAILY_CAP = 5;
+const CLAUDE_SVG_PROMPT =
+  'Turn this picture into a colouring page for children, drawn as SVG line art. ' +
+  'Reply with ONE complete SVG document and nothing else: start with <svg and end with </svg>. ' +
+  'Use viewBox="0 0 1024 1024", a white background rect, and only black strokes (stroke="#000", fill="none" or fill="#fff"), ' +
+  'stroke-width 3 to 6 for outlines and 2 to 3 for details. Draw the main subject large and centred with clean, closed ' +
+  'shapes that are easy to colour in, keep its recognisable features and pose, add a few simple background shapes. ' +
+  'No text, no gradients, no grey, no shading, no hatching, no images, no scripts, no external references.';
+
+// keep only drawing: no scripts, event handlers, foreign content or outside links in what we hand back
+function cleanSvg(text) {
+  const m = /<svg[\s\S]*<\/svg>/i.exec(String(text || ''));
+  if (!m) return null;
+  let svg = m[0]
+    .replace(/<script[\s\S]*?<\/script>/gi, '')
+    .replace(/<foreignObject[\s\S]*?<\/foreignObject>/gi, '')
+    .replace(/<(image|use|a|iframe|animate|set)\b[^>]*\/?>/gi, '')
+    .replace(/<\/(a|animate|set)>/gi, '')
+    .replace(/\son[a-z]+\s*=\s*("[^"]*"|'[^']*'|[^\s>]+)/gi, '')
+    .replace(/(href|xlink:href)\s*=\s*("[^"]*"|'[^']*')/gi, '');
+  if (!/xmlns=/.test(svg)) svg = svg.replace(/<svg/i, '<svg xmlns="http://www.w3.org/2000/svg"');
+  return svg;
+}
 const PRO_MONTHLY_CREDITS = { allaccess: 50, team: 100, tool: 20, default: 30 };
 
 const SAFE_FALLBACK_PROMPT =
@@ -221,13 +254,13 @@ function bytesToBase64(bytes) {
   return btoa(bin);
 }
 
-async function underOpenAiCap(request, env) {
+async function underOpenAiCap(request, env, cap = OPENAI_DAILY_CAP, kind = 'openai') {
   if (!env.TRIALS) return true;
   const day = new Date().toISOString().slice(0, 10);
   const who = await sha(`${request.headers.get('CF-Connecting-IP') || 'local'}|${env.TRIAL_SALT || 'ab'}`);
-  const key = `ai:cp:openai:${day}:${who.slice(0, 24)}`;
+  const key = `ai:cp:${kind}:${day}:${who.slice(0, 24)}`;
   const n = Number(await env.TRIALS.get(key)) || 0;
-  if (n >= OPENAI_DAILY_CAP) return false;
+  if (n >= cap) return false;
   await env.TRIALS.put(key, String(n + 1), { expirationTtl: 2 * 86400 });
   return true;
 }
@@ -256,12 +289,61 @@ export async function colouringPage(request, env) {
   const width = snapDim(formIn.get('width'), 768);
   const height = snapDim(formIn.get('height'), 768);
 
+  // ---- CLAUDE: SVG line art from the picture (the Robot Lair's AI rack only) ----
+  if (provider === 'claude') {
+    if (String(formIn.get('source') || '') !== 'lair') return json({ ok: false, error: 'Claude colouring pages are made in the Robot Lair on the Shop page.' }, 400);
+    if (!env.ANTHROPIC_API_KEY) return json({ ok: false, needsKey: true, error: 'Claude is not set up yet (no ANTHROPIC_API_KEY).' }, 503);
+    const adminKey = String(formIn.get('license_key') || '').trim();
+    const admin = Boolean(env.ADMIN_UNLOCK_KEY && adminKey && adminKey === env.ADMIN_UNLOCK_KEY);
+    if (!admin && !(await underOpenAiCap(request, env, LAIR_FREE_CLAUDE_DAILY_CAP, 'claude'))) {
+      return json({ ok: false, limit: true, error: `Daily Claude limit reached (${LAIR_FREE_CLAUDE_DAILY_CAP}/day).` }, 429);
+    }
+    const type = String(file.type || 'image/jpeg').toLowerCase();
+    const mediaType = ['image/png', 'image/jpeg', 'image/webp', 'image/gif'].includes(type) ? type : 'image/jpeg';
+    try {
+      const client = new Anthropic({ apiKey: env.ANTHROPIC_API_KEY });
+      const stream = client.messages.stream({
+        model: CLAUDE_COLOURING_MODEL,
+        max_tokens: 16000,
+        output_config: { effort: 'low' },
+        messages: [{
+          role: 'user',
+          content: [
+            { type: 'image', source: { type: 'base64', media_type: mediaType, data: bytesToBase64(new Uint8Array(await file.arrayBuffer())) } },
+            { type: 'text', text: CLAUDE_SVG_PROMPT },
+          ],
+        }],
+      });
+      const msg = await stream.finalMessage();
+      if (msg.stop_reason === 'refusal') return json({ ok: false, error: 'Claude would not draw that picture - try another one.' }, 422);
+      const text = msg.content.filter((b) => b.type === 'text').map((b) => b.text).join('');
+      const svg = cleanSvg(text);
+      if (!svg) return json({ ok: false, error: msg.stop_reason === 'max_tokens' ? 'Claude ran out of room drawing it - try a simpler picture.' : 'Claude did not return a drawing.' }, 502);
+      return json({
+        ok: true,
+        image: `data:image/svg+xml;base64,${bytesToBase64(new TextEncoder().encode(svg))}`,
+        format: 'svg',
+        width: 1024,
+        height: 1024,
+        provider: 'claude',
+        model: CLAUDE_COLOURING_MODEL,
+        credits: { admin },
+        usage: msg.usage ? { input: msg.usage.input_tokens, output: msg.usage.output_tokens } : null,
+      });
+    } catch (err) {
+      const status = err instanceof Anthropic.APIError && err.status ? err.status : 502;
+      return json({ ok: false, error: err instanceof Error ? err.message : 'Claude request failed.' }, status >= 400 ? status : 502);
+    }
+  }
+
   // ---- PAID PRO OPTION: OpenAI gpt-image-1.5 / gpt-image-1-mini Image Edit API ----
   if (provider === 'openai') {
     const authHeader = request.headers.get('Authorization') || '';
     const bearerKey = authHeader.startsWith('Bearer ') ? authHeader.slice(7).trim() : '';
     const licenseKey = String(formIn.get('license_key') || bearerKey || '').trim();
-    const pro = await verifyProLicense(request, env, licenseKey);
+    let pro = await verifyProLicense(request, env, licenseKey);
+    const lairFree = String(formIn.get('source') || '') === 'lair';
+    if (!pro.allowed && lairFree) pro = { allowed: true, admin: false, plan: 'lair-free', limit: LAIR_FREE_OPENAI_DAILY_CAP, lair: true };
 
     if (!pro.allowed) {
       if (pro.reason === 'exhausted') {
@@ -288,8 +370,8 @@ export async function colouringPage(request, env) {
         needsKey: true,
       }, 503);
     }
-    if (!pro.admin && !(await underOpenAiCap(request, env))) {
-      return json({ ok: false, error: `Daily Pro OpenAI limit reached (${OPENAI_DAILY_CAP}/day).`, limit: true }, 429);
+    if (!pro.admin && !(await underOpenAiCap(request, env, pro.lair ? LAIR_FREE_OPENAI_DAILY_CAP : OPENAI_DAILY_CAP))) {
+      return json({ ok: false, error: `Daily Pro AI limit reached (${pro.lair ? LAIR_FREE_OPENAI_DAILY_CAP : OPENAI_DAILY_CAP}/day).`, limit: true }, 429);
     }
 
     const reqModel = String(formIn.get('model') || OPENAI_COLOURING_MODEL);

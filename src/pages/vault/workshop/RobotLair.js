@@ -7,8 +7,13 @@
  * the new order chosen. we'll offer a colouring page for free, add a stylish button for that. when pressed animate the
  * mail in screen on left with new mail, animate the screen and the conveyor storage will write 'colouring page'".
  *
- *  - Robots: sprite strips of our robot (scripts/vault-models/benchbot-lair-sprites.mjs): one sits at the desk typing,
- *    two walk the floor. Walking is on the room's isometric grid (lairGeometry.js): the floor outline is the collision,
+ *  - Robots: sprite strips of our robot (scripts/vault-models/benchbot-lair-sprites.mjs) at their stations (user: "a bot
+ *    to mail, a bot to computer, and one to conveyor"): one sits at the desk typing, one stands at the mail machine
+ *    (works when mail comes in), one stands at the conveyor (works while an order is built), and one walks the floor.
+ *  - Arm: the 6-axis robot arm as isometric sprites (scripts/vault-models/arm-lair-sprites.mjs) by the conveyor's end:
+ *    once an order is built it picks the parcel off the belt and puts it on the storage shelf (user: "have the arm put
+ *    the completed package on the storage shelf").
+ *  - Floor: Walking is on the room's isometric grid (lairGeometry.js): the floor outline is the collision,
  *    paths are A* over its cells, and a walker never steps into the cell the other one is standing in.
  *  - Monitors: left - a live log of what happens on the site (SitePulseBus: tool opens, runs, downloads, ...); centre -
  *    site-wide runs per tool from /api/usage, polled, with a flash when the total goes up (or, during a colouring page,
@@ -26,7 +31,8 @@ import { SHOP_PRODUCTS } from '../../../shared/config/shopProducts.js';
 import { TOOLS } from '../../../shared/config/tools.js';
 import { fetchUsageCounts, cachedUsageRuns } from '../../../services/UsageService.js';
 import { onSitePulse, getRecentPulses } from '../../../services/SitePulseBus.js';
-import { ROOM, SCREENS, CONVEYOR, SEAT, WORK_SPOTS, BENCH, SHELF, SHELF_SLOTS, cellToPx, pxToCell, walkableCells } from './lairGeometry.js';
+import { ROOM, SCREENS, CONVEYOR, SEAT, WORK_SPOTS, BENCH, SHELF, SHELF_SLOTS, MAIL_SPOT, ARM, cellToPx, pxToCell, walkableCells } from './lairGeometry.js';
+import ARM_META from '../../../../public/vault/lair/arm/arm.json';
 
 const NS = 'http://www.w3.org/2000/svg';
 const el = (tag, attrs = {}, kids = []) => {
@@ -156,7 +162,8 @@ export function mountRobotLair(host, { onOrder = () => {} } = {}) {
       ...(fresh ? [el('text', { class: 'sws-lair__mail-new', x: W / 2, y: H - 6, 'text-anchor': 'middle' }, ['NEW MAIL'])] : []),
     );
   };
-  const newMail = (what) => { mailCount++; drawMail(what); logPush(`✉ New order: ${what}`, '#f59e0b'); };
+  let mailUntil = 0; // the mail bot works till then
+  const newMail = (what) => { mailCount++; mailUntil = performance.now() + 5000; drawMail(what); logPush(`✉ New order: ${what}`, '#f59e0b'); };
   drawMail();
 
   // sign: the chosen / current order, scrolling
@@ -250,8 +257,14 @@ export function mountRobotLair(host, { onOrder = () => {} } = {}) {
     for (const k of cells) { const [px, py] = cellToPx(...k); const d = (px - x) ** 2 + (py - y) ** 2; if (d < bd) { bd = d; best = k; } }
     return best;
   };
-  const workCells = WORK_SPOTS.map(([x, y]) => nearestCell(x, y));
-  const walkers = [cells[Math.floor(cells.length * 0.3)], cells[Math.floor(cells.length * 0.72)]].map((c, i) => Object.assign(
+  // stations: the mail bot by the armchair machine, the conveyor bot at the belt, both facing up-right onto their work
+  const mailBot = mkBot(MAIL_SPOT, 'idle-180', 'The AssetBench Robot on the mail: every new order lands here. Click to order from the Studio.');
+  const convBot = mkBot(WORK_SPOTS[0], 'idle-180', 'The AssetBench Robot on the conveyor: it builds the orders. Click to order from the Studio.');
+  const stations = [mailBot, convBot];
+  for (const st of stations) st.cell = nearestCell(...st.pos);
+  // the walker helps at the second work spot while an order is built, and wanders the rest of the time
+  const workCells = [nearestCell(...WORK_SPOTS[1])];
+  const walkers = [cells[Math.floor(cells.length * 0.45)]].map((c, i) => Object.assign(
     mkBot(cellToPx(...c), 'idle-90', 'The AssetBench Robot. Click to order from the Studio.'),
     { idx: i, cell: c, path: [], yaw: 90, state: 'idle', until: performance.now() + 800 + i * 1800, wait: 0, goal: null },
   ));
@@ -260,8 +273,9 @@ export function mountRobotLair(host, { onOrder = () => {} } = {}) {
   const NEAR = [];
   for (let du = -3; du <= 3; du++) for (let dv = -3; dv <= 3; dv++) if (Math.abs(du) + Math.abs(dv) <= 3) NEAR.push([du, dv]); // three cells round
   const around = (c) => NEAR.map(([du, dv]) => key([c[0] + du, c[1] + dv]));
+  const fixedHeld = new Set([...stations.flatMap((st) => around(st.cell)), ...around(nearestCell(...ARM)).slice(0, 13)]);
   const held = (me) => {
-    const s = new Set();
+    const s = new Set(fixedHeld);
     for (const o of walkers) if (o !== me) { for (const k of around(o.cell)) s.add(k); if (o.path[0]) for (const k of around(o.path[0])) s.add(k); }
     return s;
   };
@@ -351,7 +365,8 @@ export function mountRobotLair(host, { onOrder = () => {} } = {}) {
       <span class="sws-lair__free-tag">FREE</span>
       <div class="sws-lair__engine" role="group" aria-label="Which AI makes the page">
         <button type="button" class="sws-lair__eng" data-engine="free" aria-pressed="true" title="ColouringStudio's free AI">Free AI</button>
-        <button type="button" class="sws-lair__eng is-pro" data-engine="pro" aria-pressed="false" title="ColouringStudio's Pro AI (OpenAI) - for licence holders, uses one of your monthly Pro credits">★ Pro AI</button>
+        <button type="button" class="sws-lair__eng is-pro" data-engine="pro" aria-pressed="false" title="ColouringStudio's Pro AI (OpenAI) - free here in the lair">★ Pro AI · free</button>
+        <button type="button" class="sws-lair__eng is-claude" data-engine="claude" aria-pressed="false" title="Claude looks at your picture and draws the colouring page as SVG line art - free here in the lair">✳ Claude</button>
         <a class="sws-lair__eng-link" href="/pricing" hidden>Get a licence →</a>
       </div>
       <label class="sws-lair__drop" data-free-drop>
@@ -419,7 +434,7 @@ export function mountRobotLair(host, { onOrder = () => {} } = {}) {
     } else {
       // done: the parcel leaves the belt and is stored as a box on the shelf
       parcel.setAttribute('visibility', 'hidden');
-      if (!job.shelved) { job.shelved = true; toShelf(job.name, job.orderId || ''); }
+      if (!job.shelved) { job.shelved = true; armPlace(job.name, job.orderId || ''); }
       belt.classList.remove('is-moving');
       readyG.querySelector('image').setAttribute('href', job.image);
       readyG.querySelector('text').textContent = `✓ ${job.name} ready · click to ${job.kind === 'preview' ? 'order' : 'download'}`;
@@ -472,22 +487,23 @@ export function mountRobotLair(host, { onOrder = () => {} } = {}) {
   freeEl.querySelectorAll('[data-engine]').forEach((b) => b.addEventListener('click', () => {
     engine = b.dataset.engine;
     freeEl.querySelectorAll('[data-engine]').forEach((x) => x.setAttribute('aria-pressed', String(x === b)));
-    const needKey = engine === 'pro' && !licenceKey();
+    const needKey = false; // Pro is free in the lair now (the Worker allows source=lair)
     engLink.hidden = !needKey;
-    freeEl.classList.toggle('is-pro', engine === 'pro');
+    freeEl.classList.toggle('is-pro', engine !== 'free');
     say(engine === 'pro'
-      ? (needKey ? '★ Pro AI is for licence holders - free AI is still free'
-        : isOwner() ? '★ Pro AI: free for you (owner) - drop a picture' : '★ Pro AI: drop a picture (uses 1 Pro credit)')
-      : '⬆ Drop an image here, or click to choose', needKey);
+      ? (isOwner() ? '★ Pro AI: free for you (owner) - drop a picture' : '★ Pro AI: free - drop a picture')
+      : engine === 'claude' ? '✳ Claude draws it as line art (SVG) - drop a picture'
+        : '⬆ Drop an image here, or click to choose', needKey);
   }));
   const startColouring = async (file) => {
     if (!file) return;
     if (job && job.status !== 'ready') { say('The robots are busy - try again in a moment', true); return; }
     if (!/^image\/(png|jpeg|webp)$/.test(file.type)) { say('Use a PNG, JPG or WebP picture', true); return; }
     if (file.size > MAX_UPLOAD) { say('That picture is over 15 MB', true); return; }
-    const pro = engine === 'pro';
-    const key = pro ? licenceKey() : '';
-    if (pro && !key) { say('★ Pro AI needs a licence - switch to Free AI, or get one', true); engLink.hidden = false; return; }
+    const pro = engine !== 'free'; // ★ Pro AI (OpenAI) or ✳ Claude
+    const provider = engine === 'claude' ? 'claude' : pro ? 'openai' : 'cf';
+    const key = pro ? licenceKey() : ''; // sent when there is one (the owner's runs are not counted)
+
     let bmp;
     try { bmp = await createImageBitmap(file); } catch { say('Could not read that picture', true); return; }
     // the same upload ColouringStudio makes: up to 1024 px, on white, as a JPEG; the size it asks for in 16s
@@ -508,36 +524,55 @@ export function mountRobotLair(host, { onOrder = () => {} } = {}) {
     srcImg.setAttribute('href', srcUrl);
     colourImg.removeAttribute('href');
     freeEl.classList.add('is-busy');
-    say(pro ? 'The lair agent is taking it to ColouringStudio ★ Pro…' : 'The lair agent is taking it to ColouringStudio…');
+    say(provider === 'claude' ? 'The lair agent is taking it to Claude to draw…' : pro ? 'The lair agent is taking it to ColouringStudio ★ Pro…' : 'The lair agent is taking it to ColouringStudio…');
     begin({ kind: 'colouring', name: 'Colouring page', image: srcUrl, ms: COLOURING_MS, phase: 'sending' });
     logPush('🤖 Agent → ColouringStudio', '#a855f7');
     const mine = job;
     try {
-      const fd = new FormData();
-      fd.append('image', blob, pro ? 'artwork.png' : 'artwork.jpg');
-      fd.append('width', String(side(up.width)));
-      fd.append('height', String(side(up.height)));
-      fd.append('provider', pro ? 'openai' : 'cf');
-      fd.append('style', 'clean');
-      if (pro) {
-        fd.append('license_key', key);
-        fd.append('model', 'gpt-image-1.5');
-        fd.append('quality', 'medium');
+      // one trip to ColouringStudio; Pro goes to OpenAI (free in the lair, paid from the site's balance)
+      // ✳ Claude draws it as SVG line art (it doesn't make pictures); the Worker needs ANTHROPIC_API_KEY for that
+      const ask = async (via) => {
+        const fd = new FormData();
+        const paid = via !== 'cf';
+        const img = paid ? blob : await new Promise((r) => up.toBlob(r, 'image/jpeg', 0.92));
+        fd.append('image', img, paid ? 'artwork.png' : 'artwork.jpg');
+        fd.append('width', String(side(up.width)));
+        fd.append('height', String(side(up.height)));
+        fd.append('provider', via);
+        fd.append('style', 'clean');
+        if (paid) {
+          fd.append('source', 'lair');
+          if (key) fd.append('license_key', key);
+        }
+        if (via === 'openai') {
+          fd.append('model', 'gpt-image-1.5');
+          fd.append('quality', 'medium');
+        }
+        const res = await fetch('/api/ai/colouring-page', { method: 'POST', body: fd });
+        const data = await res.json().catch(() => ({}));
+        if (!res.ok || !data.ok || !data.image) throw new Error(data.error || `ColouringStudio could not make it (${res.status})`);
+        return data;
+      };
+      let data;
+      try {
+        data = await ask(provider);
+      } catch (e) {
+        if (!pro) throw e;
+        // Pro unavailable (daily limit, or the OpenAI balance has run out): the free AI makes it instead
+        if (job !== mine) return;
+        const who = provider === 'claude' ? 'Claude' : 'Pro AI';
+        logPush(`${provider === 'claude' ? '✳' : '★'} ${who} busy → free AI`, '#f59e0b');
+        say(`${who} is unavailable right now - the free AI is making it…`);
+        data = await ask('cf');
       }
-      const res = await fetch('/api/ai/colouring-page', { method: 'POST', body: fd });
-      const data = await res.json().catch(() => ({}));
-      if (!res.ok || !data.ok || !data.image) {
-        if (data.paywall) engLink.hidden = false;
-        throw new Error(data.error || `ColouringStudio could not make it (${res.status})`);
-      }
-      if (pro && data.credits?.admin) logPush('★ Pro page · owner, free', '#f59e0b');
-      else if (pro && data.credits) logPush(`★ Pro credits left: ${data.credits.remaining}/${data.credits.limit}`, '#f59e0b');
+      if (pro && data.provider === 'openai') logPush(data.credits?.admin ? '★ Pro page · owner, free' : '★ Pro page · free', '#f59e0b');
+      if (data.provider === 'claude') logPush('✳ Claude drew it', '#d97757');
       if (job !== mine) return;
       const out = await (await fetch(data.image)).blob();
       if (pageUrl) URL.revokeObjectURL(pageUrl);
       pageUrl = URL.createObjectURL(out);
       colourImg.setAttribute('href', pageUrl);
-      Object.assign(job, { phase: 'drawing', drawStart: performance.now(), image: pageUrl, href: pageUrl, download: 'assetbench-colouring-page.png' });
+      Object.assign(job, { phase: 'drawing', drawStart: performance.now(), image: pageUrl, href: pageUrl, download: `assetbench-colouring-page.${data.format === 'svg' ? 'svg' : 'png'}` });
       logPush('📄 Page back from ColouringStudio', '#34d399');
       say('Your page is back - drawing it in…');
     } catch (err) {
@@ -606,6 +641,64 @@ export function mountRobotLair(host, { onOrder = () => {} } = {}) {
   };
   window.addEventListener('ab:lair-order', onOrderStatus);
 
+  // --- the arm -----------------------------------------------------------------------------------------
+  // sprite strips from scripts/vault-models/arm-lair-sprites.mjs; arm.json has the claw's spot in every frame
+  const ARM_DIR = '/vault/lair/arm';
+  const AF = ARM_META.frame;
+  const armView = el('svg', { width: BOT.span, height: BOT.span, viewBox: `0 0 ${AF} ${AF}`, overflow: 'hidden' },
+    [el('image', { href: `${ARM_DIR}/idle.webp`, x: 0, y: 0, width: AF * ARM_META.frames.idle, height: AF })]);
+  armView.setAttribute('x', ARM[0] - BOT.span * ARM_META.foot[0]);
+  armView.setAttribute('y', ARM[1] - BOT.span * ARM_META.foot[1]);
+  const armG = el('g', { class: 'sws-lair__arm' }, [armView, el('title', {}, ['The lair arm: it stores every finished order on the shelf'])]);
+  const arm = { g: armG, pos: ARM, img: armView.firstChild, strip: 'idle', frame: 0, job: null };
+  const armStrip = (name) => {
+    if (arm.strip === name) return;
+    arm.strip = name;
+    arm.img.setAttribute('href', `${ARM_DIR}/${name}.webp`);
+    arm.img.setAttribute('width', AF * ARM_META.frames[name]);
+  };
+  // the parcel in the claw: a box like the ones on the shelf, above everything
+  const carriedTxt = el('text', { class: 'sws-lair__box-txt', x: 0, y: -11.8, 'text-anchor': 'middle' });
+  const carried = el('g', { class: 'sws-lair__carried', visibility: 'hidden' }, [el('g', { class: 'sws-lair__box' }, [el('g', { transform: `rotate(${shelfAng})` }, [
+    el('polygon', { class: 'sws-lair__box-top', points: '-21,-28 21,-28 27,-34 -15,-34' }),
+    el('polygon', { class: 'sws-lair__box-side', points: '21,-28 27,-34 27,-6 21,0' }),
+    el('rect', { class: 'sws-lair__box-face', x: -21, y: -28, width: 42, height: 28 }),
+    el('rect', { class: 'sws-lair__box-tag', x: -18, y: -20, width: 36, height: 11 }),
+    carriedTxt,
+  ])])]);
+  const claw = (i) => [ARM[0] + (ARM_META.tcp[i][0] - ARM_META.foot[0]) * BOT.span, ARM[1] + (ARM_META.tcp[i][1] - ARM_META.foot[1]) * BOT.span];
+  const queue = []; // orders waiting for the arm
+  const armPlace = (name, id) => {
+    if (reduce) { toShelf(name, id); return; }
+    queue.push({ name, id });
+  };
+  const stepArm = () => {
+    if (!arm.job && queue.length) {
+      arm.job = queue.shift();
+      arm.frame = 0;
+      armStrip('place');
+      carriedTxt.textContent = arm.job.name.toUpperCase().slice(0, 11);
+      logPush(`🦾 Arm: ${arm.job.name} → shelf`, '#c9973f');
+    }
+    if (!arm.job) { arm.frame = (arm.frame + 1) % ARM_META.frames.idle; armStrip('idle'); }
+    else {
+      arm.frame++;
+      const f = arm.frame;
+      if (f >= ARM_META.frames.place) { arm.job = null; arm.frame = 0; armStrip('idle'); }
+      else {
+        // waiting on the belt's end till the claw takes it, in the claw till it lets go, then it's on the shelf
+        const at = f < ARM_META.grab ? [c1[0] - 6, c1[1] - 2] : claw(f);
+        const hang = f < ARM_META.grab ? 0 : 26;
+        carried.setAttribute('transform', `translate(${at[0]} ${at[1] + hang})`);
+        carried.setAttribute('visibility', f < ARM_META.release ? 'visible' : 'hidden');
+        if (f === ARM_META.release) toShelf(arm.job.name, arm.job.id);
+      }
+    }
+    armView.setAttribute('viewBox', `${arm.frame * AF} 0 ${AF} ${AF}`);
+  };
+  botLayer.append(armG);
+  svg.append(carried);
+
   // --- one clock ---------------------------------------------------------------------------------------
   let tick = 0;
   let last = performance.now();
@@ -617,7 +710,7 @@ export function mountRobotLair(host, { onOrder = () => {} } = {}) {
       const [tx, ty] = cellToPx(...next);
       const [hx, hy] = cellToPx(...b.cell);
       const leaving = Math.hypot(hx - b.pos[0], hy - b.pos[1]) < 0.5;
-      if (leaving && walkers.some((o) => o !== b && (around(o.cell).includes(key(next)) || (o.path[0] && around(o.path[0]).includes(key(next)))))) {
+      if (leaving && (fixedHeld.has(key(next)) || walkers.some((o) => o !== b && (around(o.cell).includes(key(next)) || (o.path[0] && around(o.path[0]).includes(key(next))))))) {
         // the other robot is standing in the way: wait a moment, then find another way round
         setSprite(b, `idle-${b.yaw}`);
         if (++b.wait > 20) { const goal = b.goal; b.state = 'idle'; b.path = []; b.goal = null; b.until = goal === 'work' ? now : now + 300; }
@@ -675,14 +768,17 @@ export function mountRobotLair(host, { onOrder = () => {} } = {}) {
       if (reduce) setSprite(b, busy ? 'work' : `idle-${b.yaw}`);
       else stepWalker(b, now, dt, busy);
     }
+    setSprite(mailBot, now < mailUntil ? 'work' : 'idle-180');
+    setSprite(convBot, busy ? 'work' : 'idle-180');
     if (tick % 2 === 0 && !reduce) { // sprites at 10 fps
-      for (const b of [sitter, ...walkers]) {
+      stepArm();
+      for (const b of [sitter, ...stations, ...walkers]) {
         b.phase = (b.phase + 1) % BOT.frames;
         b.view.setAttribute('viewBox', `${b.phase * BOT.frame} 0 ${BOT.frame} ${BOT.frame}`);
       }
     }
     // back to front by where their feet are
-    const order = [sitter, ...walkers].sort((a, c) => a.pos[1] - c.pos[1]);
+    const order = [sitter, ...stations, ...walkers, arm].sort((a, c) => a.pos[1] - c.pos[1]);
     if (order.some((b, i) => botLayer.children[i] !== b.g)) botLayer.append(...order.map((b) => b.g));
     if (!reduce) {
       const w = signTxt.getComputedTextLength?.() || 200;

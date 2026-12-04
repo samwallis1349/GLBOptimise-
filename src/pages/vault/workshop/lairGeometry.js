@@ -56,6 +56,10 @@ export const walkableCells = () => {
 export const SEAT = [905, 520]; // the floor point under the desk chair: the seated robot types here
 export const WORK_SPOTS = [[1165, 722], [1385, 856]]; // in front of the conveyor, facing up-right onto it
 export const BENCH = [1560, 250]; // a finished product floats over the workbench
+export const MAIL_SPOT = [470, 612]; // the mail bot: beside the armchair machine, facing up-right onto its screen
+// the robot arm's base, on the floor right of the conveyor's end: from here its claw reaches the belt's end (picks) and
+// the right end of the workbench's lower shelf (places) - see scripts/vault-models/arm-lair-sprites.mjs
+export const ARM = [1634, 804];
 
 // screens: top-left, top-right, bottom-left corners (each is a parallelogram on the picture)
 export const SCREENS = {
