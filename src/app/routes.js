@@ -49,7 +49,7 @@ async function mountTool(tool, container, params) {
   installFileDropFallback(container);
   // FBX in, GLB out: FBX files are converted before the tool sees them.
   const fbx = FbxBridge(tool, container);
-  // No model to hand? Load the free Colossus into the tool (3D tools only).
+  // No model to hand? Load the AssetBench Robot into the tool (3D tools only; SampleModel.js).
   const sample = SampleModel(tool, container);
   // Interactive in-tool tutorial for every tool that doesn't already mount its own StudioTutorial
   const tutorial = isWidgetWindowMode() ? null : mountToolTutorial(tool, container);

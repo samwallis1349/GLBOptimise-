@@ -1,0 +1,419 @@
+/* Preview-only colour schemes. Applied when the URL has ?scheme=<name>
+   (see the few lines at the top of src/main.js, which set
+   html[data-scheme]). Without the parameter none of these rules match,
+   so the site looks exactly as before.
+   Try: ?scheme=ember | ocean | royal | light | mono */
+
+/* ---------- Ember: charcoal-brown with orange and amber ---------- */
+html[data-scheme="ember"] {
+  --sc-bg-rgb: 17, 11, 8;
+  --sc-bg: #110b08;
+  --sc-bg-2: #170f0b;
+  --sc-panel: #1d130e;
+  --sc-panel-2: #261a13;
+  --sc-line: rgba(255, 196, 150, 0.12);
+  --sc-line-strong: rgba(255, 196, 150, 0.24);
+  --sc-btn: #ea580c;
+  --sc-btn-ink: #fff7ed;
+  --sc-hi: #fbbf24;
+  --sc-hi-rgb: 251, 191, 36;
+  --sc-btn-rgb: 234, 88, 12;
+  --sc-text: #fbeee4;
+  --sc-text-2: #d6b9a5;
+  --sc-text-3: #9a7b66;
+}
+
+/* ---------- Ocean: deep teal with aqua and seafoam ---------- */
+html[data-scheme="ocean"] {
+  --sc-bg-rgb: 4, 20, 24;
+  --sc-bg: #041418;
+  --sc-bg-2: #061b20;
+  --sc-panel: #0a242a;
+  --sc-panel-2: #0e2e35;
+  --sc-line: rgba(140, 230, 230, 0.12);
+  --sc-line-strong: rgba(140, 230, 230, 0.24);
+  --sc-btn: #0d9488;
+  --sc-btn-ink: #f0fdfa;
+  --sc-hi: #5eead4;
+  --sc-hi-rgb: 94, 234, 212;
+  --sc-btn-rgb: 13, 148, 136;
+  --sc-text: #e3f7f5;
+  --sc-text-2: #a3cfcb;
+  --sc-text-3: #6a9995;
+}
+
+/* ---------- Royal: midnight purple with violet and gold ---------- */
+html[data-scheme="royal"] {
+  --sc-bg-rgb: 13, 10, 28;
+  --sc-bg: #0d0a1c;
+  --sc-bg-2: #120e26;
+  --sc-panel: #18122f;
+  --sc-panel-2: #21193d;
+  --sc-line: rgba(200, 180, 255, 0.12);
+  --sc-line-strong: rgba(200, 180, 255, 0.26);
+  --sc-btn: #7c3aed;
+  --sc-btn-ink: #faf5ff;
+  --sc-hi: #facc15;
+  --sc-hi-rgb: 250, 204, 21;
+  --sc-btn-rgb: 124, 58, 237;
+  --sc-text: #f1edff;
+  --sc-text-2: #bdb3df;
+  --sc-text-3: #8379a8;
+}
+
+/* ---------- Light: paper white with slate text, blue and coral ---------- */
+html[data-scheme="light"] {
+  --sc-bg-rgb: 244, 246, 250;
+  --sc-bg: #f4f6fa;
+  --sc-bg-2: #eceff5;
+  --sc-panel: #ffffff;
+  --sc-panel-2: #f1f4f9;
+  --sc-line: rgba(15, 23, 42, 0.12);
+  --sc-line-strong: rgba(15, 23, 42, 0.24);
+  --sc-btn: #2563eb;
+  --sc-btn-ink: #ffffff;
+  --sc-hi: #c2410c;
+  --sc-hi-rgb: 194, 65, 12;
+  --sc-btn-rgb: 37, 99, 235;
+  --sc-text: #0f172a;
+  --sc-text-2: #334155;
+  --sc-text-3: #64748b;
+  color-scheme: light;
+}
+
+/* ---------- Mono: high-contrast black and white, one yellow accent ---------- */
+html[data-scheme="mono"] {
+  --sc-bg-rgb: 0, 0, 0;
+  --sc-bg: #000000;
+  --sc-bg-2: #050505;
+  --sc-panel: #0b0b0b;
+  --sc-panel-2: #141414;
+  --sc-line: rgba(255, 255, 255, 0.28);
+  --sc-line-strong: rgba(255, 255, 255, 0.6);
+  --sc-btn: #ffe600;
+  --sc-btn-ink: #000000;
+  --sc-hi: #ffe600;
+  --sc-hi-rgb: 255, 230, 0;
+  --sc-btn-rgb: 255, 230, 0;
+  --sc-text: #ffffff;
+  --sc-text-2: #e5e5e5;
+  --sc-text-3: #b3b3b3;
+}
+
+/* ---------- Shared mapping onto the site's tokens ---------- */
+html[data-scheme] {
+  --navy-950: var(--sc-bg);
+  --navy-900: var(--sc-bg-2);
+  --navy-850: var(--sc-panel);
+  --navy-800: var(--sc-panel-2);
+  --slate-700: var(--sc-panel-2);
+  --slate-600: var(--sc-line-strong);
+  --slate-400: var(--sc-text-2);
+
+  --bg: var(--sc-bg);
+  --bg-secondary: var(--sc-bg-2);
+  --panel: var(--sc-panel);
+  --panel-elevated: var(--sc-panel-2);
+  --grey: var(--sc-panel-2);
+  --grey-strong: var(--sc-panel-2);
+  --grey-muted: var(--sc-text-2);
+
+  --accent: var(--sc-btn);
+  --accent-strong: var(--sc-hi);
+  --accent-muted: rgba(var(--sc-hi-rgb), 0.14);
+  --label: var(--sc-hi);
+  --success: var(--sc-hi);
+  --warning: var(--sc-hi);
+  --danger: var(--sc-btn);
+  --cat-amber: var(--sc-hi);
+  --cat-purple: var(--sc-hi);
+  --cat-cyan: var(--sc-hi);
+  --cat-blue: var(--sc-hi);
+  --cat-pink: var(--sc-hi);
+  --cat-yellow: var(--sc-hi);
+
+  --border: var(--sc-line);
+  --border-hover: rgba(var(--sc-hi-rgb), 0.55);
+
+  --text-primary: var(--sc-text);
+  --text-secondary: var(--sc-text-2);
+  --text-muted: var(--sc-text-3);
+
+  --accent-glow-soft: rgba(var(--sc-hi-rgb), 0.08);
+  --accent-glow-mid: rgba(var(--sc-hi-rgb), 0.16);
+  --accent-glow-strong: rgba(var(--sc-hi-rgb), 0.45);
+}
+
+html[data-scheme] .bento-page,
+html[data-scheme] .home-bento {
+  --bento-bg: var(--sc-bg-2);
+  --bento-panel: var(--sc-panel);
+  --bento-panel-2: var(--sc-panel-2);
+  --bento-line: var(--sc-line);
+  --bento-line-strong: var(--sc-line-strong);
+}
+
+html[data-scheme] body {
+  background:
+    radial-gradient(ellipse 1100px 550px at 50% -8%, rgba(var(--sc-hi-rgb), 0.05), transparent 60%),
+    radial-gradient(ellipse 900px 500px at 100% -5%, rgba(var(--sc-btn-rgb), 0.07), transparent 55%),
+    var(--sc-bg);
+  color: var(--sc-text);
+}
+
+/* "Strongest" text (the site's hard-coded #fff) and the matching glass/overlay tints. */
+html[data-scheme] {
+  --sc-on: #ffffff;
+  --sc-glass: rgba(255, 255, 255, 0.06);
+  --sc-glass-2: rgba(255, 255, 255, 0.12);
+}
+html[data-scheme="light"] {
+  --sc-on: #0f172a;
+  --sc-glass: rgba(15, 23, 42, 0.04);
+  --sc-glass-2: rgba(15, 23, 42, 0.08);
+}
+
+/* ---------- Header, hero, top banner ---------- */
+html[data-scheme] .trial-banner { border-bottom-color: rgba(var(--sc-btn-rgb), 0.35); }
+html[data-scheme] .hero-finder__search:hover,
+html[data-scheme] .hero-finder__search:focus-visible { box-shadow: 0 0 0 4px var(--accent-muted), 0 0 22px rgba(var(--sc-btn-rgb), 0.18); }
+
+/* ---------- Hero tool carousel (fisheye + tiles) ---------- */
+html[data-scheme] .tc-tile { background: var(--sc-panel); border-color: var(--sc-line-strong); }
+html[data-scheme] .tc-tile--current { box-shadow: 0 28px 70px rgba(0, 0, 0, 0.45), 0 0 0 1px var(--sc-line), 0 0 56px rgba(var(--sc-btn-rgb), 0.16); }
+html[data-scheme] .tc-tile--current:hover,
+html[data-scheme] .tc-tile--current:focus-visible { border-color: rgba(var(--sc-btn-rgb), 0.7); box-shadow: 0 32px 80px rgba(0, 0, 0, 0.5), 0 0 0 1px rgba(var(--sc-btn-rgb), 0.55), 0 0 70px rgba(var(--sc-btn-rgb), 0.24); }
+html[data-scheme] .fisheye-nav { background: var(--sc-panel); border-color: var(--sc-line-strong); color: var(--sc-text); }
+html[data-scheme] .fisheye-nav:hover,
+html[data-scheme] .fisheye-nav:focus-visible { border-color: rgba(var(--sc-btn-rgb), 0.72); background: rgba(var(--sc-btn-rgb), 0.18); color: var(--sc-on); }
+html[data-scheme] .fisheye-orb { background: var(--sc-bg); }
+html[data-scheme] .fisheye-meta__count { border-color: rgba(var(--sc-btn-rgb), 0.4); background: rgba(var(--sc-btn-rgb), 0.12); color: var(--sc-hi); }
+html[data-scheme] .fisheye-meta__runs { border-color: var(--sc-line-strong); background: var(--sc-panel); color: var(--sc-text-2); }
+html[data-scheme] .fisheye-meta__name { color: var(--sc-on); }
+html[data-scheme] .fisheye-meta__desc { color: var(--sc-text-2); }
+html[data-scheme] .fisheye-meta__hint { color: var(--sc-text-3); }
+html[data-scheme] .fisheye-meta__popout.is-open { border-color: rgba(var(--sc-btn-rgb), 0.7); color: var(--sc-on); }
+html[data-scheme] .fisheye-dropdown__summary { border-color: var(--sc-line-strong); background: var(--sc-panel); color: var(--sc-text); }
+html[data-scheme] .fisheye-dropdown__summary:hover,
+html[data-scheme] .fisheye-dropdown[open] .fisheye-dropdown__summary { border-color: rgba(var(--sc-btn-rgb), 0.58); background: var(--sc-panel-2); }
+html[data-scheme] .fisheye-dropdown__chev,
+html[data-scheme] .fisheye-dropdown__num { color: var(--sc-hi); }
+html[data-scheme] .fisheye-dropdown__menu { border-color: var(--sc-line-strong); background: var(--sc-panel); }
+html[data-scheme] .fisheye-dropdown__link { color: var(--sc-text-2); }
+html[data-scheme] .fisheye-dropdown__title { color: var(--sc-text); }
+html[data-scheme] .fisheye-dropdown__link:hover,
+html[data-scheme] .fisheye-dropdown__link:focus-visible,
+html[data-scheme] .fisheye-dropdown__link.is-current { background: rgba(var(--sc-btn-rgb), 0.14); color: var(--sc-on); }
+
+/* ---------- Right-hand info rail ---------- */
+html[data-scheme] .ab-info-rail__card { background: var(--sc-panel); border-color: rgba(var(--sc-hi-rgb), 0.4); box-shadow: 0 18px 46px rgba(0, 0, 0, 0.35), 0 0 26px rgba(var(--sc-hi-rgb), 0.08); }
+html[data-scheme] .ab-info-rail__glint { background: linear-gradient(90deg, var(--sc-hi) 0%, var(--sc-btn) 65%, transparent 100%); }
+html[data-scheme] .ab-info-rail__intro,
+html[data-scheme] .ab-info-rail__ad-bar { background: var(--sc-panel-2); border-bottom-color: var(--sc-line); }
+html[data-scheme] .ab-info-rail__eyebrow,
+html[data-scheme] .ab-info-rail__ad-tag { color: var(--sc-hi); }
+html[data-scheme] .ab-info-rail__site-desc,
+html[data-scheme] .ab-info-rail__desc,
+html[data-scheme] .ab-info-rail__ad-runs { color: var(--sc-text-2); }
+html[data-scheme] .ab-info-rail__title { color: var(--sc-on); }
+html[data-scheme] .ab-info-rail__min,
+html[data-scheme] .ab-info-rail__arrow,
+html[data-scheme] .ab-info-rail__link { background: var(--sc-panel-2); border-color: var(--sc-line-strong); color: var(--sc-text-2); }
+html[data-scheme] .ab-info-rail__min:hover,
+html[data-scheme] .ab-info-rail__arrow:hover,
+html[data-scheme] .ab-info-rail__link:hover,
+html[data-scheme] .ab-info-rail__title-link:hover .ab-info-rail__title { border-color: var(--sc-hi); color: var(--sc-hi); }
+html[data-scheme] .ab-info-rail__media { background: var(--sc-bg); border-bottom-color: var(--sc-line); }
+html[data-scheme] .ab-info-rail__badge { background: var(--sc-panel); border-color: rgba(var(--sc-hi-rgb), 0.6); color: var(--sc-hi); }
+html[data-scheme] .ab-info-rail__dot { background: var(--sc-line-strong); }
+html[data-scheme] .ab-info-rail__dot.is-active { background: var(--sc-hi); }
+html[data-scheme] .ab-info-rail__cta,
+html[data-scheme] .ab-info-rail__cta:hover { background: var(--sc-btn); color: var(--sc-btn-ink); }
+html[data-scheme] .ab-info-rail__tab { background: var(--sc-panel); border-color: rgba(var(--sc-hi-rgb), 0.55); color: var(--sc-text); }
+html[data-scheme] .ab-info-rail__tab-dot { background: var(--sc-hi); box-shadow: 0 0 8px rgba(var(--sc-hi-rgb), 0.8); }
+
+/* ---------- Free API key card ---------- */
+html[data-scheme] .api-key-card { border-color: rgba(var(--sc-hi-rgb), 0.3); background: radial-gradient(90% 140% at 0% 0%, rgba(var(--sc-hi-rgb), 0.1), transparent 58%), var(--sc-panel); box-shadow: 0 8px 24px rgba(0, 0, 0, 0.18); }
+html[data-scheme] .api-key-card--compact { background: var(--sc-panel); }
+html[data-scheme] .api-key-card__icon,
+html[data-scheme] .api-key-card__tag { background: rgba(var(--sc-hi-rgb), 0.14); border-color: rgba(var(--sc-hi-rgb), 0.35); color: var(--sc-hi); }
+html[data-scheme] .api-key-card__title { color: var(--sc-on); }
+html[data-scheme] .api-key-card__sub,
+html[data-scheme] .api-key-card__status { color: var(--sc-text-2); }
+html[data-scheme] .api-key-card__sub code { background: var(--sc-glass); color: var(--sc-text); }
+html[data-scheme] .api-key-card__input { border-color: var(--sc-line-strong); background: var(--sc-bg); color: var(--sc-text); }
+html[data-scheme] .api-key-card__input::placeholder { color: var(--sc-text-3); }
+html[data-scheme] .api-key-card__gen,
+html[data-scheme] .api-key-card__gen:hover:not(:disabled) { border-color: var(--sc-btn); background: var(--sc-btn); color: var(--sc-btn-ink); }
+html[data-scheme] .api-key-card__copy { border-color: var(--sc-line-strong); background: var(--sc-glass); color: var(--sc-text); }
+html[data-scheme] .api-key-card__docs { border-color: rgba(var(--sc-hi-rgb), 0.4); color: var(--sc-hi); }
+html[data-scheme] .api-key-card__docs:hover { background: rgba(var(--sc-hi-rgb), 0.12); color: var(--sc-on); }
+
+/* ---------- Tool grid (bento cards) ---------- */
+html[data-scheme] .bento-card:hover,
+html[data-scheme] .bento-card:focus-visible { border-color: rgba(var(--sc-btn-rgb), 0.7); box-shadow: 0 0 0 1px rgba(var(--sc-btn-rgb), 0.3), 0 0 22px rgba(var(--sc-btn-rgb), 0.16), 0 14px 34px rgba(0, 0, 0, 0.3); }
+html[data-scheme] .bento-card__art,
+html[data-scheme] .bento-card--wide .bento-card__art { background: linear-gradient(180deg, var(--sc-bg) 0%, var(--sc-panel) 100%); }
+html[data-scheme] .bento-card__tab { color: var(--sc-btn-ink); box-shadow: 0 0 14px rgba(var(--sc-btn-rgb), 0.25); }
+html[data-scheme] .bento-card:hover .bento-card__tab { box-shadow: 0 0 0 3px rgba(var(--sc-btn-rgb), 0.18), 0 0 18px rgba(var(--sc-btn-rgb), 0.6); }
+html[data-scheme] .bento > .bento-feature::after,
+html[data-scheme] .bento-card::after { background: conic-gradient(from var(--neon-angle), transparent 0deg 250deg, rgba(var(--sc-btn-rgb), 0.35) 285deg, var(--sc-hi) 320deg, var(--sc-btn) 334deg, transparent 360deg); }
+html[data-scheme] .bento-group__head { background-image: linear-gradient(90deg, transparent, var(--sc-line-strong), transparent), linear-gradient(90deg, rgba(var(--sc-btn-rgb), 0.75), rgba(var(--sc-btn-rgb), 0.15) 45%, transparent 80%); }
+html[data-scheme] .bento-group__icon { border-color: rgba(var(--sc-btn-rgb), 0.45); background: rgba(var(--sc-btn-rgb), 0.12); box-shadow: 0 0 14px rgba(var(--sc-btn-rgb), 0.3); }
+html[data-scheme] .bento > .bento-cat-title,
+html[data-scheme] .bento-cat-title .bento-group__title,
+html[data-scheme] .bento-cat-title .bento-group__blurb,
+html[data-scheme] .bento-cat-title__all,
+html[data-scheme] .bento-card__category,
+html[data-scheme] .home-bento .winner-card__category { color: var(--sc-on); }
+html[data-scheme] .bento-cat-title .bento-group__count { color: var(--sc-on); border-color: var(--sc-line-strong); background: var(--sc-glass); }
+html[data-scheme] .dim-tag { background: color-mix(in srgb, var(--dim-tag-a) 16%, var(--sc-panel)); }
+html[data-scheme] .dim-tag--3d-2d { background: linear-gradient(90deg, color-mix(in srgb, var(--dim-3d) 18%, transparent), color-mix(in srgb, var(--dim-2d) 18%, transparent)), var(--sc-panel); color: var(--sc-on); }
+html[data-scheme] .bento-card__actions .bento-card__popout,
+html[data-scheme] .bento-card__actions .bento-card__api { border-color: rgba(var(--sc-hi-rgb), 0.55); background: rgba(var(--sc-hi-rgb), 0.14); color: var(--sc-hi); }
+html[data-scheme] .bento-card__actions .bento-card__popout-icon,
+html[data-scheme] .bento-card__actions .bento-card__api-icon { color: var(--sc-hi); }
+html[data-scheme] .bento-card__actions .bento-card__popout:hover,
+html[data-scheme] .bento-card__actions .bento-card__popout:focus-visible,
+html[data-scheme] .bento-card__actions .bento-card__api:hover,
+html[data-scheme] .bento-card__actions .bento-card__api:focus-visible { border-color: var(--sc-hi); background: var(--sc-hi); color: var(--sc-bg); box-shadow: 0 4px 14px rgba(var(--sc-hi-rgb), 0.28); }
+html[data-scheme] .bento-card__actions .bento-card__popout:hover .bento-card__popout-icon,
+html[data-scheme] .bento-card__actions .bento-card__api:hover .bento-card__api-icon { color: var(--sc-bg); }
+html[data-scheme] .status-badge--beta { border-color: rgba(var(--sc-btn-rgb), 0.4); }
+
+/* ---------- Floating bits ---------- */
+html[data-scheme] .promo-bot__launcher { border-color: rgba(var(--sc-btn-rgb), 0.45); box-shadow: var(--shadow-md), 0 0 18px rgba(var(--sc-btn-rgb), 0.2); }
+
+/* ---------- Category bar ---------- */
+html[data-scheme] .home-cat-nav { border-color: var(--sc-line-strong); color: var(--sc-on); }
+html[data-scheme] .home-cat-nav__label,
+html[data-scheme] .home-cat-nav__icon { color: var(--sc-on); }
+html[data-scheme] .home-cat-nav__pill { border-color: var(--sc-line-strong); background: var(--sc-glass); color: var(--sc-on); }
+html[data-scheme] .home-cat-nav__pill:hover { border-color: var(--sc-hi); background: var(--sc-glass-2); color: var(--sc-on); }
+html[data-scheme] .home-cat-nav__pill[aria-pressed='true'] { border-color: var(--sc-btn); background: var(--sc-btn); color: var(--sc-btn-ink); box-shadow: 0 0 14px rgba(var(--sc-btn-rgb), 0.3); }
+html[data-scheme] .home-cat-nav__pill[aria-pressed='true'] .home-cat-nav__icon,
+html[data-scheme] .home-cat-nav__pill[aria-pressed='true'] .home-cat-nav__count { color: var(--sc-btn-ink); }
+html[data-scheme] .home-cat-nav__count { background: var(--sc-glass-2); color: var(--sc-on); }
+
+/* ---------- Card details ---------- */
+html[data-scheme] .tool-card__fmt { border-color: rgba(var(--sc-hi-rgb), 0.3); background: rgba(var(--sc-hi-rgb), 0.08); color: var(--sc-hi); }
+html[data-scheme] .bento-dropbox,
+html[data-scheme] .bento-demo-box { border-color: rgba(var(--sc-btn-rgb), 0.6); background: rgba(var(--sc-btn-rgb), 0.07); color: var(--sc-text); }
+html[data-scheme] .bento-dropbox:hover,
+html[data-scheme] .bento-dropbox.is-over,
+html[data-scheme] .bento-demo-box:hover { border-color: var(--sc-btn); background: rgba(var(--sc-btn-rgb), 0.14); }
+html[data-scheme] .bento-dropbox__icon,
+html[data-scheme] .bento-demo-box__eyebrow { color: var(--sc-hi); }
+html[data-scheme] .bento-dropbox__text b,
+html[data-scheme] .bento-demo-box__title { color: var(--sc-on); }
+html[data-scheme] .bento-demo-box__btn { border-color: transparent; background: var(--sc-btn); color: var(--sc-btn-ink); box-shadow: 0 4px 14px rgba(var(--sc-btn-rgb), 0.32); }
+html[data-scheme] .fisheye-dropdown__go { color: var(--sc-text-3); }
+html[data-scheme] .home-mockup-studio__link { color: var(--sc-hi); background: rgba(var(--sc-hi-rgb), 0.12); border-color: rgba(var(--sc-hi-rgb), 0.42); }
+html[data-scheme] .home-mockup-studio__link:hover { background: rgba(var(--sc-hi-rgb), 0.22); color: var(--sc-on); }
+
+/* ---------- News / promo posts between the grids (every variant gets the scheme's surface) ---------- */
+html[data-scheme] .bento-post { border-color: rgba(var(--sc-btn-rgb), 0.35); background: radial-gradient(80% 140% at 100% 0%, rgba(var(--sc-btn-rgb), 0.12), transparent 60%), var(--sc-panel-2); box-shadow: none; }
+html[data-scheme] .bento-post__media-frame { background: var(--sc-bg); border-color: var(--sc-line); box-shadow: none; }
+html[data-scheme] .bento-post__badge { border-color: var(--sc-line-strong); background: transparent; color: var(--sc-hi); }
+html[data-scheme] .bento-post__title { color: var(--sc-on); }
+html[data-scheme] .bento-post__link { border-color: var(--sc-btn); background: var(--sc-btn); color: var(--sc-btn-ink); }
+html[data-scheme] .bento-post--full-card-plus .bento-post__body { border-color: var(--sc-line-strong); background: rgba(var(--sc-bg-rgb), 0.84); }
+
+/* ---------- Pricing strip, support and start panels ---------- */
+html[data-scheme] .pricing-strip__item { background: var(--sc-panel); }
+html[data-scheme] .pricing-strip__item b { color: var(--sc-on); }
+html[data-scheme] .pricing-strip__item--featured b { color: var(--sc-btn); }
+html[data-scheme] .support-panel,
+html[data-scheme] .cta-panel--start { background: linear-gradient(105deg, rgba(var(--sc-btn-rgb), 0.06), transparent 58%), var(--sc-panel); }
+html[data-scheme] .support-panel__icon { color: var(--sc-hi); background: rgba(var(--sc-hi-rgb), 0.1); }
+html[data-scheme] .support-panel__button,
+html[data-scheme] .support-panel__button:hover { border-color: var(--sc-hi); }
+html[data-scheme] .support-panel__button svg { color: var(--sc-hi); }
+html[data-scheme] .cta-panel--start .cta-panel__icon { background: rgba(var(--sc-btn-rgb), 0.1); }
+html[data-scheme] .cta-panel--start .cta-panel__action > .btn { border-color: var(--sc-btn); background: var(--sc-btn); color: var(--sc-btn-ink); }
+
+/* ---------- Colossus hero and the iso strip ---------- */
+html[data-scheme] .colossus-hero__caption,
+html[data-scheme] .colossus-hero__proof,
+html[data-scheme] .colossus-hero__download-note { color: var(--sc-text-2); }
+html[data-scheme] .colossus-hero__proof b { color: var(--sc-on); }
+html[data-scheme] .colossus-hero__caption span,
+html[data-scheme] .colossus-hero__proof a { color: var(--sc-hi); }
+html[data-scheme] .colossus-hero__anims { border-color: rgba(var(--sc-hi-rgb), 0.38); background: rgba(var(--sc-bg-rgb), 0.85); box-shadow: 0 8px 24px rgba(0, 0, 0, 0.3); }
+html[data-scheme] .colossus-hero__download input { border-color: var(--sc-line-strong); background: var(--sc-bg); color: var(--sc-text); }
+html[data-scheme] .vstrip__angle { background: rgba(var(--sc-bg-rgb), 0.85); color: var(--sc-text); }
+
+/* ---------- Live 3D viewer card (dark schemes follow the scheme; light keeps it a dark stage) ---------- */
+html[data-scheme]:not([data-scheme="light"]) .bento-live .vfv__stage { background: radial-gradient(circle at 50% 30%, var(--sc-panel-2), var(--sc-bg) 70%); }
+html[data-scheme]:not([data-scheme="light"]) .vfv__btn,
+html[data-scheme]:not([data-scheme="light"]) .vfv__clips,
+html[data-scheme]:not([data-scheme="light"]) .vfv__hint,
+html[data-scheme]:not([data-scheme="light"]) .vfv__name,
+html[data-scheme]:not([data-scheme="light"]) .bento-live .vfv__info-card { border-color: var(--sc-line-strong); background: rgba(var(--sc-bg-rgb), 0.78); }
+html[data-scheme] .vfv__btn.is-on { background: var(--sc-btn); border-color: var(--sc-btn); color: var(--sc-btn-ink); }
+html[data-scheme] .bento-live .vfv__info-card > b { color: var(--sc-hi); }
+
+/* ---------- Light: keep dark "islands" readable (3D viewer, code editor mock, merch studio) ---------- */
+html[data-scheme="light"] .vfv,
+html[data-scheme="light"] .vsapi__window,
+html[data-scheme="light"] .home-mockup-studio__frame {
+  --text-primary: #e6edf7;
+  --text-secondary: #a5b4c8;
+  --text-muted: #8a9ab0;
+  --sc-on: #ffffff;
+  --sc-text: #e6edf7;
+  --sc-text-2: #a5b4c8;
+  --sc-hi: #fbbf24;
+  --sc-hi-rgb: 251, 191, 36;
+  color: #e6edf7;
+}
+html[data-scheme="light"] {
+  --dim-3d: #b45309;
+  --dim-2d: #475569;
+}
+html[data-scheme="light"] .bento-xmas__snow { color: #94a3b8; }
+
+/* ---------- Colossus animation buttons ---------- */
+html[data-scheme] .colossus-hero__anim-btn { color: var(--sc-text-2); }
+html[data-scheme] .colossus-hero__anim-btn:hover { color: var(--sc-on); background: var(--sc-glass-2); }
+html[data-scheme] .colossus-hero__anim-btn[aria-pressed='true'] { background: var(--sc-btn); color: var(--sc-btn-ink); border-color: var(--sc-btn); }
+html[data-scheme] .colossus-hero__anim-btn--cycle { border-color: rgba(var(--sc-hi-rgb), 0.45); color: var(--sc-hi); }
+html[data-scheme] .colossus-hero__anim-btn--cycle[aria-pressed='true'] { background: rgba(var(--sc-hi-rgb), 0.2); border-color: var(--sc-hi); color: var(--sc-on); }
+
+/* ---------- Text on the button colour, and accent-coloured text ---------- */
+html[data-scheme] .btn--primary,
+html[data-scheme] .btn--primary:hover,
+html[data-scheme] .hero-compact__offer,
+html[data-scheme] .hero-compact__offer:hover,
+html[data-scheme] .hero-compact__offer b,
+html[data-scheme] .bento-card__sticker { color: var(--sc-btn-ink); }
+html[data-scheme] .btn--primary:hover { background: var(--sc-btn); filter: brightness(1.12); }
+html[data-scheme] .bento-card__sticker { border-color: var(--sc-btn-ink); }
+html[data-scheme] .ab-header__try-api-tag,
+html[data-scheme] .status-badge--beta,
+html[data-scheme] .share-banner__button { color: var(--sc-hi); }
+html[data-scheme] .share-banner__button { border-color: rgba(var(--sc-hi-rgb), 0.4); }
+
+/* ---------- Small leftovers ---------- */
+html[data-scheme] { --dim-3d: var(--sc-hi); }
+html[data-scheme] .bento-card__clip { background: var(--sc-bg); }
+html[data-scheme]:not([data-scheme="light"]) .vfv__zbtn { border-color: var(--sc-line-strong); background: rgba(var(--sc-bg-rgb), 0.78); color: var(--sc-text); }
+
+/* 🎨 the header's colour switch (src/shared/components/SchemeSwitch.js) */
+.ab-scheme { position: relative; }
+.ab-scheme__btn { /* 4 Dec 2026 (user: "make the change colour scheme icon a bit more obvious, a label") */
+  display: inline-flex; align-items: center; gap: 6px; height: 38px; padding: 0 11px;
+  border: 1px solid var(--accent, #ef4444); border-radius: 0;
+  background: linear-gradient(90deg, rgba(239, 68, 68, 0.16), rgba(168, 85, 247, 0.16), rgba(56, 189, 248, 0.16));
+  color: var(--text-primary, #e2e8f0); font: 800 0.82rem system-ui, sans-serif; letter-spacing: 0.02em; cursor: pointer; white-space: nowrap;
+}
+.ab-scheme__ico { font-size: 1.05rem; line-height: 1; }
+.ab-scheme__caret { font-size: 0.7rem; opacity: 0.75; }
+.ab-scheme__btn:hover { background: linear-gradient(90deg, rgba(239, 68, 68, 0.32), rgba(168, 85, 247, 0.32), rgba(56, 189, 248, 0.32)); }
+@media (max-width: 900px) { .ab-scheme__lbl, .ab-scheme__caret { display: none; } .ab-scheme__btn { padding: 0 9px; } }
+.ab-scheme__pop { position: absolute; right: 0; top: calc(100% + 6px); z-index: 1000; min-width: 170px; padding: 8px; background: var(--panel, #0f172a); border: 1px solid var(--border, rgba(148, 163, 184, 0.3)); box-shadow: 0 16px 40px rgba(0, 0, 0, 0.45); }
+.ab-scheme__title { margin: 0 0 6px; font-size: 0.68rem; font-weight: 800; letter-spacing: 0.12em; text-transform: uppercase; color: var(--text-secondary, #94a3b8); }
+.ab-scheme__opt { display: flex; align-items: center; gap: 8px; width: 100%; padding: 6px 8px; border: 1px solid transparent; border-radius: 0; background: transparent; color: var(--text-primary, #e2e8f0); font: 700 0.85rem system-ui, sans-serif; text-align: left; cursor: pointer; }
+.ab-scheme__opt:hover { border-color: var(--border, rgba(148, 163, 184, 0.3)); }
+.ab-scheme__opt[aria-checked='true'] { border-color: var(--accent, #ef4444); }
+.ab-scheme__dot { width: 18px; height: 18px; border-radius: 50%; border: 1px solid rgba(255, 255, 255, 0.35); flex: none; }

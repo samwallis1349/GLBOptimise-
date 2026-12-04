@@ -141,7 +141,7 @@ function bindHomepageLifecycle() {
     } else if (data.type === 'assetbench:widget-close') {
       closeToolWidget();
     } else if (data.type === 'assetbench:widget-expand') {
-      const route = data.route || activeTool?.route || '/line-studio';
+      const route = data.route || activeTool?.route || '/colouring-studio';
       suppressNextRouteClose = true;
       closeToolWidget();
       navigate(route);

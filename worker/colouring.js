@@ -100,7 +100,7 @@ async function add(request, env) {
     type: image.type,
   };
   await env.TRIALS.put(INDEX, JSON.stringify([page, ...list].slice(0, MAX_PAGES)));
-  return json({ ok: true, storage, page: view(page), url: `/line-studio?page=${id}` });
+  return json({ ok: true, storage, page: view(page), url: `/colouring-studio?page=${id}` });
 }
 
 async function remove(request, env, url) {

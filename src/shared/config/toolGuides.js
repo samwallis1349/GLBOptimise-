@@ -418,6 +418,24 @@ export const TOOL_GUIDES = {
       },
     ],
   },
+  retopolab: {
+    heading: 'How to retopologise a 3D model into clean quads',
+    intro: [
+      'RetopoLab turns a dense sculpt, scan or triangulated model into a clean quad mesh at the budget your engine needs, from a 500-quad mobile prop to a 20K-quad hero asset.',
+      'It runs in your browser with WebAssembly, so your model is never uploaded. Compare the result against the original with a split view and a surface deviation heatmap before you export.',
+    ],
+    steps: [
+      'Drop in a GLB, glTF or OBJ, or try one of the sample models along the top.',
+      'Pick a game-engine budget or set a target quad count, then choose Organic (smooth loops) or Hard Surface (sharp creases).',
+      'Press Remesh and check the result with Quad Wire, Split and Heatmap.',
+      'Export a quad OBJ, a GLB and a JSON report of the before and after.',
+    ],
+    faqs: [
+      { q: 'Is RetopoLab free?', a: 'Yes. Remeshing and exporting are free and nothing is uploaded: it all runs in your browser.' },
+      { q: 'Does it keep my UVs?', a: 'With Keep UVs on, it keeps UV seams intact while it regularises the mesh, and transfers attributes back onto the new surface.' },
+      { q: 'Which files work?', a: 'GLB, glTF and OBJ. Export as a true quad OBJ (quads stay quads) or a triangulated GLB for game engines.' },
+    ],
+  },
   'merch-studio': {
     heading: 'How to make a t-shirt or merch mockup from your art',
     intro: [

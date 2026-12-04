@@ -20,8 +20,25 @@ export const ALL_TOOLS_SECTION = { id: 'all', label: 'All tools · most runs fir
  * The homepage grid's sections (2 Dec 2026, user: "order website tools on their runs!"): every tool in one ranked
  * list, or just one category's tools when a category pill is picked. `tools` arrive ranked.
  */
+/**
+ * The top grid: the cards before the first advert banner (a 2-card feature row, then rows of 3: 8 cards).
+ * TOP_GRID_EXTRAS take its first slots (they used to take the last), pushing the lowest-run tool there down to the next grid.
+ * 4 Dec 2026 (user: "RetopoLab ... replace lowest runs top grid").
+ */
+export const TOP_GRID_SIZE = 8;
+export const TOP_GRID_EXTRAS = ['retopolab'];
+
+export function applyTopGridExtras(list, extras = TOP_GRID_EXTRAS, size = TOP_GRID_SIZE) {
+  const out = list.filter((t) => !extras.includes(t.id));
+  const add = extras.map((id) => list.find((t) => t.id === id)).filter(Boolean);
+  // 4 Dec 2026 (user: "move retopo up to 1st tool"): the extras lead the top grid; the last run-ranked tool drops to
+  // the next grid
+  out.splice(0, 0, ...add);
+  return out;
+}
+
 export function homeSections(tools, categoryId = '') {
-  if (!categoryId) return tools.length ? [{ category: ALL_TOOLS_SECTION, tools: applySlotOffsets(tools) }] : [];
+  if (!categoryId) return tools.length ? [{ category: ALL_TOOLS_SECTION, tools: applyTopGridExtras(applySlotOffsets(tools)) }] : [];
   return groupByCategory(tools).filter((g) => g.category.id === categoryId);
 }
 

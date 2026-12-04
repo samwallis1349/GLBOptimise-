@@ -38,8 +38,11 @@ import type {
   ViewportPick,
 } from './types/baker';
 
-// Default character: Brass Clock Knight from the Vault; Runestone Guardian is also available as a preset.
+// Default character (4 Dec 2026, user: "use our robot for an initial model in every tool ... call him assetbench robot"):
+// the AssetBench Robot (RightHand / RightHandProp bones); Brass Clock Knight and Runestone Guardian are presets too.
 // If a Vault GLB can't be fetched (offline, or opened outside the site), the built-in Sentinel Knight is used instead.
+const ROBOT_URL = '/vault/models/benchbot.glb';
+const ROBOT_NAME = 'AssetBench Robot';
 const BRASS_KNIGHT_URL = '/vault/models/brass-knight.glb';
 const BRASS_KNIGHT_NAME = 'Brass Clock Knight';
 const RUNESTONE_URL = '/vault/models/runestone-guardian.glb';
@@ -111,7 +114,7 @@ export default function App() {
   const [notice, setNotice] = useState<NoticeState | null>(null);
 
   // Character State
-  const [characterPreset, setCharacterPreset] = useState<CharacterPresetId | 'upload'>('brass-knight');
+  const [characterPreset, setCharacterPreset] = useState<CharacterPresetId | 'upload'>('assetbench-robot');
   const [characterStats, setCharacterStats] = useState<CharacterStats>({
     name: BRASS_KNIGHT_NAME,
     source: 'preset',
@@ -372,7 +375,7 @@ export default function App() {
     async (
       url: string,
       displayName: string,
-      presetId: 'brass-knight' | 'runestone',
+      presetId: 'assetbench-robot' | 'brass-knight' | 'runestone',
     ): Promise<{ ok: boolean; boneUuid: string }> => {
       try {
         const res = await fetch(url);
@@ -393,10 +396,10 @@ export default function App() {
     [applyCharacterScene],
   );
 
-  // Initial Boot: Brass Clock Knight + Runic Battle Axe (or procedural Longsword if offline) in the right palm
+  // Initial Boot: the AssetBench Robot + Runic Battle Axe (or procedural Longsword if offline) in the right palm
   useEffect(() => {
     void (async () => {
-      const { boneUuid } = await loadVaultCharacter(BRASS_KNIGHT_URL, BRASS_KNIGHT_NAME, 'brass-knight');
+      const { boneUuid } = await loadVaultCharacter(ROBOT_URL, ROBOT_NAME, 'assetbench-robot');
       const maxAniso = viewportRef.current?.getMaxAnisotropy() ?? 4;
       const targetBone = boneMapRef.current.get(boneUuid) ?? null;
 
@@ -496,6 +499,12 @@ export default function App() {
 
   const handleSelectCharacterPreset = useCallback(
     (preset: CharacterPresetId) => {
+      if (preset === 'assetbench-robot') {
+        void loadVaultCharacter(ROBOT_URL, ROBOT_NAME, 'assetbench-robot').then(({ ok }) =>
+          showNotice(ok ? `Loaded the ${ROBOT_NAME}.` : `Couldn't load the ${ROBOT_NAME}; using the Sentinel Knight.`, ok ? 'success' : 'error'),
+        );
+        return;
+      }
       if (preset === 'brass-knight') {
         void loadVaultCharacter(BRASS_KNIGHT_URL, BRASS_KNIGHT_NAME, 'brass-knight').then(({ ok }) =>
           showNotice(

@@ -137,7 +137,7 @@ export const TOOLS = [
   {
     id: 'line-studio',
     name: 'ColouringStudio',
-    route: '/line-studio',
+    route: '/colouring-studio', // 4 Dec 2026 (user): was /line-studio, which 301s here (public/_redirects)
     description: 'Turn your artwork into beautiful, print-ready colouring pages.',
     keywords: ['colouring', 'colouringstudio', 'colouring studio', 'line art', 'smooth lines', 'colouring pages', 'rough to smooth', 'line weight', 'join breaks', 'remove white', 'svg', 'trace', 'vectorise', 'colouring book'],
     icon: 'image-down',
@@ -257,10 +257,10 @@ export const TOOLS = [
     bento: { order: 1 },
     cardDemo: {
       eyebrow: 'Try live pipeline',
-      title: 'Rusted Colossus · 327,946 tris',
-      sub: '7.4 MB high-poly GLB → Game-Ready + KTX2 + LODs',
+      title: 'AssetBench Robot · 33,730 tris',
+      sub: '6.2 MB rigged GLB → Game-Ready + KTX2 + LODs',
       cta: 'Reduce Our Model',
-      href: '/optimise-glb?demo=rusted-colossus',
+      href: '/optimise-glb?demo=assetbench-robot',
     },
     api: { endpoint: 'POST /api/v1/3d/optimize', vsCommand: 'Send to AssetBench optimise GLB' },
   },
@@ -319,6 +319,33 @@ export const TOOLS = [
     category: 'optimise',
     bento: { order: 1 },
     api: { endpoint: 'POST /api/v1/3d/reduce', vsCommand: 'Send to AssetBench reduce polygons', free: true },
+  },
+  {
+    // 🧊 4 Dec 2026 (user: "make a thumbnail for this tool, it's a retopology tool, alike other tools ... replace lowest
+    // runs top grid"): the RetopoLab app (source in retopolab/, built into public/tools/retopolab/), framed like Merch Studio.
+    id: 'retopolab',
+    acceptedFormats: ['GLB', 'glTF', 'OBJ'],
+    name: 'RetopoLab',
+    route: '/retopolab',
+    description: 'Automatic quad retopology for GLB, glTF and OBJ: clean quad flow at a game-engine budget, with a deviation heatmap.',
+    keywords: ['retopology', 'retopo', 'quad remesh', 'quads', 'remesh', 'topology', 'quad mesh', 'autoremesher', 'edge flow', 'sculpt', 'zremesher'],
+    icon: 'grid',
+    thumbnail: '/thumbnails/retopolab.webp',
+    thumbPosition: '50% 8%', // cards crop to BenchBot's head and body, not his middle
+    seo: {
+      title: 'Free Automatic Quad Retopology Online - GLB, glTF & OBJ | Asset Bench RetopoLab',
+      description:
+        'Retopologise a sculpt or scan into clean quads in your browser: pick a game-engine budget (500 to 20K quads), organic or hard-surface flow, compare the surface deviation heatmap and export quad OBJ or GLB. Nothing is uploaded.',
+    },
+    features: [
+      { icon: 'grid', label: 'Quads' },
+      { icon: 'gamepad', label: 'Budgets' },
+      { icon: 'shield', label: 'Local' },
+    ],
+    status: 'available',
+    free: true,
+    category: 'optimise',
+    bento: { order: 2 },
   },
   {
     id: 'compress-textures',

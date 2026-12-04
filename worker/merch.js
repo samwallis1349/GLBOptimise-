@@ -17,6 +17,9 @@
 import { authorised } from './vault.js';
 
 const INDEX = 'merch_designs';
+// Designs kept in storage but not shown anywhere (homepage "Our Merchandise", Shop, Merch Studio).
+// 4 Dec 2026 (user: "remove the santa from it"): 'up-r-dee1ce' is the Santa design ("R").
+const HIDDEN = new Set(['up-r-dee1ce']);
 const FILE = 'merch_file:';
 const MAX_BYTES = 20 * 1024 * 1024;
 const MAX_DESIGNS = 200;
@@ -70,7 +73,7 @@ export async function handleMerchApi(request, env, url) {
   const { pathname } = url;
   const method = request.method;
   if (pathname === '/api/merch/designs' && method === 'GET') {
-    return json({ designs: (await readIndex(env)).map(view) }, 200, { 'Cache-Control': 'public, max-age=30' });
+    return json({ designs: (await readIndex(env)).filter((d) => !HIDDEN.has(d.id)).map(view) }, 200, { 'Cache-Control': 'public, max-age=30' });
   }
   const file = pathname.match(/^\/api\/merch\/file\/([a-z0-9-]+)$/);
   if (file && (method === 'GET' || method === 'HEAD')) {

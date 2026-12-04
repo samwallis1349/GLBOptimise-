@@ -52,6 +52,7 @@ export const TOOL_PRODUCTS = {
   'palm-bake': { productId: null, checkoutUrl: null },
   'texture-rewrapper': { productId: null, checkoutUrl: null },
   'merch-studio': { productId: null, checkoutUrl: null }, // free (21 Nov)
+  retopolab: { productId: null, checkoutUrl: null }, // free (4 Dec 2026)
   'fbx-retarget-animation': { productId: null, checkoutUrl: null },
   'variant-forge': { productId: null, checkoutUrl: null },
 };

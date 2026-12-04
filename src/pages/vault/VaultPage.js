@@ -437,7 +437,7 @@ export function render(container) {
           <div class="vlt-cfish__acts">
             <button type="button" class="vlt-btn vlt-btn--gold" data-cfish-view-master>🎨 View Master</button>
             <button type="button" class="vlt-btn vlt-btn--ghost" data-cfish-view-page>🖍 Colouring Page</button>
-            <a class="vlt-btn vlt-btn--ghost" href="/line-studio">✦ Open ColouringStudio →</a>
+            <a class="vlt-btn vlt-btn--ghost" href="/colouring-studio">✦ Open ColouringStudio →</a>
           </div>
         </div>
       </div>` : ''}
@@ -447,7 +447,7 @@ export function render(container) {
             <span class="vlt-static-empty__icon" aria-hidden="true">🖍</span>
             <h3>Colouring Pages Shop Ready</h3>
             <p>Printable black-and-white colouring pages published from the Shop Agent appear here live with instant download — or make your own right now in ColouringStudio.</p>
-            <a class="vlt-btn vlt-btn--gold" href="/line-studio" style="margin-top:10px">Open ColouringStudio →</a>
+            <a class="vlt-btn vlt-btn--gold" href="/colouring-studio" style="margin-top:10px">Open ColouringStudio →</a>
           </div>`}
     </section>
 
@@ -628,7 +628,7 @@ export function render(container) {
         get.setAttribute('download', `${item.id}-pack.zip`);
         get.textContent = '⬇ Download Free Pack (.ZIP)';
       } else {
-        get.href = '/line-studio';
+        get.href = '/colouring-studio';
         get.removeAttribute('download');
         get.textContent = '✦ Open ColouringStudio →';
       }

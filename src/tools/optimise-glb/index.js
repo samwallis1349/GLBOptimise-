@@ -94,19 +94,20 @@ export function mount(container) {
 
   initUploadPanel({ onFilesSelected: addFiles, onValidationIssues: reportIssues });
 
-  // Support 1-click high-poly model demo from the #1 Optimise GLB card (?demo=rusted-colossus)
+  // 1-click demo from the Optimise GLB card (?demo=assetbench-robot). 4 Dec 2026 (user: "change the rusted colossus model
+  // for our robot, call him assetbench robot"): the full-detail AssetBench Robot; the old ?demo=rusted-colossus links load him too.
   const demoParam = new URLSearchParams(window.location.search).get('demo');
   let demoCancelled = false;
-  if (demoParam === 'rusted-colossus' || demoParam === 'highpoly') {
-    const demoUrl = '/hero/downloads/rusted-colossus.glb';
-    const demoName = 'rusted-colossus-328k.glb';
+  if (demoParam === 'assetbench-robot' || demoParam === 'rusted-colossus' || demoParam === 'highpoly') {
+    const demoUrl = '/vault/models/benchbot-viewer.glb';
+    const demoName = 'assetbench-robot.glb';
     const progressPanel = document.getElementById('progress-panel');
     const progressStageText = document.getElementById('progress-stage-text');
     const progressPercentText = document.getElementById('progress-percent-text');
     const progressFill = document.getElementById('progress-fill');
     if (progressPanel) {
       progressPanel.classList.remove('hidden');
-      if (progressStageText) progressStageText.textContent = 'Loading 327,946-tri Rusted Colossus sample…';
+      if (progressStageText) progressStageText.textContent = 'Loading the AssetBench Robot (6.2 MB, 33,730 tris, rigged)…';
       if (progressPercentText) progressPercentText.textContent = '10%';
       if (progressFill) progressFill.style.width = '10%';
     }

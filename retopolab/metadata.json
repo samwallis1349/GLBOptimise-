@@ -1,0 +1,6 @@
+{
+  "name": "AssetBench RetopoLab",
+  "description": "Automatic browser-based 3D quad retopology, topology analysis, surface deviation inspection, and GLB/OBJ export for 3D artists and game developers.",
+  "requestFramePermissions": [],
+  "majorCapabilities": []
+}

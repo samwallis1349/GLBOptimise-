@@ -10,25 +10,19 @@
  */
 import { takeHandoff } from '../storage/handoff.js';
 
+// 4 Dec 2026 (user: "use our robot for an initial model in every tool ... call him assetbench robot"): the AssetBench Robot - rigged (47 bones,
+// right-hand prop bone) with 9 clips (Idle, Walk, Run, Jump, Melee Attack...), so rig, animation and weapon tools work too.
 const DEFAULT_SAMPLE = {
-  url: '/vault/models/runestone-guardian.glb',
-  name: 'runestone-guardian.glb',
-  label: 'the Runestone Guardian',
-  poster: '/vault/runestone-guardian-sm.webp',
+  url: '/vault/models/benchbot.glb',
+  name: 'assetbench-robot.glb',
+  label: 'the AssetBench Robot',
+  poster: '/vault/benchbot-mascot-sm.webp',
 };
-// 3 Dec 2026: Optimise GLB preloads our high-poly Rusted Colossus (327,946 tris) so visitors immediately see a dramatic reduction.
-const TOOL_SAMPLES = {
-  'optimise-glb': {
-    url: '/hero/downloads/rusted-colossus.glb',
-    name: 'rusted-colossus.glb',
-    label: 'the Rusted Colossus (327,946 tris)',
-    poster: '/thumbnails/optimise-glb.webp',
-  },
-};
+const TOOL_SAMPLES = {};
 const sampleFor = (toolId) => TOOL_SAMPLES[toolId] ?? DEFAULT_SAMPLE;
-// Tools that want more than one model to show themselves working: Asset Compare gets the Guardian as A (before) and
-// a half-triangle optimised copy as B (after), made with scripts/vault-models/optimise-static.mjs --tris 13000.
-const EXTRA = { 'asset-compare': [['/vault/models/runestone-guardian-optimised.glb', 'runestone-guardian-optimised.glb']] };
+// Tools that want more than one model to show themselves working: Asset Compare gets BenchBot as A (before) and an
+// optimised copy as B (after), made with scripts/vault-models/optimise-static.mjs --tris 16000.
+const EXTRA = { 'asset-compare': [['/vault/models/benchbot-optimised.glb', 'benchbot-optimised.glb']] };
 
 async function fetchFile(url, name) {
   const response = await fetch(url);
@@ -120,7 +114,7 @@ export function SampleModel(tool, container) {
   };
 
   // Load straight away (after the tool has mounted), unless the visitor asked the browser to save data
-  // or arrived via ?demo=rusted-colossus (which already loads & auto-optimises Rusted Colossus).
+  // or arrived via ?demo=assetbench-robot (which already loads & auto-optimises the AssetBench Robot).
   queueMicrotask(async () => {
     if (await fromHandoff().catch(() => false)) return;
     if (tool.id === 'optimise-glb' && new URLSearchParams(location.search).get('demo')) {

@@ -10,7 +10,7 @@ const STEPS: { tab: DockTab; title: string; text: string }[] = [
   {
     tab: 'files',
     title: 'Your character',
-    text: 'The Brass Clock Knight is loaded to start you off. Drop your own rigged GLB anywhere on the screen, or pick one in Character.',
+    text: 'The AssetBench Robot is loaded to start you off. Drop your own rigged GLB anywhere on the screen, or pick one in Character.',
   },
   {
     tab: 'files',

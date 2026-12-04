@@ -1,4 +1,5 @@
 import { APP_NAME } from '../config/app.js';
+import { SchemeSwitch } from './SchemeSwitch.js';
 import { getToolByRoute } from '../config/tools.js';
 import { getCurrentPath, onRouteChange } from '../../app/router.js';
 import { iconSvg } from '../utils/icons.js';
@@ -98,7 +99,7 @@ export function Header() {
   document.addEventListener('click', (e) => { if (!menu.hidden && !header.contains(e.target)) setMenu(false); });
   window.matchMedia('(min-width: 900px)').addEventListener?.('change', (e) => { if (e.matches) setMenu(false); });
 
-  right.append(tryApi, menuToggle);
+  right.append(SchemeSwitch(), tryApi, menuToggle);
   inner.append(brand, nav, search.el, right);
   header.append(inner, menu);
 

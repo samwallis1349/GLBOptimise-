@@ -18,7 +18,7 @@ import {
   normalizeWeaponGrip,
 } from './sockets.js';
 
-const DEFAULT_CHARACTER_URL = '/vault/models/runestone-guardian.glb';
+const DEFAULT_CHARACTER_URL = '/vault/models/benchbot.glb'; // 4 Dec 2026: BenchBot (RightHand / RightHandProp bones)
 const WEAPONS_MANIFEST_URL = '/tools/weapon-baker/weapons/manifest.json';
 
 function injectStylesheet(href) {
@@ -200,7 +200,7 @@ export function mount(container) {
   scene.add(new THREE.GridHelper(6, 12, 0x334155, 0x1e293b));
 
   const state = {
-    characterName: 'runestone-guardian',
+    characterName: 'assetbench-robot',
     characterRoot: null,
     characterHeight: 1.8,
     clips: [],
@@ -568,7 +568,7 @@ export function mount(container) {
         btn.addEventListener('click', () => equipStoredWeapon(item, state.activeSlot));
         weaponGrid.appendChild(btn);
       }
-      setCharacter(charLoaded, 'runestone-guardian.glb');
+      setCharacter(charLoaded, 'assetbench-robot.glb');
       if (manifestRes[0]) await equipStoredWeapon(manifestRes[0], 'right');
     } catch (err) {
       setStatus(`Startup error: ${err.message}`, 'err');

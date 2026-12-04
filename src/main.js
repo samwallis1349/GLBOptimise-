@@ -1,3 +1,15 @@
+// Colour schemes (src/styles/schemes.css): Royal by default (4 Dec 2026, user); the header's 🎨 switch
+// (SchemeSwitch.js) or ?scheme=classic|ember|ocean|royal|light|mono picks another, kept on this device ('' = Classic).
+// ?scheme=default goes back to Royal. index.html sets it before first paint too; this keeps ?scheme= working.
+try {
+  const s = new URLSearchParams(location.search).get('scheme');
+  if (s === 'default') localStorage.removeItem('ab-scheme');
+  else if (s !== null) localStorage.setItem('ab-scheme', s === 'classic' ? '' : /^[a-z]+$/.test(s) ? s : '');
+  const saved = localStorage.getItem('ab-scheme');
+  const scheme = saved === null ? 'royal' : saved;
+  if (scheme) document.documentElement.dataset.scheme = scheme;
+  else delete document.documentElement.dataset.scheme;
+} catch { document.documentElement.dataset.scheme = 'royal'; }
 
 // After a deploy, a tab opened earlier still asks for the old hashed chunks
 // (e.g. /assets/HomePage-<oldhash>.css), which now 404. Reload once to pick up

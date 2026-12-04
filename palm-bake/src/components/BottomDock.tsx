@@ -372,6 +372,17 @@ export function BottomDock(props: BottomDockProps) {
                 <div className="flex items-center gap-1.5 flex-wrap">
                   <button
                     type="button"
+                    onClick={() => props.onSelectCharacterPreset('assetbench-robot')}
+                    className={`px-3 py-1.5 text-xs border transition-colors cursor-pointer ${
+                      props.characterPreset === 'assetbench-robot'
+                        ? 'border-red-500/70 bg-red-500/15 text-red-300 font-medium'
+                        : 'border-white/10 bg-white/5 text-slate-300 hover:text-white'
+                    }`}
+                  >
+                    AssetBench Robot
+                  </button>
+                  <button
+                    type="button"
                     onClick={() => props.onSelectCharacterPreset('brass-knight')}
                     className={`px-3 py-1.5 text-xs border transition-colors cursor-pointer ${
                       props.characterPreset === 'brass-knight'

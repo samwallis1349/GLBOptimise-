@@ -10,3 +10,6 @@
 # 2 Dec 2026: 2D & Iso page removed; its tools are on /tools.
 /2d-games /tools 301
 /2d-games/ /tools 301
+# 4 Dec 2026: ColouringStudio moved from /line-studio to /colouring-studio.
+/line-studio /colouring-studio 301
+/line-studio/ /colouring-studio 301

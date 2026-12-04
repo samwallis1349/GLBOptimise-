@@ -8,7 +8,7 @@ export type GizmoSpace = 'local' | 'world';
 
 export type LightingPreset = 'studio' | 'warm-rim' | 'technical';
 
-export type CharacterPresetId = 'brass-knight' | 'runestone' | 'sentinel' | 'vanguard';
+export type CharacterPresetId = 'assetbench-robot' | 'brass-knight' | 'runestone' | 'sentinel' | 'vanguard';
 
 export type ItemPresetId =
   | 'runic-battle-axe'

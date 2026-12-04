@@ -4,6 +4,8 @@
  * here once its clip is in that folder; tools without one show no video.
  */
 const CLIP_IDS = new Set([
+  'retopolab',
+  '3d-model-viewer', // 4 Dec 2026: AssetBench Robot clip (poster /media/clips/3d-model-viewer.webp)
   'variant-forge',
   'texture-rewrapper',
   'fbx-retarget-animation',
@@ -19,6 +21,7 @@ const CLIP_IDS = new Set([
 ]);
 
 const CUSTOM_POSTERS = new Set([
+  'retopolab',
   'variant-forge',
   'texture-rewrapper',
   'fbx-retarget-animation',
