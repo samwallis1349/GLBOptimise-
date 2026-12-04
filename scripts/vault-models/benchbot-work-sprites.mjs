@@ -42,7 +42,7 @@ const key = new THREE.DirectionalLight(0xffe2b8, 2.4); key.position.set(3, 6, 5)
 const rim = new THREE.DirectionalLight(0x7fc8ff, 1.8); rim.position.set(-4, 3, -3); scene.add(rim); // the hall's blue neon
 const gltf = await new GLTFLoader().setMeshoptDecoder(MeshoptDecoder).loadAsync('${ORIGIN}/model.glb');
 const bot = gltf.scene;
-bot.rotation.y = Math.PI / 2; // faces floor +x (three +X): towards the desk on his right
+bot.rotation.y = ${'${'}YAW${'}'}; // default PI/2: faces floor +x (three +X), towards the desk on his right; --yaw 180 faces into the room (up-right on screen)
 scene.add(bot);
 bot.updateMatrixWorld(true);
 const box = new THREE.Box3().setFromObject(bot, true);
@@ -72,7 +72,7 @@ const turn = (b, axis, angle) => {
   b.quaternion.copy(pq.invert().multiply(q));
   b.updateMatrixWorld(true);
 };
-const side = new THREE.Vector3(0, 0, 1); // his left-right axis (he faces +X)
+const side = new THREE.Vector3(Math.sin(bot.rotation.y), 0, Math.cos(bot.rotation.y)).cross(new THREE.Vector3(0, 1, 0)); // his left-right axis: facing x up
 const up = new THREE.Vector3(0, 1, 0);
 const shots = { work: [], idle: [] };
 for (const mode of ['work', 'idle']) {
@@ -101,7 +101,7 @@ window.result = shots;
 
 // pose angles (radians about his side axis; positive = forward / down for this rig, checked by eye 4 Dec)
 const POSE = { ARM: Number(arg('arm', 0.9)), FORE: Number(arg('fore', 0.65)), HEAD: Number(arg('head', 0.22)), LEAN: Number(arg('lean', 0.08)) };
-const page = PAGE.replace(/\$\{ARM\}/g, POSE.ARM).replace(/\$\{FORE\}/g, POSE.FORE).replace(/\$\{HEAD\}/g, POSE.HEAD).replace(/\$\{LEAN\}/g, POSE.LEAN);
+const page = PAGE.replace(/\$\{YAW\}/g, (Number(arg('yaw', 90)) * Math.PI) / 180).replace(/\$\{ARM\}/g, POSE.ARM).replace(/\$\{FORE\}/g, POSE.FORE).replace(/\$\{HEAD\}/g, POSE.HEAD).replace(/\$\{LEAN\}/g, POSE.LEAN);
 
 const b = await chromium.launch({ args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] });
 try {

@@ -2,7 +2,9 @@ import { ANGLES, ASSETS, CATEGORIES, PACKS, angleLabel, typeLabel, isModel } fro
 // import { mountInstall } from './installViewer.js'; (unused since 3 Dec 2026: 3D viewer removed, workshop game coming soon)
 // import { mountFileViewer } from './fileViewer.js'; // 21 Nov: was the free iso tools (isoTools.js) (unused since 3 Dec 2026: 3D viewer removed, workshop game coming soon)
 import { mountViewer } from './modelViewer.js';
-import { mountShopWorkshop } from './workshop/ShopWorkshop.js';
+import { mountShopGadget } from './workshop/ShopGadget.js';
+import { mountRobotLair } from './workshop/RobotLair.js';
+import './workshop/shopWorkshop.css';
 import { TRIPO_GUIDE_PATH, TRIPO_LINK_ATTRS } from '../../shared/config/tripo.js';
 import { trackApiEvent } from '../../shared/components/ApiLaunchModal.js';
 import { AdvertCard } from '../../shared/components/AdvertCard.js';
@@ -336,21 +338,26 @@ export function render(container) {
               </div>
             </div>
           </article>`; }).join('')}
+        <!-- 4 Dec 2026 (user: "dismantle the robot lair, make the right card that updates with choice the last squares of
+             the top grid, making the grid of services square"): the order card fills the grid's last row (CSS --span-N). -->
+        <aside class="sws-paycard vlt-studio__gadget" data-paycard aria-label="Studio order card" style="${[4, 3, 2].map((n) => `--span-${n}:${n - (SHOP_PRODUCTS.length % n)}`).join(';')}"></aside>
       </div>
     </section>
 
-    <section class="vlt-workshop-band" id="vlt-workshop" aria-label="AssetBench Live 3D Workshop">
+    <!-- 4 Dec 2026 (user: "put the lair back in"): the Robot Lair room, full width under the Studio grid (RobotLair.js) -->
+    <section class="vlt-workshop-band" id="vlt-workshop" aria-label="Robot Lair">
       <div class="container">
         <div class="vlt-workshop-head">
           <div>
-            <p class="vlt-eyebrow vlt-eyebrow--free">🎮 Interactive 3D Workshop · Playable in Browser</p>
-            <h1 class="vlt-workshop-head__title">Step inside the <span>AssetBench Workshop.</span></h1>
+            <p class="vlt-eyebrow vlt-eyebrow--free">🤖 Robot Lair · Where Studio orders get built</p>
+            <h1 class="vlt-workshop-head__title">Step inside the <span>Robot Lair.</span></h1>
           </div>
-          <p class="vlt-workshop-head__sub">Orbit the live 3D studio floor, print a blueprint shop order on the golden ticket press, command BenchBot, and watch the dual 6-axis robot arms assemble sci-fi gear in real time.</p>
+          <p class="vlt-workshop-head__sub">BenchBot works every Studio paid order here, at the terminal and the workbench. Click him to place yours.</p>
         </div>
-        <div data-workshop-slot></div>
+        <div class="vlt-lair" data-lair-slot></div>
       </div>
     </section>
+
 
     <!-- 3 Dec 2026 (user: "put the merch tool at the top of the page under hero", then "move the assetbench workshop to above the merch tool"). -->
     <section class="container vlt-section vlt-section--merch-top" id="vlt-merch">
@@ -366,7 +373,7 @@ export function render(container) {
         <span class="vlt-quick__brand">${LOCK} Shop</span>
         <div class="vlt-quick__links">
           <a href="#vlt-studio" data-quick="vlt-studio">🏭 Studio Orders <small>${SHOP_PRODUCTS.length}</small></a>
-          <a href="#vlt-workshop" data-quick="vlt-workshop">🎮 Live Workshop</a>
+          <a href="#vlt-workshop" data-quick="vlt-workshop">🤖 Robot Lair</a>
           <a href="#vlt-merch" data-quick="vlt-merch">👕 Merch Studio</a>
           <a href="#vlt-characters" data-quick="vlt-characters">🧊 3D Models <small>${MODEL_LISTINGS.length}</small></a>
           <a href="#vlt-colouring" data-quick="vlt-colouring">🖍 Colouring Pages <small>${COLOURING_PAGES.length}</small></a>
@@ -1003,9 +1010,9 @@ export function render(container) {
     }
   }
 
-  // 3 Dec 2026 (user: "put coming soon over the new game robot lair we made"): the order card stays, the game is
-  // covered and its 3D room never boots. Drop { comingSoon: true } to launch it.
-  viewerCleanups.push(mountShopWorkshop(q('[data-workshop-slot]'), { comingSoon: true }));
+  // the Studio order card, last tiles of the Studio grid (the Robot Lair / 3D workshop band is gone, 4 Dec 2026)
+  viewerCleanups.push(mountShopGadget(q('[data-paycard]')));
+  viewerCleanups.push(mountRobotLair(q('[data-lair-slot]'), { onOrder: () => document.getElementById('vlt-studio')?.scrollIntoView({ behavior: 'smooth', block: 'start' }) }));
   // Studio cards: "Order" opens the product in the Studio Order Card
   root.querySelectorAll('[data-studio-order]').forEach((b) => b.addEventListener('click', () => {
     window.dispatchEvent(new CustomEvent('ab:studio-order', { detail: { productId: b.dataset.studioOrder } }));
