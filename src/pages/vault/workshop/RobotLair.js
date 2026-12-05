@@ -59,11 +59,16 @@ const PAINTER = { dir: '/vault/lair/painter', frame: 528, foot: [0.5, 0.8144], f
 // allow me to place it, build a small sandbox opened on M"): 73 MB -> 1.4 MB, one still per facing from the iso tool.
 // canvas: its picture's corners (top-left, top-right, bottom-left) in frame px, for the two facings that show it
 const GALLERY = {
-  dir: '/vault/lair/gallery', frame: 288, foot: [0.5, 0.8021], span: 560,
-  canvas: { 0: [[136, 133], [166, 121], [132, 186]], 90: [[122, 122], [158, 125], [120, 178]] },
+  dir: '/vault/lair/gallery', frame: 544, foot: [0.5, 0.7996], span: 529, // quad-remesh easel, HD tile (5 Dec 2026)
+  canvas: { 0: [[256, 239], [316, 215], [248, 345]], 90: [[228, 217], [300, 223], [224, 329]] },
   home: { x: 600, y: 690, yaw: 90 },
 };
 const GALLERY_KEY = 'ab-lair-gallery-v1';
+// the Free Gift panel's vertical product chooser (user, 5 Dec 2026: "put above it a vertical chooser ... able to swipe
+// through vertically some products the lair offers ... only one atm is the colouring page"): add products here
+const LAIR_PRODUCTS = [
+  { id: 'colouring', ico: '🎨', name: 'Free Christmas colouring page', note: 'Your picture as a Christmas colouring page', tag: 'FREE' },
+];
 const sheetOf = (b, sprite = b.sprite) => (sprite.startsWith('paint') ? PAINTER : b.ch);
 const framesOf = (b, sprite = b.sprite) => (sprite.startsWith('paint') ? PAINTER.frames : b.ch.frames[sprite.startsWith('walk') ? 'walk' : 'idle']);
 // the arm's drawn size: arm.json's span (the tool-made HD sprites, 5 Dec 2026) keeps it at the room's scale
@@ -443,9 +448,18 @@ export function mountRobotLair(host, { onOrder = () => {} } = {}) {
     </div>
     <div class="sws-lair__free" data-free-colouring>
       <span class="sws-lair__panel-title">Free Gift</span>
-      <span class="sws-lair__free-ico" aria-hidden="true">🎨</span>
-      <span class="sws-lair__free-txt"><b>Free Christmas colouring page</b><small>Your picture as a Christmas colouring page</small></span>
-      <span class="sws-lair__free-tag">FREE</span>
+      <div class="sws-lair__prods" role="group" aria-label="The lair's products">
+        <button type="button" class="sws-lair__prod-arrow" data-prod-step="-1" aria-label="Previous product">▲</button>
+        <ul class="sws-lair__prod-list" tabindex="0" aria-label="Swipe up or down to choose a product">${LAIR_PRODUCTS.map((p, i) => `
+          <li class="sws-lair__prod${i ? '' : ' is-on'}" data-product="${p.id}" aria-current="${i ? 'false' : 'true'}">
+            <span class="sws-lair__free-ico" aria-hidden="true">${p.ico}</span>
+            <span class="sws-lair__free-txt"><b>${p.name}</b><small>${p.note}</small></span>
+            ${p.tag ? `<span class="sws-lair__free-tag">${p.tag}</span>` : ''}
+          </li>`).join('')}
+        </ul>
+        <button type="button" class="sws-lair__prod-arrow" data-prod-step="1" aria-label="Next product">▼</button>
+        <span class="sws-lair__prod-count" aria-hidden="true">1 / ${LAIR_PRODUCTS.length}</span>
+      </div>
       <div class="sws-lair__engine" role="group" aria-label="Which AI makes the page" hidden>
         <button type="button" class="sws-lair__eng" data-engine="free" aria-pressed="true" title="ColouringStudio's free AI">Free AI</button>
         <button type="button" class="sws-lair__eng is-pro" data-engine="pro" aria-pressed="false" title="ColouringStudio's Pro AI (OpenAI) - free here in the lair">★ Pro AI · free</button>
@@ -548,6 +562,32 @@ export function mountRobotLair(host, { onOrder = () => {} } = {}) {
   // (POST /api/ai/colouring-page, provider 'cf' - never the paid OpenAI one) and the page comes back to the bench.
   // Clicking the finished page downloads it (user: "a click on the finished colouring page just downloads it").
   const freeEl = wrap.querySelector('[data-free-colouring]');
+  // the product chooser: swipe / scroll / arrow keys / ▲▼ move one product at a time (scroll-snap does the swipe)
+  const prodList = wrap.querySelector('.sws-lair__prod-list');
+  const prodItems = [...prodList.children];
+  const prodArrows = [...wrap.querySelectorAll('[data-prod-step]')];
+  const prodCount = wrap.querySelector('.sws-lair__prod-count');
+  let prodAt = 0;
+  const showProd = (i) => {
+    prodAt = Math.max(0, Math.min(prodItems.length - 1, i));
+    prodItems.forEach((li, k) => { li.classList.toggle('is-on', k === prodAt); li.setAttribute('aria-current', String(k === prodAt)); });
+    prodArrows[0].disabled = prodAt === 0;
+    prodArrows[1].disabled = prodAt === prodItems.length - 1;
+    prodCount.textContent = `${prodAt + 1} / ${prodItems.length}`;
+    freeEl.dataset.product = LAIR_PRODUCTS[prodAt].id;
+  };
+  const goProd = (i) => { showProd(i); prodList.scrollTo({ top: prodItems[prodAt].offsetTop - prodList.offsetTop, behavior: reduce ? 'auto' : 'smooth' }); };
+  prodArrows.forEach((b) => b.addEventListener('click', (e) => { e.preventDefault(); goProd(prodAt + Number(b.dataset.prodStep)); }));
+  prodList.addEventListener('keydown', (e) => {
+    if (e.key !== 'ArrowUp' && e.key !== 'ArrowDown') return;
+    e.preventDefault(); goProd(prodAt + (e.key === 'ArrowDown' ? 1 : -1));
+  });
+  let prodScroll = 0;
+  prodList.addEventListener('scroll', () => {
+    clearTimeout(prodScroll);
+    prodScroll = setTimeout(() => showProd(Math.round(prodList.scrollTop / Math.max(1, prodList.clientHeight))), 90);
+  }, { passive: true });
+  showProd(0);
   const drop = wrap.querySelector('[data-free-drop]');
   const dropInput = drop.querySelector('input');
   const dropTxt = drop.querySelector('.sws-lair__drop-txt');
