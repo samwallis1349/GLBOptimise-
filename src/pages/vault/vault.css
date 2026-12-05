@@ -2535,3 +2535,8 @@ a.vlt-cam__pick:hover { border-color: rgba(240, 84, 84, 0.55); }
 .sws-lair__sandbox button:hover { background: #6b21a8; }
 .sws-lair__sandbox code { font: 600 0.72rem/1 ui-monospace, monospace; color: #c4b5fd; }
 .sws-lair.is-sandbox .sws-lair__bot, .sws-lair.is-sandbox .sws-lair__arm { pointer-events: none; }
+
+/* the lair's two AI choices side by side (5 Dec 2026) */
+.sws-lair__modes { flex-basis: 100%; display: flex; gap: 6px; }
+.sws-lair__modes .sws-lair__pipe-btn { flex: 1 1 0; flex-basis: 0; }
+.sws-lair__pipe-btn.is-astra[aria-pressed='true'] { background: linear-gradient(#a7f3d0, #10b981 60%, #047857); color: #022c22; border-color: #064e3b; box-shadow: 0 0 10px rgba(16, 185, 129, 0.6); }

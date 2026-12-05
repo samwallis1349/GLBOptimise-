@@ -13,7 +13,8 @@ import { TOOLS } from '../../src/shared/config/tools.js';
 const PLAN_MODEL = '@cf/meta/llama-3.1-8b-instruct-fast';
 const EMBED_MODEL = '@cf/baai/bge-small-en-v1.5';
 const COLOURING_MODEL = '@cf/black-forest-labs/flux-2-klein-4b';
-const OPENAI_COLOURING_MODEL = 'gpt-image-1.5';
+// user, 5 Dec 2026: "we're using the basic chatgpt image, i want to use the 2.66 sunburst model" (gpt-image-2.6-sunburst)
+const OPENAI_COLOURING_MODEL = 'gpt-image-2.6-sunburst';
 const DAILY_CAP = 40; // AI calls per visitor per day (cached answers don't count)
 const COLOURING_DAILY_CAP = 20; // Free AI colouring page conversions per visitor per day
 const OPENAI_DAILY_CAP = 25; // Paid OpenAI colouring page cap per visitor per day (cost safety guard)
@@ -360,7 +361,7 @@ export async function colouringPage(request, env) {
     }
   }
 
-  // ---- PAID PRO OPTION: OpenAI gpt-image-1.5 / gpt-image-1-mini Image Edit API ----
+  // ---- PAID PRO OPTION: OpenAI gpt-image-2.6-sunburst / gpt-image-1-mini Image Edit API ----
   if (provider === 'openai') {
     const authHeader = request.headers.get('Authorization') || '';
     const bearerKey = authHeader.startsWith('Bearer ') ? authHeader.slice(7).trim() : '';
@@ -399,7 +400,7 @@ export async function colouringPage(request, env) {
     }
 
     const reqModel = String(formIn.get('model') || OPENAI_COLOURING_MODEL);
-    const model = ['gpt-image-1.5', 'gpt-image-1-mini'].includes(reqModel) ? reqModel : OPENAI_COLOURING_MODEL;
+    const model = reqModel === 'gpt-image-1-mini' ? reqModel : OPENAI_COLOURING_MODEL; // older pages asking for gpt-image-1.5 get Sunburst
     const reqQuality = String(formIn.get('quality') || 'medium').toLowerCase();
     const quality = ['low', 'medium', 'high'].includes(reqQuality) ? reqQuality : 'medium';
     const aspect = width / Math.max(1, height);
@@ -1143,6 +1144,97 @@ const styleSystem = (look) =>
   `background with no scenery. Line style: ${look}. Closed fillable shapes, no shading, no grey, no gradients, no ` +
   'hatching, no words or letters. Never use any colour words. Reply with the prompt only.';
 
+/*
+ * The lair's paid pipeline (user, 5 Dec 2026: "Astra plans each page. It looks at the customer's photo and writes the
+ * prompt for it, in place of the current Llama steps. GPT Image draws it as clean black line art in the chosen style.
+ * Free AI as backup. If OpenAI fails or runs out of credit, the current free Workers AI pipeline makes the page."):
+ *   analyse + prompt - GPT-6 Astra (Responses API) looks at the picture and returns the description and the prompt
+ *   generate         - GPT Image 2.6 Sunburst redraws the picture from that prompt (images/edits)
+ * Paid from the site's OpenAI balance (Worker secret OPENAI_API_KEY); capped per visitor and for the whole site each
+ * day. Models: Worker vars OPENAI_PLAN_MODEL / OPENAI_IMAGE_MODEL if set; else Astra (the newest the key can see) and Sunburst.
+ */
+const ASTRA_VISITOR_DAILY_CAP = LAIR_FREE_OPENAI_DAILY_CAP;
+const ASTRA_SITE_DAILY_CAP = 150; // a hard ceiling on the day's OpenAI spend, whatever happens
+const ASTRA_ASK =
+  'You plan a children\'s Christmas colouring book page for the character in this picture. Reply with JSON only.\n' +
+  '"description": 2-4 short sentences for an illustrator who must redraw the character recognisably: what it is, ' +
+  'body shape, head/face/hair, outfit, held items, 3-5 distinctive features. Shapes only, no colours.\n' +
+  '"prompt": the image-generation prompt (120-220 words) that redraws THIS character, its distinctive features named ' +
+  'concretely, in the brief below. Never use colour words.\n\nThe brief:\n';
+async function openAiModels(env) {
+  const key = 'oa:models:v1';
+  const cached = env.TRIALS && (await env.TRIALS.get(key, 'json'));
+  if (cached) return cached;
+  const res = await fetch('https://api.openai.com/v1/models', { headers: { Authorization: `Bearer ${env.OPENAI_API_KEY}` } });
+  if (!res.ok) throw Object.assign(new Error(`OpenAI models ${res.status}`), { status: res.status });
+  const ids = ((await res.json())?.data || []).map((m) => String(m.id));
+  if (env.TRIALS) await env.TRIALS.put(key, JSON.stringify(ids), { expirationTtl: 6 * 3600 });
+  return ids;
+}
+const versionOf = (id) => Number((/(\d+(?:\.\d+)?)/.exec(id) || [])[1]) || 0;
+async function astraModels(env) {
+  const ids = await openAiModels(env);
+  const newest = (list) => list.sort((a, b) => versionOf(b) - versionOf(a) || a.length - b.length)[0];
+  // the newest Astra (gpt-6.2-astra on 5 Dec 2026), not the healthcare editions or dated snapshots
+  const plan = env.OPENAI_PLAN_MODEL || newest(ids.filter((i) => /^gpt-[\d.]+-astra$/.test(i)));
+  const image = env.OPENAI_IMAGE_MODEL || OPENAI_COLOURING_MODEL;
+  return { plan, image };
+}
+async function underSiteCap(env, kind, cap) {
+  if (!env.TRIALS) return true;
+  const key = `ai:cp:${kind}:${new Date().toISOString().slice(0, 10)}:site`;
+  const n = Number(await env.TRIALS.get(key)) || 0;
+  if (n >= cap) return false;
+  await env.TRIALS.put(key, String(n + 1), { expirationTtl: 2 * 86400 });
+  return true;
+}
+async function astraPlan(env, model, bytes, type) {
+  const res = await fetch('https://api.openai.com/v1/responses', {
+    method: 'POST',
+    headers: { Authorization: `Bearer ${env.OPENAI_API_KEY}`, 'content-type': 'application/json' },
+    body: JSON.stringify({
+      model,
+      max_output_tokens: 4000,
+      input: [{ role: 'user', content: [
+        { type: 'input_text', text: ASTRA_ASK + XMAS_FREE_PROMPT },
+        { type: 'input_image', image_url: `data:${type};base64,${bytesToBase64(bytes)}` },
+      ] }],
+      text: { format: { type: 'json_schema', name: 'colouring_plan', strict: true, schema: {
+        type: 'object', additionalProperties: false, required: ['description', 'prompt'],
+        properties: { description: { type: 'string' }, prompt: { type: 'string' } },
+      } } },
+    }),
+  });
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok) throw Object.assign(new Error(data?.error?.message || `OpenAI ${res.status}`), { status: res.status });
+  const text = data.output_text || (data.output || []).flatMap((o) => o.content || []).filter((c) => c.type === 'output_text').map((c) => c.text).join('');
+  const plan = JSON.parse(text);
+  if (!plan?.prompt || plan.prompt.length < 60) throw new Error('Astra returned no prompt');
+  return { description: String(plan.description || '').slice(0, 900), prompt: String(plan.prompt).slice(0, 3000) };
+}
+async function gptImageDraw(env, model, bytes, type, prompt) {
+  const send = async (fidelity) => {
+    const f = new FormData();
+    f.append('model', model);
+    f.append('image', new Blob([bytes], { type }), type === 'image/png' ? 'artwork.png' : 'artwork.jpg');
+    f.append('prompt', prompt);
+    f.append('size', '1024x1536');
+    f.append('quality', 'medium');
+    f.append('background', 'opaque');
+    f.append('output_format', 'png');
+    if (fidelity) f.append('input_fidelity', 'high');
+    const res = await fetch('https://api.openai.com/v1/images/edits', { method: 'POST', headers: { Authorization: `Bearer ${env.OPENAI_API_KEY}` }, body: f });
+    return { res, data: await res.json().catch(() => ({})) };
+  };
+  let { res, data } = await send(true);
+  // newer models may not take input_fidelity: once more without it
+  if (res.status === 400 && /fidelity/i.test(data?.error?.message || '')) ({ res, data } = await send(false));
+  if (!res.ok) throw Object.assign(new Error(data?.error?.message || `OpenAI ${res.status}`), { status: res.status });
+  const b64 = data?.data?.[0]?.b64_json;
+  if (!b64) throw new Error('GPT Image returned no picture');
+  return b64;
+}
+
 export async function colouringPipeline(request, env) {
   let form;
   try { form = await request.formData(); } catch { return json({ ok: false, error: 'Expected multipart/form-data with an image.' }, 400); }
@@ -1159,6 +1251,9 @@ export async function colouringPipeline(request, env) {
   const outW = side(form.get('width'), PIPE_W), outH = side(form.get('height'), PIPE_H);
   const system = xmas ? PROMPT_SYSTEM : styleSystem(STYLE_LOOKS[style]);
   const template = STYLE_PROMPTS[style];
+  // the lair asks for engine=astra; the paid path only if the key is set and today's caps allow it
+  const wantAstra = xmas && form.get('engine') === 'astra' && Boolean(env.OPENAI_API_KEY);
+  const astraOk = wantAstra && (await underOpenAiCap(request, env, ASTRA_VISITOR_DAILY_CAP, 'astra')) && (await underSiteCap(env, 'astra', ASTRA_SITE_DAILY_CAP));
 
   const { readable, writable } = new TransformStream();
   const w = writable.getWriter();
@@ -1167,6 +1262,29 @@ export async function colouringPipeline(request, env) {
   const textOf = (out) => String(out?.response ?? out?.result?.response ?? out?.description ?? '').trim();
 
   (async () => {
+    // 0. the paid pipeline first (Astra plans, GPT Image draws); anything that goes wrong drops to the free one below
+    let astraPrompt = '';
+    if (astraOk) {
+      try {
+        const models = await astraModels(env);
+        if (!models.plan) throw new Error('no Astra model on this key');
+        const plan = await astraPlan(env, models.plan, bytes, type);
+        await send({ step: 'analyse', text: inkOnly(plan.description).replace(/\s+/g, ' ').trim(), engine: models.plan });
+        astraPrompt = plan.prompt.replace(/\s+/g, ' ').trim() + INK_ONLY;
+        await send({ step: 'prompt', text: astraPrompt, engine: models.plan });
+        const b64 = await gptImageDraw(env, models.image, bytes, type, astraPrompt);
+        await send({ step: 'generate', image: `data:image/png;base64,${b64}`, width: 1024, height: 1536, style, engine: models.image, provider: 'openai' });
+        return;
+      } catch (e) {
+        console.warn('colouring-pipeline astra -> free AI:', String(e?.message || e).slice(0, 300));
+        if (astraPrompt) await send({ step: 'fallback', text: 'OpenAI could not draw it - the free AI is drawing it instead' });
+      }
+    } else if (wantAstra) {
+      await send({ step: 'fallback', text: 'Daily OpenAI limit reached - the free AI is making it' });
+    }
+    // planned by Astra already: only the drawing falls back
+    if (astraPrompt) return freeDraw(astraPrompt);
+
     // 1. analyse
     let description = '';
     let visionErr = '';
@@ -1199,7 +1317,11 @@ export async function colouringPipeline(request, env) {
     prompt = inkOnly(prompt).replace(/[ \t]+/g, ' ').trim() + INK_ONLY;
     await send({ step: 'prompt', text: prompt });
 
-    // 3. generate (same FLUX.2 call as the colouring page; gentler prompts if the safety filter trips)
+    return freeDraw(prompt);
+  })().catch((e) => send({ step: 'error', error: String(e?.message || e) })).finally(() => w.close());
+
+  // 3. generate (same FLUX.2 call as the colouring page; gentler prompts if the safety filter trips)
+  async function freeDraw(prompt) {
     const run = async (p) => {
       const f = new FormData();
       f.append('prompt', p);
@@ -1226,7 +1348,7 @@ export async function colouringPipeline(request, env) {
     } else if (!failed) {
       await send({ step: 'generate', error: "The free AI's safety filter turned this picture down - please try a different picture." });
     }
-  })().catch((e) => send({ step: 'error', error: String(e?.message || e) })).finally(() => w.close());
+  }
 
   return new Response(readable, { headers: { 'content-type': 'application/x-ndjson; charset=utf-8', 'cache-control': 'no-store', ...CORS_HEADERS } });
 }

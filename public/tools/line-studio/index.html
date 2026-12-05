@@ -249,7 +249,7 @@ input[type=text]{font:500 12px var(--mono);color:var(--text);background:var(--fi
       <div class="group">
         <div class="chips" id="providerTabs" role="group" aria-label="AI Engine">
           <button type="button" class="chip" data-p="cf" aria-pressed="true" title="Free Cloudflare Workers AI (FLUX.2 Klein 4B)">✨ Free AI (FLUX.2)</button>
-          <button type="button" class="chip" data-p="openai" aria-pressed="false" title="Paid Pro OpenAI (gpt-image-1.5) — requires licence">★ Pro AI (OpenAI)</button>
+          <button type="button" class="chip" data-p="openai" aria-pressed="false" title="Paid Pro OpenAI (GPT Image 2.6 Sunburst) — requires licence">★ Pro AI (OpenAI)</button>
           <button type="button" class="chip" data-p="pipe" aria-pressed="false" title="Free AI pipeline: a vision AI studies your picture, a text AI writes a prompt in the chosen style, then FLUX.2 draws the page">⚙ AI Pipeline</button>
         </div>
         <button type="button" class="gen-btn" id="generateBtn" disabled>✨ Generate Colouring Page</button>
@@ -613,7 +613,7 @@ async function generateColouringPage() {
   $('busyText').textContent = usePipe ? 'ANALYSING YOUR PICTURE…' : useOpenAi ? 'OPENAI PRO GENERATING…' : 'FREE AI GENERATING…';
   if (usePipe) pipeReset();
   status('', usePipe ? `AI pipeline (${stylePreset}): a vision AI is studying your picture…` : useOpenAi
-    ? `Asking OpenAI (gpt-image-1.5 · ${stylePreset}) to draw your colouring page…`
+    ? `Asking OpenAI (GPT Image 2.6 Sunburst · ${stylePreset}) to draw your colouring page…`
     : `Asking Free AI (FLUX.2 Klein 4B · ${stylePreset}) to draw your colouring page…`);
 
   try {
@@ -645,7 +645,7 @@ async function generateColouringPage() {
     fd.append('style', stylePreset);
     if (useOpenAi) {
       fd.append('license_key', licKey);
-      fd.append('model', openaiTier === 'mini-med' ? 'gpt-image-1-mini' : 'gpt-image-1.5');
+      fd.append('model', openaiTier === 'mini-med' ? 'gpt-image-1-mini' : 'gpt-image-2.6-sunburst');
       fd.append('quality', openaiTier === 'pro-high' ? 'high' : 'medium');
     }
 

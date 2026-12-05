@@ -457,8 +457,11 @@ export function mountRobotLair(host, { onOrder = () => {} } = {}) {
         <img class="sws-lair__drop-thumb" alt="" hidden>
         <span class="sws-lair__drop-txt">⬆ Drop a picture: get your Christmas colouring page</span>
       </label>
-      <button type="button" class="sws-lair__pipe-btn" data-pipe aria-pressed="false" title="Run your picture through the AI pipeline: a vision AI studies it, a text AI writes the colouring page prompt, then the image AI draws it">⚙ AI pipeline</button>
-      <ol class="sws-lair__pipe" hidden>
+      <div class="sws-lair__modes" role="group" aria-label="Which AI makes your page">
+        <button type="button" class="sws-lair__pipe-btn" data-mode="free" aria-pressed="false" title="The free AI draws your page straight from the picture">🆓 Free AI</button>
+        <button type="button" class="sws-lair__pipe-btn is-astra" data-mode="astra" aria-pressed="true" title="GPT Astra studies your picture and writes the prompt, then GPT Image 2.6 Sunburst draws it - free here; if it's busy the free AI makes it">✨ Astra + Sunburst</button>
+      </div>
+      <ol class="sws-lair__pipe">
         <li data-st="in">Image in</li><li data-st="analyse">Analysis</li><li data-st="prompt">Prompt</li><li data-st="generate">Generation</li>
       </ol>
     </div>`);
@@ -553,9 +556,11 @@ export function mountRobotLair(host, { onOrder = () => {} } = {}) {
   // the AI pipeline (user, 4 Dec 2026: "add a pipeline to the lair via button: image in - image analysis - prompt for
   // colouring page - generation"): POST /api/ai/colouring-pipeline streams one line per step; each step lights up
   // here, and what the AIs saw and wrote scrolls through the left monitor's log
-  const pipeBtn = wrap.querySelector('[data-pipe]');
+  // user, 5 Dec 2026: "2 label 2 clear options via buttons": 🆓 Free AI (the free AI, straight from the picture) or
+  // ✨ Astra + Sunburst (the pipeline: Astra plans, GPT Image 2.6 Sunburst draws; the default)
+  const modeBtns = [...wrap.querySelectorAll('[data-mode]')];
   const pipeList = wrap.querySelector('.sws-lair__pipe');
-  let usePipe = false;
+  let usePipe = true;
   const pipeStep = (st, state, tip = '') => {
     const li = pipeList.querySelector(`[data-st="${st}"]`);
     if (!li) return;
@@ -563,16 +568,18 @@ export function mountRobotLair(host, { onOrder = () => {} } = {}) {
     if (tip) li.title = tip;
   };
   const pipeReset = () => pipeList.querySelectorAll('li').forEach((li) => { li.className = ''; li.removeAttribute('title'); });
-  pipeBtn.addEventListener('click', () => {
-    usePipe = !usePipe;
-    pipeBtn.setAttribute('aria-pressed', String(usePipe));
+  for (const b of modeBtns) b.addEventListener('click', () => {
+    usePipe = b.dataset.mode === 'astra';
+    for (const o of modeBtns) o.setAttribute('aria-pressed', String(o === b));
     pipeList.hidden = !usePipe;
     pipeReset();
-    say(usePipe ? '⚙ Pipeline on: drop a picture - the AIs study it, write the prompt, then draw' : '⬆ Drop a picture: get your Christmas colouring page');
+    say(usePipe ? '✨ Astra + Sunburst: drop a picture - Astra studies it and writes the prompt, Sunburst draws it' : '🆓 Free AI: drop a picture - get your Christmas colouring page');
   });
   const askPipe = async (img) => {
     const fd = new FormData();
     fd.append('image', img, 'artwork.jpg');
+    // user, 5 Dec 2026: Astra plans the page, GPT Image 2.6 Sunburst draws it; the Worker falls back to the free AI
+    fd.append('engine', 'astra');
     pipeStep('in', 'done');
     pipeStep('analyse', 'run');
     const res = await fetch('/api/ai/colouring-pipeline', { method: 'POST', body: fd });
@@ -596,11 +603,16 @@ export function mountRobotLair(host, { onOrder = () => {} } = {}) {
         let o;
         try { o = JSON.parse(line); } catch { continue; }
         if (o.error) { pipeStep(o.step, 'bad', o.error); throw new Error(o.error); }
+        if (o.step === 'fallback') { logPush(`⚠ ${o.text}`, '#f59e0b'); say(`${o.text}…`); continue; }
         pipeStep(o.step, 'done', o.text || '');
+        if (o.engine && o.step !== 'generate') logPush(`🧠 ${o.engine}`, '#10b981');
         if (NEXT[o.step]) pipeStep(NEXT[o.step], 'run');
         if (o.step === 'analyse') { logPush('👁 Analysis:', '#38bdf8'); logPush(o.text.slice(0, 120), '#9ccfe8'); say('Analysed - writing the colouring page prompt…'); }
         if (o.step === 'prompt') { logPush('✍ Prompt:', '#a855f7'); logPush(o.text.slice(0, 120), '#cdb3f0'); say('Prompt written - generating the page…'); }
-        if (o.step === 'generate') result = { ok: true, image: o.image, provider: 'cf', format: 'jpg' };
+        if (o.step === 'generate') {
+          result = { ok: true, image: o.image, provider: o.provider || 'cf', format: /^data:image\/png/.test(o.image) ? 'png' : 'jpg' };
+          if (o.engine) logPush(`🎨 Drawn by ${o.engine}`, '#10b981');
+        }
       }
       if (done) break;
     }
@@ -611,7 +623,7 @@ export function mountRobotLair(host, { onOrder = () => {} } = {}) {
   let pageUrl = '';
   // ★ Pro AI (user, 4 Dec 2026: "a button to use the paid AI ... licence only"): ColouringStudio's OpenAI converter,
   // the same request its own Pro AI button makes; the Worker checks the licence and counts the Pro credit, so it costs
-  // the site nothing unless a paying customer runs it (~3p a page, gpt-image-1.5 at medium quality)
+  // the site nothing unless a paying customer runs it (GPT Image 2.6 Sunburst at medium quality)
   // user, 4 Dec 2026: "hide the choice of AI" then "use the free AI with that christmas prompt instead": every page is
   // made by the free AI (Workers AI FLUX.2) with the Christmas brief (style 'xmas'), as a 2:3 portrait
   let engine = 'free';
@@ -727,7 +739,7 @@ export function mountRobotLair(host, { onOrder = () => {} } = {}) {
           if (key) fd.append('license_key', key);
         }
         if (via === 'openai') {
-          fd.append('model', 'gpt-image-1.5');
+          fd.append('model', 'gpt-image-2.6-sunburst');
           fd.append('quality', 'medium');
         }
         const res = await fetch('/api/ai/colouring-page', { method: 'POST', body: fd });

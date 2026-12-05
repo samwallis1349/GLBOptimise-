@@ -107,7 +107,7 @@ const STUDIO_JOBS = [
     category: 'agent-2d',
     categoryLabel: 'Agent · Line Studio',
     specialist: 'FLUX.2 + Line Studio',
-    summary: 'Habitat 5-step pipeline: FLUX/gpt-image-1.5 master art → FLUX.2 Klein 4B ink conversion → 1400×1812 A4 print pack.',
+    summary: 'Habitat 5-step pipeline: FLUX/GPT Image 2.6 Sunburst master art → FLUX.2 Klein 4B ink conversion → 1400×1812 A4 print pack.',
     formats: 'Master PNG · B&W PNG · JPG · SVG · WebP · A4 PDF',
     unitLabel: 'per pack',
     basePrice: 9,
@@ -117,7 +117,7 @@ const STUDIO_JOBS = [
     image: '/thumbnails/line-studio.webp',
     tiers: [
       { id: 'clean', label: '1 Sheet (FLUX.2)', spec: 'Clean/Kids/Detailed/Manga', delta: 0 },
-      { id: 'pro-gpt', label: 'Pro (gpt-image-1.5)', spec: 'Commercial ink + transparent PNG', delta: 5 },
+      { id: 'pro-gpt', label: 'Pro (GPT Image 2.6 Sunburst)', spec: 'Commercial ink + transparent PNG', delta: 5 },
       { id: 'book10', label: '10-Page Mini Book', spec: '10 themed sheets + A4 PDF ZIP', delta: 26 },
     ],
   },
