@@ -1,5 +1,5 @@
 /**
- * GLB Builder & Merger (Asset Arranger) — limits and presets.
+ * GLB Builder, Merger & Animator (Asset Arranger) — limits and presets.
  */
 export const ARRANGER_CONFIG = {
   maxAssets: 50,

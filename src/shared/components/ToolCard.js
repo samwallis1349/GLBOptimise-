@@ -169,7 +169,7 @@ function attachHoverClip(card, clip) {
  * Splits a tool name so its last word carries the accent colour — the last
  * word is the distinguishing one in every registry name (Optimise *GLB*,
  * Model *Splitter*). An ampersand is pulled across with the word that
- * follows it so "GLB Builder & Merger" doesn't break as "… &" / "Merger".
+ * follows it so "GLB Builder, Merger & Animator" doesn't break as "… &" / "Merger".
  */
 export function accentTitle(name) {
   const words = String(name).trim().split(/\s+/);

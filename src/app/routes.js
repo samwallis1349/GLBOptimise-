@@ -45,8 +45,9 @@ async function mountTool(tool, container, params) {
   const mod = await import(`../tools/${tool.id}/index.js`);
   const result = await mod.mount(container, params);
   // Drop a file anywhere on the tool, not just on its drop zone (which hides once a model is loaded).
+  // (5 Dec 2026: the second, page-wide "Drop files to open" fallback is gone - it stuck open after drops inside framed
+  // tools; ToolDropAnywhere covers the page and the frames)
   const stopDrop = ToolDropAnywhere(container);
-  installFileDropFallback(container);
   // FBX in, GLB out: FBX files are converted before the tool sees them.
   const fbx = FbxBridge(tool, container);
   // No model to hand? Load the AssetBench Robot into the tool (3D tools only; SampleModel.js).
@@ -110,46 +111,6 @@ async function mountTool(tool, container, params) {
     tutorial?.destroy();
     if (typeof result === 'function') result();
   };
-}
-
-/** Give file based tools a page-wide drop target when their own dropzone did not handle the files. */
-function installFileDropFallback(container) {
-  const hint = document.createElement('div');
-  hint.className = 'tool-file-drop-hint';
-  hint.textContent = 'Drop files to open';
-  hint.hidden = true;
-  container.append(hint);
-  const hasFiles = (event) => [...(event.dataTransfer?.types ?? [])].includes('Files');
-  const ownDropzone = (target) => target instanceof Element && target.closest(
-    '.dropzone,[data-drop],.upload-dropzone,.file-dropzone,[class*="dropzone"]'
-  );
-  container.addEventListener('dragenter', (event) => {
-    if (hasFiles(event)) hint.hidden = false;
-  });
-  container.addEventListener('dragover', (event) => {
-    if (hasFiles(event)) event.preventDefault();
-  });
-  container.addEventListener('dragleave', (event) => {
-    if (!container.contains(event.relatedTarget)) hint.hidden = true;
-  });
-  container.addEventListener('drop', (event) => {
-    hint.hidden = true;
-    if (event.defaultPrevented || ownDropzone(event.target)) return;
-    const files = [...(event.dataTransfer?.files ?? [])];
-    if (!files.length) return;
-    const ext = (file) => `.${file.name.split('.').pop().toLowerCase()}`;
-    const inputs = [...container.querySelectorAll('input[type="file"]')];
-    const input = inputs.find((candidate) => {
-      const accepts = candidate.accept.toLowerCase().split(',').map((part) => part.trim());
-      return files.some((file) => accepts.includes(ext(file)) || accepts.includes('*/*'));
-    }) ?? (inputs.length === 1 ? inputs[0] : null);
-    if (!input) return;
-    event.preventDefault();
-    const transfer = new DataTransfer();
-    for (const file of (input.multiple ? files : files.slice(0, 1))) transfer.items.add(file);
-    input.files = transfer.files;
-    input.dispatchEvent(new Event('change', { bubbles: true }));
-  });
 }
 
 /**

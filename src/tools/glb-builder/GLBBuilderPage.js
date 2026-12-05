@@ -27,7 +27,7 @@ export function GLBBuilderPage() {
     <header class="aa-topbar">
       <div class="aa-brand">
         <span class="aa-brand-mark">${icon('arrange')}</span>
-        <div><strong>Asset <em>Arranger</em></strong><small>GLB Builder &amp; Merger</small></div>
+        <div><strong>Asset <em>Arranger</em></strong><small>GLB Builder, Merger &amp; Animator</small></div>
       </div>
       <nav class="aa-steps" aria-label="Arranger steps">
         <button class="aa-step" type="button" data-tab="import"><b>01</b><span>Import</span></button>

@@ -1,6 +1,6 @@
 /**
  * Loader settings for processing/loadModel.js and processing/exportModel.js,
- * which the GLB Builder & Merger (Asset Arranger) reuses. The Convert Files
+ * which the GLB Builder, Merger & Animator (Asset Arranger) reuses. The Convert Files
  * page itself is the standalone Model Convertor (model-convertor.html).
  */
 export const CONVERT_FILES_CONFIG = {

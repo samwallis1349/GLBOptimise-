@@ -29,6 +29,7 @@ const PAGE = `<!doctype html><html><body style="margin:0;background:transparent"
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
+import { GLTFExporter } from 'three/addons/exporters/GLTFExporter.js';
 const r = new THREE.WebGLRenderer({ canvas: document.getElementById('c'), antialias: true, alpha: true, preserveDrawingBuffer: true });
 r.outputColorSpace = THREE.SRGBColorSpace; r.toneMapping = THREE.ACESFilmicToneMapping; r.toneMappingExposure = 1.15;
 const scene = new THREE.Scene();
@@ -82,6 +83,36 @@ cam.lookAt(centre); cam.updateProjectionMatrix();
 const tcp = () => { const v = J('TCP').getWorldPosition(new THREE.Vector3()); const h = v.y; v.project(cam); return { x: +((v.x + 1) / 2).toFixed(4), y: +((1 - v.y) / 2).toFixed(4), h: +h.toFixed(3) }; };
 const snap = () => { r.render(scene, cam); return r.domElement.toDataURL('image/png'); };
 window.go = (frames) => frames.map(([a, b, t, turn, grip]) => { set(a, b, t, turn, grip); return { png: snap(), tcp: tcp() }; });
+// --glb: the same motion baked into clips (one key per frame at the given fps) for the Model to Iso Sprites tool, with
+// the claw tip's world spot in every frame, the base's, and the Home-pose bounds the tool centres the model on
+window.bake = async (clips, fps) => {
+  const animations = []; const tcpW = {};
+  const names = [...joints, 'GripperJawL', 'GripperJawR'];
+  for (const [name, frames] of Object.entries(clips)) {
+    const n = frames.length;
+    const times = Float32Array.from({ length: n + 1 }, (_, i) => i / fps);
+    const q = Object.fromEntries(joints.map((j) => [j, new Float32Array((n + 1) * 4)]));
+    const jp = { GripperJawL: new Float32Array((n + 1) * 3), GripperJawR: new Float32Array((n + 1) * 3) };
+    tcpW[name] = [];
+    for (let i = 0; i <= n; i++) {
+      const [a, b, t, turn, grip] = frames[Math.min(i, n - 1)];
+      set(a, b, t, turn, grip);
+      for (const j of joints) J(j).quaternion.toArray(q[j], i * 4);
+      for (const j of ['GripperJawL', 'GripperJawR']) J(j).position.toArray(jp[j], i * 3);
+      if (i < n) tcpW[name].push(J('TCP').getWorldPosition(new THREE.Vector3()).toArray().map((v) => +v.toFixed(5)));
+    }
+    const tracks = [...joints.map((j) => new THREE.QuaternionKeyframeTrack(j + '.quaternion', times, q[j])),
+      ...Object.entries(jp).map(([j, v]) => new THREE.VectorKeyframeTrack(j + '.position', times, v))];
+    animations.push(new THREE.AnimationClip(name, n / fps, tracks));
+  }
+  set('Pose_Home', 'Pose_Home', 0, 0, 0);
+  scene.updateMatrixWorld(true);
+  const rest = new THREE.Box3().setFromObject(holder);
+  const c = rest.getCenter(new THREE.Vector3());
+  const base = J('Base').getWorldPosition(new THREE.Vector3()).toArray();
+  const buf = await new GLTFExporter().parseAsync(holder, { binary: true, animations });
+  return { glb: btoa(Array.from(new Uint8Array(buf), (x) => String.fromCharCode(x)).join('')), tcp: tcpW, base, rest: { cx: c.x, cz: c.z, minY: rest.min.y } };
+};
 window.ready = true;
 </script></body></html>`;
 
@@ -128,6 +159,7 @@ try {
     const { pick, place } = SPEC || { pick: { pose: 'Pose_PickFloor', turn: 0 }, place: { pose: 'Pose_Reach', turn: 90 } };
     const seg = (n, f) => Array.from({ length: n }, (_, i) => f(ease((i + 1) / n)));
     const H = 'Pose_Home', U = 'Pose_Up';
+    const GLB_OUT = arg('glb', '');
     const pt = rad(pick.turn), qt = rad(place.turn);
     const parts = [
       ['swing', 6, (t) => [H, H, 0, pt * t, 0]],
@@ -141,6 +173,17 @@ try {
     ];
     const frames = []; const at = {};
     for (const [name, n, f] of parts) { at[name] = frames.length; frames.push(...seg(n, f)); }
+    if (GLB_OUT) {
+      // two halves (the tool takes at most 30 frames a clip) and a 22-frame idle sway
+      const half = Math.ceil(frames.length / 2);
+      const idle22 = Array.from({ length: half }, (_, i) => [H, H, 0, rad(5 * Math.sin((i / half) * Math.PI * 2)), 0]);
+      const res = await p.evaluate(([c, fps]) => window.bake(c, fps), [{ PlaceA: frames.slice(0, half), PlaceB: frames.slice(half), Idle: idle22 }, 10]);
+      fs.writeFileSync(GLB_OUT, Buffer.from(res.glb, 'base64'));
+      const info = { half, place: frames.length, grab: at.lift - 1, release: at.release + 1, tcp: [...res.tcp.PlaceA, ...res.tcp.PlaceB], idleTcp: res.tcp.Idle, base: res.base, rest: res.rest };
+      fs.writeFileSync(GLB_OUT.replace(/\.glb$/, '.json'), JSON.stringify(info));
+      console.log(GLB_OUT, fs.statSync(GLB_OUT).size, 'frames', frames.length, 'base', res.base, 'rest', res.rest);
+      process.exit(0);
+    }
     fs.mkdirSync(out, { recursive: true });
     const shots = await shoot(frames);
     await toStrip(shots).webp({ quality: 86, alphaQuality: 90 }).toFile(path.join(out, 'place.webp'));

@@ -26,7 +26,8 @@ export const ALL_TOOLS_SECTION = { id: 'all', label: 'All tools · most runs fir
  * 4 Dec 2026 (user: "RetopoLab ... replace lowest runs top grid").
  */
 export const TOP_GRID_SIZE = 8;
-export const TOP_GRID_EXTRAS = ['retopolab'];
+// 5 Dec 2026 (user: "move merger animator to 2nd tool"): GLB Builder, Merger & Animator right after RetopoLab
+export const TOP_GRID_EXTRAS = ['retopolab', 'glb-builder'];
 
 export function applyTopGridExtras(list, extras = TOP_GRID_EXTRAS, size = TOP_GRID_SIZE) {
   const out = list.filter((t) => !extras.includes(t.id));

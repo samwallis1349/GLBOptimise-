@@ -41,16 +41,33 @@ const el = (tag, attrs = {}, kids = []) => {
   return e;
 };
 // the robots: the iso frame export (user, 4 Dec 2026: "benchbot_viewer-iso-frames.zip <- change the robots in lair for
-// these, remove 2 robots leave 2"), packed by scripts/vault-models/lair-iso-strips.mjs; 272 px frames drawn 370 px wide,
+// these, remove 2 robots leave 2"), packed by scripts/vault-models/lair-iso-strips.mjs; frames drawn at the room scale (HD since 5 Dec 2026),
 // so he stands as tall as before. Walk strips have 15 frames, the standing ones 1.
 // Each walker has a character: its strips (scripts/vault-models/lair-iso-strips.mjs), frame size, foot point, drawn size,
 // frames per strip, walking speed (room px/s) and how many 50 ms ticks each frame shows for.
 const CHARS = {
-  bot: { dir: '/vault/lair/benchbot2', frame: 272, foot: [0.5, 0.8235], span: 370, frames: { walk: 15, idle: 1 }, speed: 105, every: 1 },
+  bot: { dir: '/vault/lair/benchbot2', frame: 512, foot: [0.5, 0.8242], span: 348, frames: { walk: 15, idle: 1 }, speed: 105, every: 1 },
 };
 const BOT = CHARS.bot;
-const framesOf = (b, sprite = b.sprite) => b.ch.frames[sprite.startsWith('walk') ? 'walk' : 'idle'];
-const ARM_SPAN = 340; // the arm's sprites keep the old robots' scale
+// the painting robot (5 Dec 2026, user: "i need a robot painting on it when a colouring page is ordered, whilst painting
+// animated heavily until product completed, run it through iso to sprite tool"): BenchBot's Paint clip
+// (scripts/vault-models/benchbot-paint-clip.mjs) exported by the Model to Iso Sprites tool (iso-tool-export.mjs) and
+// packed into paint-<yaw> strips; its own foot point, same scale as the walking robot
+// HD tile (5 Dec 2026, "keep as much detail as possible"): span = old 370 x (cell / 272) x (128 / 256) keeps the size
+const PAINTER = { dir: '/vault/lair/painter', frame: 528, foot: [0.5, 0.8144], frames: 18, span: 359 };
+// the Gilded Gallery easel (user: "Meshy_AI_Gilded_Gallery_of_Dreams ... optimise that and put in lair in empty space
+// allow me to place it, build a small sandbox opened on M"): 73 MB -> 1.4 MB, one still per facing from the iso tool.
+// canvas: its picture's corners (top-left, top-right, bottom-left) in frame px, for the two facings that show it
+const GALLERY = {
+  dir: '/vault/lair/gallery', frame: 288, foot: [0.5, 0.8021], span: 560,
+  canvas: { 0: [[136, 133], [166, 121], [132, 186]], 90: [[122, 122], [158, 125], [120, 178]] },
+  home: { x: 600, y: 690, yaw: 90 },
+};
+const GALLERY_KEY = 'ab-lair-gallery-v1';
+const sheetOf = (b, sprite = b.sprite) => (sprite.startsWith('paint') ? PAINTER : b.ch);
+const framesOf = (b, sprite = b.sprite) => (sprite.startsWith('paint') ? PAINTER.frames : b.ch.frames[sprite.startsWith('walk') ? 'walk' : 'idle']);
+// the arm's drawn size: arm.json's span (the tool-made HD sprites, 5 Dec 2026) keeps it at the room's scale
+const ARM_SPAN = ARM_META.span || 340;
 const TICK = 50; // ms
 const SPEED = 105; // room px per second along the floor
 const PREVIEW_MS = 12000;
@@ -234,8 +251,9 @@ export function mountRobotLair(host, { onOrder = () => {} } = {}) {
   const botLayer = el('g');
   svg.append(botLayer);
   const place = (b) => {
-    b.view.setAttribute('x', b.pos[0] - b.ch.span * b.ch.foot[0]);
-    b.view.setAttribute('y', b.pos[1] - b.ch.span * b.ch.foot[1]);
+    const sh = b.sheet || b.ch;
+    b.view.setAttribute('x', b.pos[0] - sh.span * sh.foot[0]);
+    b.view.setAttribute('y', b.pos[1] - sh.span * sh.foot[1]);
     b.glow.setAttribute('cx', b.pos[0]);
     b.glow.setAttribute('cy', b.pos[1] - 4);
   };
@@ -248,16 +266,25 @@ export function mountRobotLair(host, { onOrder = () => {} } = {}) {
     g.addEventListener('click', onOrder);
     g.addEventListener('keydown', (e) => { if (e.key === 'Enter') onOrder(); });
     botLayer.append(g);
-    const b = { g, view, img: view.firstChild, glow, sprite, ch, pos: [...at], phase: Math.floor(Math.random() * n) };
+    const b = { g, view, img: view.firstChild, glow, sprite, ch, sheet: ch, pos: [...at], phase: Math.floor(Math.random() * n) };
     place(b);
     return b;
   };
   const setSprite = (b, s) => {
     if (b.sprite === s) return;
     b.sprite = s;
-    b.img.setAttribute('href', `${b.ch.dir}/${s}.webp`);
-    b.img.setAttribute('width', b.ch.frame * framesOf(b, s));
+    const sh = sheetOf(b, s);
+    if (sh !== b.sheet) { // the painting strips are their own sheet
+      b.sheet = sh;
+      b.view.setAttribute('width', sh.span);
+      b.view.setAttribute('height', sh.span);
+      b.img.setAttribute('height', sh.frame);
+      place(b);
+    }
+    b.img.setAttribute('href', `${sh.dir}/${s}.webp`);
+    b.img.setAttribute('width', sh.frame * framesOf(b, s));
     b.phase %= framesOf(b, s);
+    b.view.setAttribute('viewBox', `${b.phase * sh.frame} 0 ${sh.frame} ${sh.frame}`);
   };
 
   const cells = walkableCells();
@@ -284,7 +311,52 @@ export function mountRobotLair(host, { onOrder = () => {} } = {}) {
   const NEAR = [];
   for (let du = -4; du <= 4; du++) for (let dv = -4; dv <= 4; dv++) if (Math.abs(du) + Math.abs(dv) <= 4) NEAR.push([du, dv]); // four cells round (the iso robots are wider)
   const around = (c) => NEAR.map(([du, dv]) => key([c[0] + du, c[1] + dv]));
-  const fixedHeld = new Set([...stations.flatMap((st) => around(st.cell)), ...around(nearestCell(...ARM)).slice(0, 13)]);
+  let fixedHeld = new Set();
+  // --- the Gilded Gallery easel and its sandbox --------------------------------------------------------------------
+  const EASEL_NEAR = NEAR.filter(([du, dv]) => Math.abs(du) + Math.abs(dv) <= 2);
+  const FRONT = { 0: [0, 1], 90: [1, 0], 180: [0, -1], 270: [-1, 0] }; // the grid step a facing looks along
+  let gal = { ...GALLERY.home };
+  try { const saved = JSON.parse(localStorage.getItem(GALLERY_KEY) || 'null'); if (saved && Number.isFinite(saved.x) && [0, 90, 180, 270].includes(saved.yaw)) gal = saved; } catch { /* private mode */ }
+  const galView = el('svg', { width: GALLERY.span, height: GALLERY.span, viewBox: `0 0 ${GALLERY.frame} ${GALLERY.frame}`, overflow: 'hidden' },
+    [el('image', { x: 0, y: 0, width: GALLERY.frame, height: GALLERY.frame })]);
+  // the picture on its canvas: the order's image painted in, left to right, as the job goes
+  const CANVAS_W = 100, CANVAS_H = 150;
+  const canvasClipRect = el('rect', { x: 0, y: 0, width: 0, height: CANVAS_H });
+  const canvasClipId = uid('lair-canvas');
+  const canvasImg = el('image', { x: 0, y: 0, width: CANVAS_W, height: CANVAS_H, preserveAspectRatio: 'xMidYMid slice' });
+  const canvasDab = el('circle', { class: 'sws-lair__dab', r: 6, cy: CANVAS_H / 2 });
+  const canvasG = el('g', { class: 'sws-lair__canvas', visibility: 'hidden' }, [
+    el('clipPath', { id: canvasClipId }, [canvasClipRect]),
+    el('g', { 'clip-path': `url(#${canvasClipId})` }, [el('rect', { width: CANVAS_W, height: CANVAS_H, fill: '#f6efe2' }), canvasImg]),
+    canvasDab,
+  ]);
+  const easelG = el('g', { class: 'sws-lair__easel', tabindex: -1 }, [galView, canvasG, el('title', {}, ['The Gilded Gallery: a robot paints here while a colouring page is made. Press M to move it.'])]);
+  const easel = { g: easelG, pos: [gal.x, gal.y], cell: pxToCell(gal.x, gal.y) };
+  const drawEasel = () => {
+    easel.pos = [gal.x, gal.y];
+    easel.cell = nearestCell(gal.x, gal.y);
+    const k = GALLERY.span / GALLERY.frame;
+    const ox = gal.x - GALLERY.span * GALLERY.foot[0], oy = gal.y - GALLERY.span * GALLERY.foot[1];
+    galView.setAttribute('x', ox);
+    galView.setAttribute('y', oy);
+    galView.firstChild.setAttribute('href', `${GALLERY.dir}/static-${gal.yaw}.webp`);
+    const q = GALLERY.canvas[gal.yaw];
+    canvasG.style.display = q ? '' : 'none';
+    if (q) {
+      const [tl, tr, bl] = q.map(([fx, fy]) => [ox + fx * k, oy + fy * k]);
+      const m = [(tr[0] - tl[0]) / CANVAS_W, (tr[1] - tl[1]) / CANVAS_W, (bl[0] - tl[0]) / CANVAS_H, (bl[1] - tl[1]) / CANVAS_H, tl[0], tl[1]];
+      canvasG.setAttribute('transform', `matrix(${m.join(' ')})`);
+    }
+    // the painter stands three cells out in front of the canvas, facing it
+    const [du, dv] = FRONT[gal.yaw];
+    const want = [easel.cell[0] + du * 3, easel.cell[1] + dv * 3];
+    easel.paintCell = free.has(key(want)) ? want : nearestCell(...cellToPx(...want));
+    easel.paintYaw = (gal.yaw + 180) % 360;
+    fixedHeld = new Set([...stations.flatMap((st) => around(st.cell)), ...around(nearestCell(...ARM)).slice(0, 13),
+      ...EASEL_NEAR.map(([a, c]) => key([easel.cell[0] + a, easel.cell[1] + c]))]);
+  };
+  drawEasel();
+  botLayer.append(easelG);
   const held = (me) => {
     const s = new Set(fixedHeld);
     for (const o of walkers) if (o !== me) { for (const k of around(o.cell)) s.add(k); if (o.path[0]) for (const k of around(o.path[0])) s.add(k); }
@@ -816,9 +888,16 @@ export function mountRobotLair(host, { onOrder = () => {} } = {}) {
   // --- one clock ---------------------------------------------------------------------------------------
   let tick = 0;
   let last = performance.now();
+  const painting = () => !!job && job.status === 'building' && (job.kind === 'colouring' || /colouring/.test(job.productId || ''));
+  const workCell = (b) => (b.idx === 0 && painting() ? easel.paintCell : workCells[b.idx]);
   const stepWalker = (b, now, dt, busyAll) => {
     const busy = busyAll && !b.wanderOnly;
-    if (busy && b.state !== 'work' && b.goal !== 'work' && !goTo(b, workCells[b.idx], 'work')) b.until = now + 400;
+    if (busy) {
+      const dest = workCell(b);
+      // the job changed where he works (a colouring page came in, or the easel moved): go there instead
+      if ((b.state === 'work' || b.goal === 'work') && b.destKey !== key(dest)) { b.state = 'idle'; b.goal = null; b.path = []; }
+      if (b.state !== 'work' && b.goal !== 'work') { if (goTo(b, dest, 'work')) b.destKey = key(dest); else b.until = now + 400; }
+    }
     if (!busy && (b.state === 'work' || b.goal === 'work')) { if (b.state === 'work') b.state = 'idle'; b.goal = b.goal === 'work' ? 'idle' : b.goal; b.until = now + 600; }
     if (b.state === 'walk') {
       const next = b.path[0];
@@ -846,7 +925,10 @@ export function mountRobotLair(host, { onOrder = () => {} } = {}) {
       place(b);
       return;
     }
-    if (b.state === 'work') { b.yaw = 180; setSprite(b, 'idle-180'); return; }
+    if (b.state === 'work') {
+      if (b.destKey === key(easel.paintCell) && painting()) { b.yaw = easel.paintYaw; setSprite(b, `paint-${b.yaw}`); return; }
+      b.yaw = 180; setSprite(b, 'idle-180'); return;
+    }
     setSprite(b, `idle-${b.yaw}`);
     if (now > b.until && !busy) {
       // wander somewhere a few metres off
@@ -888,11 +970,23 @@ export function mountRobotLair(host, { onOrder = () => {} } = {}) {
       for (const b of walkers) {
         if (tick % b.ch.every) continue;
         b.phase = (b.phase + 1) % framesOf(b);
-        b.view.setAttribute('viewBox', `${b.phase * b.ch.frame} 0 ${b.ch.frame} ${b.ch.frame}`);
+        const fr = (b.sheet || b.ch).frame;
+        b.view.setAttribute('viewBox', `${b.phase * fr} 0 ${fr} ${fr}`);
       }
     }
     // back to front by where their feet are
-    const order = [...walkers, arm].sort((a, c) => a.pos[1] - c.pos[1]);
+    // the easel's canvas: the order's picture painted in as the job goes, a wet dab of paint at the brush edge
+    const pOn = painting() && !!job.image && !reduce;
+    canvasG.setAttribute('visibility', pOn || (job?.status === 'ready' && /colouring/.test(`${job.kind} ${job.productId || ''}`)) ? 'visible' : 'hidden');
+    if (pOn) {
+      const d = Math.min(1, (job.progress || 0) / 100);
+      if (canvasImg.getAttribute('href') !== job.image) canvasImg.setAttribute('href', job.image);
+      canvasClipRect.setAttribute('width', CANVAS_W * d);
+      canvasDab.setAttribute('cx', CANVAS_W * d);
+      canvasDab.setAttribute('cy', CANVAS_H * (0.5 + 0.4 * Math.sin(now / 160)));
+      canvasDab.setAttribute('fill', ['#ef4444', '#3b82f6', '#facc15', '#22c55e', '#a855f7'][Math.floor(now / 400) % 5]);
+    }
+    const order = [...walkers, arm, easel].sort((a, c) => a.pos[1] - c.pos[1]);
     if (order.some((b, i) => botLayer.children[i] !== b.g)) botLayer.append(...order.map((b) => b.g));
     if (!reduce) {
       const w = signTxt.getComputedTextLength?.() || 200;
@@ -903,7 +997,69 @@ export function mountRobotLair(host, { onOrder = () => {} } = {}) {
   }, TICK);
   drawOrder();
 
+  // --- sandbox (M): drag the easel round the floor, R turns it; saved in this browser ------------------------------
+  const sandbox = document.createElement('div');
+  sandbox.className = 'sws-lair__sandbox';
+  sandbox.hidden = true;
+  sandbox.innerHTML = `<b>🧪 Sandbox</b><span>Drag the Gilded Gallery to place it · <kbd>R</kbd> turn · <kbd>M</kbd> close</span>
+    <button type="button" data-sb="turn">⟳ Turn</button><button type="button" data-sb="reset">Reset</button><button type="button" data-sb="done">Done</button>
+    <code data-sb-pos></code>`;
+  wrap.append(sandbox);
+  const sbPos = sandbox.querySelector('[data-sb-pos]');
+  const saveGal = () => {
+    try { localStorage.setItem(GALLERY_KEY, JSON.stringify(gal)); } catch { /* private mode */ }
+    sbPos.textContent = `x ${Math.round(gal.x)} · y ${Math.round(gal.y)} · facing ${gal.yaw}°`;
+  };
+  const setSandbox = (on) => {
+    sandbox.hidden = !on;
+    wrap.classList.toggle('is-sandbox', on);
+    if (on) { saveGal(); logPush('🧪 Sandbox open: drag the easel', '#a855f7'); }
+  };
+  const turnGal = () => { gal.yaw = (gal.yaw + 90) % 360; drawEasel(); saveGal(); };
+  sandbox.addEventListener('click', (e) => {
+    const a = e.target.closest('[data-sb]')?.dataset.sb;
+    if (a === 'turn') turnGal();
+    if (a === 'reset') { gal = { ...GALLERY.home }; drawEasel(); saveGal(); }
+    if (a === 'done') setSandbox(false);
+  });
+  const toRoom = (e) => {
+    const pt = svg.createSVGPoint();
+    pt.x = e.clientX; pt.y = e.clientY;
+    return pt.matrixTransform(svg.getScreenCTM().inverse());
+  };
+  let dragging = false;
+  easelG.addEventListener('pointerdown', (e) => {
+    if (sandbox.hidden) return;
+    dragging = true;
+    easelG.setPointerCapture(e.pointerId);
+    e.preventDefault();
+  });
+  easelG.addEventListener('pointermove', (e) => {
+    if (!dragging) return;
+    const { x, y } = toRoom(e);
+    const c = nearestCell(x, y); // only onto the open floor
+    [gal.x, gal.y] = cellToPx(...c);
+    drawEasel();
+    sbPos.textContent = `x ${Math.round(gal.x)} · y ${Math.round(gal.y)} · facing ${gal.yaw}°`;
+  });
+  const endDrag = () => { if (dragging) { dragging = false; saveGal(); } };
+  easelG.addEventListener('pointerup', endDrag);
+  easelG.addEventListener('pointercancel', endDrag);
+  const onKey = (e) => {
+    if (e.ctrlKey || e.metaKey || e.altKey) return;
+    const t = e.target;
+    if (t && (t.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName))) return;
+    const r = wrap.getBoundingClientRect();
+    if (r.bottom < 0 || r.top > innerHeight) return; // only while the lair is on screen
+    const k = e.key.toLowerCase();
+    if (k === 'm') { setSandbox(sandbox.hidden); e.preventDefault(); }
+    else if (k === 'r' && !sandbox.hidden) { turnGal(); e.preventDefault(); }
+    else if (k === 'escape' && !sandbox.hidden) setSandbox(false);
+  };
+  window.addEventListener('keydown', onKey);
+
   return () => {
+    window.removeEventListener('keydown', onKey);
     clearInterval(timer);
     clearInterval(usageTimer);
     offPulse();

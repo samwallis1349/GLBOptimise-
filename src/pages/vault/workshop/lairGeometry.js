@@ -66,7 +66,7 @@ export const SCREENS = {
   monLeft: [[874, 292], [951, 291], [874, 350]],
   monCentre: [[963, 270], [1084, 283], [963, 354]],
   monRight: [[1094, 310], [1150, 342], [1092, 371]],
-  mail: [[547, 347], [611, 336], [552, 418]], // the armchair machine's screen, left of the window
+  mail: [[543, 348], [612, 332], [549, 405]], // the armchair machine's screen, left of the window (fitted to its dark glass, 5 Dec 2026)
   sign: [[1420, 371], [1540, 410], [1420, 419]], // the black plate on the workbench
 };
 // the conveyor belt's centre line, from its upper-left end to its lower-right end

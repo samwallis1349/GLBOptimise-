@@ -624,7 +624,7 @@ const $ = id => document.getElementById(id);
 const downloadsP = (window.claude && window.claude.use) ? window.claude.use('downloads').catch(() => null) : Promise.resolve(null);
 const SITE = 'https://www.assetbench.co.uk/';
 const TOOLS = {
-  reduce: ['Reduce Polys', 'reduce-polys'], lods: ['Generate LODs', 'generate-lods'], merge: ['GLB Builder & Merger', 'glb-builder'],
+  reduce: ['Reduce Polys', 'reduce-polys'], lods: ['Generate LODs', 'generate-lods'], merge: ['GLB Builder, Merger & Animator', 'glb-builder'],
   pbr: ['Pack PBR', 'pack-pbr'], compress: ['Compress Textures', 'compress-textures'], resize: ['Texture Resizer', 'texture-resizer'],
   optimise: ['Optimise GLB', 'optimise-glb'], rig: ['Rig Inspector', 'rig-inspector'], anim: ['Animation Optimiser', 'animation-optimiser'],
   strip: ['Strip Animations', 'strip-animations'], inspect: ['Inspect GLB', 'inspect-glb']

@@ -14,7 +14,7 @@ import { icon } from './arranger/icons.js';
 import { downloadBlob } from '../../shared/utils/download.js';
 
 /**
- * GLB Builder & Merger — the Asset Arranger.
+ * GLB Builder, Merger & Animator — the Asset Arranger.
  *
  * Source assets (library) and scene instances are kept apart: an asset is
  * parsed once; every instance is a SkeletonUtils clone wrapped in its own

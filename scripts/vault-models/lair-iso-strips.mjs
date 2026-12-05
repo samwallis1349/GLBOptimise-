@@ -4,7 +4,7 @@
 //   walk-<yaw>.webp  iso_walk_<dir>, every STEP-th frame
 //   idle-<yaw>.webp  iso_idle_<dir> if the export has an idle, else one standing frame of the walk
 // yaw is the lair's grid facing: 0 = down-left (sw), 90 = down-right (se), 180 = up-right (ne), 270 = up-left (nw).
-//   node scripts/vault-models/lair-iso-strips.mjs <frames dir> <out dir> [--step 2]
+//   node scripts/vault-models/lair-iso-strips.mjs <frames dir> <out dir> [--step 2] [--anims paint]
 import fs from 'node:fs';
 import path from 'node:path';
 import sharp from 'sharp';
@@ -30,7 +30,19 @@ const strip = async (list, file) => {
   return fs.statSync(file).size;
 };
 const counts = {};
-for (const [yaw, dir] of Object.entries(DIRS)) {
+// --anims paint,work: other clips as <anim>-<yaw>.webp strips (5 Dec 2026: the robot's painting clip); no walk/idle then
+const ANIMS = arg('anims', '') ? arg('anims').split(',') : null;
+if (ANIMS) {
+  for (const [yaw, dir] of Object.entries(DIRS)) {
+    for (const anim of ANIMS) {
+      const list = files(anim, dir).filter((_, i) => i % STEP === 0);
+      if (!list.length) throw new Error(`no ${anim} frames for ${dir}`);
+      counts[anim] = list.length;
+      console.log(`${anim}-${yaw}`, list.length, await strip(list, path.join(out, `${anim}-${yaw}.webp`)));
+    }
+  }
+}
+for (const [yaw, dir] of ANIMS ? [] : Object.entries(DIRS)) {
   const walk = files('walk', dir).filter((_, i) => i % STEP === 0);
   const idleAll = files('idle', dir);
   const idle = idleAll.length ? idleAll : [files('walk', dir)[0]];

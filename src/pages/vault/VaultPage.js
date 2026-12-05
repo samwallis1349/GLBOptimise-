@@ -291,9 +291,11 @@ export function render(container) {
           <p class="vlt-eyebrow">${LOCK} The Shop · Made in-house</p>
           <h1>Pick your camera. <span>Get assets drawn for it.</span></h1>
           <p class="vlt-cam__lead">Game asset packs sorted by camera angle: 3D characters, buildings, props, VFX, icons and tiles. Every pack is made by Asset Bench, so you get full commercial rights to every file.</p>
-          <p class="vlt-cam__label">Your game's camera</p>
-          <div class="vlt-cam__pills" role="group" aria-label="Your game's camera">
-            ${HERO_CAMERAS.map((c, i) => `<button type="button" class="vlt-cam__pill${i ? '' : ' is-on'}" data-cam="${c.id}" aria-pressed="${i ? 'false' : 'true'}">${esc(c.label)}</button>`).join('')}
+          <div class="vlt-cam__picker">
+            <p class="vlt-cam__label">Your game's camera</p>
+            <div class="vlt-cam__pills" role="group" aria-label="Your game's camera">
+              ${HERO_CAMERAS.map((c, i) => `<button type="button" class="vlt-cam__pill${i ? '' : ' is-on'}" data-cam="${c.id}" aria-pressed="${i ? 'false' : 'true'}">${esc(c.label)}</button>`).join('')}
+            </div>
           </div>
           <div class="vlt-cam__cta">
             <a class="vlt-btn vlt-cam__buy" href="${CHECKOUT_URL}">Unlock every pack <span>· ${esc(PRICE_LABEL)}</span></a>
@@ -313,6 +315,20 @@ export function render(container) {
           </figure>
           <div class="vlt-cam__picks" data-cam-picks>${HERO_CAMERAS[0].picks.map((id) => heroPickCard(id, HERO_CAMERAS[0])).join('')}</div>
         </div>
+      </div>
+    </section>
+
+    <!-- 4 Dec 2026 (user: "put the lair back in"); 5 Dec 2026 moved to the top of the page, under the hero (RobotLair.js) -->
+    <section class="vlt-workshop-band" id="vlt-workshop" aria-label="Robot Lair">
+      <div class="container">
+        <div class="vlt-workshop-head">
+          <div>
+            <p class="vlt-eyebrow vlt-eyebrow--free">🤖 Robot Lair · Where Studio orders get built</p>
+            <h1 class="vlt-workshop-head__title">Step inside the <span>Robot Lair.</span></h1>
+          </div>
+          <p class="vlt-workshop-head__sub">BenchBot works every Studio paid order here, at the terminal and the workbench. Click him to place yours.</p>
+        </div>
+        <div class="vlt-lair" data-lair-slot></div>
       </div>
     </section>
 
@@ -340,24 +356,9 @@ export function render(container) {
           </article>`; }).join('')}
         <!-- 4 Dec 2026 (user: "dismantle the robot lair, make the right card that updates with choice the last squares of
              the top grid, making the grid of services square"): the order card fills the grid's last row (CSS --span-N). -->
-        <aside class="sws-paycard vlt-studio__gadget" data-paycard aria-label="Studio order card" style="${[4, 3, 2].map((n) => `--span-${n}:${n - (SHOP_PRODUCTS.length % n)}`).join(';')}"></aside>
+        <aside class="sws-paycard vlt-studio__gadget" data-paycard aria-label="Studio order card" style="${[8, 4, 3, 2].map((n) => `--span-${n}:${n - (SHOP_PRODUCTS.length % n)}`).join(';')}"></aside>
       </div>
     </section>
-
-    <!-- 4 Dec 2026 (user: "put the lair back in"): the Robot Lair room, full width under the Studio grid (RobotLair.js) -->
-    <section class="vlt-workshop-band" id="vlt-workshop" aria-label="Robot Lair">
-      <div class="container">
-        <div class="vlt-workshop-head">
-          <div>
-            <p class="vlt-eyebrow vlt-eyebrow--free">🤖 Robot Lair · Where Studio orders get built</p>
-            <h1 class="vlt-workshop-head__title">Step inside the <span>Robot Lair.</span></h1>
-          </div>
-          <p class="vlt-workshop-head__sub">BenchBot works every Studio paid order here, at the terminal and the workbench. Click him to place yours.</p>
-        </div>
-        <div class="vlt-lair" data-lair-slot></div>
-      </div>
-    </section>
-
 
     <!-- 3 Dec 2026 (user: "put the merch tool at the top of the page under hero", then "move the assetbench workshop to above the merch tool"). -->
     <section class="container vlt-section vlt-section--merch-top" id="vlt-merch">

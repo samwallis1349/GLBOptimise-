@@ -53,11 +53,25 @@ function pastedFiles(e) {
 
 export function ToolDropAnywhere(container) {
   const hasFiles = (e) => [...(e.dataTransfer?.types ?? [])].includes('Files');
+  // 5 Dec 2026 (user: "emergency bug fix, iso to sprites and other tools once a model is dropped the drop files to open
+  // stays open. change all tools to the drop box being the viewport and the actual dropbox area"): a drop inside a
+  // framed tool, or one a tool's zone stopped from bubbling, never reached the page, so the drag outline (and the old
+  // "Drop files to open" overlay, now gone) stayed up. The outline now goes when any drop happens anywhere (window,
+  // capture phase, and every tool frame), and a watchdog clears it as soon as the drag stops sending dragover (an
+  // outside file drag never fires dragend). Inside framed tools the whole frame - its viewport too - takes the drop.
   let depth = 0;
-  const off = () => { depth = 0; container.classList.remove('is-file-over'); };
-  const onEnter = (e) => { if (!hasFiles(e)) return; depth += 1; container.classList.add('is-file-over'); };
+  let lastOver = 0;
+  let watch = 0;
+  const off = () => { depth = 0; container.classList.remove('is-file-over'); clearInterval(watch); watch = 0; };
+  const on = () => {
+    lastOver = performance.now();
+    container.classList.add('is-file-over');
+    if (!watch) watch = setInterval(() => { if (performance.now() - lastOver > 400) off(); }, 150);
+  };
+  const onEnter = (e) => { if (!hasFiles(e)) return; depth += 1; on(); };
   const onLeave = (e) => { if (!hasFiles(e)) return; depth = Math.max(0, depth - 1); if (!depth) off(); };
-  const onOver = (e) => { if (hasFiles(e)) e.preventDefault(); }; // allow the drop (else the browser opens the file)
+  const onOver = (e) => { if (!hasFiles(e)) return; e.preventDefault(); lastOver = performance.now(); }; // allow the drop (else the browser opens the file)
+  const onAnyDrop = () => off(); // window, capture phase: runs before any tool can stop the event
   const onDrop = (e) => {
     off();
     if (e.defaultPrevented || !hasFiles(e)) return; // the tool's own drop zone took it
@@ -90,12 +104,42 @@ export function ToolDropAnywhere(container) {
   // a framed tool's own window gets the paste when the visitor has clicked into it. Listening on that window (added
   // after the app's own listeners) means an app that handles paste itself and says so (preventDefault) goes first.
   const framed = new Set();
+  const hookedDocs = new WeakSet();
+  const frameOver = (e) => { if (!hasFiles(e)) return; e.preventDefault(); on(); };
+  const frameDrop = (e) => {
+    // bubble phase in the frame: after the tool's own zones. Unhandled drops (its viewport, its panels) go to its input
+    off();
+    if (e.defaultPrevented || !hasFiles(e)) return;
+    const files = [...(e.dataTransfer?.files ?? [])];
+    if (!files.length) return;
+    const win = e.currentTarget;
+    const input = inputFor([win.document], files[0]);
+    if (input) { e.preventDefault(); feed(input, files); return; }
+    // no file input (Model Splitter takes files only on its 3D view): hand the drop to the viewport, its biggest canvas
+    if (e.target?.dataset?.abRedrop) return;
+    const view = [...win.document.querySelectorAll('canvas')].sort((a, c) => c.clientWidth * c.clientHeight - a.clientWidth * a.clientHeight)[0];
+    if (!view || view.contains(e.target)) return;
+    e.preventDefault();
+    const dt = new win.DataTransfer();
+    for (const f of files) dt.items.add(f);
+    view.dataset.abRedrop = '1';
+    try {
+      view.dispatchEvent(new win.DragEvent('dragover', { bubbles: true, cancelable: true, dataTransfer: dt }));
+      view.dispatchEvent(new win.DragEvent('drop', { bubbles: true, cancelable: true, dataTransfer: dt }));
+    } finally { delete view.dataset.abRedrop; }
+  };
   const hookFrames = () => {
     for (const doc of frameDocs(container)) {
+      // keyed by document: a frame's first about:blank and the tool page loaded into it can share one window
       const win = doc.defaultView;
-      if (!win || framed.has(win)) continue;
+      if (!win || hookedDocs.has(doc)) continue;
+      hookedDocs.add(doc);
       framed.add(win);
       win.addEventListener('paste', onPaste);
+      win.addEventListener('dragover', frameOver);
+      win.addEventListener('drop', onAnyDrop, true);
+      win.addEventListener('drop', frameDrop);
+      win.addEventListener('dragend', off);
     }
   };
   const onFrameLoad = (e) => { if (e.target.tagName === 'IFRAME') hookFrames(); };
@@ -106,6 +150,7 @@ export function ToolDropAnywhere(container) {
   container.addEventListener('dragleave', onLeave);
   container.addEventListener('dragover', onOver);
   container.addEventListener('drop', onDrop); // bubble phase: runs after every drop zone inside the tool
+  window.addEventListener('drop', onAnyDrop, true);
   window.addEventListener('dragend', off);
   return () => {
     container.removeEventListener('dragenter', onEnter);
@@ -113,9 +158,18 @@ export function ToolDropAnywhere(container) {
     container.removeEventListener('dragover', onOver);
     container.removeEventListener('drop', onDrop);
     window.removeEventListener('dragend', off);
+    window.removeEventListener('drop', onAnyDrop, true);
     window.removeEventListener('paste', onPaste);
     container.removeEventListener('load', onFrameLoad, true);
-    for (const win of framed) { try { win.removeEventListener('paste', onPaste); } catch { /* frame gone */ } }
+    for (const win of framed) {
+      try {
+        win.removeEventListener('paste', onPaste);
+        win.removeEventListener('dragover', frameOver);
+        win.removeEventListener('drop', onAnyDrop, true);
+        win.removeEventListener('drop', frameDrop);
+        win.removeEventListener('dragend', off);
+      } catch { /* frame gone */ }
+    }
     framed.clear();
     off();
   };

@@ -305,8 +305,8 @@ export const TOOL_GUIDES = {
   'glb-builder': {
     heading: 'How to combine GLB models into one scene',
     intro: [
-      'GLB Builder & Merger lets you place several GLB, glTF and FBX models on a ground plane, move, rotate and scale them, and export the arrangement as one merged GLB. Use it to assemble a scene, a level block-out or a product set without opening Blender.',
-      'When to use it: reach for GLB Builder & Merger when you want to combine modular props, furniture pieces or kitbash parts into a single loadable scene file for Three.js, Unity, Unreal Engine or Godot. It runs in your browser, so your models are never uploaded.',
+      'GLB Builder, Merger & Animator lets you place several GLB, glTF and FBX models on a ground plane, move, rotate and scale them, and export the arrangement as one merged GLB. Use it to assemble a scene, a level block-out or a product set without opening Blender.',
+      'When to use it: reach for GLB Builder, Merger & Animator when you want to combine modular props, furniture pieces or kitbash parts into a single loadable scene file for Three.js, Unity, Unreal Engine or Godot. It runs in your browser, so your models are never uploaded.',
     ],
     steps: [
       'Drop the GLB, glTF or FBX models you want to combine.',
