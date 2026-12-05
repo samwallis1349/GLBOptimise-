@@ -332,9 +332,6 @@ export const TOOLS = [
     icon: 'grid',
     thumbnail: '/thumbnails/retopolab.webp',
     thumbPosition: '50% 8%', // cards crop to BenchBot's head and body, not his middle
-    // 5 Dec 2026 (user: "the first tool on page the retopology should start as the usage video as thumbnail"): its
-    // usage clip plays as the card picture from the start, on a loop (BentoCard cycleVideo, after 0 = loop)
-    cardVideo: { src: '/media/clips/retopolab.mp4', after: 0 },
     seo: {
       title: 'Free Automatic Quad Retopology Online - GLB, glTF & OBJ | Asset Bench RetopoLab',
       description:

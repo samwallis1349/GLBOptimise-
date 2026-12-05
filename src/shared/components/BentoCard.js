@@ -170,7 +170,6 @@ function cycleVideo(card, { src, after = 4000 }) {
       video.muted = true;
       video.playsInline = true;
       video.preload = 'auto';
-      video.loop = after <= 0; // after 0: the clip is the card's picture, looping (no gap back to the still)
       video.setAttribute('aria-hidden', 'true');
       video.addEventListener('playing', () => card.classList.add('is-playing'));
       video.addEventListener('ended', () => { card.classList.remove('is-playing'); wait(); });

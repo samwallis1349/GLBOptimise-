@@ -67,7 +67,7 @@ const GALLERY_KEY = 'ab-lair-gallery-v1';
 // the Free Gift panel's vertical product chooser (user, 5 Dec 2026: "put above it a vertical chooser ... able to swipe
 // through vertically some products the lair offers ... only one atm is the colouring page"): add products here
 const LAIR_PRODUCTS = [
-  { id: 'colouring', ico: '🎨', name: 'Free Christmas colouring page', note: 'Your picture as a Christmas colouring page', tag: 'FREE' },
+  { id: 'colouring', name: 'Colouring page', image: '/vault/lair/products/colouring.webp', tag: 'FREE' },
 ];
 const sheetOf = (b, sprite = b.sprite) => (sprite.startsWith('paint') ? PAINTER : b.ch);
 const framesOf = (b, sprite = b.sprite) => (sprite.startsWith('paint') ? PAINTER.frames : b.ch.frames[sprite.startsWith('walk') ? 'walk' : 'idle']);
@@ -448,18 +448,18 @@ export function mountRobotLair(host, { onOrder = () => {} } = {}) {
     </div>
     <div class="sws-lair__free" data-free-colouring>
       <span class="sws-lair__panel-title">Free Gift</span>
-      <div class="sws-lair__prods" role="group" aria-label="The lair's products">
-        <button type="button" class="sws-lair__prod-arrow" data-prod-step="-1" aria-label="Previous product">▲</button>
-        <ul class="sws-lair__prod-list" tabindex="0" aria-label="Swipe up or down to choose a product">${LAIR_PRODUCTS.map((p, i) => `
-          <li class="sws-lair__prod${i ? '' : ' is-on'}" data-product="${p.id}" aria-current="${i ? 'false' : 'true'}">
-            <span class="sws-lair__free-ico" aria-hidden="true">${p.ico}</span>
-            <span class="sws-lair__free-txt"><b>${p.name}</b><small>${p.note}</small></span>
-            ${p.tag ? `<span class="sws-lair__free-tag">${p.tag}</span>` : ''}
-          </li>`).join('')}
-        </ul>
-        <button type="button" class="sws-lair__prod-arrow" data-prod-step="1" aria-label="Next product">▼</button>
-        <span class="sws-lair__prod-count" aria-hidden="true">1 / ${LAIR_PRODUCTS.length}</span>
+      <div class="sws-lair__vpick" role="group" tabindex="0" aria-label="Choose a product: swipe up or down, or use the arrows">
+        <button type="button" class="sws-lair__arrow sws-lair__varrow" data-prod-step="-1" aria-label="Previous product">‹</button>
+        <img class="sws-lair__ghost sws-lair__vghost" data-pghost="-1" alt="" aria-hidden="true">
+        <div class="sws-lair__vtile">
+          <img class="sws-lair__vtile-img" alt="">
+          <span class="sws-lair__tile-name sws-lair__vtile-name"></span>
+          <span class="sws-lair__free-tag sws-lair__vtile-tag"></span>
+        </div>
+        <img class="sws-lair__ghost sws-lair__vghost" data-pghost="1" alt="" aria-hidden="true">
+        <button type="button" class="sws-lair__arrow sws-lair__varrow" data-prod-step="1" aria-label="Next product">›</button>
       </div>
+      <div class="sws-lair__free-body">
       <div class="sws-lair__engine" role="group" aria-label="Which AI makes the page" hidden>
         <button type="button" class="sws-lair__eng" data-engine="free" aria-pressed="true" title="ColouringStudio's free AI">Free AI</button>
         <button type="button" class="sws-lair__eng is-pro" data-engine="pro" aria-pressed="false" title="ColouringStudio's Pro AI (OpenAI) - free here in the lair">★ Pro AI · free</button>
@@ -478,6 +478,7 @@ export function mountRobotLair(host, { onOrder = () => {} } = {}) {
       <ol class="sws-lair__pipe">
         <li data-st="in">Image in</li><li data-st="analyse">Analysis</li><li data-st="prompt">Prompt</li><li data-st="generate">Generation</li>
       </ol>
+      </div>
     </div>`);
   wrap.querySelector('[data-lair-nav="down"]').addEventListener('click', onOrder);
   wrap.querySelector('[data-lair-nav="top"]').addEventListener('click', () => window.scrollTo({ top: 0, behavior: 'smooth' }));
@@ -562,32 +563,51 @@ export function mountRobotLair(host, { onOrder = () => {} } = {}) {
   // (POST /api/ai/colouring-page, provider 'cf' - never the paid OpenAI one) and the page comes back to the bench.
   // Clicking the finished page downloads it (user: "a click on the finished colouring page just downloads it").
   const freeEl = wrap.querySelector('[data-free-colouring]');
-  // the product chooser: swipe / scroll / arrow keys / ▲▼ move one product at a time (scroll-snap does the swipe)
-  const prodList = wrap.querySelector('.sws-lair__prod-list');
-  const prodItems = [...prodList.children];
-  const prodArrows = [...wrap.querySelectorAll('[data-prod-step]')];
-  const prodCount = wrap.querySelector('.sws-lair__prod-count');
+  // the product chooser: Build Selection turned upright (user, 5 Dec 2026: "make them like all our other selectors,
+  // post/previous faint, with floor shadows"): the chosen product bright, the ones either side faint; arrows, the faint
+  // tiles, the arrow keys, the wheel or a vertical swipe step through them
+  const vpick = wrap.querySelector('.sws-lair__vpick');
+  const prodArrows = [...vpick.querySelectorAll('[data-prod-step]')];
+  const PN = LAIR_PRODUCTS.length;
   let prodAt = 0;
-  const showProd = (i) => {
-    prodAt = Math.max(0, Math.min(prodItems.length - 1, i));
-    prodItems.forEach((li, k) => { li.classList.toggle('is-on', k === prodAt); li.setAttribute('aria-current', String(k === prodAt)); });
-    prodArrows[0].disabled = prodAt === 0;
-    prodArrows[1].disabled = prodAt === prodItems.length - 1;
-    prodCount.textContent = `${prodAt + 1} / ${prodItems.length}`;
-    freeEl.dataset.product = LAIR_PRODUCTS[prodAt].id;
+  const prodRel = (k) => LAIR_PRODUCTS[(((prodAt + k) % PN) + PN) % PN];
+  const showProd = () => {
+    const pr = prodRel(0);
+    vpick.querySelector('.sws-lair__vtile-img').src = pr.image;
+    vpick.querySelector('.sws-lair__vtile-name').textContent = pr.name;
+    const tag = vpick.querySelector('.sws-lair__vtile-tag');
+    tag.textContent = pr.tag || '';
+    tag.hidden = !pr.tag;
+    for (const g of vpick.querySelectorAll('[data-pghost]')) g.src = prodRel(Number(g.dataset.pghost)).image;
+    for (const b of prodArrows) b.disabled = PN < 2;
+    vpick.classList.toggle('is-single', PN < 2);
+    freeEl.dataset.product = pr.id;
   };
-  const goProd = (i) => { showProd(i); prodList.scrollTo({ top: prodItems[prodAt].offsetTop - prodList.offsetTop, behavior: reduce ? 'auto' : 'smooth' }); };
-  prodArrows.forEach((b) => b.addEventListener('click', (e) => { e.preventDefault(); goProd(prodAt + Number(b.dataset.prodStep)); }));
-  prodList.addEventListener('keydown', (e) => {
+  const stepProd = (d) => { if (PN < 2) return; prodAt = (prodAt + d + PN) % PN; showProd(); };
+  prodArrows.forEach((b) => b.addEventListener('click', (e) => { e.preventDefault(); stepProd(Number(b.dataset.prodStep)); }));
+  vpick.querySelectorAll('[data-pghost]').forEach((g) => g.addEventListener('click', () => stepProd(Number(g.dataset.pghost))));
+  vpick.addEventListener('keydown', (e) => {
     if (e.key !== 'ArrowUp' && e.key !== 'ArrowDown') return;
-    e.preventDefault(); goProd(prodAt + (e.key === 'ArrowDown' ? 1 : -1));
+    e.preventDefault(); stepProd(e.key === 'ArrowDown' ? 1 : -1);
   });
-  let prodScroll = 0;
-  prodList.addEventListener('scroll', () => {
-    clearTimeout(prodScroll);
-    prodScroll = setTimeout(() => showProd(Math.round(prodList.scrollTop / Math.max(1, prodList.clientHeight))), 90);
-  }, { passive: true });
-  showProd(0);
+  let wheelAt = 0;
+  vpick.addEventListener('wheel', (e) => {
+    if (PN < 2) return;
+    e.preventDefault();
+    if (performance.now() - wheelAt < 280) return;
+    wheelAt = performance.now();
+    stepProd(e.deltaY > 0 ? 1 : -1);
+  }, { passive: false });
+  let swipeY = null;
+  vpick.addEventListener('pointerdown', (e) => { swipeY = e.clientY; });
+  vpick.addEventListener('pointerup', (e) => {
+    if (swipeY === null) return;
+    const dy = e.clientY - swipeY;
+    swipeY = null;
+    if (Math.abs(dy) > 24) stepProd(dy < 0 ? 1 : -1);
+  });
+  vpick.addEventListener('pointercancel', () => { swipeY = null; });
+  showProd();
   const drop = wrap.querySelector('[data-free-drop]');
   const dropInput = drop.querySelector('input');
   const dropTxt = drop.querySelector('.sws-lair__drop-txt');
