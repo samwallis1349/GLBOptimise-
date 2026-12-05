@@ -472,8 +472,7 @@ export function mountRobotLair(host, { onOrder = () => {} } = {}) {
         <span class="sws-lair__drop-txt">⬆ Drop a picture: get your Christmas colouring page</span>
       </label>
       <div class="sws-lair__modes" role="group" aria-label="Which AI makes your page">
-        <button type="button" class="sws-lair__pipe-btn" data-mode="free" aria-pressed="false" title="The free AI draws your page straight from the picture">🆓 Free AI</button>
-        <button type="button" class="sws-lair__pipe-btn is-astra" data-mode="astra" aria-pressed="true" title="GPT Astra studies your picture and writes the prompt, then GPT Image 2.6 Sunburst draws it - free here; if it's busy the free AI makes it">✨ Astra + Sunburst</button>
+        <span class="sws-lair__pipe-btn is-astra" aria-pressed="true" title="GPT Astra studies your picture and writes the prompt, then GPT Image 2.6 Sunburst draws it - free here; if it's busy the free AI makes it">✨ Astra + Sunburst</span>
       </div>
       <ol class="sws-lair__pipe">
         <li data-st="in">Image in</li><li data-st="analyse">Analysis</li><li data-st="prompt">Prompt</li><li data-st="generate">Generation</li>
@@ -616,11 +615,10 @@ export function mountRobotLair(host, { onOrder = () => {} } = {}) {
   // the AI pipeline (user, 4 Dec 2026: "add a pipeline to the lair via button: image in - image analysis - prompt for
   // colouring page - generation"): POST /api/ai/colouring-pipeline streams one line per step; each step lights up
   // here, and what the AIs saw and wrote scrolls through the left monitor's log
-  // user, 5 Dec 2026: "2 label 2 clear options via buttons": 🆓 Free AI (the free AI, straight from the picture) or
-  // ✨ Astra + Sunburst (the pipeline: Astra plans, GPT Image 2.6 Sunburst draws; the default)
-  const modeBtns = [...wrap.querySelectorAll('[data-mode]')];
+  // ✨ Astra + Sunburst only (5 Dec 2026, user: "take the free option out of the lair"): Astra plans, GPT Image 2.6
+  // Sunburst draws. The free AI is no longer a choice, only the automatic backup if OpenAI fails or runs out of credit.
   const pipeList = wrap.querySelector('.sws-lair__pipe');
-  let usePipe = true;
+  const usePipe = true;
   const pipeStep = (st, state, tip = '') => {
     const li = pipeList.querySelector(`[data-st="${st}"]`);
     if (!li) return;
@@ -628,13 +626,6 @@ export function mountRobotLair(host, { onOrder = () => {} } = {}) {
     if (tip) li.title = tip;
   };
   const pipeReset = () => pipeList.querySelectorAll('li').forEach((li) => { li.className = ''; li.removeAttribute('title'); });
-  for (const b of modeBtns) b.addEventListener('click', () => {
-    usePipe = b.dataset.mode === 'astra';
-    for (const o of modeBtns) o.setAttribute('aria-pressed', String(o === b));
-    pipeList.hidden = !usePipe;
-    pipeReset();
-    say(usePipe ? '✨ Astra + Sunburst: drop a picture - Astra studies it and writes the prompt, Sunburst draws it' : '🆓 Free AI: drop a picture - get your Christmas colouring page');
-  });
   const askPipe = async (img) => {
     const fd = new FormData();
     fd.append('image', img, 'artwork.jpg');

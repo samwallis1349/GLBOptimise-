@@ -1154,7 +1154,7 @@ const styleSystem = (look) =>
  * day. Models: Worker vars OPENAI_PLAN_MODEL / OPENAI_IMAGE_MODEL if set; else Astra (the newest the key can see) and Sunburst.
  */
 const ASTRA_VISITOR_DAILY_CAP = LAIR_FREE_OPENAI_DAILY_CAP;
-const ASTRA_SITE_DAILY_CAP = 150; // a hard ceiling on the day's OpenAI spend, whatever happens
+const ASTRA_SITE_DAILY_CAP = 20; // a hard ceiling on the day's OpenAI spend, whatever happens (user, 5 Dec 2026: "cap at 20")
 const ASTRA_ASK =
   'You plan a children\'s Christmas colouring book page for the character in this picture. Reply with JSON only.\n' +
   '"description": 2-4 short sentences for an illustrator who must redraw the character recognisably: what it is, ' +
