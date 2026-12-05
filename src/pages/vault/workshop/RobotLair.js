@@ -32,6 +32,7 @@ import { fetchUsageCounts, cachedUsageRuns } from '../../../services/UsageServic
 import { onSitePulse, getRecentPulses } from '../../../services/SitePulseBus.js';
 import { ROOM, SCREENS, CONVEYOR, WORK_SPOTS, BENCH, SHELF, SHELF_SLOTS, ARM, cellToPx, pxToCell, walkableCells } from './lairGeometry.js';
 import ARM_META from '../../../../public/vault/lair/arm/arm.json';
+import { MODEL_EXT, modelToImage, lockTo8Colours, colouringStudio, svgToPng } from './colourPage.js';
 
 const NS = 'http://www.w3.org/2000/svg';
 const el = (tag, attrs = {}, kids = []) => {
@@ -467,9 +468,9 @@ export function mountRobotLair(host, { onOrder = () => {} } = {}) {
         <a class="sws-lair__eng-link" href="/pricing" hidden>Get a licence →</a>
       </div>
       <label class="sws-lair__drop" data-free-drop>
-        <input type="file" accept="image/png,image/jpeg,image/webp" class="sws-lair__drop-input">
+        <input type="file" accept="image/png,image/jpeg,image/webp,.glb,.gltf,.fbx" class="sws-lair__drop-input">
         <img class="sws-lair__drop-thumb" alt="" hidden>
-        <span class="sws-lair__drop-txt">⬆ Drop a picture: get your Christmas colouring page</span>
+        <span class="sws-lair__drop-txt">⬆ Drop a picture or 3D model: get your Christmas colouring page</span>
       </label>
       <div class="sws-lair__modes" role="group" aria-label="Which AI makes your page">
         <span class="sws-lair__pipe-btn is-astra" aria-pressed="true" title="GPT Astra studies your picture and writes the prompt, then GPT Image 2.6 Sunburst draws it - free here; if it's busy the free AI makes it">✨ Astra + Sunburst</span>
@@ -477,6 +478,11 @@ export function mountRobotLair(host, { onOrder = () => {} } = {}) {
       <ol class="sws-lair__pipe">
         <li data-st="in">Image in</li><li data-st="analyse">Analysis</li><li data-st="prompt">Prompt</li><li data-st="generate">Generation</li>
       </ol>
+      <div class="sws-lair__dl" hidden>
+        <a class="sws-lair__dl-a is-main" data-dl="page">⬇ Colouring page</a>
+        <a class="sws-lair__dl-a" data-dl="master" hidden>🎨 8-colour copy</a>
+        <a class="sws-lair__dl-a" data-dl="svg" hidden>SVG</a>
+      </div>
       </div>
     </div>`);
   wrap.querySelector('[data-lair-nav="down"]').addEventListener('click', onOrder);
@@ -631,6 +637,7 @@ export function mountRobotLair(host, { onOrder = () => {} } = {}) {
     fd.append('image', img, 'artwork.jpg');
     // user, 5 Dec 2026: Astra plans the page, GPT Image 2.6 Sunburst draws it; the Worker falls back to the free AI
     fd.append('engine', 'astra');
+    fd.append('look', 'colour8'); // 🎨 a full-colour 8-colour action scene, traced by ColouringStudio below
     pipeStep('in', 'done');
     pipeStep('analyse', 'run');
     const res = await fetch('/api/ai/colouring-pipeline', { method: 'POST', body: fd });
@@ -661,7 +668,7 @@ export function mountRobotLair(host, { onOrder = () => {} } = {}) {
         if (o.step === 'analyse') { logPush('👁 Analysis:', '#38bdf8'); logPush(o.text.slice(0, 120), '#9ccfe8'); say('Analysed - writing the colouring page prompt…'); }
         if (o.step === 'prompt') { logPush('✍ Prompt:', '#a855f7'); logPush(o.text.slice(0, 120), '#cdb3f0'); say('Prompt written - generating the page…'); }
         if (o.step === 'generate') {
-          result = { ok: true, image: o.image, provider: o.provider || 'cf', format: /^data:image\/png/.test(o.image) ? 'png' : 'jpg' };
+          result = { ok: true, image: o.image, provider: o.provider || 'cf', look: o.look || '', format: /^data:image\/png/.test(o.image) ? 'png' : 'jpg' };
           if (o.engine) logPush(`🎨 Drawn by ${o.engine}`, '#10b981');
         }
       }
@@ -740,11 +747,37 @@ export function mountRobotLair(host, { onOrder = () => {} } = {}) {
     stamp('DECEMBER 25', H * 0.935, H * 0.085);
     return new Promise((r) => c.toBlob(r, 'image/png'));
   };
+  // ⬇ the finished files (user, 5 Dec 2026: "present it for download"): the colouring page, its 8-colour Master Copy, SVG
+  const dlRow = freeEl.querySelector('.sws-lair__dl');
+  const dlFiles = {};
+  const setDownloads = (files) => {
+    for (const k of Object.keys(dlFiles)) { URL.revokeObjectURL(dlFiles[k]); delete dlFiles[k]; }
+    for (const a of dlRow.querySelectorAll('[data-dl]')) {
+      const f = files?.[a.dataset.dl];
+      a.hidden = !f;
+      if (!f) { a.removeAttribute('href'); continue; }
+      dlFiles[a.dataset.dl] = URL.createObjectURL(f.blob);
+      a.href = dlFiles[a.dataset.dl];
+      a.download = f.name;
+    }
+    dlRow.hidden = true; // shown when the robots finish
+  };
   const startColouring = async (file) => {
     if (!file) return;
     if (job && job.status !== 'ready') { say('The robots are busy - try again in a moment', true); return; }
-    if (!/^image\/(png|jpeg|webp)$/.test(file.type)) { say('Use a PNG, JPG or WebP picture', true); return; }
+    // 🧊 a 3D model (GLB / glTF / FBX): rendered front-on to a picture first, then the same as a photo
+    if (MODEL_EXT.test(file.name || '')) {
+      if (file.size > 60 * 1024 * 1024) { say('That model is over 60 MB', true); return; }
+      say('Rendering your 3D model…');
+      try {
+        file = new File([await modelToImage(file)], 'model.png', { type: 'image/png' });
+        logPush('🧊 Model rendered for the lair', '#38bdf8');
+      } catch (e) { say(`Couldn't open that model: ${String(e.message || e).slice(0, 50)}`, true); return; }
+    }
+    if (!/^image\/(png|jpeg|webp)$/.test(file.type)) { say('Use a PNG, JPG or WebP picture, or a GLB / FBX model', true); return; }
     if (file.size > MAX_UPLOAD) { say('That picture is over 15 MB', true); return; }
+    setDownloads(null);
+    freeEl.classList.remove('is-ready');
     const pro = engine !== 'free'; // ★ Pro AI (OpenAI) or ✳ Claude
     const provider = engine === 'claude' ? 'claude' : pro ? 'openai' : 'cf';
     const key = pro ? licenceKey() : ''; // sent when there is one (the owner's runs are not counted)
@@ -817,11 +850,35 @@ export function mountRobotLair(host, { onOrder = () => {} } = {}) {
       if (data.provider === 'claude') logPush('✳ Claude drew it', '#d97757');
       if (job !== mine) return;
       let out = await (await fetch(data.image)).blob();
-      if (data.format !== 'svg') out = await addTitles(out).catch(() => out);
+      let files;
+      if (data.look === 'colour8') {
+        // 🎨 the full-colour scene -> exactly 8 colours (the Master Copy) -> ColouringStudio traces the page
+        logPush('🎨 Action scene drawn in colour', '#f59e0b');
+        say('Locking it to 8 colours…');
+        const { canvas, palette } = await lockTo8Colours(out);
+        logPush(`🎨 8 colours: ${palette.join(' ')}`, '#f59e0b');
+        const master = await addTitles(await new Promise((r) => canvas.toBlob(r, 'image/png'))).catch(() => null);
+        if (job !== mine) return;
+        say('ColouringStudio is tracing your colouring page…');
+        logPush('🖍 → ColouringStudio (colour → lines)', '#a855f7');
+        const svg = await colouringStudio(canvas, { title: 'AssetBench Christmas colouring page' });
+        if (job !== mine) return;
+        out = await addTitles(await svgToPng(svg, canvas.width, canvas.height)).catch(() => null);
+        if (!out) throw new Error('ColouringStudio could not finish the page');
+        files = {
+          page: { blob: out, name: 'assetbench-colouring-page.png' },
+          ...(master ? { master: { blob: master, name: 'assetbench-8-colour-copy.png' } } : {}),
+          svg: { blob: new Blob([svg], { type: 'image/svg+xml' }), name: 'assetbench-colouring-page.svg' },
+        };
+      } else {
+        if (data.format !== 'svg') out = await addTitles(out).catch(() => out);
+        files = { page: { blob: out, name: `assetbench-colouring-page.${data.format === 'svg' ? 'svg' : 'png'}` } };
+      }
+      setDownloads(files);
       if (pageUrl) URL.revokeObjectURL(pageUrl);
       pageUrl = URL.createObjectURL(out);
       colourImg.setAttribute('href', pageUrl);
-      Object.assign(job, { phase: 'drawing', drawStart: performance.now(), image: pageUrl, href: pageUrl, download: `assetbench-colouring-page.${data.format === 'svg' ? 'svg' : 'png'}` });
+      Object.assign(job, { phase: 'drawing', drawStart: performance.now(), image: pageUrl, href: pageUrl, download: files.page.name });
       logPush('📄 Page back from ColouringStudio', '#34d399');
       say('Your page is back - drawing it in…');
     } catch (err) {
@@ -1019,7 +1076,11 @@ export function mountRobotLair(host, { onOrder = () => {} } = {}) {
       if (job.progress >= 100) {
         job.status = 'ready';
         logPush(`✓ ${job.name} ready`, '#34d399');
-        if (job.kind === 'colouring') say('✓ Ready - click the spinning page to download it');
+        if (job.kind === 'colouring') {
+          dlRow.hidden = false;
+          freeEl.classList.add('is-ready');
+          say(dlRow.querySelector('[data-dl="master"]:not([hidden])') ? '✓ Ready - download your page and its 8-colour copy' : '✓ Ready - click the spinning page to download it');
+        }
       }
       if (tick % 4 === 0 || job.status === 'ready') showJob();
     }

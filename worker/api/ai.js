@@ -1161,6 +1161,24 @@ const ASTRA_ASK =
   'body shape, head/face/hair, outfit, held items, 3-5 distinctive features. Shapes only, no colours.\n' +
   '"prompt": the image-generation prompt (120-220 words) that redraws THIS character, its distinctive features named ' +
   'concretely, in the brief below. Never use colour words.\n\nThe brief:\n';
+// 🎨 The lair's colouring page product (user, 5 Dec 2026: "user uploads model, we make action scene of character 8
+// colours - pass through our tool colouring studio. present it for download"): Astra plans the same Christmas action
+// scene, GPT Image draws it in full colour with 8 flat colours and bold black outlines; the lair then locks it to exactly
+// 8 colours (the Master Copy) and runs it through ColouringStudio's own engine for the black-and-white page.
+const COLOUR8_BRIEF = CLAUDE_BRIEF
+  .replace(/^Create a clean black-and-white children's colouring book page/, 'Create a bold full-colour comic illustration')
+  .replace(/\nOptional Text:[^\n]*/, '')
+  .replace(/\nStyle Rules:[^\n]*/, '\nStyle Rules: Flat cel-style colour using EXACTLY 8 solid flat colours in total (choose them from the character\'s own colours plus festive reds, greens and golds), every shape filled with ONE flat colour. Thick, clean, closed black outlines around every shape, like a coloured-in colouring book page. NO gradients, NO shading, NO highlights, NO textures, NO soft lighting, NO glow, NO blur, NO tiny details or speckles. Large simple colour areas. Vertical portrait 2:3 poster aspect ratio.')
+  + '\nLayout: leave the top 20% and the bottom 12% of the page plain flat white (titles are added later). '
+  + 'No words, letters or captions anywhere; the only writing is the numbers on the calendar doors.';
+const COLOUR8_ASK =
+  'You plan a full-colour Christmas action scene of the character in this picture, which will later be turned into a ' +
+  'colouring book page. Reply with JSON only.\n' +
+  '"description": 2-4 short sentences for an illustrator who must redraw the character recognisably: what it is, ' +
+  'body shape, head/face/hair, outfit, held items, its main colours, 3-5 distinctive features.\n' +
+  '"prompt": the image-generation prompt (120-220 words) that redraws THIS character, its distinctive features named ' +
+  'concretely, in the brief below. Name the 8 flat colours the picture uses (the character\'s own first).\n\nThe brief:\n';
+const COLOUR8_SUFFIX = ' Exactly 8 flat solid colours plus thick black outlines, no gradients, no shading, no texture.';
 async function openAiModels(env) {
   const key = 'oa:models:v1';
   const cached = env.TRIALS && (await env.TRIALS.get(key, 'json'));
@@ -1188,7 +1206,7 @@ async function underSiteCap(env, kind, cap) {
   await env.TRIALS.put(key, String(n + 1), { expirationTtl: 2 * 86400 });
   return true;
 }
-async function astraPlan(env, model, bytes, type) {
+async function astraPlan(env, model, bytes, type, ask = ASTRA_ASK + XMAS_FREE_PROMPT) {
   const res = await fetch('https://api.openai.com/v1/responses', {
     method: 'POST',
     headers: { Authorization: `Bearer ${env.OPENAI_API_KEY}`, 'content-type': 'application/json' },
@@ -1196,7 +1214,7 @@ async function astraPlan(env, model, bytes, type) {
       model,
       max_output_tokens: 4000,
       input: [{ role: 'user', content: [
-        { type: 'input_text', text: ASTRA_ASK + XMAS_FREE_PROMPT },
+        { type: 'input_text', text: ask },
         { type: 'input_image', image_url: `data:${type};base64,${bytesToBase64(bytes)}` },
       ] }],
       text: { format: { type: 'json_schema', name: 'colouring_plan', strict: true, schema: {
@@ -1253,6 +1271,7 @@ export async function colouringPipeline(request, env) {
   const template = STYLE_PROMPTS[style];
   // the lair asks for engine=astra; the paid path only if the key is set and today's caps allow it
   const wantAstra = xmas && form.get('engine') === 'astra' && Boolean(env.OPENAI_API_KEY);
+  const colour8 = wantAstra && form.get('look') === 'colour8'; // 🎨 the 8-colour action scene, then ColouringStudio in the lair
   const astraOk = wantAstra && (await underOpenAiCap(request, env, ASTRA_VISITOR_DAILY_CAP, 'astra')) && (await underSiteCap(env, 'astra', ASTRA_SITE_DAILY_CAP));
 
   const { readable, writable } = new TransformStream();
@@ -1268,12 +1287,12 @@ export async function colouringPipeline(request, env) {
       try {
         const models = await astraModels(env);
         if (!models.plan) throw new Error('no Astra model on this key');
-        const plan = await astraPlan(env, models.plan, bytes, type);
-        await send({ step: 'analyse', text: inkOnly(plan.description).replace(/\s+/g, ' ').trim(), engine: models.plan });
-        astraPrompt = plan.prompt.replace(/\s+/g, ' ').trim() + INK_ONLY;
+        const plan = await astraPlan(env, models.plan, bytes, type, colour8 ? COLOUR8_ASK + COLOUR8_BRIEF : undefined);
+        await send({ step: 'analyse', text: (colour8 ? plan.description : inkOnly(plan.description)).replace(/\s+/g, ' ').trim(), engine: models.plan });
+        astraPrompt = plan.prompt.replace(/\s+/g, ' ').trim() + (colour8 ? COLOUR8_SUFFIX : INK_ONLY);
         await send({ step: 'prompt', text: astraPrompt, engine: models.plan });
         const b64 = await gptImageDraw(env, models.image, bytes, type, astraPrompt);
-        await send({ step: 'generate', image: `data:image/png;base64,${b64}`, width: 1024, height: 1536, style, engine: models.image, provider: 'openai' });
+        await send({ step: 'generate', image: `data:image/png;base64,${b64}`, width: 1024, height: 1536, style, engine: models.image, provider: 'openai', ...(colour8 ? { look: 'colour8' } : {}) });
         return;
       } catch (e) {
         console.warn('colouring-pipeline astra -> free AI:', String(e?.message || e).slice(0, 300));
@@ -1283,7 +1302,8 @@ export async function colouringPipeline(request, env) {
       await send({ step: 'fallback', text: 'Daily OpenAI limit reached - the free AI is making it' });
     }
     // planned by Astra already: only the drawing falls back
-    if (astraPrompt) return freeDraw(astraPrompt);
+    // (the 8-colour plan isn't line art: the free AI gets the line-art brief instead, and the lair just offers that page)
+    if (astraPrompt) return freeDraw(colour8 ? XMAS_FREE_PROMPT : astraPrompt);
 
     // 1. analyse
     let description = '';

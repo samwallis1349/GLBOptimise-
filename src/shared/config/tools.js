@@ -1019,7 +1019,15 @@ export const PINNED_ORDER = [
   // 3 Dec 2026 (user: "put optimise glb tool as 2nd tool" ... "behind view port"): viewer first, Optimise GLB 2nd
   '3d-model-viewer', // Live 3D viewer card on row 1 (hidden on /tools)
   'optimise-glb',    // 2nd, right after the viewer
+  // 5 Dec 2026 (user: "move fbx retarget animation up to top grid move colouring studio down")
+  'fbx-retarget-animation', // 3rd, in the top grid whatever its runs
 ];
+
+/**
+ * Tools kept out of the homepage's top grid (its first 8 cards, before the first advert) however many runs they
+ * have: each sits at that card index or later. 5 Dec 2026: ColouringStudio moved down below the top grid.
+ */
+export const HELD_BELOW = { 'line-studio': 8 };
 
 /**
  * Starting order for tool grids, used before live run counts arrive and to

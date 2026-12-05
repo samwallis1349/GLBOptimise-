@@ -1,4 +1,4 @@
-import { CATEGORIES, GAME_2D_GROUPS, TOOLS, getOrderedTools, PINNED_ORDER, getToolById } from '../../shared/config/tools.js';
+import { CATEGORIES, GAME_2D_GROUPS, TOOLS, getOrderedTools, PINNED_ORDER, HELD_BELOW, getToolById } from '../../shared/config/tools.js';
 import { dimensionLegend } from '../../shared/components/ToolCard.js';
 import { BentoCard } from '../../shared/components/BentoCard.js';
 import { homeSections, advertPlaces, sectionSpans, endsRow } from '../../shared/config/homeLayout.js';
@@ -222,6 +222,11 @@ function ToolsBlock() {
     // 1 Dec 2026 (user: "order on most runs put the retargeter top grid and merger top grid"):
     // Rank every grid by live site-wide runs descending; only 3D Model Viewer stays pinned at slot 0.
     const byRuns = rankByUsage(getOrderedTools(), runs, PINNED_ORDER);
+    // tools held below the top grid (HELD_BELOW): moved down to their card index if they ranked higher
+    for (const [id, at] of Object.entries(HELD_BELOW)) {
+      const i = byRuns.findIndex((t) => t.id === id);
+      if (i !== -1 && i < at && byRuns.length > at) byRuns.splice(at, 0, ...byRuns.splice(i, 1));
+    }
     // 2 Dec 2026 (user: "order website tools on their runs!"): one list in run order, not a section per category.
     const groups = homeSections(byRuns, activeCat);
     const places = advertPlaces(groups.map((g) => g.tools.length));
