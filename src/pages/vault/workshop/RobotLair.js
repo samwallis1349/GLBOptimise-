@@ -49,7 +49,7 @@ const CHARS = {
   bot: { dir: '/vault/lair/benchbot2', frame: 272, foot: [0.5, 0.8235], span: 370, frames: { walk: 15, idle: 1 }, speed: 105, every: 1 },
   // the Runestone Guardian (user, 5 Dec 2026: "runestone_guardian-iso-frames.zip <- add one of these characters"): a
   // big slow stone golem - drawn ~280 px tall, a heavy 1 s stride, and his own idle when he stops
-  guardian: { dir: '/vault/lair/guardian', frame: 288, foot: [0.5, 0.7847], span: 490, frames: { walk: 10, idle: 10 }, speed: 62, every: 2 },
+  guardian: { dir: '/vault/lair/guardian', frame: 288, foot: [0.5, 0.7847], span: 245, frames: { walk: 10, idle: 10 }, speed: 31, every: 2 },
 };
 const BOT = CHARS.bot;
 const framesOf = (b, sprite = b.sprite) => b.ch.frames[sprite.startsWith('walk') ? 'walk' : 'idle'];

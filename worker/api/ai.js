@@ -1108,6 +1108,8 @@ const PIPE_W = 688, PIPE_H = 1024;
 // colour words in the description made FLUX paint the page (a blue cape, a pink bow): out they go, and every prompt
 // ends with the ink-only rule
 const COLOUR_WORDS = /\b(red|blue|green|yellow|orange|purple|violet|pink|brown|black|white|grey|gray|silver|golden|gold|teal|cyan|turquoise|beige|tan|cream|navy|maroon|crimson|bronze|brass|copper|colou?rful|colou?red|bright|dark|light|glowing|shiny)\b\s*/gi;
+// say "line-art" for "black-and-white" before the colour words go, or it's left as "-and-"
+const inkOnly = (t) => t.replace(/\bblack[- ]and[- ]white\b/gi, 'line-art').replace(COLOUR_WORDS, '');
 const INK_ONLY = ' Pure black ink line art on pure white only: zero colour anywhere, every area left white to colour in, no grey, no shading, no tints.';
 const ANALYSE_ASK =
   'Describe the main character in this picture for an illustrator who must redraw it recognisably. In 2-4 short ' +
@@ -1152,7 +1154,7 @@ export async function colouringPipeline(request, env) {
         await env.AI.run(VISION_MODEL, { prompt: 'agree' }).catch(() => {});
         out = await env.AI.run(VISION_MODEL, ask);
       }
-      description = textOf(out).replace(/\*/g, '').replace(COLOUR_WORDS, '').replace(/\s+/g, ' ').trim().slice(0, 700);
+      description = inkOnly(textOf(out).replace(/\*/g, '')).replace(/\s+/g, ' ').trim().slice(0, 700);
     } catch (e) { visionErr = String(e?.message || e).slice(0, 300); }
     const seen = Boolean(description); // only a real description goes to the prompt writer (it invents otherwise)
     if (!description) description = 'the character from the reference picture, with its recognisable shape, face and outfit';
@@ -1169,7 +1171,7 @@ export async function colouringPipeline(request, env) {
       prompt = textOf(out).replace(/^["'\s]+|["'\s]+$/g, '').slice(0, 1400);
     } catch { /* template below */ }
     if (prompt.length < 60) prompt = `${XMAS_FREE_PROMPT}\nThe character: ${description}`;
-    prompt = prompt.replace(COLOUR_WORDS, '').replace(/[ \t]+/g, ' ').trim() + INK_ONLY;
+    prompt = inkOnly(prompt).replace(/[ \t]+/g, ' ').trim() + INK_ONLY;
     await send({ step: 'prompt', text: prompt });
 
     // 3. generate (same FLUX.2 call as the colouring page; gentler prompts if the safety filter trips)
