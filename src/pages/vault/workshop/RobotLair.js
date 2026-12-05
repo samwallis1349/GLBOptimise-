@@ -47,9 +47,6 @@ const el = (tag, attrs = {}, kids = []) => {
 // frames per strip, walking speed (room px/s) and how many 50 ms ticks each frame shows for.
 const CHARS = {
   bot: { dir: '/vault/lair/benchbot2', frame: 272, foot: [0.5, 0.8235], span: 370, frames: { walk: 15, idle: 1 }, speed: 105, every: 1 },
-  // the Runestone Guardian (user, 5 Dec 2026: "runestone_guardian-iso-frames.zip <- add one of these characters"): a
-  // big slow stone golem - drawn ~280 px tall, a heavy 1 s stride, and his own idle when he stops
-  guardian: { dir: '/vault/lair/guardian', frame: 288, foot: [0.5, 0.7847], span: 245, frames: { walk: 10, idle: 10 }, speed: 31, every: 2 },
 };
 const BOT = CHARS.bot;
 const framesOf = (b, sprite = b.sprite) => b.ch.frames[sprite.startsWith('walk') ? 'walk' : 'idle'];
@@ -282,14 +279,6 @@ export function mountRobotLair(host, { onOrder = () => {} } = {}) {
     mkBot(cellToPx(...c), 'idle-90', 'The AssetBench Robot. Click to order from the Studio.'),
     { idx: i, cell: c, path: [], yaw: 90, state: 'idle', until: performance.now() + 800 + i * 1800, wait: 0, goal: null },
   ));
-  // the guardian wanders the lair (he doesn't work the conveyor)
-  {
-    const c = cells[Math.floor(cells.length * 0.08)];
-    walkers.push(Object.assign(
-      mkBot(cellToPx(...c), 'idle-90', 'The Runestone Guardian, keeping watch over the lair. Click to order from the Studio.', CHARS.guardian),
-      { idx: -1, wanderOnly: true, cell: c, path: [], yaw: 90, state: 'idle', until: performance.now() + 3000, wait: 0, goal: null },
-    ));
-  }
   // robot-to-robot collision: the cells round the other walker (where he stands, its four neighbours, the one he's
   // stepping into, and three cells round each) are off limits, so they keep apart
   const NEAR = [];

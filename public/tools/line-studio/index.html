@@ -129,6 +129,21 @@ input[type=text]{font:500 12px var(--mono);color:var(--text);background:var(--fi
 .btn.primary:hover{filter:brightness(1.08)}
 .btn:disabled{opacity:.38;cursor:default;filter:none}
 
+/* AI pipeline (picture -> analysis -> prompt -> generation), as in the Robot Lair */
+.pipe-box{display:flex;flex-direction:column;gap:8px;padding:10px 12px;background:rgba(56,189,248,.06);border:1px solid rgba(56,189,248,.35)}
+.pipe-steps{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(4,1fr);gap:6px;counter-reset:st}
+.pipe-steps li{counter-increment:st;font:700 11px var(--body);color:var(--muted);background:var(--field);border:1px solid var(--line);padding:7px 8px;text-align:center}
+.pipe-steps li::before{content:counter(st) ". "}
+.pipe-steps li.is-run{color:#38bdf8;border-color:#38bdf8;animation:pipePulse 1s ease-in-out infinite alternate}
+.pipe-steps li.is-done{color:var(--ok);border-color:rgba(61,220,132,.6)}
+.pipe-steps li.is-done::before{content:"✓ "}
+.pipe-steps li.is-bad{color:var(--err);border-color:var(--err)}
+@keyframes pipePulse{from{background:var(--field)}to{background:rgba(56,189,248,.14)}}
+.pipe-out{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+@media (max-width:740px){.pipe-out{grid-template-columns:1fr}.pipe-steps{grid-template-columns:repeat(2,1fr)}}
+.pipe-out div{font:500 11px/1.45 var(--mono);color:var(--text);background:var(--field);border:1px solid var(--line);padding:8px 10px;max-height:120px;overflow:auto;white-space:pre-wrap}
+.pipe-out b{display:block;font:700 10px var(--body);letter-spacing:.12em;text-transform:uppercase;color:var(--muted);margin-bottom:3px}
+.pipe-note{margin:0;font:500 11px var(--body);color:var(--muted)}
 .status{font:500 11.5px var(--mono);color:var(--muted);background:var(--field);border:1px solid var(--line);padding:9px 12px;min-height:36px}
 .status.ok{color:var(--ok)}.status.err{color:var(--err)}
 </style>
@@ -235,8 +250,20 @@ input[type=text]{font:500 12px var(--mono);color:var(--text);background:var(--fi
         <div class="chips" id="providerTabs" role="group" aria-label="AI Engine">
           <button type="button" class="chip" data-p="cf" aria-pressed="true" title="Free Cloudflare Workers AI (FLUX.2 Klein 4B)">✨ Free AI (FLUX.2)</button>
           <button type="button" class="chip" data-p="openai" aria-pressed="false" title="Paid Pro OpenAI (gpt-image-1.5) — requires licence">★ Pro AI (OpenAI)</button>
+          <button type="button" class="chip" data-p="pipe" aria-pressed="false" title="Free AI pipeline: a vision AI studies your picture, a text AI writes a prompt in the chosen style, then FLUX.2 draws the page">⚙ AI Pipeline</button>
         </div>
         <button type="button" class="gen-btn" id="generateBtn" disabled>✨ Generate Colouring Page</button>
+      </div>
+    </div>
+
+    <div class="pipe-box" id="pipeBox" hidden>
+      <ol class="pipe-steps" id="pipeSteps">
+        <li data-st="in">Image in</li><li data-st="analyse">Analysis</li><li data-st="prompt">Prompt</li><li data-st="generate">Generation</li>
+      </ol>
+      <p class="pipe-note" id="pipeNote">Free. A vision AI describes your picture, a text AI writes the colouring page prompt in the style above, then FLUX.2 draws it.</p>
+      <div class="pipe-out" id="pipeOut" hidden>
+        <div><b>What the AI saw</b><span id="pipeSeen"></span></div>
+        <div><b>The prompt it wrote</b><span id="pipePrompt"></span></div>
       </div>
     </div>
 
@@ -351,6 +378,7 @@ $('providerTabs').addEventListener('click', e => {
   if (!b) return;
   provider = b.dataset.p;
   press($('providerTabs'), 'data-p', provider);
+  $('pipeBox').hidden = provider !== 'pipe';
   refreshProBars();
 });
 $('openaiTier').addEventListener('click', e => {
@@ -500,10 +528,78 @@ function buildWhitePng(aiImg) {
   return new Promise(r => c.toBlob(r, 'image/png'));
 }
 
+// The AI pipeline (user, 5 Dec 2026: "put the ai pipeline from robot lair colouring page into colouring studio tool, it
+// would use the analyse prompt generate style aswell"): POST /api/ai/colouring-pipeline with the style streams one JSON
+// line per step - analyse (what the vision AI saw), prompt (what the text AI wrote), generate (the page)
+function pipeStep(st, state, tip) {
+  const li = $('pipeSteps').querySelector('[data-st="' + st + '"]');
+  if (!li) return;
+  li.className = state ? 'is-' + state : '';
+  if (tip) li.title = tip;
+}
+function pipeReset() {
+  $('pipeSteps').querySelectorAll('li').forEach(li => { li.className = ''; li.removeAttribute('title'); });
+  $('pipeOut').hidden = true;
+  $('pipeSeen').textContent = '';
+  $('pipePrompt').textContent = '';
+}
+async function runPipeline(blob, aw, ah, myJob) {
+  const fd = new FormData();
+  fd.append('image', blob, 'artwork.jpg');
+  fd.append('style', stylePreset);
+  fd.append('width', String(aw));
+  fd.append('height', String(ah));
+  pipeStep('in', 'done');
+  pipeStep('analyse', 'run');
+  const res = await fetch('/api/ai/colouring-pipeline', { method: 'POST', body: fd });
+  if (!res.ok || !res.body) {
+    const d = await res.json().catch(() => ({}));
+    pipeStep('analyse', 'bad');
+    throw new Error(d.error || 'The pipeline could not start (' + res.status + ')');
+  }
+  const reader = res.body.getReader();
+  const dec = new TextDecoder();
+  const NEXT = { analyse: 'prompt', prompt: 'generate' };
+  let buf = '';
+  let result = null;
+  for (;;) {
+    const { value, done } = await reader.read();
+    if (myJob !== jobSeq) { reader.cancel().catch(() => {}); return null; }
+    if (value) buf += dec.decode(value, { stream: true });
+    let nl;
+    while ((nl = buf.indexOf('\n')) >= 0) {
+      const line = buf.slice(0, nl).trim();
+      buf = buf.slice(nl + 1);
+      if (!line) continue;
+      let o;
+      try { o = JSON.parse(line); } catch { continue; }
+      if (o.error) { pipeStep(o.step, 'bad', o.error); throw new Error(o.error); }
+      pipeStep(o.step, 'done');
+      if (NEXT[o.step]) pipeStep(NEXT[o.step], 'run');
+      if (o.step === 'analyse') {
+        $('pipeOut').hidden = false;
+        $('pipeSeen').textContent = o.text;
+        $('busyText').textContent = 'WRITING THE PROMPT…';
+        status('', 'Analysed your picture — writing the ' + stylePreset + ' colouring page prompt…');
+      }
+      if (o.step === 'prompt') {
+        $('pipePrompt').textContent = o.text;
+        $('busyText').textContent = 'FREE AI GENERATING…';
+        status('', 'Prompt written — FLUX.2 is drawing your colouring page…');
+      }
+      if (o.step === 'generate') result = { ok: true, image: o.image, model: 'AI Pipeline · FLUX.2 · ' + stylePreset };
+    }
+    if (done) break;
+  }
+  if (!result) throw new Error('The pipeline stopped before the page was made — please try again.');
+  return result;
+}
+
 // Ask AI -> Generate Image -> Give Back Download
 async function generateColouringPage() {
   if (!hasImage) return;
   const useOpenAi = provider === 'openai';
+  const usePipe = provider === 'pipe';
   const licKey = getStoredLicenseKey();
   if (useOpenAi && !licKey) {
     refreshProBars();
@@ -514,8 +610,9 @@ async function generateColouringPage() {
   const myJob = ++jobSeq;
   $('generateBtn').disabled = true;
   $('busy').hidden = false;
-  $('busyText').textContent = useOpenAi ? 'OPENAI PRO GENERATING…' : 'FREE AI GENERATING…';
-  status('', useOpenAi
+  $('busyText').textContent = usePipe ? 'ANALYSING YOUR PICTURE…' : useOpenAi ? 'OPENAI PRO GENERATING…' : 'FREE AI GENERATING…';
+  if (usePipe) pipeReset();
+  status('', usePipe ? `AI pipeline (${stylePreset}): a vision AI is studying your picture…` : useOpenAi
     ? `Asking OpenAI (gpt-image-1.5 · ${stylePreset}) to draw your colouring page…`
     : `Asking Free AI (FLUX.2 Klein 4B · ${stylePreset}) to draw your colouring page…`);
 
@@ -533,6 +630,13 @@ async function generateColouringPage() {
     ug.drawImage($('origView'), 0, 0, up.width, up.height);
     const uploadBlob = await new Promise(r => up.toBlob(r, useOpenAi ? 'image/png' : 'image/jpeg', 0.92));
 
+    const t0 = performance.now();
+    let res = null;
+    let data;
+    if (usePipe) {
+      data = await runPipeline(uploadBlob, aw, ah, myJob);
+      if (!data) return;
+    } else {
     const fd = new FormData();
     fd.append('image', uploadBlob, useOpenAi ? 'artwork.png' : 'artwork.jpg');
     fd.append('width', String(aw));
@@ -545,18 +649,18 @@ async function generateColouringPage() {
       fd.append('quality', openaiTier === 'pro-high' ? 'high' : 'medium');
     }
 
-    const t0 = performance.now();
-    const res = await fetch('/api/ai/colouring-page', { method: 'POST', body: fd });
-    const data = await res.json().catch(() => ({}));
+    res = await fetch('/api/ai/colouring-page', { method: 'POST', body: fd });
+    data = await res.json().catch(() => ({}));
+    }
     if (myJob !== jobSeq) return;
 
-    if (!res.ok || !data.ok || !data.image) {
+    if ((res && !res.ok) || !data.ok || !data.image) {
       if (data.paywall) {
         if (data.reason === 'invalid' || data.reason === 'wrong_tool') manualLicenseKey = '';
         refreshProBars();
         $('proPaywall').hidden = false;
       }
-      throw new Error(data.error || `AI request failed (${res.status})`);
+      throw new Error(data.error || `AI request failed (${res ? res.status : 'pipeline'})`);
     }
 
     if (data.credits && $('proCreditsBadge')) {
