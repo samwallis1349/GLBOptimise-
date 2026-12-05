@@ -2451,3 +2451,21 @@ a.vlt-cam__pick:hover { border-color: rgba(240, 84, 84, 0.55); }
 .sws-lair__pipe li.is-bad { color: #fff; background: #b91c1c; border-color: #450a0a; }
 @keyframes sws-lair-pipe { from { box-shadow: 0 0 0 rgba(56, 189, 248, 0); } to { box-shadow: 0 0 10px rgba(56, 189, 248, 0.8); } }
 @media (prefers-reduced-motion: reduce) { .sws-lair__pipe li.is-run { animation: none; } }
+/* Build Selection and Free Gift: one height, smaller, still legible (user, 5 Dec 2026) */
+.sws-lair__pick, .sws-lair__free { box-sizing: border-box; height: 148px; bottom: 8px; align-content: center; }
+.sws-lair__pick { padding: 6px 10px 8px; gap: 2px 6px; }
+.sws-lair__pick .sws-lair__panel-title, .sws-lair__free .sws-lair__panel-title { font-size: 0.8rem; margin: 0; line-height: 1.1; }
+.sws-lair__tile { width: 104px; height: 112px; }
+.sws-lair__tile-name { font-size: 0.72rem; }
+.sws-lair__tile-go { font-size: 0.85rem; padding: 5px 0; }
+.sws-lair__ghost { width: 60px; height: 60px; }
+.sws-lair__arrow { height: 90px; width: 20px; font-size: 1.8rem; }
+.sws-lair__free { max-width: 300px; padding: 6px 10px 8px; gap: 3px 8px; align-content: center; }
+.sws-lair__free-txt b { font-size: 0.9rem; }
+.sws-lair__free-tag { font-size: 0.6rem; padding: 2px 5px; }
+.sws-lair__drop { padding: 4px 8px; min-height: 0; }
+.sws-lair__drop-thumb { width: 26px; height: 26px; }
+.sws-lair__drop-txt { font-size: 0.68rem; line-height: 1.2; }
+.sws-lair__pipe-btn { padding: 3px 8px; font-size: 0.7rem; }
+.sws-lair__pipe li { padding: 2px 1px; font-size: 0.56rem; }
+@media (max-width: 760px) { .sws-lair__pick, .sws-lair__free { height: 108px; } .sws-lair__tile { width: 80px; height: 86px; } .sws-lair__ghost { width: 40px; height: 40px; } .sws-lair__arrow { height: 70px; } }

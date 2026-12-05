@@ -7,9 +7,8 @@
  * the new order chosen. we'll offer a colouring page for free, add a stylish button for that. when pressed animate the
  * mail in screen on left with new mail, animate the screen and the conveyor storage will write 'colouring page'".
  *
- *  - Robots: sprite strips of our robot (scripts/vault-models/benchbot-lair-sprites.mjs) at their stations (user: "a bot
- *    to mail, a bot to computer, and one to conveyor"): one sits at the desk typing, one stands at the mail machine
- *    (works when mail comes in), one stands at the conveyor (works while an order is built), and one walks the floor.
+ *  - Robots: two of our robot, from the iso frame export (scripts/vault-models/lair-iso-strips.mjs): both walk the
+ *    floor, and stand at the conveyor's work spots while an order is built.
  *  - Arm: the 6-axis robot arm as isometric sprites (scripts/vault-models/arm-lair-sprites.mjs) by the conveyor's end:
  *    once an order is built it picks the parcel off the belt and puts it on the storage shelf (user: "have the arm put
  *    the completed package on the storage shelf").
@@ -31,7 +30,7 @@ import { SHOP_PRODUCTS } from '../../../shared/config/shopProducts.js';
 import { TOOLS } from '../../../shared/config/tools.js';
 import { fetchUsageCounts, cachedUsageRuns } from '../../../services/UsageService.js';
 import { onSitePulse, getRecentPulses } from '../../../services/SitePulseBus.js';
-import { ROOM, SCREENS, CONVEYOR, SEAT, WORK_SPOTS, BENCH, SHELF, SHELF_SLOTS, MAIL_SPOT, ARM, cellToPx, pxToCell, walkableCells } from './lairGeometry.js';
+import { ROOM, SCREENS, CONVEYOR, WORK_SPOTS, BENCH, SHELF, SHELF_SLOTS, ARM, cellToPx, pxToCell, walkableCells } from './lairGeometry.js';
 import ARM_META from '../../../../public/vault/lair/arm/arm.json';
 
 const NS = 'http://www.w3.org/2000/svg';
@@ -41,7 +40,20 @@ const el = (tag, attrs = {}, kids = []) => {
   for (const k of kids) e.append(typeof k === 'string' ? document.createTextNode(k) : k);
   return e;
 };
-const BOT = { dir: '/vault/lair/benchbot', frame: 320, frames: 12, foot: [0.5, 0.7938], span: 340 };
+// the robots: the iso frame export (user, 4 Dec 2026: "benchbot_viewer-iso-frames.zip <- change the robots in lair for
+// these, remove 2 robots leave 2"), packed by scripts/vault-models/lair-iso-strips.mjs; 272 px frames drawn 370 px wide,
+// so he stands as tall as before. Walk strips have 15 frames, the standing ones 1.
+// Each walker has a character: its strips (scripts/vault-models/lair-iso-strips.mjs), frame size, foot point, drawn size,
+// frames per strip, walking speed (room px/s) and how many 50 ms ticks each frame shows for.
+const CHARS = {
+  bot: { dir: '/vault/lair/benchbot2', frame: 272, foot: [0.5, 0.8235], span: 370, frames: { walk: 15, idle: 1 }, speed: 105, every: 1 },
+  // the Runestone Guardian (user, 5 Dec 2026: "runestone_guardian-iso-frames.zip <- add one of these characters"): a
+  // big slow stone golem - drawn ~280 px tall, a heavy 1 s stride, and his own idle when he stops
+  guardian: { dir: '/vault/lair/guardian', frame: 288, foot: [0.5, 0.7847], span: 490, frames: { walk: 10, idle: 10 }, speed: 62, every: 2 },
+};
+const BOT = CHARS.bot;
+const framesOf = (b, sprite = b.sprite) => b.ch.frames[sprite.startsWith('walk') ? 'walk' : 'idle'];
+const ARM_SPAN = 340; // the arm's sprites keep the old robots' scale
 const TICK = 50; // ms
 const SPEED = 105; // room px per second along the floor
 const PREVIEW_MS = 12000;
@@ -162,8 +174,7 @@ export function mountRobotLair(host, { onOrder = () => {} } = {}) {
       ...(fresh ? [el('text', { class: 'sws-lair__mail-new', x: W / 2, y: H - 6, 'text-anchor': 'middle' }, ['NEW MAIL'])] : []),
     );
   };
-  let mailUntil = 0; // the mail bot works till then
-  const newMail = (what) => { mailCount++; mailUntil = performance.now() + 5000; drawMail(what); logPush(`✉ New order: ${what}`, '#f59e0b'); };
+  const newMail = (what) => { mailCount++; drawMail(what); logPush(`✉ New order: ${what}`, '#f59e0b'); };
   drawMail();
 
   // sign: the chosen / current order, scrolling
@@ -226,26 +237,32 @@ export function mountRobotLair(host, { onOrder = () => {} } = {}) {
   const botLayer = el('g');
   svg.append(botLayer);
   const place = (b) => {
-    b.view.setAttribute('x', b.pos[0] - BOT.span * BOT.foot[0]);
-    b.view.setAttribute('y', b.pos[1] - BOT.span * BOT.foot[1]);
+    b.view.setAttribute('x', b.pos[0] - b.ch.span * b.ch.foot[0]);
+    b.view.setAttribute('y', b.pos[1] - b.ch.span * b.ch.foot[1]);
     b.glow.setAttribute('cx', b.pos[0]);
     b.glow.setAttribute('cy', b.pos[1] - 4);
   };
-  const mkBot = (at, sprite, title) => {
-    const view = el('svg', { width: BOT.span, height: BOT.span, viewBox: `0 0 ${BOT.frame} ${BOT.frame}`, overflow: 'hidden' },
-      [el('image', { href: `${BOT.dir}/${sprite}.webp`, x: 0, y: 0, width: BOT.frame * BOT.frames, height: BOT.frame })]);
+  const mkBot = (at, sprite, title, ch = BOT) => {
+    const n = ch.frames[sprite.startsWith('walk') ? 'walk' : 'idle'];
+    const view = el('svg', { width: ch.span, height: ch.span, viewBox: `0 0 ${ch.frame} ${ch.frame}`, overflow: 'hidden' },
+      [el('image', { href: `${ch.dir}/${sprite}.webp`, x: 0, y: 0, width: ch.frame * n, height: ch.frame })]);
     const glow = el('ellipse', { class: 'sws-lair__glow', rx: 55, ry: 18 });
     const g = el('g', { class: 'sws-lair__bot', tabindex: 0, role: 'button' }, [glow, view, el('title', {}, [title])]);
     g.addEventListener('click', onOrder);
     g.addEventListener('keydown', (e) => { if (e.key === 'Enter') onOrder(); });
     botLayer.append(g);
-    const b = { g, view, img: view.firstChild, glow, sprite, pos: [...at], phase: Math.floor(Math.random() * BOT.frames) };
+    const b = { g, view, img: view.firstChild, glow, sprite, ch, pos: [...at], phase: Math.floor(Math.random() * n) };
     place(b);
     return b;
   };
-  const setSprite = (b, s) => { if (b.sprite !== s) { b.sprite = s; b.img.setAttribute('href', `${BOT.dir}/${s}.webp`); } };
+  const setSprite = (b, s) => {
+    if (b.sprite === s) return;
+    b.sprite = s;
+    b.img.setAttribute('href', `${b.ch.dir}/${s}.webp`);
+    b.img.setAttribute('width', b.ch.frame * framesOf(b, s));
+    b.phase %= framesOf(b, s);
+  };
 
-  const sitter = mkBot(SEAT, 'sit', 'The AssetBench Robot at the computer, watching the site. Click to order from the Studio.');
   const cells = walkableCells();
   const key = (c) => `${c[0]},${c[1]}`;
   const free = new Set(cells.map(key));
@@ -257,21 +274,26 @@ export function mountRobotLair(host, { onOrder = () => {} } = {}) {
     for (const k of cells) { const [px, py] = cellToPx(...k); const d = (px - x) ** 2 + (py - y) ** 2; if (d < bd) { bd = d; best = k; } }
     return best;
   };
-  // stations: the mail bot by the armchair machine, the conveyor bot at the belt, both facing up-right onto their work
-  const mailBot = mkBot(MAIL_SPOT, 'idle-180', 'The AssetBench Robot on the mail: every new order lands here. Click to order from the Studio.');
-  const convBot = mkBot(WORK_SPOTS[0], 'idle-180', 'The AssetBench Robot on the conveyor: it builds the orders. Click to order from the Studio.');
-  const stations = [mailBot, convBot];
-  for (const st of stations) st.cell = nearestCell(...st.pos);
-  // the walker helps at the second work spot while an order is built, and wanders the rest of the time
-  const workCells = [nearestCell(...WORK_SPOTS[1])];
-  const walkers = [cells[Math.floor(cells.length * 0.45)]].map((c, i) => Object.assign(
+  // two robots (user: "remove 2 robots leave 2"): both wander the floor, and go to the conveyor's two work spots while
+  // an order is built
+  const stations = [];
+  const workCells = WORK_SPOTS.map(([x, y]) => nearestCell(x, y));
+  const walkers = [cells[Math.floor(cells.length * 0.3)], cells[Math.floor(cells.length * 0.72)]].map((c, i) => Object.assign(
     mkBot(cellToPx(...c), 'idle-90', 'The AssetBench Robot. Click to order from the Studio.'),
     { idx: i, cell: c, path: [], yaw: 90, state: 'idle', until: performance.now() + 800 + i * 1800, wait: 0, goal: null },
   ));
+  // the guardian wanders the lair (he doesn't work the conveyor)
+  {
+    const c = cells[Math.floor(cells.length * 0.08)];
+    walkers.push(Object.assign(
+      mkBot(cellToPx(...c), 'idle-90', 'The Runestone Guardian, keeping watch over the lair. Click to order from the Studio.', CHARS.guardian),
+      { idx: -1, wanderOnly: true, cell: c, path: [], yaw: 90, state: 'idle', until: performance.now() + 3000, wait: 0, goal: null },
+    ));
+  }
   // robot-to-robot collision: the cells round the other walker (where he stands, its four neighbours, the one he's
   // stepping into, and three cells round each) are off limits, so they keep apart
   const NEAR = [];
-  for (let du = -3; du <= 3; du++) for (let dv = -3; dv <= 3; dv++) if (Math.abs(du) + Math.abs(dv) <= 3) NEAR.push([du, dv]); // three cells round
+  for (let du = -4; du <= 4; du++) for (let dv = -4; dv <= 4; dv++) if (Math.abs(du) + Math.abs(dv) <= 4) NEAR.push([du, dv]); // four cells round (the iso robots are wider)
   const around = (c) => NEAR.map(([du, dv]) => key([c[0] + du, c[1] + dv]));
   const fixedHeld = new Set([...stations.flatMap((st) => around(st.cell)), ...around(nearestCell(...ARM)).slice(0, 13)]);
   const held = (me) => {
@@ -748,10 +770,10 @@ export function mountRobotLair(host, { onOrder = () => {} } = {}) {
   // sprite strips from scripts/vault-models/arm-lair-sprites.mjs; arm.json has the claw's spot in every frame
   const ARM_DIR = '/vault/lair/arm';
   const AF = ARM_META.frame;
-  const armView = el('svg', { width: BOT.span, height: BOT.span, viewBox: `0 0 ${AF} ${AF}`, overflow: 'hidden' },
+  const armView = el('svg', { width: ARM_SPAN, height: ARM_SPAN, viewBox: `0 0 ${AF} ${AF}`, overflow: 'hidden' },
     [el('image', { href: `${ARM_DIR}/idle.webp`, x: 0, y: 0, width: AF * ARM_META.frames.idle, height: AF })]);
-  armView.setAttribute('x', ARM[0] - BOT.span * ARM_META.foot[0]);
-  armView.setAttribute('y', ARM[1] - BOT.span * ARM_META.foot[1]);
+  armView.setAttribute('x', ARM[0] - ARM_SPAN * ARM_META.foot[0]);
+  armView.setAttribute('y', ARM[1] - ARM_SPAN * ARM_META.foot[1]);
   const armG = el('g', { class: 'sws-lair__arm' }, [armView, el('title', {}, ['The lair arm: it stores every finished order on the shelf'])]);
   const arm = { g: armG, pos: ARM, img: armView.firstChild, strip: 'idle', frame: 0, job: null };
   const armStrip = (name) => {
@@ -769,7 +791,7 @@ export function mountRobotLair(host, { onOrder = () => {} } = {}) {
     el('rect', { class: 'sws-lair__box-tag', x: -18, y: -20, width: 36, height: 11 }),
     carriedTxt,
   ])])]);
-  const claw = (i) => [ARM[0] + (ARM_META.tcp[i][0] - ARM_META.foot[0]) * BOT.span, ARM[1] + (ARM_META.tcp[i][1] - ARM_META.foot[1]) * BOT.span];
+  const claw = (i) => [ARM[0] + (ARM_META.tcp[i][0] - ARM_META.foot[0]) * ARM_SPAN, ARM[1] + (ARM_META.tcp[i][1] - ARM_META.foot[1]) * ARM_SPAN];
   const queue = []; // orders waiting for the arm
   const armPlace = (name, id) => {
     if (reduce) { toShelf(name, id); return; }
@@ -805,7 +827,8 @@ export function mountRobotLair(host, { onOrder = () => {} } = {}) {
   // --- one clock ---------------------------------------------------------------------------------------
   let tick = 0;
   let last = performance.now();
-  const stepWalker = (b, now, dt, busy) => {
+  const stepWalker = (b, now, dt, busyAll) => {
+    const busy = busyAll && !b.wanderOnly;
     if (busy && b.state !== 'work' && b.goal !== 'work' && !goTo(b, workCells[b.idx], 'work')) b.until = now + 400;
     if (!busy && (b.state === 'work' || b.goal === 'work')) { if (b.state === 'work') b.state = 'idle'; b.goal = b.goal === 'work' ? 'idle' : b.goal; b.until = now + 600; }
     if (b.state === 'walk') {
@@ -822,7 +845,7 @@ export function mountRobotLair(host, { onOrder = () => {} } = {}) {
       b.yaw = YAW[`${next[0] - b.cell[0]},${next[1] - b.cell[1]}`] ?? b.yaw;
       setSprite(b, `walk-${b.yaw}`);
       const d = Math.hypot(tx - b.pos[0], ty - b.pos[1]);
-      const s = SPEED * dt;
+      const s = (b.ch.speed || SPEED) * dt;
       if (d <= s) {
         b.pos = [tx, ty];
         b.cell = next;
@@ -834,7 +857,7 @@ export function mountRobotLair(host, { onOrder = () => {} } = {}) {
       place(b);
       return;
     }
-    if (b.state === 'work') { setSprite(b, 'work'); return; }
+    if (b.state === 'work') { b.yaw = 180; setSprite(b, 'idle-180'); return; }
     setSprite(b, `idle-${b.yaw}`);
     if (now > b.until && !busy) {
       // wander somewhere a few metres off
@@ -868,20 +891,19 @@ export function mountRobotLair(host, { onOrder = () => {} } = {}) {
     }
     const busy = !!job && job.status === 'building';
     for (const b of walkers) {
-      if (reduce) setSprite(b, busy ? 'work' : `idle-${b.yaw}`);
+      if (reduce) setSprite(b, busy && !b.wanderOnly ? 'idle-180' : `idle-${b.yaw}`);
       else stepWalker(b, now, dt, busy);
     }
-    setSprite(mailBot, now < mailUntil ? 'work' : 'idle-180');
-    setSprite(convBot, busy ? 'work' : 'idle-180');
-    if (tick % 2 === 0 && !reduce) { // sprites at 10 fps
-      stepArm();
-      for (const b of [sitter, ...stations, ...walkers]) {
-        b.phase = (b.phase + 1) % BOT.frames;
-        b.view.setAttribute('viewBox', `${b.phase * BOT.frame} 0 ${BOT.frame} ${BOT.frame}`);
+    if (tick % 2 === 0 && !reduce) stepArm(); // the arm at 10 fps
+    if (!reduce) { // each character's frames at its own pace (the robot's 15-frame walk at 20 fps: a 0.75 s stride)
+      for (const b of walkers) {
+        if (tick % b.ch.every) continue;
+        b.phase = (b.phase + 1) % framesOf(b);
+        b.view.setAttribute('viewBox', `${b.phase * b.ch.frame} 0 ${b.ch.frame} ${b.ch.frame}`);
       }
     }
     // back to front by where their feet are
-    const order = [sitter, ...stations, ...walkers, arm].sort((a, c) => a.pos[1] - c.pos[1]);
+    const order = [...walkers, arm].sort((a, c) => a.pos[1] - c.pos[1]);
     if (order.some((b, i) => botLayer.children[i] !== b.g)) botLayer.append(...order.map((b) => b.g));
     if (!reduce) {
       const w = signTxt.getComputedTextLength?.() || 200;
