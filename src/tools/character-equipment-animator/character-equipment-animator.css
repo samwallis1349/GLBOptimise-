@@ -916,7 +916,7 @@
 .cea-vp-toast {
   position: absolute;
   left: 50%;
-  top: 14px;
+  top: 58px;
   transform: translateX(-50%);
   z-index: 10;
   padding: 6px 14px;
@@ -934,6 +934,148 @@
 
 .cea-vp-toast.is-visible {
   opacity: 1;
+}
+
+/* Clearly labelled in-viewport Object Transform & Place-in-Hand toolbar */
+.cea-vp-transform-bar {
+  position: absolute;
+  top: 12px;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 9;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 4px 6px;
+  border-radius: 11px;
+  background: rgba(11, 15, 25, 0.88);
+  border: 1px solid rgba(255, 240, 214, 0.16);
+  box-shadow: 0 10px 28px rgba(0, 0, 0, 0.55), inset 0 1px 0 rgba(255, 240, 214, 0.08);
+  backdrop-filter: blur(8px);
+}
+
+.cea-tbar-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 5px 9px;
+  border-radius: 7px;
+  border: 1px solid transparent;
+  background: transparent;
+  color: #cbd5e7;
+  font: inherit;
+  font-size: 11.5px;
+  font-weight: 700;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: all 130ms ease;
+}
+
+.cea-tbar-btn:hover {
+  color: #ffffff;
+  background: rgba(255, 255, 255, 0.07);
+}
+
+.cea-tbar-btn.is-active {
+  border-color: rgba(245, 176, 37, 0.78);
+  background: linear-gradient(180deg, rgba(245, 176, 37, 0.24) 0%, rgba(245, 176, 37, 0.1) 100%);
+  color: var(--cea-amber-bright);
+  box-shadow: 0 0 14px rgba(245, 176, 37, 0.25);
+}
+
+.cea-tbar-btn--hand {
+  border-color: rgba(245, 176, 37, 0.42);
+  background: rgba(245, 176, 37, 0.1);
+  color: #ffe299;
+}
+
+.cea-tbar-btn--hand:hover,
+.cea-tbar-btn--hand.is-active {
+  border-color: var(--cea-amber-bright);
+  background: rgba(245, 176, 37, 0.24);
+  color: #ffffff;
+}
+
+.cea-tbar-sep {
+  width: 1px;
+  height: 18px;
+  background: rgba(255, 255, 255, 0.14);
+  margin: 0 2px;
+}
+
+/* Place in Hand orientation dropdown popover */
+.cea-hand-popover {
+  position: absolute;
+  top: 54px;
+  left: 50%;
+  transform: translateX(-50%);
+  width: 268px;
+  z-index: 14;
+  background: rgba(13, 18, 30, 0.97);
+  border: 1px solid rgba(245, 176, 37, 0.48);
+  border-radius: 12px;
+  padding: 10px;
+  box-shadow: 0 18px 44px rgba(0, 0, 0, 0.72);
+  backdrop-filter: blur(10px);
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+
+.cea-hand-popover[hidden] {
+  display: none;
+}
+
+.cea-hand-pop-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font-size: 11px;
+  font-weight: 800;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: var(--cea-amber-bright);
+  padding: 0 2px 4px;
+  border-bottom: 1px solid var(--cea-border);
+}
+
+.cea-hand-preset-btn {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  width: 100%;
+  padding: 6px 9px;
+  border-radius: 7px;
+  border: 1px solid rgba(255, 255, 255, 0.07);
+  background: rgba(255, 255, 255, 0.03);
+  color: #dce4f2;
+  font: inherit;
+  font-size: 12px;
+  font-weight: 600;
+  text-align: left;
+  cursor: pointer;
+  transition: all 120ms ease;
+}
+
+.cea-hand-preset-btn:hover {
+  border-color: rgba(245, 176, 37, 0.6);
+  background: rgba(245, 176, 37, 0.14);
+  color: #ffffff;
+}
+
+.cea-hand-preset-btn span:last-child {
+  font-size: 10.5px;
+  color: var(--cea-amber);
+  font-weight: 700;
+}
+
+.cea-hand-pop-foot {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 6px;
+  padding-top: 5px;
+  margin-top: 2px;
+  border-top: 1px solid var(--cea-border);
 }
 
 /* Contextual Export Drawer inside viewport when Step 4 is active */

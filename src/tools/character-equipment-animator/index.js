@@ -2,7 +2,9 @@ import * as THREE from 'three';
 import cssUrl from './character-equipment-animator.css?url';
 import {
   ATTACHMENT_SLOTS,
+  HAND_ORIENTATION_PRESETS,
   ThumbnailRenderer,
+  computeHandPresetTransform,
   defaultAttachmentTransform,
   getBoneWorldScale,
   inspectCharacter,
@@ -100,6 +102,11 @@ const ICONS = {
   loop: `<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><polyline points="17 1 21 5 17 9"/><path d="M3 11V9a4 4 0 0 1 4-4h14"/><polyline points="7 23 3 19 7 15"/><path d="M21 13v2a4 4 0 0 1-4 4H3"/></svg>`,
   download: `<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12"/><path d="M7 10l5 5 5-5"/><path d="M5 21h14"/></svg>`,
   mouse: `<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="6" y="3" width="12" height="18" rx="6"/><line x1="12" y1="7" x2="12" y2="11"/></svg>`,
+  move: `<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M5 9l-3 3 3 3M9 5l3-3 3 3M15 19l-3 3-3-3M19 9l3 3-3 3M2 12h20M12 2v20"/></svg>`,
+  rotate: `<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M21 12a9 9 0 1 1-2.64-6.36L21 8"/><path d="M21 3v5h-5"/></svg>`,
+  scale: `<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><polyline points="15 3 21 3 21 9"/><polyline points="9 21 3 21 3 15"/><line x1="21" y1="3" x2="14" y2="10"/><line x1="3" y1="21" x2="10" y2="14"/></svg>`,
+  rigNode: `<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><circle cx="12" cy="12" r="3"/><circle cx="19" cy="5" r="2"/><circle cx="5" cy="19" r="2"/><line x1="14.2" y1="9.8" x2="17.5" y2="6.5"/><line x1="9.8" y1="14.2" x2="6.5" y2="17.5"/></svg>`,
+  hand: `<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M18 11V6a2 2 0 0 0-4 0v4"/><path d="M14 10V4a2 2 0 0 0-4 0v6"/><path d="M10 10.5V6a2 2 0 0 0-4 0v8"/><path d="M18 8a2 2 0 1 1 4 0v6a8 8 0 0 1-8 8h-2c-2.8 0-4.5-.8-5.9-2.2L3.3 16a2 2 0 0 1 2.8-2.8L8 15"/></svg>`,
 };
 
 export function mount(container) {
@@ -156,6 +163,7 @@ export function mount(container) {
     lastExportVerify: null,
     combinedThumb: '',
     addPointMode: false,
+    gizmoMode: 'rig', // 'rig' | 'move' | 'rotate' | 'scale'
   };
 
   const thumbRenderer = new ThumbnailRenderer();
@@ -265,6 +273,28 @@ export function mount(container) {
             <canvas class="cea-axis-cube" id="ceaAxisCanvas" width="96" height="96" title="Click to reset camera view"></canvas>
 
             <div class="cea-vp-toast" id="ceaToast"></div>
+
+            <!-- Clearly labelled in-viewport Object Transform & Place in Hand toolbar -->
+            <div class="cea-vp-transform-bar" role="toolbar" aria-label="Viewport object transform controls">
+              <button type="button" class="cea-tbar-btn" data-gizmo="move" title="Move equipment in 3D viewport (W)">${ICONS.move} Move</button>
+              <button type="button" class="cea-tbar-btn" data-gizmo="rotate" title="Rotate equipment in 3D viewport (E)">${ICONS.rotate} Rotate</button>
+              <button type="button" class="cea-tbar-btn" data-gizmo="scale" title="Scale equipment in 3D viewport (R)">${ICONS.scale} Scale</button>
+              <button type="button" class="cea-tbar-btn is-active" data-gizmo="rig" title="Drag amber rig points on mesh (G)">${ICONS.rigNode} Rig Pts</button>
+              <span class="cea-tbar-sep" aria-hidden="true"></span>
+              <button type="button" class="cea-tbar-btn cea-tbar-btn--hand" id="ceaHandMenuBtn" title="Snap equipment into character's hand in chosen orientation">${ICONS.hand} Place in Hand ▾</button>
+            </div>
+
+            <div class="cea-hand-popover" id="ceaHandPopover" hidden>
+              <div class="cea-hand-pop-head">
+                <span>Place Object in Hand</span>
+                <button type="button" class="cea-reset-link" id="ceaCloseHandPop">✕</button>
+              </div>
+              <div id="ceaHandPresetList"></div>
+              <div class="cea-hand-pop-foot">
+                <button type="button" class="cea-btn-mini" id="ceaFlip180Btn" title="Flip equipment orientation 180°">↻ Flip 180°</button>
+                <button type="button" class="cea-btn-mini" id="ceaTurn90Btn" title="Rotate equipment 90° around Y">⟳ Turn 90°</button>
+              </div>
+            </div>
 
             <div class="cea-vp-actions">
               <button type="button" class="cea-vp-icon-btn" id="ceaFullscreenBtn" title="Toggle fullscreen">${ICONS.fullscreen}</button>
@@ -535,6 +565,12 @@ export function mount(container) {
     frameCharBtn: container.querySelector('#ceaFrameCharBtn'),
     focusEquipBtn: container.querySelector('#ceaFocusEquipBtn'),
     vpHint: container.querySelector('#ceaVpHint'),
+    handMenuBtn: container.querySelector('#ceaHandMenuBtn'),
+    handPopover: container.querySelector('#ceaHandPopover'),
+    handPresetList: container.querySelector('#ceaHandPresetList'),
+    closeHandPop: container.querySelector('#ceaCloseHandPop'),
+    flip180Btn: container.querySelector('#ceaFlip180Btn'),
+    turn90Btn: container.querySelector('#ceaTurn90Btn'),
 
     exportDrawer: container.querySelector('#ceaExportDrawer'),
     closeExportDrawer: container.querySelector('#ceaCloseExportDrawer'),
@@ -613,9 +649,34 @@ export function mount(container) {
       if (state.mixer && state.playing && state.activeAction) {
         state.mixer.update(dt * state.playbackSpeed);
       }
-      if (state.socketGroup && state.equipmentRig && state.characterRoot) {
+      if (state.socketGroup && state.equipmentRig && state.characterRoot && !viewport.isDraggingEquipment()) {
         state.simulator.step(dt * state.playbackSpeed, state.socketGroup, state.equipmentRig, state.motion);
       }
+    },
+    onEquipmentGizmoChange(socketGroup) {
+      if (!socketGroup) return;
+      const targetBone = getSelectedTargetBone();
+      const boneScale = getBoneWorldScale(targetBone);
+      const maxScale = state.motion.overdrive ? 8.0 : 3.0;
+      const minScale = state.motion.overdrive ? 0.05 : 0.1;
+
+      const avgScale = (Math.abs(socketGroup.scale.x) + Math.abs(socketGroup.scale.y) + Math.abs(socketGroup.scale.z)) / 3;
+      const clampedScale = THREE.MathUtils.clamp(avgScale * boneScale, minScale, maxScale);
+
+      state.attachmentTransform = {
+        posX: Number((socketGroup.position.x * boneScale).toFixed(3)),
+        posY: Number((socketGroup.position.y * boneScale).toFixed(3)),
+        posZ: Number((socketGroup.position.z * boneScale).toFixed(3)),
+        rotX: Number(THREE.MathUtils.radToDeg(socketGroup.rotation.x).toFixed(1)),
+        rotY: Number(THREE.MathUtils.radToDeg(socketGroup.rotation.y).toFixed(1)),
+        rotZ: Number(THREE.MathUtils.radToDeg(socketGroup.rotation.z).toFixed(1)),
+        scale: Number(clampedScale.toFixed(2)),
+      };
+      syncTransformInputsFromState();
+    },
+    onEquipmentGizmoEnd() {
+      state.simulator.reset(state.socketGroup, state.equipmentRig);
+      scheduleCombinedThumbRefresh();
     },
     onRigPointAdded(localPos) {
       if (state.equipmentInfo?.hasExistingSkeleton) {
@@ -903,11 +964,36 @@ export function mount(container) {
     }
   }
 
+  function setGizmoMode(mode) {
+    const valid = ['rig', 'move', 'rotate', 'scale'].includes(mode) ? mode : 'rig';
+    state.gizmoMode = valid;
+    if (valid !== 'rig' && state.addPointMode) {
+      setAddPointMode(false);
+    }
+    viewport.setGizmoMode(valid);
+    container.querySelectorAll('[data-gizmo]').forEach((b) => {
+      b.classList.toggle('is-active', b.dataset.gizmo === valid);
+    });
+    const hints = {
+      rig: 'Drag to adjust rig points',
+      move: 'Drag RGB arrows to move object (W)',
+      rotate: 'Drag RGB rings to rotate object (E)',
+      scale: 'Drag handles to scale object (R)',
+    };
+    if (!state.addPointMode) {
+      el.vpHint.innerHTML = `${ICONS.mouse} <span>${hints[valid]}</span>`;
+    }
+  }
+
   function setAddPointMode(enabled) {
     state.addPointMode = !!enabled;
     el.addPointBtn.classList.toggle('is-active', state.addPointMode);
     el.addPointBtn.textContent = state.addPointMode ? '✓ Placing Rig Points (Done)' : '+ Add Rig Point';
     el.vpHint.classList.toggle('is-adding', state.addPointMode);
+    if (state.addPointMode && state.gizmoMode !== 'rig') {
+      state.gizmoMode = 'rig';
+      container.querySelectorAll('[data-gizmo]').forEach((b) => b.classList.toggle('is-active', b.dataset.gizmo === 'rig'));
+    }
     el.vpHint.innerHTML = state.addPointMode
       ? `${ICONS.mouse} <span>Click on the equipment mesh to add a rig point (Esc to finish)</span>`
       : `${ICONS.mouse} <span>Drag to adjust rig points</span>`;
@@ -1606,6 +1692,81 @@ export function mount(container) {
   el.frameCharBtn.addEventListener('click', () => viewport.frameTarget(state.characterRoot, -1.16, 0.13, 1.44));
   el.focusEquipBtn.addEventListener('click', () => viewport.focusEquipment());
 
+  // Viewport object transform buttons (Move / Rotate / Scale / Rig Points)
+  container.querySelectorAll('[data-gizmo]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      const mode = btn.dataset.gizmo;
+      if (mode !== 'rig' && !state.socketGroup) {
+        showToast('Load equipment first to move, rotate, or scale it');
+        return;
+      }
+      setGizmoMode(mode);
+    });
+  });
+
+  // Populate Place in Hand orientation presets popover
+  el.handPresetList.innerHTML = '';
+  for (const preset of HAND_ORIENTATION_PRESETS) {
+    const btn = document.createElement('button');
+    btn.type = 'button';
+    btn.className = 'cea-hand-preset-btn';
+    btn.dataset.handPreset = preset.id;
+    const tag = preset.slot === 'rightHand' ? 'R Hand' : preset.slot === 'leftHand' ? 'L Hand' : 'Spine';
+    btn.innerHTML = `<span>${escapeHtml(preset.label)}</span><span>${tag}</span>`;
+    btn.addEventListener('click', () => {
+      if (!state.characterRoot || !state.equipmentRig) {
+        showToast('Load both Character and Equipment GLBs first');
+        return;
+      }
+      const { slot, transform } = computeHandPresetTransform(preset.id, state.characterInfo, state.equipmentInfo);
+      state.selectedSlot = slot;
+      if (el.boneSelect.querySelector(`option[value="slot:${slot}"]`)) {
+        el.boneSelect.value = `slot:${slot}`;
+      }
+      state.attachmentTransform = transform;
+      attachEquipmentToCharacter(false);
+      syncTransformInputsFromState();
+      applyAttachmentTransform();
+      setGizmoMode('rotate');
+      el.handPopover.hidden = true;
+      el.handMenuBtn.classList.remove('is-active');
+      showToast(`Placed in ${preset.label} — drag rings to fine-tune`);
+    });
+    el.handPresetList.appendChild(btn);
+  }
+
+  el.handMenuBtn.addEventListener('click', (e) => {
+    e.stopPropagation();
+    const opening = el.handPopover.hidden;
+    el.handPopover.hidden = !opening;
+    el.handMenuBtn.classList.toggle('is-active', opening);
+    if (opening) {
+      el.vpPopover.hidden = true;
+      el.settingsBtn.classList.remove('is-active');
+    }
+  });
+
+  el.closeHandPop.addEventListener('click', () => {
+    el.handPopover.hidden = true;
+    el.handMenuBtn.classList.remove('is-active');
+  });
+
+  el.flip180Btn.addEventListener('click', () => {
+    if (!state.socketGroup) return;
+    state.attachmentTransform.rotX = Number((((state.attachmentTransform.rotX + 180) + 180) % 360 - 180).toFixed(1));
+    syncTransformInputsFromState();
+    applyAttachmentTransform();
+    showToast('Flipped object 180°');
+  });
+
+  el.turn90Btn.addEventListener('click', () => {
+    if (!state.socketGroup) return;
+    state.attachmentTransform.rotY = Number((((state.attachmentTransform.rotY + 90) + 180) % 360 - 180).toFixed(1));
+    syncTransformInputsFromState();
+    applyAttachmentTransform();
+    showToast('Rotated object +90°');
+  });
+
   // Merch-Studio-inspired quick camera dock buttons
   container.querySelectorAll('[data-cam-view]').forEach((btn) => {
     btn.addEventListener('click', () => {
@@ -1924,22 +2085,38 @@ export function mount(container) {
   el.aboutModal.addEventListener('click', (e) => { if (e.target === el.aboutModal) el.aboutModal.hidden = true; });
 
   const onKeyDown = (e) => {
+    const tag = (e.target?.tagName || '').toUpperCase();
+    const inInput = tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT';
     if (e.key === 'Escape') {
       if (!el.aboutModal.hidden) el.aboutModal.hidden = true;
       else if (state.addPointMode) setAddPointMode(false);
-      else if (!el.vpPopover.hidden) {
+      else if (!el.handPopover.hidden) {
+        el.handPopover.hidden = true;
+        el.handMenuBtn.classList.remove('is-active');
+      } else if (!el.vpPopover.hidden) {
         el.vpPopover.hidden = true;
         el.settingsBtn.classList.remove('is-active');
       }
+      return;
     }
+    if (inInput || e.ctrlKey || e.metaKey || e.altKey) return;
+    const k = e.key.toLowerCase();
+    if (k === 'w' && state.socketGroup) setGizmoMode('move');
+    else if (k === 'e' && state.socketGroup) setGizmoMode('rotate');
+    else if (k === 'r' && state.socketGroup) setGizmoMode('scale');
+    else if (k === 'g') setGizmoMode('rig');
   };
   window.addEventListener('keydown', onKeyDown);
 
-  // Close viewport settings popover when clicking outside
+  // Close viewport settings / hand popovers when clicking outside
   const onDocClick = (e) => {
     if (!el.vpPopover.hidden && !el.vpPopover.contains(e.target) && !el.settingsBtn.contains(e.target)) {
       el.vpPopover.hidden = true;
       el.settingsBtn.classList.remove('is-active');
+    }
+    if (!el.handPopover.hidden && !el.handPopover.contains(e.target) && !el.handMenuBtn.contains(e.target)) {
+      el.handPopover.hidden = true;
+      el.handMenuBtn.classList.remove('is-active');
     }
   };
   document.addEventListener('click', onDocClick);
@@ -1978,6 +2155,9 @@ export function mount(container) {
       rigPointsCount: state.rigPoints.length,
       equipBoneCount: state.equipmentRig?.bones?.length ?? 0,
       rigMode: state.equipmentRig?.mode ?? null,
+      gizmoMode: state.gizmoMode,
+      selectedSlot: state.selectedSlot,
+      attachmentTransform: { ...state.attachmentTransform },
       preset: state.motion.preset,
       lastExportVerify: state.lastExportVerify
         ? {

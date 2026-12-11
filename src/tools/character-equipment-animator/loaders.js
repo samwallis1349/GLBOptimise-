@@ -352,6 +352,90 @@ export function defaultAttachmentTransform(slotId, characterHeight = 1.8, equipm
 }
 
 /**
+ * Computes the palm center offset from a hand/wrist bone in metre-equivalent units,
+ * using child finger bones if available or extrapolating past the wrist.
+ */
+export function computeHandPalmOffset(handBone, characterHeight = 1.8) {
+  if (!handBone) return { posX: 0, posY: 0.04, posZ: 0 };
+  handBone.updateMatrixWorld(true);
+  const boneScale = getBoneWorldScale(handBone);
+  const handWorld = new THREE.Vector3();
+  handBone.getWorldPosition(handWorld);
+
+  const childFinger = handBone.children?.find((c) => c.isBone && /middle|index|palm|hand/i.test(c.name))
+    || handBone.children?.find((c) => c.isBone);
+
+  const palmWorld = new THREE.Vector3();
+  if (childFinger) {
+    const cWorld = new THREE.Vector3();
+    childFinger.getWorldPosition(cWorld);
+    palmWorld.lerpVectors(handWorld, cWorld, 0.42);
+  } else if (handBone.parent?.isBone) {
+    const parentWorld = new THREE.Vector3();
+    handBone.parent.getWorldPosition(parentWorld);
+    const dir = handWorld.clone().sub(parentWorld);
+    if (dir.lengthSq() > 1e-8) {
+      dir.normalize();
+      palmWorld.copy(handWorld).addScaledVector(dir, characterHeight * 0.032);
+    } else {
+      return { posX: 0, posY: 0.04, posZ: 0 };
+    }
+  } else {
+    return { posX: 0, posY: 0.04, posZ: 0 };
+  }
+
+  const localPos = handBone.worldToLocal(palmWorld.clone()).multiplyScalar(boneScale);
+  return {
+    posX: Number(localPos.x.toFixed(3)),
+    posY: Number(localPos.y.toFixed(3)),
+    posZ: Number(localPos.z.toFixed(3)),
+  };
+}
+
+/**
+ * Hand & carry orientation presets for 1-click placement directly from the 3D viewport toolbar.
+ */
+export const HAND_ORIENTATION_PRESETS = [
+  { id: 'right-upright', label: 'Right Hand · Upright Grip', slot: 'rightHand', rot: [90, 0, 0], sizeRatio: 0.34 },
+  { id: 'right-forward', label: 'Right Hand · Forward Point', slot: 'rightHand', rot: [0, 0, 0], sizeRatio: 0.34 },
+  { id: 'right-reverse', label: 'Right Hand · Reverse Grip', slot: 'rightHand', rot: [-90, 180, 0], sizeRatio: 0.34 },
+  { id: 'right-side', label: 'Right Hand · Side / Tool', slot: 'rightHand', rot: [0, 90, 90], sizeRatio: 0.34 },
+  { id: 'left-shield', label: 'Left Hand · Shield Guard', slot: 'leftHand', rot: [0, 90, 0], sizeRatio: 0.32 },
+  { id: 'left-upright', label: 'Left Hand · Upright Grip', slot: 'leftHand', rot: [90, 0, 0], sizeRatio: 0.32 },
+  { id: 'left-forward', label: 'Left Hand · Forward Point', slot: 'leftHand', rot: [0, 0, 0], sizeRatio: 0.32 },
+  { id: 'back-spine', label: 'Back · Spine Carry', slot: 'spine', rot: [0, 0, 0], sizeRatio: 0.34 },
+];
+
+export function computeHandPresetTransform(presetId, characterInfo, equipmentInfo) {
+  const preset = HAND_ORIENTATION_PRESETS.find((p) => p.id === presetId) || HAND_ORIENTATION_PRESETS[0];
+  const h = Math.max(0.4, characterInfo?.height || 1.8);
+  const targetBone = characterInfo?.slotBones?.[preset.slot] || null;
+  const eqMax = equipmentInfo?.maxDim || 0.45;
+  const autoScale = Number(THREE.MathUtils.clamp((h * preset.sizeRatio) / eqMax, 0.1, 8).toFixed(2));
+
+  if (preset.slot === 'spine') {
+    return {
+      slot: preset.slot,
+      transform: defaultAttachmentTransform('spine', h, equipmentInfo, targetBone, characterInfo?.size),
+    };
+  }
+
+  const palm = computeHandPalmOffset(targetBone, h);
+  return {
+    slot: preset.slot,
+    transform: {
+      posX: palm.posX,
+      posY: palm.posY,
+      posZ: palm.posZ,
+      rotX: preset.rot[0],
+      rotY: preset.rot[1],
+      rotZ: preset.rot[2],
+      scale: autoScale,
+    },
+  };
+}
+
+/**
  * Returns the average world scale of a bone (e.g. 0.01 for Mixamo CM rigs, 1.0 for metre rigs).
  */
 export function getBoneWorldScale(bone) {

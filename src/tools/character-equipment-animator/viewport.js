@@ -21,6 +21,7 @@ export class EquipmentViewport {
 
     this.disposed = false;
     this.addPointMode = false;
+    this.gizmoMode = 'rig'; // 'rig' | 'move' | 'rotate' | 'scale'
     this.showRigOverlay = true;
     this.showAttachmentMarker = true;
     this.showCharacterSkeleton = false;
@@ -123,13 +124,28 @@ export class EquipmentViewport {
     this.transformControls.addEventListener('dragging-changed', (e) => {
       this._draggingGizmo = e.value;
       this.controls.enabled = !e.value;
-      if (!e.value && this.selectedPointId) {
-        this.callbacks.onRigPointDragEnd?.(this.selectedPointId);
+      if (!e.value) {
+        if (this.gizmoMode === 'rig' && this.selectedPointId) {
+          this.callbacks.onRigPointDragEnd?.(this.selectedPointId);
+        } else if (this.gizmoMode !== 'rig' && this.socketGroup) {
+          this.callbacks.onEquipmentGizmoEnd?.();
+        }
       }
     });
 
     this.transformControls.addEventListener('objectChange', () => {
-      if (!this._draggingGizmo || !this.selectedPointId) return;
+      if (!this._draggingGizmo) return;
+      if (this.gizmoMode !== 'rig' && this.socketGroup) {
+        if (this.gizmoMode === 'scale') {
+          const s = this.socketGroup.scale;
+          const avg = Math.max(0.02, (Math.abs(s.x) + Math.abs(s.y) + Math.abs(s.z)) / 3);
+          this.socketGroup.scale.setScalar(avg);
+        }
+        this.socketGroup.updateMatrixWorld(true);
+        this.callbacks.onEquipmentGizmoChange?.(this.socketGroup);
+        return;
+      }
+      if (!this.selectedPointId) return;
       const pt = this.rigPoints.find((p) => p.id === this.selectedPointId);
       const refSpace = this._getRigReferenceObject();
       if (!pt || !refSpace) return;
@@ -296,10 +312,27 @@ export class EquipmentViewport {
     this.syncRigPoints(this.rigPoints, this.selectedPointId);
   }
 
+  isDraggingEquipment() {
+    return this._draggingGizmo && this.gizmoMode !== 'rig';
+  }
+
+  setGizmoMode(mode = 'rig') {
+    const valid = ['rig', 'move', 'rotate', 'scale'].includes(mode) ? mode : 'rig';
+    this.gizmoMode = valid;
+    if (valid !== 'rig' && this.addPointMode) {
+      this.setAddPointMode(false);
+    }
+    this._attachGizmoToSelected();
+  }
+
   setAddPointMode(enabled) {
     this.addPointMode = !!enabled;
     this.renderer.domElement.style.cursor = this.addPointMode ? 'crosshair' : 'grab';
     if (!this.addPointMode) this.hoverMarker.visible = false;
+    if (this.addPointMode && this.gizmoMode !== 'rig') {
+      this.gizmoMode = 'rig';
+      this._attachGizmoToSelected();
+    }
   }
 
   setVisibilityOptions({ showRigOverlay, showAttachmentMarker, showCharacterSkeleton, showGrid } = {}) {
@@ -436,6 +469,21 @@ export class EquipmentViewport {
   }
 
   _attachGizmoToSelected() {
+    // Equipment Move / Rotate / Scale gizmo directly attached to the equipment socket
+    if (this.gizmoMode !== 'rig') {
+      if (!this.socketGroup) {
+        this.transformControls.detach();
+        return;
+      }
+      const tcMode = this.gizmoMode === 'move' ? 'translate' : this.gizmoMode;
+      this.transformControls.setMode(tcMode);
+      this.transformControls.setSize(this.gizmoMode === 'rotate' ? 0.78 : 0.7);
+      this.transformControls.setSpace('local');
+      this.transformControls.attach(this.socketGroup);
+      return;
+    }
+
+    // Rig point translate gizmo
     if (!this.showRigOverlay || !this.selectedPointId || !this._getRigReferenceObject()) {
       this.transformControls.detach();
       return;
@@ -445,12 +493,15 @@ export class EquipmentViewport {
       this.transformControls.detach();
       return;
     }
+    this.transformControls.setMode('translate');
+    this.transformControls.setSize(0.55);
+    this.transformControls.setSpace('local');
     this._syncGizmoProxyPosition();
     this.transformControls.attach(this.gizmoProxy);
   }
 
   _syncGizmoProxyPosition() {
-    if (this._draggingGizmo || !this.selectedPointId) return;
+    if (this._draggingGizmo || this.gizmoMode !== 'rig' || !this.selectedPointId) return;
     const pt = this.rigPoints.find((p) => p.id === this.selectedPointId);
     const ref = this._getRigReferenceObject();
     if (!pt || !ref) return;
@@ -508,8 +559,8 @@ export class EquipmentViewport {
     this._updatePointer(e);
     this._raycaster.setFromCamera(this._pointer, this.camera);
 
-    // 1. Check if user clicked an existing rig point marker to select it
-    if (this.showRigOverlay && this.pointMeshes.size > 0 && !this.addPointMode) {
+    // 1. Check if user clicked an existing rig point marker to select it (only in rig mode)
+    if (this.gizmoMode === 'rig' && this.showRigOverlay && this.pointMeshes.size > 0 && !this.addPointMode) {
       const markerList = [...this.pointMeshes.values()];
       const markerHits = this._raycaster.intersectObjects(markerList, true);
       if (markerHits.length > 0) {

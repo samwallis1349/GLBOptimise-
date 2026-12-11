@@ -4,6 +4,8 @@ import * as THREE from 'three';
 
 import {
   ATTACHMENT_SLOTS,
+  HAND_ORIENTATION_PRESETS,
+  computeHandPresetTransform,
   defaultAttachmentTransform,
   inspectCharacter,
   inspectEquipment,
@@ -116,6 +118,15 @@ test('character inspection detects all 8 humanoid attachment slots and real clip
 
   const t = defaultAttachmentTransform('spine', info.height, inspectEquipment(makeUnriggedBackpack()), info.slotBones.spine);
   assert.ok(Number.isFinite(t.scale) && t.scale > 0);
+
+  // Verify Place in Hand orientation presets map cleanly to leftHand / rightHand / spine
+  assert.ok(HAND_ORIENTATION_PRESETS.length >= 6);
+  const rh = computeHandPresetTransform('right-upright', info, inspectEquipment(makeUnriggedBackpack()));
+  assert.equal(rh.slot, 'rightHand');
+  assert.equal(rh.transform.rotX, 90);
+  const lh = computeHandPresetTransform('left-shield', info, inspectEquipment(makeUnriggedBackpack()));
+  assert.equal(lh.slot, 'leftHand');
+  assert.equal(lh.transform.rotY, 90);
 });
 
 test('auto-rigging builds flexible 5-bone SkinnedMesh with valid normalized weights', () => {
