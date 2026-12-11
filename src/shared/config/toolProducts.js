@@ -55,6 +55,7 @@ export const TOOL_PRODUCTS = {
   retopolab: { productId: null, checkoutUrl: null }, // free (4 Dec 2026)
   'fbx-retarget-animation': { productId: null, checkoutUrl: null },
   'variant-forge': { productId: null, checkoutUrl: null },
+  'character-equipment-animator': { productId: null, checkoutUrl: null },
 };
 
 export const SINGLE_TOOL_PRODUCT_ID = 'tool'; // licence API product_id (worker/stripe.js)

@@ -418,6 +418,33 @@ export const TOOL_GUIDES = {
       },
     ],
   },
+  'character-equipment-animator': {
+    heading: 'How to rig, attach and animate equipment on a 3D character',
+    intro: [
+      'Character Equipment Animator combines a rigged character GLB with separate wearable or handheld equipment — backpacks, swords, shields, helmets, shoulder armour, pouches or capes — directly in your browser.',
+      'Unrigged equipment gets its own bone skeleton automatically from visual rig points placed straight onto the mesh. Secondary motion (Sway or Bounce) is driven by a frame-rate-independent spring system and baked into standard glTF animation tracks so the exported GLB works independently in Three.js, Unity, Unreal, Godot and Blender.',
+    ],
+    steps: [
+      'Import your rigged Character GLB and separate Equipment GLB (drag and drop onto either card, or start with the built-in samples).',
+      'Click Add Rig Point to place amber markers directly on unrigged equipment, drag points with the 3D gizmo, and click Generate Rig to build the equipment skeleton and automatic vertex weights.',
+      'Choose a target character bone (Spine, Chest, Hips, Left/Right Hand, Head, Left/Right Shoulder) and dial in position with 5mm–10mm precision.',
+      'Select Static, Sway or Bounce, preview every detected character animation (Idle, Walk, Run, Jump, Fall, Land, Turns), and click Export GLB to download one combined animated GLB.',
+    ],
+    faqs: [
+      {
+        q: 'Does the secondary Sway or Bounce animation work outside the browser?',
+        a: 'Yes. During export, the spring-damper simulation is sampled and baked into standard glTF position and quaternion keyframe tracks inside each selected AnimationClip — no runtime physics plugin is required.',
+      },
+      {
+        q: 'What if my equipment GLB already has a skeleton?',
+        a: 'Character Equipment Animator automatically detects and preserves existing equipment skeletons and skin weights instead of overwriting them.',
+      },
+      {
+        q: 'Should I use Rigid or Flexible rigging?',
+        a: 'Rigid equipment like swords, axes and helmets should use a single root point (Rigid attachment) so they never bend. Flexible gear like backpacks, capes and pouches benefit from 3–5 points for natural bounce and sway deformation.',
+      },
+    ],
+  },
   retopolab: {
     heading: 'How to retopologise a 3D model into clean quads',
     intro: [

@@ -28,13 +28,22 @@ export const ALL_TOOLS_SECTION = { id: 'all', label: 'All tools · most runs fir
 export const TOP_GRID_SIZE = 8;
 // 5 Dec 2026 (user: "move merger animator to 2nd tool"): GLB Builder, Merger & Animator right after RetopoLab
 export const TOP_GRID_EXTRAS = ['retopolab', 'glb-builder'];
+// 11 Dec 2026 (user: "post it on the site like other tools replace lowest run tool in top grid"):
+// promoted into the final slot of the top grid, displacing the lowest-run tool there down to the next grid.
+export const TOP_GRID_TAIL = ['character-equipment-animator'];
 
-export function applyTopGridExtras(list, extras = TOP_GRID_EXTRAS, size = TOP_GRID_SIZE) {
-  const out = list.filter((t) => !extras.includes(t.id));
-  const add = extras.map((id) => list.find((t) => t.id === id)).filter(Boolean);
+export function applyTopGridExtras(list, extras = TOP_GRID_EXTRAS, size = TOP_GRID_SIZE, tail = TOP_GRID_TAIL) {
+  const skip = new Set([...extras, ...tail]);
+  const out = list.filter((t) => !skip.has(t.id));
+  const addHead = extras.map((id) => list.find((t) => t.id === id)).filter(Boolean);
+  const addTail = tail.map((id) => list.find((t) => t.id === id)).filter(Boolean);
   // 4 Dec 2026 (user: "move retopo up to 1st tool"): the extras lead the top grid; the last run-ranked tool drops to
   // the next grid
-  out.splice(0, 0, ...add);
+  out.splice(0, 0, ...addHead);
+  if (addTail.length) {
+    const insertAt = Math.min(out.length, Math.max(addHead.length, size - addTail.length));
+    out.splice(insertAt, 0, ...addTail);
+  }
   return out;
 }
 

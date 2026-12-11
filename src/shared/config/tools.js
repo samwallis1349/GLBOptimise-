@@ -986,6 +986,34 @@ export const TOOLS = [
     category: 'build',
     bento: { order: 1 },
   },
+  {
+    id: 'character-equipment-animator',
+    acceptedFormats: ['GLB', 'glTF', 'FBX'],
+    fbxInput: true,
+    ownSample: true,
+    name: 'Character Equipment Animator',
+    route: '/character-equipment-animator',
+    description: 'Attach wearable or handheld equipment GLBs to rigged characters, auto-rig with visual points, animate secondary sway & bounce, and export one combined animated GLB.',
+    isNew: true,
+    sticker: 'New tool',
+    keywords: ['character equipment animator', 'equipment rigger', 'backpack', 'sword', 'shield', 'helmet', 'cape', 'armour', 'attach equipment', 'auto rig', 'secondary motion', 'sway', 'bounce', 'bake animation', 'combined glb', 'socket'],
+    icon: 'bone',
+    thumbnail: '/thumbnails/character-equipment-animator.webp',
+    seo: {
+      title: 'Character Equipment Animator — Attach, Rig, Animate & Bake Equipment GLB | Asset Bench',
+      description:
+        'Combine a rigged character GLB with separate equipment (backpacks, swords, shields, helmets, capes). Place rig points, attach to character bones, add spring-driven Sway or Bounce, and export one combined animated GLB.',
+    },
+    cardTheme: 'amber',
+    features: [
+      { icon: 'bone', label: 'Point Auto-Rig' },
+      { icon: 'activity', label: 'Sway & Bounce' },
+      { icon: 'package-open', label: 'Baked GLB Out' },
+    ],
+    status: 'available',
+    category: 'animation',
+    bento: { order: 1 },
+  },
 ];
 
 export function getToolById(id) {
@@ -1067,6 +1095,7 @@ export const POPULARITY_ORDER = [
   'asset-report',
   'ktx2-texture-encoder',
   'palm-bake',
+  'character-equipment-animator',
   'variant-forge',
   'asset-pipeline',
   'mobile-ready-checker',

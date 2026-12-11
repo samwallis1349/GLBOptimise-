@@ -301,6 +301,17 @@ export const TOOL_NEWS = {
       'Lock frames, legs or metallic hardware before shuffling Accent or Balanced batches so your prop set looks cohesive in-engine while upholstery, cushions or painted panels vary cleanly.',
     relatedTools: ['texture-rewrapper', 'model-splitter', 'optimise-glb'],
   },
+  'character-equipment-animator': {
+    version: 'v1.0 Launch',
+    date: 'December 2026',
+    title: 'Visual Point Auto-Rigging & Baked Secondary Motion',
+    content:
+      'Combine any rigged humanoid character GLB with separate wearable or handheld equipment GLBs (backpacks, capes, swords, shields, helmets, shoulder armour). Click directly on the mesh to place rig points, attach to character bones with 5mm precision, add frame-rate-independent Sway or Bounce physics, and bake everything into one standalone animated GLB.',
+    proTipTitle: 'Rigid vs Flexible Equipment',
+    proTip:
+      'Use a single rig point (or Rigid mode) for solid metal weapons and helmets so they never deform, and 3–5 rig points for backpacks, pouches, and capes so bottom pockets and straps flex naturally while running or jumping.',
+    relatedTools: ['fbx-retarget-animation', 'rig-inspector', 'animation-inspector'],
+  },
 };
 
 /**
