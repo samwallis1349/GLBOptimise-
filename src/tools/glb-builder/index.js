@@ -10,6 +10,7 @@ import { disposeGroundTextures, getGroundTexture, loadCustomGroundTexture } from
 import { exportInstances } from './arranger/exportScene.js';
 import { cloneWalkConfig, computeWalkPreviewPoints, measureAnimationStride, summarizeWalk } from './arranger/walkTravel.js';
 import { buildCharacterSceneClip, cloneSceneAnim, computeFaceYaw, computeWalkToTargetPoint } from './arranger/sceneTimeline.js';
+import { PhysicsSimulator } from './arranger/physicsSim.js';
 import { icon } from './arranger/icons.js';
 import { downloadBlob } from '../../shared/utils/download.js';
 
@@ -28,6 +29,7 @@ const D2R = THREE.MathUtils.DEG2RAD;
 let s; // session state
 let el = {};
 let viewer;
+let physics;
 let styleLink;
 let cleanupFns = [];
 
@@ -60,6 +62,7 @@ export function mount(container) {
     lastOffset: null,
     gizmoStart: null,
     animExpanded: false,
+    physExpanded: false,
     animTab: 'actions',
     renamingId: null,
     draggingAssetId: null,
@@ -78,6 +81,7 @@ export function mount(container) {
     onGizmoChange: handleGizmoChange,
     onGizmoEnd: () => { s.gizmoStart = null; commit(); },
   });
+  physics = new PhysicsSimulator(viewer);
   applyGround();
   wireEvents();
   setMode('move');
@@ -92,6 +96,8 @@ function unmount() {
   for (const instance of s.instances) stopMixer(instance);
   for (const asset of s.assets) disposeAsset(asset);
   s.customTexture?.dispose();
+  physics?.dispose();
+  physics = null;
   viewer?.dispose();
   disposeGroundTextures();
   styleLink?.remove();
@@ -137,6 +143,14 @@ function cacheElements() {
     snapMove: id('snap-move'), snapRotate: id('snap-rotate'), shadows: id('shadows'),
     dropOverlay: id('drop-overlay'), dropLabel: id('drop-label'), hint: id('hint'), busy: id('busy'), busyLabel: id('busy-label'),
     toasts: id('toasts'),
+    dropQuick: id('drop-quick'),
+    physSection: id('physics'), physToggle: id('phys-toggle'), physBody: id('phys-body'),
+    physCount: id('phys-count'), physSummary: id('phys-summary'),
+    physDrop: id('phys-drop'), physStack: id('phys-stack'), physReset: id('phys-reset'),
+    physKeepRow: id('phys-keep-row'), physKeep: id('phys-keep'), physStatus: id('phys-status'),
+    physShape: id('phys-shape'), physWire: id('phys-wire'),
+    physBounce: id('phys-bounce'), physBounceVal: id('phys-bounce-val'),
+    physGrav: id('phys-grav'), physGravVal: id('phys-grav-val'),
     fields: qa('.aa-transform input[data-field]'),
     q,
     qa,
@@ -652,6 +666,44 @@ function wireEvents() {
     viewer.invalidate();
   });
 
+  // Physics Drop, Stack & Collision Testing (Rapier WASM)
+  on(el.physToggle, 'click', () => {
+    if (el.physToggle.disabled) return;
+    s.physExpanded = !s.physExpanded;
+    updatePhysicsUi();
+    if (s.physExpanded) el.physSection?.scrollIntoView({ block: 'nearest' });
+  });
+  on(el.dropQuick, 'click', () => {
+    s.physExpanded = true;
+    runPhysicsDrop();
+    el.physSection?.scrollIntoView({ block: 'nearest' });
+  });
+  on(el.physDrop, 'click', runPhysicsDrop);
+  on(el.physStack, 'click', stackVisibleObjects);
+  on(el.physReset, 'click', resetPhysicsDrop);
+  on(el.physKeep, 'click', keepPhysicsPose);
+  on(el.physShape, 'change', () => {
+    physics?.setOptions({ shape: el.physShape.value });
+    if (physics?.options.showColliders && !physics.running) physics.refreshWireframes(s.instances);
+    updatePhysicsUi();
+  });
+  on(el.physWire, 'change', () => {
+    const show = el.physWire.checked;
+    physics?.setOptions({ showColliders: show });
+    if (show && !physics?.running) physics?.refreshWireframes(s.instances);
+    updatePhysicsUi();
+  });
+  on(el.physBounce, 'input', () => {
+    const v = Number(el.physBounce.value);
+    el.physBounceVal.textContent = v.toFixed(2);
+    physics?.setOptions({ restitution: v });
+  });
+  on(el.physGrav, 'input', () => {
+    const v = Number(el.physGrav.value);
+    el.physGravVal.textContent = `${v.toFixed(1)} m/s²`;
+    physics?.setOptions({ gravity: v });
+  });
+
   on(window, 'keydown', handleKey);
 }
 
@@ -884,6 +936,7 @@ function addInstance(asset, point, { silent = false } = {}) {
 }
 
 function deleteInstances(ids) {
+  if (physics?.running) physics.stop({ keepDroppedFlag: false });
   for (const id of ids) {
     const instance = getInstance(id);
     if (!instance) continue;
@@ -1000,6 +1053,7 @@ function frameSelected() {
 // ---------------------------------------------------------------- gizmo
 
 function handleGizmoStart() {
+  if (physics?.running) physics.stop({ keepDroppedFlag: true });
   for (const inst of selectedInstances()) {
     if (inst.walkAnchor) stopMixer(inst);
   }
@@ -1558,7 +1612,16 @@ function scrubSceneTo(timeSec) {
 }
 
 function handleSceneFrame(delta) {
-  if (!s.scenePlaying) return false;
+  let active = false;
+  if (physics?.running) {
+    const stillMoving = physics.step(delta);
+    active = true;
+    if (!stillMoving) {
+      updateTransformPanel();
+      updatePhysicsUi();
+    }
+  }
+  if (!s.scenePlaying) return active;
   s.sceneTime = Math.min(s.sceneDuration, s.sceneTime + delta);
   el.sceneScrub.value = String(s.sceneTime.toFixed(2));
   el.sceneTime.textContent = `${s.sceneTime.toFixed(1)}s / ${s.sceneDuration.toFixed(1)}s`;
@@ -1573,6 +1636,113 @@ function handleSceneFrame(delta) {
     }
   }
   return true;
+}
+
+// ---------------------------------------------------------------- physics
+
+async function runPhysicsDrop() {
+  if (!physics) return;
+  const visible = s.instances.filter((i) => i.object.visible);
+  if (!visible.length) {
+    toast('Place at least one model on the floor before dropping.', 'error');
+    return;
+  }
+  if (s.mode === 'walkpath') setMode('move');
+  if (s.scenePlaying) pauseScenePlayback();
+  viewer.transform.detach();
+  setBusy(true, 'Starting physics engine…');
+  try {
+    const res = await physics.startDrop(s.instances, { planeSize: s.planeSize });
+    if (res.started) {
+      toast(
+        res.lifted
+          ? `Dropped ${res.count} object${res.count === 1 ? '' : 's'} with ${physics.options.shape} colliders`
+          : `Simulating ${res.count} object${res.count === 1 ? '' : 's'} — press Reset or Keep Pose`
+      );
+    }
+  } catch (err) {
+    console.error('[Arranger] physics', err);
+    toast(`Physics failed to start: ${err?.message || 'unknown error'}`, 'error');
+  } finally {
+    setBusy(false);
+    updatePhysicsUi();
+  }
+}
+
+function stackVisibleObjects() {
+  const visible = s.instances.filter((i) => i.object.visible);
+  if (!visible.length) return;
+  if (physics?.running) physics.stop({ keepDroppedFlag: false });
+  physics?.snapshots.clear();
+  let yCursor = 0.25;
+  visible.forEach((inst, idx) => {
+    const box = worldBox(inst.object);
+    const size = box.getSize(new THREE.Vector3());
+    const height = Math.max(size.y, 0.25);
+    const minLocalY = box.min.y - inst.object.position.y;
+    const staggerX = idx === 0 ? 0 : ((idx % 2 === 0 ? 1 : -1) * Math.min(0.12, size.x * 0.14));
+    const staggerZ = idx === 0 ? 0 : (((idx % 3) - 1) * Math.min(0.1, size.z * 0.12));
+    inst.object.position.set(staggerX, yCursor - minLocalY, staggerZ);
+    inst.object.rotation.set(0, idx * 0.35, 0);
+    inst.object.updateMatrixWorld(true);
+    yCursor += height + 0.18;
+  });
+  commit();
+  if (physics?.options.showColliders) physics.refreshWireframes(s.instances);
+  viewer.refreshSelectionBoxes();
+  viewer.frameObjects(visible.map((i) => i.object));
+  updateTransformPanel();
+  updatePhysicsUi();
+  toast(`Stacked ${visible.length} object${visible.length === 1 ? '' : 's'} — press Drop!`);
+}
+
+function resetPhysicsDrop() {
+  if (!physics) return;
+  physics.reset(s.instances);
+  viewer.attachGizmo();
+  updateTransformPanel();
+  updatePhysicsUi();
+  toast('Restored pre-drop positions.');
+}
+
+function keepPhysicsPose() {
+  if (!physics) return;
+  physics.keepSettled(s.instances);
+  commit();
+  viewer.attachGizmo();
+  updateTransformPanel();
+  updatePhysicsUi();
+  toast('Kept settled physics positions — ready to Export Scene.');
+}
+
+function updatePhysicsUi() {
+  if (!el.physSection || !physics) return;
+  const visibleCount = s.instances.filter((i) => i.object.visible).length;
+  const hasVisible = visibleCount > 0;
+  el.physCount.textContent = `(${visibleCount})`;
+  el.physToggle.disabled = !hasVisible;
+  if (el.dropQuick) {
+    el.dropQuick.disabled = !hasVisible;
+    el.dropQuick.classList.toggle('is-active', physics.running);
+  }
+  const expanded = s.physExpanded && hasVisible;
+  el.physBody.hidden = !expanded;
+  el.physToggle.setAttribute('aria-expanded', String(expanded));
+  el.physSummary.textContent = physics.running
+    ? 'Simulating…'
+    : physics.hasDropped
+      ? 'Settled · Keep or Reset'
+      : hasVisible
+        ? `${physics.options.shape} colliders`
+        : 'Add objects first';
+  el.physDrop.disabled = !hasVisible;
+  el.physStack.disabled = visibleCount < 2;
+  el.physReset.disabled = !physics.hasDropped;
+  el.physKeepRow.hidden = !physics.hasDropped;
+  if (physics.hasDropped) {
+    el.physStatus.textContent = physics.running ? 'Simulating…' : 'Settled';
+    el.physStatus.classList.toggle('is-live', physics.running);
+  }
 }
 
 function setAnimTab(tab) {
@@ -2033,6 +2203,7 @@ function updateSelectionUi() {
   el.hint.hidden = s.instances.length > 0;
   updateTransformPanel();
   updateAnimPanel();
+  updatePhysicsUi();
   renderOutlinerSelection();
 }
 

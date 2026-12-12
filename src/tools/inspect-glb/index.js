@@ -3,11 +3,10 @@ import { InspectGLBPage } from './InspectGLBPage.js';
 import { TABS } from './config.js';
 import {
   allNodeIndices, esc, findNode, fmtBytes, renderAnimations, renderIssues, renderJson, renderMaterials,
-  renderMeshes, renderOverview, renderScene, renderSkins, renderStrip, renderTextures,
+  renderMeshes, renderOverview, renderPhysics, renderScene, renderSkins, renderStrip, renderTextures,
 } from './render.js';
 import { analyseAsset, collectAssets } from '../../shared/glb/analyseGLB.js';
-import { Viewer } from '../../shared/viewer/Viewer.js';
-import { loadModel } from '../../shared/viewer/loadModel.js';
+import { analysePhysics } from '../../shared/physics/diagnostics.js';
 import { navigate } from '../../app/router.js';
 import { FixPlan } from '../../shared/components/FixPlan.js';
 
@@ -30,6 +29,7 @@ let state = null;
 function freshState() {
   return {
     analysis: null,
+    physics: null,
     asset: null,
     tab: 'overview',
     thumbs: new Map(), // texture index -> object URL
@@ -96,8 +96,9 @@ async function openFiles(fileList) {
     if (token !== state.loadToken) return;
 
     revokeThumbs();
+    const physics = analysePhysics(analysis);
     Object.assign(state, {
-      analysis, asset, selectedNode: null, highlight: null, collapsed: new Set(),
+      analysis, physics, asset, selectedNode: null, highlight: null, collapsed: new Set(),
       expandedMeshes: new Set(), expandedClips: new Set(), playingClip: null,
       jsonText: JSON.stringify(analysis.rawJson, null, 2),
     });
@@ -146,6 +147,11 @@ async function loadPreview(asset, token) {
   el.stageBusy.hidden = false;
   el.stageBusy.textContent = 'Loading preview…';
   try {
+    const [{ Viewer }, { loadModel }] = await Promise.all([
+      import('../../shared/viewer/Viewer.js'),
+      import('../../shared/viewer/loadModel.js'),
+    ]);
+    if (token !== state.loadToken) return;
     if (!state.viewer) {
       state.viewer = new Viewer(el.stage);
       state.viewer.setGridVisible(el.grid.getAttribute('aria-pressed') === 'true');
@@ -228,14 +234,19 @@ function revokeThumbs() {
 
 function updateTabCounts() {
   const a = state.analysis;
+  const p = state.physics;
   const counts = {
     meshes: a.meshes.length, materials: a.materials.length, textures: a.textures.length,
-    animations: a.animations.length, skins: a.skins.length, issues: a.issues.length,
+    animations: a.animations.length, skins: a.skins.length,
+    physics: p ? (p.counts.errors + p.counts.warnings || p.counts.colliders) : 0,
+    issues: a.issues.length,
   };
   document.querySelectorAll('.ig-tab__count').forEach((span) => {
     const n = counts[span.dataset.count];
     span.textContent = n ? String(n) : '';
-    span.className = `ig-tab__count${span.dataset.count === 'issues' && a.health.counts.error ? ' is-error' : ''}`;
+    const isErr = (span.dataset.count === 'issues' && a.health.counts.error)
+      || (span.dataset.count === 'physics' && p?.counts.errors);
+    span.className = `ig-tab__count${isErr ? ' is-error' : ''}`;
   });
 }
 
@@ -251,6 +262,7 @@ function renderTab() {
     textures: () => renderTextures(a, state.thumbs),
     animations: () => renderAnimations(a, state),
     skins: () => renderSkins(a),
+    physics: () => renderPhysics(a, state.physics),
     issues: () => renderIssues(a),
     json: () => renderJson(state.jsonText),
   };
@@ -443,7 +455,7 @@ async function onJsonAction(button) {
     downloadBlob(new Blob([state.jsonText], { type: 'application/json' }), `${base}.gltf.json`);
   } else if (action === 'analysis') {
     const { rawJson, ...analysis } = state.analysis;
-    const withoutHashes = { ...analysis, textures: analysis.textures.map(({ hash, ...t }) => t) };
+    const withoutHashes = { ...analysis, physics: state.physics, textures: analysis.textures.map(({ hash, ...t }) => t) };
     downloadBlob(new Blob([JSON.stringify(withoutHashes, null, 2)], { type: 'application/json' }), `${base}-analysis.json`);
   }
 }

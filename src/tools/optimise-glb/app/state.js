@@ -59,6 +59,12 @@ function defaultAdvancedOptions() {
       enabled: true,
       method: 'meshopt', // 'meshopt' | 'draco'
     },
+    colliders: {
+      enabled: false,
+      shape: 'convex', // 'convex' | 'box' | 'sphere' | 'capsule' | 'auto'
+      scope: 'per-mesh', // 'per-mesh' | 'merged'
+      naming: 'unreal', // 'unreal' | 'generic' | 'godot'
+    },
   };
 }
 

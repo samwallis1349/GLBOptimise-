@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
 import { disposeModel } from './disposeModel.js';
+import { buildSceneColliderOverlay } from '../../../shared/physics/colliders.js';
 
 /**
  * A self-contained Three.js preview: one per result card. Original and
@@ -11,6 +12,8 @@ export class Viewer {
   constructor(container) {
     this.container = container;
     this.currentModel = null;
+    this.colliderOverlay = null;
+    this.showColliders = false;
 
     this.scene = new THREE.Scene();
     this.scene.background = new THREE.Color(0x000000);
@@ -77,14 +80,37 @@ export class Viewer {
   }
 
   /** Replaces the current preview model, disposing the previous one. */
-  setModel(object3d) {
+  setModel(object3d, { showColliders = false } = {}) {
     this.clear();
     this.currentModel = object3d;
     this.scene.add(object3d);
+    this.colliderOverlay = buildSceneColliderOverlay(object3d, 0x3ddc84);
+    this.showColliders = showColliders;
+    this.colliderOverlay.visible = Boolean(showColliders && this.colliderOverlay.children.length > 0);
+    if (this.colliderOverlay.children.length > 0) {
+      this.scene.add(this.colliderOverlay);
+    }
     this.autoFrame(object3d);
+    return this.colliderOverlay.children.length;
+  }
+
+  hasColliders() {
+    return Boolean(this.colliderOverlay && this.colliderOverlay.children.length > 0);
+  }
+
+  setCollidersVisible(visible) {
+    this.showColliders = Boolean(visible);
+    if (this.colliderOverlay) {
+      this.colliderOverlay.visible = this.showColliders && this.colliderOverlay.children.length > 0;
+    }
   }
 
   clear() {
+    if (this.colliderOverlay) {
+      this.scene.remove(this.colliderOverlay);
+      disposeModel(this.colliderOverlay);
+      this.colliderOverlay = null;
+    }
     if (this.currentModel) {
       this.scene.remove(this.currentModel);
       disposeModel(this.currentModel);

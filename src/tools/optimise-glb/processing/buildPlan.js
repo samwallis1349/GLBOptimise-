@@ -12,6 +12,17 @@ export function buildOptimisationPlan(presetId, classification, advancedOverride
   if (advancedOverrides?.dirty) {
     mergeOverrides(basePlan, advancedOverrides);
   }
+  // Colliders are opt-in and orthogonal to preset selection; keep them active if toggled on.
+  if (advancedOverrides?.colliders) {
+    basePlan.colliders = {
+      enabled: Boolean(advancedOverrides.colliders.enabled),
+      shape: advancedOverrides.colliders.shape || 'convex',
+      scope: advancedOverrides.colliders.scope || 'per-mesh',
+      naming: advancedOverrides.colliders.naming || 'unreal',
+    };
+  } else {
+    basePlan.colliders = { enabled: false, shape: 'convex', scope: 'per-mesh', naming: 'unreal' };
+  }
 
   const requested = describeRequestedOperations(basePlan);
   const { allowed, skipped } = applySafetyRules(basePlan, classification);
@@ -89,6 +100,7 @@ function describeRequestedOperations(plan) {
   if (plan.materials?.shareMaterials) ops.push('consolidate shared materials');
   if (plan.materials?.atlas) ops.push('pack solid material atlas');
   if (plan.materials?.mergeDrawCalls) ops.push('merge static draw calls');
+  if (plan.colliders?.enabled) ops.push(`generate ${plan.colliders.shape} colliders (${plan.colliders.naming})`);
   if (plan.compression?.method) ops.push(`${plan.compression.method} compression`);
   return ops;
 }

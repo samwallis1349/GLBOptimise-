@@ -105,7 +105,7 @@ export function OptimiseGLBPage() {
             </div>
 
             <button class="advanced-toggle" id="advanced-toggle" type="button" aria-expanded="false" aria-controls="advanced-body">
-              <span>Advanced (optional)</span>
+              <span>Advanced &amp; Colliders (optional)</span>
               <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m6 9 6 6 6-6"/></svg>
             </button>
             <div class="advanced-body hidden" id="advanced-body"></div>
@@ -201,6 +201,7 @@ export function OptimiseGLBPage() {
                 <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M12 2 3 7l9 5 9-5-9-5Z"/><path d="M3 7v10l9 5 9-5V7"/><path d="M12 12v10"/></svg>
                 <span>Not optimised yet</span>
               </div>
+              <button class="pill pill-neutral preview-badge preview-badge--left hidden" id="optimised-colliders-toggle" type="button" aria-pressed="true" title="Toggle collider wireframe overlay">Colliders: On</button>
               <span class="pill pill-neutral preview-badge hidden" id="optimised-size-badge"></span>
             </div>
             <div class="stat-list" id="optimised-stats"></div>

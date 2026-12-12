@@ -97,6 +97,25 @@ export async function optimiseModel({
     lods = await generateLodChain(document, filename, plan, executed, warnings);
   }
 
+  // Optional physics collider proxy generation (Box / Sphere / Capsule / Convex Hull)
+  let colliderReport = null;
+  if (plan.colliders?.enabled) {
+    onProgress('Generating colliders…');
+    try {
+      const { addCollidersToDocument } = await import('../../../shared/physics/colliders.js');
+      colliderReport = addCollidersToDocument(document, plan.colliders);
+      if (colliderReport.created > 0) {
+        executed.push(
+          `generated ${colliderReport.created} ${plan.colliders.shape} collider node${colliderReport.created === 1 ? '' : 's'} (${colliderReport.totalTriangles} tris)`
+        );
+      } else {
+        warnings.push('Collider generation found no eligible visual meshes.');
+      }
+    } catch (err) {
+      warnings.push(`Collider generation skipped: ${err?.message || 'unknown error'}`);
+    }
+  }
+
   onProgress('Compressing…');
   await runCompression(document, plan, executed, warnings);
 
@@ -146,7 +165,7 @@ export async function optimiseModel({
   let finalAnalysis = validation.analysis;
   let usedOriginalFallback = false;
 
-  if (onlyWhenSmaller && candidateBuffer.byteLength >= originalBuffer.byteLength && !plan.textures.toKtx2 && !lods.length) {
+  if (onlyWhenSmaller && candidateBuffer.byteLength >= originalBuffer.byteLength && !plan.textures.toKtx2 && !lods.length && !colliderReport?.created) {
     usedOriginalFallback = true;
     finalBuffer = originalBuffer;
     finalAnalysis = originalAnalysis;
@@ -199,6 +218,7 @@ export async function optimiseModel({
     performanceAfter,
     materialReport,
     textureReport,
+    colliderReport,
     usedOriginalFallback,
   };
 }

@@ -53,6 +53,8 @@ const PATHS = {
   mouse: '<rect x="6" y="3" width="12" height="18" rx="6"/><path d="M12 7v4"/>',
   image: '<rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="9" cy="9" r="2"/><path d="m21 15-5-5L5 21"/>',
   walk: '<circle cx="5" cy="18" r="2.2"/><circle cx="19" cy="6" r="2.2"/><path d="M7.2 17.2C11 16 9.5 11.5 13 10.5c2.2-.6 3.2-2.2 4.3-3.4"/>',
+  drop: '<path d="M12 3v11"/><path d="m8 10 4 4 4-4"/><rect x="4" y="17" width="16" height="4" rx="1"/>',
+  stack: '<path d="m12 3 8 4-8 4-8-4 8-4Z"/><path d="m4 12 8 4 8-4"/><path d="m4 17 8 4 8-4"/>',
 };
 
 export function icon(name, cls = '') {

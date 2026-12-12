@@ -1,11 +1,32 @@
 import { store } from '../app/state.js';
-import { Viewer } from '../viewer/Viewer.js';
-import { loadGlbForPreview } from '../viewer/loadModel.js';
 import { formatBytes, formatNumber, formatPercent } from '../utils/formatting.js';
 
 let originalViewer = null;
 let optimisedViewer = null;
+let viewerModsPromise = null;
 let renderToken = 0;
+let showOptimisedColliders = true;
+
+function loadViewerMods() {
+  return (viewerModsPromise ??= Promise.all([
+    import('../viewer/Viewer.js'),
+    import('../viewer/loadModel.js'),
+  ]).then(([{ Viewer }, { loadGlbForPreview }]) => ({ Viewer, loadGlbForPreview })));
+}
+
+async function ensureOriginalViewer() {
+  const { Viewer, loadGlbForPreview } = await loadViewerMods();
+  const host = document.getElementById('original-preview-stage');
+  if (!originalViewer && host) originalViewer = new Viewer(host);
+  return { viewer: originalViewer, loadGlbForPreview };
+}
+
+async function ensureOptimisedViewer() {
+  const { Viewer, loadGlbForPreview } = await loadViewerMods();
+  const host = document.getElementById('optimised-preview-stage');
+  if (!optimisedViewer && host) optimisedViewer = new Viewer(host);
+  return { viewer: optimisedViewer, loadGlbForPreview };
+}
 
 const ICON_TRIANGLE = '<path d="M12 2 2 21h20Z"/>';
 const ICON_LAYERS = '<path d="m12 2 9 5-9 5-9-5 9-5Z"/><path d="m3 12 9 5 9-5"/><path d="m3 17 9 5 9-5"/>';
@@ -20,13 +41,24 @@ function statRow(iconPath, value) {
 
 /** @returns {() => void} cleanup — disposes both Three.js viewers and unsubscribes */
 export function initResultsPanel() {
-  originalViewer = new Viewer(document.getElementById('original-preview-stage'));
-  optimisedViewer = new Viewer(document.getElementById('optimised-preview-stage'));
+  const colToggle = document.getElementById('optimised-colliders-toggle');
+  const onColToggle = () => {
+    showOptimisedColliders = !showOptimisedColliders;
+    optimisedViewer?.setCollidersVisible(showOptimisedColliders);
+    if (colToggle) {
+      colToggle.setAttribute('aria-pressed', String(showOptimisedColliders));
+      colToggle.textContent = showOptimisedColliders ? 'Colliders: On' : 'Colliders: Off';
+      colToggle.classList.toggle('pill-accent', showOptimisedColliders);
+      colToggle.classList.toggle('pill-neutral', !showOptimisedColliders);
+    }
+  };
+  colToggle?.addEventListener('click', onColToggle);
 
   const unsubscribe = store.subscribe((state) => render(state));
   render(store.get());
 
   return () => {
+    colToggle?.removeEventListener('click', onColToggle);
     unsubscribe();
     originalViewer?.dispose();
     optimisedViewer?.dispose();
@@ -69,9 +101,10 @@ async function render(state) {
 
   if (model._originalPreviewFor !== model.id && model.originalBuffer) {
     try {
+      const { viewer, loadGlbForPreview } = await ensureOriginalViewer();
       const scene = await loadGlbForPreview(model.originalBuffer);
-      if (myToken !== renderToken) return;
-      originalViewer.setModel(scene);
+      if (myToken !== renderToken || !viewer) return;
+      viewer.setModel(scene);
       model._originalPreviewFor = model.id;
     } catch {
       /* preview is best-effort; stats/validation don't depend on it */
@@ -94,9 +127,18 @@ async function render(state) {
 
     if (model._optimisedPreviewFor !== `${model.id}:${model.optimisedBuffer.byteLength}`) {
       try {
+        const { viewer, loadGlbForPreview } = await ensureOptimisedViewer();
         const scene = await loadGlbForPreview(model.optimisedBuffer);
-        if (myToken !== renderToken) return;
-        optimisedViewer.setModel(scene);
+        if (myToken !== renderToken || !viewer) return;
+        const colCount = viewer.setModel(scene, { showColliders: showOptimisedColliders });
+        const colToggle = document.getElementById('optimised-colliders-toggle');
+        if (colToggle) {
+          colToggle.classList.toggle('hidden', colCount === 0);
+          colToggle.setAttribute('aria-pressed', String(showOptimisedColliders));
+          colToggle.textContent = showOptimisedColliders ? `Colliders: On (${colCount})` : `Colliders: Off (${colCount})`;
+          colToggle.classList.toggle('pill-accent', showOptimisedColliders);
+          colToggle.classList.toggle('pill-neutral', !showOptimisedColliders);
+        }
         model._optimisedPreviewFor = `${model.id}:${model.optimisedBuffer.byteLength}`;
       } catch {
         /* best-effort preview */
@@ -107,8 +149,9 @@ async function render(state) {
     optBadge.textContent = '';
     optBadge.classList.remove('pill-accent');
     optBadge.classList.add('pill-neutral', 'hidden');
+    document.getElementById('optimised-colliders-toggle')?.classList.add('hidden');
     document.getElementById('optimised-stats').innerHTML = '';
-    optimisedViewer.clear();
+    optimisedViewer?.clear();
   }
 
   if (model.comparison) {
@@ -123,6 +166,12 @@ async function render(state) {
       pairRow('Textures', c.textures.before, c.textures.after),
       pairRow('Materials', c.materials.before, c.materials.after),
       pairRow('Animations', c.animations.before, c.animations.after),
+      model.colliderReport?.created
+        ? compareRow(
+            'Colliders added',
+            `${model.colliderReport.created} (${formatNumber(model.colliderReport.totalTriangles)} tris)`
+          )
+        : '',
     ].join('');
   } else {
     reductionFigure.textContent = '—';
@@ -144,6 +193,7 @@ function resetToEmptyState() {
   optBadge.textContent = '';
   optBadge.classList.add('hidden', 'pill-neutral');
   optBadge.classList.remove('pill-accent');
+  document.getElementById('optimised-colliders-toggle')?.classList.add('hidden');
   document.getElementById('original-stats').innerHTML = '';
   document.getElementById('optimised-stats').innerHTML = '';
   const figure = document.getElementById('reduction-figure');

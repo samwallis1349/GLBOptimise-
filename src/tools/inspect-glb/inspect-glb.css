@@ -195,6 +195,14 @@
 .ig-details summary { color: var(--accent); font-size: 14.67px; cursor: pointer; }
 .ig-joints { max-height: 260px; margin: 8px 0 0; padding-left: 28px; overflow-y: auto; columns: 2 180px; font-size: 14.17px; color: var(--text-secondary); }
 
+/* Physics diagnostics */
+.ig-phys-banner { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px; padding: 12px; margin-bottom: 12px; border: 1px solid var(--border); border-radius: 10px; background: #090f1c; }
+.ig-phys-banner__note { margin: 4px 0 0; color: var(--text-secondary); font-size: 14px; }
+.ig-phys-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+.ig-phys-kpis { grid-template-columns: repeat(auto-fill, minmax(130px, 1fr)); margin-bottom: 12px; }
+.ig-phys-ext { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin-bottom: 8px; font-size: 13.5px; }
+.ig-phys-note { margin: 6px 0 12px; font-size: 13.5px; }
+
 /* Issues */
 .ig-count { padding: 0 7px; border-radius: 999px; font-size: 13.17px; line-height: 18px; }
 .ig-count--error { background: rgba(255, 107, 94, .16); color: var(--danger); }

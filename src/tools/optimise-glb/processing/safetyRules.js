@@ -14,6 +14,7 @@ export function applySafetyRules(plan, classification) {
     materials: { ...(plan.materials ?? { shareMaterials: true, atlas: false, mergeDrawCalls: false }) },
     animations: { ...plan.animations },
     compression: { ...plan.compression },
+    colliders: { ...(plan.colliders ?? { enabled: false, shape: 'convex', scope: 'per-mesh', naming: 'unreal' }) },
   };
 
   // Morph-target deltas cannot safely survive topology simplification.

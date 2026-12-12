@@ -388,6 +388,134 @@ export function renderSkins(a) {
     .join('');
 }
 
+// -------------------------------------------------------------- physics
+
+export function renderPhysics(a, p) {
+  if (!p) return empty('Physics diagnostics unavailable for this file.');
+
+  const statusMeta = {
+    ready: { label: 'Physics Ready', badge: 'ig-badge--ok', note: 'Colliders, transforms and mesh density look good for rigid-body use.' },
+    warn: { label: 'Needs Attention', badge: 'ig-badge--warn', note: 'Review collider coverage, non-uniform scales or mesh density below.' },
+    fail: { label: 'Physics Blockers', badge: 'ig-badge--warn', note: 'Negative/zero scales or very dense meshes will break or stall colliders.' },
+  }[p.status] || { label: 'Checked', badge: '', note: '' };
+
+  const b = p.bounds;
+  const dimsText = b ? `${b.size.map((v) => fmtNum(v, 2)).join(' × ')} m` : '—';
+  const volText = b ? (b.volume < 0.01 ? `${(b.volume * 1e6).toFixed(0)} cm³` : `${fmtNum(b.volume, 2)} m³`) : '—';
+  const pivotText = b ? `${fmtNum(b.pivotOffsetXZ, 2)} m XZ · Y₀ ${fmtNum(b.floorGap, 2)} m` : '—';
+
+  const extHtml = p.physicsExtensions.length
+    ? p.physicsExtensions.map((ext) => `<span class="ig-badge ig-badge--ok">${esc(ext)}</span>`).join(' ')
+    : '<span class="ig-muted">None declared (KHR_physics_rigid_bodies / OMI_collider)</span>';
+
+  const collidersHtml = p.colliders.length
+    ? `<div class="ig-scroll"><table class="ig-table">
+        <thead><tr><th>Node</th><th>Convention</th><th>Shape</th><th>Tris</th><th>Verts</th></tr></thead>
+        <tbody>${p.colliders.map((c) => `
+          <tr${c.meshIndex != null ? ` class="ig-mesh-row" data-mesh="${c.meshIndex}"` : ''}>
+            <td class="ig-name">${esc(c.nodeName)}</td>
+            <td><span class="ig-badge ig-badge--ok">${esc(c.source)}</span></td>
+            <td>${esc(c.shape)}</td>
+            <td>${fmtN(c.triangles)}</td>
+            <td>${fmtN(c.vertices)}</td>
+          </tr>`).join('')}
+        </tbody>
+      </table></div>`
+    : `<p class="ig-muted ig-phys-note">No <code>UCX_</code> / <code>UBX_</code> / <code>USP_</code> / <code>UCP_</code> / <code>COL_</code> / <code>-col</code> collider nodes or glTF physics extensions detected.</p>`;
+
+  const scaleHtml = p.scaleIssues.length
+    ? `<h3 class="ig-h3">Scale issues <span class="ig-count ig-count--${p.scaleIssues.some((s) => s.severity === 'error') ? 'error' : 'warning'}">${p.scaleIssues.length}</span></h3>
+      <div class="ig-scroll"><table class="ig-table">
+        <thead><tr><th>Node</th><th>Scope</th><th>Scale (X, Y, Z)</th><th>Problem</th></tr></thead>
+        <tbody>${p.scaleIssues.map((s) => `
+          <tr${s.meshIndex != null ? ` class="ig-mesh-row" data-mesh="${s.meshIndex}"` : ''}>
+            <td class="ig-name" title="${esc(s.nodePath)}">${esc(s.nodeName)}</td>
+            <td>${esc(s.scope)}</td>
+            <td><code>${s.scale.map((v) => fmtNum(v, 3)).join(', ')}</code></td>
+            <td><span class="ig-badge ig-badge--warn">${esc(s.kinds.join(', '))}</span></td>
+          </tr>`).join('')}
+        </tbody>
+      </table></div>`
+    : '';
+
+  const denseHtml = p.denseMeshes.length
+    ? `<h3 class="ig-h3">Dense meshes for collision <span class="ig-count ig-count--${p.denseMeshes.some((m) => m.severity === 'error') ? 'error' : 'warning'}">${p.denseMeshes.length}</span></h3>
+      <div class="ig-scroll"><table class="ig-table">
+        <thead><tr><th>Mesh</th><th>Triangles</th><th>Vertices</th><th>Recommended collider</th></tr></thead>
+        <tbody>${p.denseMeshes.map((m) => `
+          <tr class="ig-mesh-row" data-mesh="${m.meshIndex}">
+            <td class="ig-name">${esc(m.name)}</td>
+            <td class="${m.severity === 'error' ? 'ig-bad' : 'ig-warn'}">${fmtN(m.triangles)}</td>
+            <td>${fmtN(m.vertices)}</td>
+            <td>${esc(m.recommended)}</td>
+          </tr>`).join('')}
+        </tbody>
+      </table></div>`
+    : '';
+
+  const missingHtml = p.missingColliders.length
+    ? `<h3 class="ig-h3">Visual meshes without collider <span class="ig-count ig-count--info">${p.missingColliders.length}</span></h3>
+      <div class="ig-scroll"><table class="ig-table">
+        <thead><tr><th>Node</th><th>Mesh</th><th>Triangles</th><th>Skinned</th></tr></thead>
+        <tbody>${p.missingColliders.slice(0, 30).map((m) => `
+          <tr class="ig-mesh-row" data-mesh="${m.meshIndex}">
+            <td class="ig-name">${esc(m.nodeName)}</td>
+            <td class="ig-name">${esc(m.meshName)}</td>
+            <td>${fmtN(m.triangles)}</td>
+            <td>${m.skinned ? '<span class="ig-badge ig-badge--skin">skinned</span>' : '—'}</td>
+          </tr>`).join('')}
+        </tbody>
+      </table></div>
+      ${p.missingColliders.length > 30 ? `<p class="ig-muted ig-phys-note">Showing first 30 of ${p.missingColliders.length} meshes.</p>` : ''}`
+    : '';
+
+  const issuesHtml = p.issues.length
+    ? `<h3 class="ig-h3">Diagnostics</h3>
+      <ul class="ig-issues">${p.issues.map((i) => `
+        <li class="ig-issue ig-issue--${i.severity}">
+          <div>
+            <p class="ig-issue__title">${esc(i.title)} <small>physics</small></p>
+            <p class="ig-issue__detail">${esc(i.detail)}</p>
+          </div>
+          ${i.action ? `<button type="button" class="ig-button ig-button--fix" data-fix="${esc(i.action.tool)}">${esc(i.action.label)} →</button>` : ''}
+        </li>`).join('')}
+      </ul>`
+    : `<div class="ig-allclear"><strong>No physics blockers found.</strong><span>Transforms, bounds and collider coverage look clean.</span></div>`;
+
+  return `
+    <div class="ig-phys-banner">
+      <div>
+        <span class="ig-badge ${statusMeta.badge}">${statusMeta.label}</span>
+        <p class="ig-phys-banner__note">${statusMeta.note}</p>
+      </div>
+      <div class="ig-phys-actions">
+        <button type="button" class="ig-button ig-button--fix" data-fix="optimise-glb">Generate Colliders →</button>
+        <button type="button" class="ig-button" data-fix="glb-builder">Drop Test in Arranger →</button>
+      </div>
+    </div>
+
+    <dl class="ig-mini ig-phys-kpis">
+      <div><dt>Colliders</dt><dd class="${p.counts.colliders ? 'ig-ok' : 'ig-warn'}">${fmtN(p.counts.colliders)}</dd></div>
+      <div><dt>Missing</dt><dd class="${p.counts.missingColliders ? 'ig-warn' : 'ig-ok'}">${fmtN(p.counts.missingColliders)}</dd></div>
+      <div><dt>Scale issues</dt><dd class="${p.counts.scaleIssues ? 'ig-bad' : 'ig-ok'}">${fmtN(p.counts.scaleIssues)}</dd></div>
+      <div><dt>Dense meshes</dt><dd class="${p.counts.denseMeshes ? 'ig-warn' : 'ig-ok'}">${fmtN(p.counts.denseMeshes)}</dd></div>
+      <div><dt>Bounds (W×H×D)</dt><dd>${esc(dimsText)}</dd></div>
+      <div><dt>Volume</dt><dd>${esc(volText)}</dd></div>
+      <div><dt>Pivot / Floor</dt><dd>${esc(pivotText)}</dd></div>
+      <div><dt>Best proxy</dt><dd>${esc(b?.recommendedShape || '—')}</dd></div>
+    </dl>
+
+    ${issuesHtml}
+
+    <h3 class="ig-h3">Existing colliders &amp; physics extensions</h3>
+    <div class="ig-phys-ext"><span class="ig-muted">glTF extensions:</span> ${extHtml}</div>
+    ${collidersHtml}
+    ${scaleHtml}
+    ${denseHtml}
+    ${missingHtml}
+  `;
+}
+
 // --------------------------------------------------------------- issues
 
 const SEVERITIES = [

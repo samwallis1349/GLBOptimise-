@@ -47,6 +47,11 @@ export function initAdvancedPanel() {
     compressionEnabled: body.querySelector('#adv-compression-enabled'),
     onlyWhenSmaller: body.querySelector('#adv-only-when-smaller'),
     includeReport: body.querySelector('#adv-include-report'),
+    colEnabled: body.querySelector('#adv-col-enabled'),
+    colShape: body.querySelector('#adv-col-shape'),
+    colScope: body.querySelector('#adv-col-scope'),
+    colNaming: body.querySelector('#adv-col-naming'),
+    colOptions: body.querySelector('#adv-col-options'),
   };
 
   function patchAdvanced(patch) {
@@ -129,6 +134,26 @@ export function initAdvancedPanel() {
       s.advanced.includeReport = els.includeReport.checked;
     })
   );
+  els.colEnabled.addEventListener('change', () =>
+    store.update((s) => {
+      s.advanced = { ...s.advanced, colliders: { ...s.advanced.colliders, enabled: els.colEnabled.checked } };
+    })
+  );
+  els.colShape.addEventListener('change', () =>
+    store.update((s) => {
+      s.advanced = { ...s.advanced, colliders: { ...s.advanced.colliders, shape: els.colShape.value } };
+    })
+  );
+  els.colScope.addEventListener('change', () =>
+    store.update((s) => {
+      s.advanced = { ...s.advanced, colliders: { ...s.advanced.colliders, scope: els.colScope.value } };
+    })
+  );
+  els.colNaming.addEventListener('change', () =>
+    store.update((s) => {
+      s.advanced = { ...s.advanced, colliders: { ...s.advanced.colliders, naming: els.colNaming.value } };
+    })
+  );
 
   function render(state) {
     const a = state.advanced;
@@ -158,6 +183,17 @@ export function initAdvancedPanel() {
     els.compressionEnabled.checked = a.compression.enabled;
     els.onlyWhenSmaller.checked = a.onlyWhenSmaller;
     els.includeReport.checked = a.includeReport;
+    const col = a.colliders || { enabled: false, shape: 'convex', scope: 'per-mesh', naming: 'unreal' };
+    els.colEnabled.checked = Boolean(col.enabled);
+    els.colShape.value = col.shape || 'convex';
+    els.colScope.value = col.scope || 'per-mesh';
+    els.colNaming.value = col.naming || 'unreal';
+    els.colOptions.classList.toggle('hidden', !col.enabled);
+    const advBtn = document.getElementById('advanced-toggle');
+    if (advBtn) {
+      const span = advBtn.querySelector('span');
+      if (span) span.textContent = col.enabled ? `Advanced & Colliders (${col.shape})` : 'Advanced & Colliders (optional)';
+    }
   }
 
   const unsubscribe = store.subscribe(render);
@@ -179,6 +215,38 @@ function deepMerge(target, patch) {
 
 function buildMarkup() {
   return `
+    <div>
+      <div class="advanced-group-title">Physics colliders</div>
+      <div class="field-row"><span>Generate collider nodes</span><label class="switch"><input type="checkbox" id="adv-col-enabled" /><span class="switch-track"></span></label></div>
+      <div id="adv-col-options" class="hidden">
+        <div class="field-row">
+          <span>Collider shape</span>
+          <select class="select" id="adv-col-shape">
+            <option value="convex">Convex Hull</option>
+            <option value="box">Box</option>
+            <option value="sphere">Sphere</option>
+            <option value="capsule">Capsule</option>
+            <option value="auto">Auto (best fit)</option>
+          </select>
+        </div>
+        <div class="field-row">
+          <span>Generation scope</span>
+          <select class="select" id="adv-col-scope">
+            <option value="per-mesh">Per mesh node</option>
+            <option value="merged">Whole model (single)</option>
+          </select>
+        </div>
+        <div class="field-row">
+          <span>Node naming</span>
+          <select class="select" id="adv-col-naming">
+            <option value="unreal">Unreal (UCX_ / UBX_ / USP_ / UCP_)</option>
+            <option value="generic">Generic (COL_)</option>
+            <option value="godot">Godot (-colonly)</option>
+          </select>
+        </div>
+      </div>
+    </div>
+
     <div>
       <div class="advanced-group-title">Geometry optimiser</div>
       <div class="field-row"><span>Clean &amp; weld vertices</span><label class="switch"><input type="checkbox" id="adv-geom-optimise" /><span class="switch-track"></span></label></div>

@@ -70,6 +70,7 @@ export function mount(container) {
             bytes,
             filename,
           })),
+          colliders: model.colliderReport ?? null,
           report: model.operationReport ?? null,
         },
         null,
@@ -99,7 +100,7 @@ export function mount(container) {
   const demoParam = new URLSearchParams(window.location.search).get('demo');
   let demoCancelled = false;
   if (demoParam === 'assetbench-robot' || demoParam === 'rusted-colossus' || demoParam === 'highpoly') {
-    const demoUrl = '/vault/models/benchbot-viewer.glb';
+    const demoUrl = '/vault/models/opt/benchbot-viewer.glb?v=20261211';
     const demoName = 'assetbench-robot.glb';
     const progressPanel = document.getElementById('progress-panel');
     const progressStageText = document.getElementById('progress-stage-text');
@@ -107,7 +108,7 @@ export function mount(container) {
     const progressFill = document.getElementById('progress-fill');
     if (progressPanel) {
       progressPanel.classList.remove('hidden');
-      if (progressStageText) progressStageText.textContent = 'Loading the AssetBench Robot (6.2 MB, 33,730 tris, rigged)…';
+      if (progressStageText) progressStageText.textContent = 'Loading the AssetBench Robot (1.9 MB optimised, 33,730 tris, rigged)…';
       if (progressPercentText) progressPercentText.textContent = '10%';
       if (progressFill) progressFill.style.width = '10%';
     }
@@ -165,6 +166,7 @@ function addFiles(files, { autoOptimise = false } = {}) {
     lods: [],
     stages: null,
     performanceAfter: null,
+    colliderReport: null,
     presetOverride: '',
   }));
 
@@ -241,6 +243,7 @@ function initOptimiseButton() {
     'Material optimiser…',
     'Texture optimiser…',
     'Generating LOD chain…',
+    'Generating colliders…',
     'Compressing…',
     'Writing GLB…',
     'Performance checker…',
@@ -302,6 +305,7 @@ function initOptimiseButton() {
           lods: result.lods || [],
           stages: result.stages,
           performanceAfter: result.performanceAfter,
+          colliderReport: result.colliderReport || null,
         });
       }
     } catch (err) {

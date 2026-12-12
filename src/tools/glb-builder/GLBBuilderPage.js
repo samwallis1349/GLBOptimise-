@@ -152,6 +152,7 @@ export function GLBBuilderPage() {
           ${toolButton('Rotate', 'rotate', 'data-mode="rotate" title="Rotate (E)"')}
           ${toolButton('Scale', 'scale', 'data-mode="scale" title="Scale (R)"')}
           ${toolButton('Walk Path', 'walk', 'data-mode="walkpath" title="Click floor to draw character walk path (P)"')}
+          ${toolButton('Drop', 'drop', 'id="aa-drop-quick" title="Physics drop & collision test (Rapier)" disabled')}
           <span class="aa-sep"></span>
           ${toolButton('Duplicate', 'copy', 'data-action="duplicate" title="Duplicate (Ctrl+D)"')}
           ${toolButton('Dup + Gap', 'copyGap', 'data-action="duplicate-gap" title="Duplicate and repeat the last offset"')}
@@ -333,6 +334,55 @@ export function GLBBuilderPage() {
                   </div>
                 </div>
               </details>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <section class="aa-section aa-physics" id="aa-physics">
+        <button id="aa-phys-toggle" class="aa-anim-head" type="button" aria-expanded="false" disabled>
+          <h2>Physics <span id="aa-phys-count" class="aa-count">(0)</span></h2>
+          <span id="aa-phys-summary" class="aa-anim-summary">Drop &amp; stack test</span>
+          ${icon('chevron', 'aa-chevron')}
+        </button>
+        <div id="aa-phys-body" class="aa-anim-body" hidden>
+          <div class="aa-phys-actions">
+            <button id="aa-phys-drop" class="aa-btn aa-btn--primary aa-btn--sm" type="button" disabled>${icon('drop')}<span>Drop</span></button>
+            <button id="aa-phys-stack" class="aa-btn aa-btn--sm" type="button" title="Stack visible objects vertically for a tumble test" disabled>${icon('stack')}<span>Stack</span></button>
+            <button id="aa-phys-reset" class="aa-icon-btn aa-icon-btn--sm" type="button" title="Reset objects to pre-drop positions" aria-label="Reset drop" disabled>${icon('restart')}</button>
+          </div>
+          <div id="aa-phys-keep-row" class="aa-phys-keep" hidden>
+            <span id="aa-phys-status" class="aa-phys-status">Simulating…</span>
+            <button id="aa-phys-keep" class="aa-mini-btn aa-mini-btn--accent" type="button" title="Keep settled positions for GLB export">Keep Pose</button>
+          </div>
+          <div class="aa-phys-grid">
+            <label class="aa-mc-row">
+              <span class="aa-mc-label">Collider</span>
+              <select id="aa-phys-shape" class="aa-select aa-phys-select" aria-label="Collider shape">
+                <option value="convex">Convex Hull</option>
+                <option value="auto">Auto (best fit)</option>
+                <option value="box">Box</option>
+                <option value="sphere">Sphere</option>
+                <option value="capsule">Capsule</option>
+              </select>
+            </label>
+            <label class="aa-mc-row aa-phys-check">
+              <span class="aa-mc-label">Show colliders</span>
+              <input id="aa-phys-wire" type="checkbox" class="aa-switch">
+            </label>
+            <div class="aa-walk-pace">
+              <div class="aa-walk-pace-h">
+                <span>Bounce</span>
+                <output id="aa-phys-bounce-val">0.25</output>
+              </div>
+              <input id="aa-phys-bounce" class="aa-walk-slider" type="range" min="0" max="0.85" step="0.05" value="0.25" aria-label="Bounciness">
+            </div>
+            <div class="aa-walk-pace">
+              <div class="aa-walk-pace-h">
+                <span>Gravity</span>
+                <output id="aa-phys-grav-val">-9.8 m/s²</output>
+              </div>
+              <input id="aa-phys-grav" class="aa-walk-slider" type="range" min="-20" max="-2" step="0.5" value="-9.8" aria-label="Gravity">
             </div>
           </div>
         </div>
