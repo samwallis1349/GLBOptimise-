@@ -1,4 +1,4 @@
-import { CHECKOUT_URL, LICENSE_MACHINE_LIMIT, PRICE_LABEL, PRICE_HTML, MY_ORDERS_URL, FREE_USES, FREE_USES_PER_TOOL, SITE_PACK_CHECKOUT_URL, SITE_PACK_DEVICE_LIMIT, SITE_PACK_DOWNLOADS_LIMIT, SITE_PACK_PRICE_LABEL, hasAccess } from '../config/billing.js';
+import { CHECKOUT_URL, FULL_ACCESS_CHECKOUT_URL, FULL_ACCESS_PRICE_HTML, FULL_ACCESS_PRICE_LABEL, LICENSE_MACHINE_LIMIT, PRICE_LABEL, PRICE_HTML, MY_ORDERS_URL, FREE_USES_PER_TOOL, SITE_PACK_DOWNLOADS_LIMIT, hasAccess } from '../config/billing.js';
 import { TOOL_DEVICE_LIMIT, TOOL_PRICE_LABEL, toolProduct } from '../config/toolProducts.js';
 import { TOOLS } from '../config/tools.js';
 import { LicenseActivationForm } from './LicenseActivationForm.js';
@@ -12,7 +12,7 @@ import { hasExhaustedSitePackLicense, sitePackDownloadsInfo } from '../../servic
  * The pricing block for a tool whose downloads are used up (services/UsesService.js) and that has no remaining pack:
  * rendered instead of the tool when it's opened (app/routes.js, which then never imports the tool's module), or over
  * it when the last download has gone (services/DownloadGate.js). Shows the same plan cards as the Pricing page:
- * £3 once to unlock that tool unlimited, £5 Site Pack (100 site-wide downloads), and £15 All Access forever.
+ * £4.99 once for this Individual tool, £7.99/month Full Access (Recommended), and £39.99 Lifetime forever.
  * `fromDownload`: it was opened by a download (the visitor's file is made and waiting), so the headline says so.
  * @param {{ tool: import('../config/tools.js').TOOLS[number], onUnlock: () => void, fromDownload?: boolean }} options
  */
@@ -38,10 +38,10 @@ export function Paywall({ tool, onUnlock, fromDownload = false }) {
     <h1 class="pricing-page__title">${fromDownload
       ? 'Your file is ready. Unlock to download it now'
       : usedLine}</h1>
-    <p class="paywall__hook">${single ? `<b>${TOOL_PRICE_LABEL} once unlocks ${tool.name} unlimited</b> · ` : ''}<b>${SITE_PACK_PRICE_LABEL}</b> for ${SITE_PACK_DOWNLOADS_LIMIT} site-wide · or <b>${PRICE_LABEL}</b> for every tool forever</p>
+    <p class="paywall__hook">${single ? `<b>${TOOL_PRICE_LABEL} once unlocks ${tool.name} unlimited</b> · ` : ''}<b>${FULL_ACCESS_PRICE_LABEL}</b> Full Access · or <b>${PRICE_LABEL}</b> Lifetime</p>
     <p class="pricing-page__sub">${fromDownload
       ? `Your work stays right here: enter a key below, then press download again. ${usedLine}.${otherToolsHint}`
-      : `Keep going with ${single ? `unlimited ${tool.name} (${TOOL_PRICE_LABEL} once), ` : ''}${SITE_PACK_DOWNLOADS_LIMIT} site-wide downloads (${SITE_PACK_PRICE_LABEL}), or every tool forever on All Access.${otherToolsHint}`} <a href="/pricing">Compare all plans</a></p>
+      : `Keep going with ${single ? `unlimited ${tool.name} (${TOOL_PRICE_LABEL} once), ` : ''}Full Access (${FULL_ACCESS_PRICE_LABEL}, cancel any time), or Lifetime (${PRICE_LABEL}) for every tool forever.${otherToolsHint}`} <a href="/pricing">Compare all plans</a></p>
   `;
 
   const grid = document.createElement('div');
@@ -51,46 +51,33 @@ export function Paywall({ tool, onUnlock, fromDownload = false }) {
       title: `Just ${tool.name}`,
       lede: 'Unlimited downloads on this tool forever',
       head: `Unlimited ${tool.name}`,
-      lines: [`= unlocked forever on up to ${TOOL_DEVICE_LIMIT} devices`, '= no subscription, no download cap'],
+      lines: [`= unlocked forever on up to ${TOOL_DEVICE_LIMIT} devices`, '= one-time payment, no download cap'],
       price: `<b>${TOOL_PRICE_LABEL}</b> once, unlimited`,
       cta: `Unlock ${tool.name} · ${TOOL_PRICE_LABEL}`,
       ctaHref: single.checkoutUrl,
-      renews: 'Pay once. Yours forever.',
+      renews: 'One-time payment. Yours forever.',
       features: ['Unlimited downloads from this tool', 'Files stay on your device', { text: 'Every other tool', off: true }, { text: 'Cloud API operations', off: true }],
       tone: 'plain',
     }));
   }
   const activeToolCount = TOOLS.filter((t) => t.status !== 'paused').length;
-  grid.appendChild(PlanCard({
-    title: 'Site Pack',
-    badge: 'All tools',
-    lede: `${SITE_PACK_DOWNLOADS_LIMIT} downloads across every tool`,
-    head: `${SITE_PACK_DOWNLOADS_LIMIT} site-wide downloads`,
-    lines: [`= works on all ${activeToolCount} tools`, `= up to ${SITE_PACK_DEVICE_LIMIT} devices, no expiry`],
-    price: `<b>${SITE_PACK_PRICE_LABEL}</b> for ${SITE_PACK_DOWNLOADS_LIMIT} downloads`,
-    cta: `Buy ${SITE_PACK_DOWNLOADS_LIMIT} downloads`,
-    ctaHref: SITE_PACK_CHECKOUT_URL,
-    renews: 'Pay once. Top up any time.',
-    features: [`${SITE_PACK_DOWNLOADS_LIMIT} downloads across every tool`, 'No subscription, no expiry', 'Files stay on your device', { text: 'Cloud API operations', off: true }],
-    tone: 'plain',
-  }));
-  const all = PlanCard({
-    title: 'All Access',
+  const full = PlanCard({
+    title: 'Full Access',
     badge: 'API',
-    lede: 'Every Asset Bench tool plus the Cloud API',
-    head: 'Every tool + 1,000 API operations/month',
-    lines: [`= ${TOOLS.filter((t) => t.status !== 'paused').length} browser tools, unrestricted`, `= one key on ${LICENSE_MACHINE_LIMIT} machines`],
-    price: PRICE_HTML,
-    cta: 'Get All Access',
-    ctaHref: CHECKOUT_URL,
-    renews: 'Pay once. Yours forever.',
-    features: [`Unlocks ${tool.name} and every other tool, for good`, '1,000 Cloud API operations/month', 'No subscription'],
+    lede: 'Every browser tool, extension and the Cloud API while subscribed',
+    head: 'Every tool + 1,000 API ops/month',
+    lines: [`= all ${activeToolCount} browser tools, unlimited`, `= one key on ${LICENSE_MACHINE_LIMIT} machines, cancel any time`],
+    price: FULL_ACCESS_PRICE_HTML,
+    cta: 'Get Full Access',
+    ctaHref: FULL_ACCESS_CHECKOUT_URL,
+    renews: `${FULL_ACCESS_PRICE_LABEL}, renews monthly until you cancel.`,
+    features: [`Unlocks ${tool.name} and every other tool`, '1,000 Cloud API operations/month', 'Every browser extension unlocked', 'Cancel any time'],
     tone: 'amber',
   });
-  all.querySelector('.plan-card__title').insertAdjacentHTML('beforeend', `<span class="plan-card__badge plan-card__badge--star">★ Best value${single ? ` · all ${TOOLS.filter((t) => t.status !== 'paused').length} tools` : ''}</span>`);
+  full.querySelector('.plan-card__title').insertAdjacentHTML('beforeend', '<span class="plan-card__badge plan-card__badge--star">★ Recommended</span>');
   // Trust strip under the button: how much the tools are used, and that the key comes at once.
   const runs = Object.values(cachedUsageRuns()).reduce((t, n) => t + (Number(n) || 0), 0);
-  const cta = all.querySelector('.plan-card__renews, .plan-card__cta');
+  const cta = full.querySelector('.plan-card__renews, .plan-card__cta');
   const trust = document.createElement('p');
   trust.className = 'paywall__trust';
   trust.innerHTML = [
@@ -98,8 +85,22 @@ export function Paywall({ tool, onUnlock, fromDownload = false }) {
     '<span>Key delivered instantly</span>',
     '<span>Secure Stripe checkout</span>',
   ].filter(Boolean).join('');
-  if (cta) cta.after(trust); else all.append(trust);
-  grid.appendChild(all);
+  if (cta) cta.after(trust); else full.append(trust);
+  grid.appendChild(full);
+
+  grid.appendChild(PlanCard({
+    title: 'Lifetime',
+    badge: 'Pay once',
+    lede: 'Every current and future Asset Bench tool plus the Cloud API forever',
+    head: 'Every tool forever + 1,000 API ops/mo',
+    lines: [`= ${activeToolCount} browser tools, unrestricted`, `= one key on ${LICENSE_MACHINE_LIMIT} machines`],
+    price: PRICE_HTML,
+    cta: 'Get Lifetime',
+    ctaHref: CHECKOUT_URL,
+    renews: 'Pay once. No subscription, yours forever.',
+    features: [`Unlocks ${tool.name} and every future tool, for good`, '1,000 Cloud API operations/month', 'Every browser extension unlocked', 'Pay once, nothing to cancel'],
+    tone: 'copper',
+  }));
   grid.style.setProperty('--plans', grid.children.length);
 
   const panel = document.createElement('div');

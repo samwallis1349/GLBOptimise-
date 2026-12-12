@@ -467,6 +467,23 @@
   background: rgba(251, 191, 36, 0.14);
   color: #fef3c7;
 }
+.swg__collapse {
+  min-width: 22px;
+  padding: 0 5px;
+  color: #fbbf24;
+  border-color: rgba(251, 191, 36, 0.38);
+}
+.swg.is-collapsed { height: auto; }
+.swg.is-collapsed .swg__top { cursor: pointer; }
+.swg.is-collapsed > :not(.swg__top) { display: none !important; }
+.sws-paycard.is-collapsed,
+.vlt-studio__gadget.is-collapsed {
+  min-height: 0 !important;
+  height: auto !important;
+  align-self: start;
+  padding-top: 9px;
+  padding-bottom: 9px;
+}
 
 /* 5 Compact Categories — single-row horizontal scroll on narrow screens */
 .swg__cats {

@@ -1,20 +1,19 @@
 import { getToolById } from './tools.js';
 
 /**
- * Single-tool licences sold on their own for £3 once (unlimited downloads on that tool forever).
+ * Individual tool licences sold on their own for £4.99 once (unlimited downloads on that tool forever).
  * A tool's key unlocks that tool permanently in the browser, on up to TOOL_DEVICE_LIMIT devices
  * (e.g. phone + computer), via services/LicenseService.js.
- * The All Access / lifetime license unlocks every tool forever plus the Cloud API.
+ * Full Access (£7.99/month) and Lifetime (£39.99 once) unlock every tool plus the Cloud API and extensions.
  *
- * 💳 Since 16 Nov 2026 every tool is sold through the one Stripe "Single Tool" product: /checkout?plan=tool&tool=<id>
+ * 💳 Every tool is sold through the one Stripe "Asset Bench Single Tool" product: /checkout?plan=tool&tool=<id>
  * (worker/stripe.js) makes a key for just that tool. TOOL_PRODUCTS below is kept for a tool that ever
- * needs its own product. (desktop/build.mjs can also build an optional Windows app from
- * the same product, but nothing on the site offers it.)
+ * needs its own product.
  */
 
-export const TOOL_PRICE_LABEL = '£3'; // 22 Nov 2026: £3 once (unlimited on that tool); Stripe default price price_1UeclADI4yFTZUk49UaxWlXj
+export const TOOL_PRICE_LABEL = '£4.99'; // £4.99 once (unlimited on that tool); Stripe price price_1Ulp8eDI4yFTZUk4KtnsEe7W (lookup: single_tool_499)
 
-/** Single-tool £3 licences have no download cap (null = unlimited). Matches STRIPE_PLANS.tool in worker/stripe.js. */
+/** Individual tool licences have no download cap (null = unlimited). Matches STRIPE_PLANS.tool in worker/stripe.js. */
 export const TOOL_DOWNLOADS_LIMIT = null;
 
 /** Devices one tool key can be used on. Must match STRIPE_PLANS.tool.limit in worker/stripe.js. */

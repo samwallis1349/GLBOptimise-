@@ -16,7 +16,7 @@ const COLOURING_MODEL = '@cf/black-forest-labs/flux-2-klein-4b';
 // user, 5 Dec 2026: "we're using the basic chatgpt image, i want to use the 2.66 sunburst model" (gpt-image-2.6-sunburst)
 const OPENAI_COLOURING_MODEL = 'gpt-image-2.6-sunburst';
 const DAILY_CAP = 40; // AI calls per visitor per day (cached answers don't count)
-const COLOURING_DAILY_CAP = 20; // Free AI colouring page conversions per visitor per day
+const COLOURING_DAILY_CAP = 200; // Free AI colouring page conversions per visitor per day
 const OPENAI_DAILY_CAP = 25; // Paid OpenAI colouring page cap per visitor per day (cost safety guard)
 // Robot Lair (shop page): Pro AI free to everyone, paid from the site's OpenAI balance (user, 4 Dec 2026: "make the
 // open ai free on the website for the lair, it'll run out when I run out"). Per visitor per day, so one person can't
@@ -57,7 +57,7 @@ function cleanSvg(text) {
   if (!/xmlns=/.test(svg)) svg = svg.replace(/<svg/i, '<svg xmlns="http://www.w3.org/2000/svg"');
   return svg;
 }
-const PRO_MONTHLY_CREDITS = { allaccess: 50, team: 100, tool: 20, default: 30 };
+const PRO_MONTHLY_CREDITS = { allaccess: 50, fullaccess: 50, team: 100, tool: 20, default: 30 };
 
 const SAFE_FALLBACK_PROMPT =
   'Black and white line art illustration on a pure solid white background. Clean confident black ink outlines only, fillable white shapes, zero colour, zero grey shading, zero gradients, colouring book page style.';
@@ -80,35 +80,51 @@ const XMAS_GENTLE_PROMPT =
 const STYLE_PROMPTS = {
   // the Robot Lair's Christmas page (user, 4 Dec 2026: "use the free AI with that christmas prompt instead")
   xmas: XMAS_FREE_PROMPT,
+  scene:
+    'Create a complete, commercial-grade black-and-white colouring book page from this ENTIRE illustrated scene. ' +
+    'PRESERVE EVERYTHING IN THE IMAGE — keep the main subject, ALL foreground elements (rubble, ground, rocks, debris, props), ALL midground details, AND ALL background scenery (buildings, windows, skyline, clouds, mountains, trees, vehicles, energy effects) in their exact positions and proportions. ' +
+    'DO NOT erase, crop, or remove the background or foreground scenery! ' +
+    'Convert every coloured and dark-shaded surface — including dark skies, shadows, and dark rubble — into crisp, clean, fillable pure white (#FFFFFF) interior shapes outlined by confident pure black (#000000) ink lines. ' +
+    'Zero colour, zero grey shading, zero large solid black fills, zero gradients, zero cross-hatching, zero text or watermarks. ' +
+    'Every foreground, subject, and background object must remain as crisp, closed, ready-to-colour black outlines on pure white.',
+
   clean:
     'Create a clean, commercial-grade black-and-white colouring book page from this illustration. ' +
-    'Preserve the exact subject proportions, pose, silhouette, outfit details, emblems, and folds with high fidelity. ' +
+    'Preserve the exact subject proportions, pose, silhouette, outfit details, emblems, folds, AND any foreground or background scenery present in the image with high fidelity. ' +
     'Use only pure black (#000000) confident, smooth vector-style ink outlines on a pure solid white (#FFFFFF) background. ' +
-    'Convert all coloured and shaded surfaces into clean fillable white interior shapes. ' +
-    'Zero colour, zero grey shading, zero gradients, zero cross-hatching, zero textures, zero background scenery, zero text or watermarks. ' +
-    'Bold clean outer silhouette with crisp corners and smooth continuous internal linework.',
+    'Convert all coloured and shaded surfaces (including dark skies and shadows) into clean fillable white interior shapes. ' +
+    'Zero colour, zero grey shading, zero gradients, zero cross-hatching, zero textures, zero text or watermarks. ' +
+    'Bold clean outer silhouettes with crisp corners and smooth continuous internal linework.',
 
   kids:
     'Create a bold, simple black-and-white colouring book page from this illustration. ' +
-    'Preserve the exact character proportions, pose, and silhouette while simplifying tiny details into big, clear, easy-to-colour closed shapes. ' +
+    'Preserve the exact character proportions, pose, silhouette, and any foreground or background scenery while simplifying tiny details into big, clear, easy-to-colour closed shapes. ' +
     'Use extra-thick, bold, smooth, friendly pure black (#000000) marker-style outlines on a pure solid white (#FFFFFF) background. ' +
     'Convert all colours and shaded areas into large pure white fillable spaces suitable for crayons and markers. ' +
-    'Zero colour, zero grey shading, zero gradients, zero tiny clutter, zero background pattern, zero text or watermarks.',
+    'Zero colour, zero grey shading, zero gradients, zero tiny clutter, zero text or watermarks.',
 
   detailed:
     'Create a detailed, intricate black-and-white ink colouring book page from this illustration. ' +
-    'Preserve the exact proportions, pose, silhouette, and every fine engraving, seam, trim, emblem, and cloth fold with precision. ' +
+    'Preserve the exact proportions, pose, silhouette, every fine engraving, seam, trim, emblem, cloth fold, AND all foreground and background scenery with precision. ' +
     'Use crisp, refined pure black (#000000) technical-pen ink lines on a pure solid white (#FFFFFF) background with clean closed fillable sections. ' +
     'Convert all coloured and shaded surfaces into pure white fillable areas. ' +
-    'Zero colour, zero grey shading, zero gradients, zero smudging, zero background pattern, zero text or watermarks.',
+    'Zero colour, zero grey shading, zero gradients, zero smudging, zero text or watermarks.',
 
   manga:
     'Create a dynamic, professional comic-ink black-and-white colouring page from this illustration. ' +
-    'Preserve the exact proportions, pose, silhouette, and every outfit detail. ' +
+    'Preserve the exact proportions, pose, silhouette, outfit detail, and all foreground and background scenery from the image. ' +
     'Use crisp, confident comic-ink black lines (#000000) with strong bold outer contours, clean tapered line weights, and sharp geometric edges on a pure solid white (#FFFFFF) background. ' +
     'Convert all coloured and shaded surfaces into clean pure white fillable shapes. ' +
-    'Zero colour, zero grey wash, zero screentones, zero halftones, zero gradients, zero background pattern, zero text or watermarks.',
+    'Zero colour, zero grey wash, zero screentones, zero halftones, zero gradients, zero text or watermarks.',
 };
+
+function isAdminKey(request, env, form = null) {
+  const auth = request.headers.get('Authorization') || '';
+  const bearer = auth.startsWith('Bearer ') ? auth.slice(7).trim() : '';
+  const key = String(form?.get?.('license_key') || bearer || request.headers.get('X-Admin-Key') || '').trim();
+  if (!key) return false;
+  return Boolean((env?.ADMIN_UNLOCK_KEY && key === env.ADMIN_UNLOCK_KEY) || (env?.API_ADMIN_KEY && key === env.API_ADMIN_KEY));
+}
 
 async function verifyProLicense(request, env, rawKey) {
   const key = String(rawKey || '').trim();
@@ -126,7 +142,11 @@ async function verifyProLicense(request, env, rawKey) {
   if (!record || record.status !== 'active') {
     return { allowed: false, reason: 'invalid' };
   }
-  // Single-tool key must be for line-studio or image-to-vector (or all-access/team)
+  if (record.subscription) {
+    const subStatus = await env.TRIALS.get(`licsub:${record.subscription}`);
+    if (subStatus && subStatus !== 'active') return { allowed: false, reason: 'invalid' };
+  }
+  // Single-tool key must be for line-studio or image-to-vector (or Full Access / Lifetime / Team)
   if (record.plan === 'tool' && record.tool && !['line-studio', 'image-to-vector'].includes(record.tool)) {
     return { allowed: false, reason: 'wrong_tool' };
   }
@@ -381,7 +401,7 @@ export async function colouringPage(request, env) {
         }, 429);
       }
       const msg = pro.reason === 'wrong_tool'
-        ? 'Your single-tool licence is for a different tool. Unlock Line Studio or All-Access to use Pro AI (OpenAI).'
+        ? 'Your single-tool licence is for a different tool. Unlock Line Studio, Full Access or Lifetime to use Pro AI (OpenAI).'
         : pro.reason === 'invalid'
           ? 'Licence key not recognised or no longer active. Enter a valid Asset Bench licence key to use Pro AI.'
           : 'Pro AI (OpenAI) is a paid feature. Enter your Asset Bench licence key or unlock access on the Pricing page.';
@@ -458,8 +478,9 @@ export async function colouringPage(request, env) {
 
   // ---- FREE OPTION: Cloudflare Workers AI FLUX.2 Klein 4B ----
   if (!env.AI) return json({ ok: false, error: 'Workers AI is not enabled on this deployment.' }, 503);
-  if (!(await underColouringCap(request, env))) {
-    return json({ ok: false, error: 'Daily free AI limit reached (20/day). Try again tomorrow or unlock Pro AI.', limit: true }, 429);
+  const adminFree = isAdminKey(request, env, formIn);
+  if (!adminFree && !(await underColouringCap(request, env))) {
+    return json({ ok: false, error: `Daily free AI limit reached (${COLOURING_DAILY_CAP}/day). Try again tomorrow or unlock Pro AI.`, limit: true }, 429);
   }
 
   const fileBytes = await file.arrayBuffer();
@@ -1139,10 +1160,10 @@ const STYLE_LOOKS = {
 };
 const styleSystem = (look) =>
   'You write prompts for an AI that redraws a reference picture as a black-and-white colouring book page. Given a ' +
-  'character description, write ONE prompt of 80-130 words: redraw the character from the reference picture in the ' +
-  'same pose and proportions, keeping its distinctive features (described concretely), on a plain pure white ' +
-  `background with no scenery. Line style: ${look}. Closed fillable shapes, no shading, no grey, no gradients, no ` +
-  'hatching, no words or letters. Never use any colour words. Reply with the prompt only.';
+  'description, write ONE prompt of 90-140 words: redraw the entire reference picture — subject, foreground elements, ' +
+  'and any background scenery — in the same positions and proportions, keeping every distinctive feature concretely as ' +
+  `crisp pure black outlines on pure white. Line style: ${look}. Closed fillable white shapes, no shading, no grey, no ` +
+  'gradients, no hatching, no solid black fills, no words or letters. Never use any colour words. Reply with the prompt only.';
 
 /*
  * The lair's paid pipeline (user, 5 Dec 2026: "Astra plans each page. It looks at the customer's photo and writes the
@@ -1161,24 +1182,36 @@ const ASTRA_ASK =
   'body shape, head/face/hair, outfit, held items, 3-5 distinctive features. Shapes only, no colours.\n' +
   '"prompt": the image-generation prompt (120-220 words) that redraws THIS character, its distinctive features named ' +
   'concretely, in the brief below. Never use colour words.\n\nThe brief:\n';
-// 🎨 The lair's colouring page product (user, 5 Dec 2026: "user uploads model, we make action scene of character 8
-// colours - pass through our tool colouring studio. present it for download"): Astra plans the same Christmas action
-// scene, GPT Image draws it in full colour with 8 flat colours and bold black outlines; the lair then locks it to exactly
-// 8 colours (the Master Copy) and runs it through ColouringStudio's own engine for the black-and-white page.
-const COLOUR8_BRIEF = CLAUDE_BRIEF
-  .replace(/^Create a clean black-and-white children's colouring book page/, 'Create a bold full-colour comic illustration')
-  .replace(/\nOptional Text:[^\n]*/, '')
-  .replace(/\nStyle Rules:[^\n]*/, '\nStyle Rules: Flat cel-style colour using EXACTLY 8 solid flat colours in total (choose them from the character\'s own colours plus festive reds, greens and golds), every shape filled with ONE flat colour. Thick, clean, closed black outlines around every shape, like a coloured-in colouring book page. NO gradients, NO shading, NO highlights, NO textures, NO soft lighting, NO glow, NO blur, NO tiny details or speckles. Large simple colour areas. Vertical portrait 2:3 poster aspect ratio.')
-  + '\nLayout: leave the top 20% and the bottom 12% of the page plain flat white (titles are added later). '
-  + 'No words, letters or captions anywhere; the only writing is the numbers on the calendar doors.';
+// 🎨 The Robot Lair's 8-Colour Action Scene + Colouring Pack (6 Dec 2026, user: "ASSETBENCH — 8 COLOUR ACTION SCENE GENERATOR"
+// + "use this prompt in the robot lair on the shop page. change product to a zip with the colour copy and the copy we then
+// only run through our colouring page tool"): Astra studies the uploaded subject and writes an intelligent 8-colour graphic-novel
+// action scene prompt; GPT Image draws the colour master; the lair quantises it to EXACTLY 8 distinct RGB colours, runs it ONLY
+// through ColouringStudio for the colouring page copy, and bundles both into a downloadable ZIP.
+const COLOUR8_BRIEF = `Transform the uploaded image into an EXPLOSIVE, high-energy graphic novel / comic cover / gaming ACTION SCENE using EXACTLY FIVE DISTINCT COLOURS.
+
+CRITICAL ACTION TRANSFORMATION (DO NOT keep the original static pose or plain/white background):
+- Intelligently identify the main subject and keep its recognisable likeness, face, proportions, outfit and key features, BUT COMPLETELY RE-POSE it into a dramatic, mid-motion heroic action pose (leaping toward the viewer, sprinting, lunging, charging into battle, drifting at speed, soaring mid-air, arms/limbs in bold foreshortened movement).
+- COMPLETELY REPLACE the background with a rich, cinematic action environment tailored to the subject:
+  - A person becomes a heroic action protagonist leaping through sparks, crashing debris, rooftops, storm skies or cinematic adventure ruins.
+  - An animal or dog becomes a daring adventure hero bounding across rocky cliffs, rushing rapids, forest trails or dramatic storm-lit terrain.
+  - A car or vehicle becomes the centre of an explosive high-speed racing chase with flying gravel, drift smoke plumes, banked track barriers and dramatic sky.
+  - A robot becomes a futuristic combat warrior blasting through a sci-fi battlefield with energy arcs, armoured structures, clouds and flying fragments.
+  - A fantasy creature becomes the star of an epic battle amid mountains, lightning, castle battlements and magical energy bursts.
+  - An ordinary object or product becomes the dramatic centrepiece of a thrilling stylised adventure scene bursting with environmental action and movement.
+- Use a dynamic low-angle tilted cinematic camera, dramatic rim lighting, foreground/midground/background depth, flying particles/debris/clouds/splashes and strong directional movement.
+
+Art direction & colour rules:
+- Bold graphic novel / screen-print action poster illustration — dramatic and detailed, NOT photorealistic.
+- Select an intelligent 5-colour palette tailored to the subject and action scene covering: (1) dark outline / deep shadow, (2) main subject colour, (3) secondary subject colour, (4) environmental colour, (5) bright highlight / accent colour.
+- Sharp crisp contours, strong silhouettes, controlled shadows, zero gradients, zero soft blending, zero muddy or washed-out colours.
+- Keep region sizes sensible for clean colouring: NO large solid block colours (1 cm² maximum per contiguous colour area — never leave an empty solid-colour sky or big solid black shadow pit; fill skies with stylized clouds, smoke plumes, rays, lightning or distant skyline and give shadows crisp lit facets) and NO microscopic clutter/tiny spaces under 1/5 cm² (0.2 cm² minimum).
+- NO text, NO words, NO captions, NO watermarks, NO added logos.
+- Full-bleed vertical portrait 2:3 action poster with zero white margins.`;
 const COLOUR8_ASK =
-  'You plan a full-colour Christmas action scene of the character in this picture, which will later be turned into a ' +
-  'colouring book page. Reply with JSON only.\n' +
-  '"description": 2-4 short sentences for an illustrator who must redraw the character recognisably: what it is, ' +
-  'body shape, head/face/hair, outfit, held items, its main colours, 3-5 distinctive features.\n' +
-  '"prompt": the image-generation prompt (120-220 words) that redraws THIS character, its distinctive features named ' +
-  'concretely, in the brief below. Name the 8 flat colours the picture uses (the character\'s own first).\n\nThe brief:\n';
-const COLOUR8_SUFFIX = ' Exactly 8 flat solid colours plus thick black outlines, no gradients, no shading, no texture.';
+  'You are a top comic-book and video-game action cover art director turning the uploaded subject into an explosive 5-colour ACTION SCENE. Reply with JSON only.\n' +
+  '"description": 2-4 concise sentences identifying the exact main subject (person, animal, vehicle, robot, creature, character or object), its recognisable features, key colours and the thrilling action scenario you are putting it into.\n' +
+  '"prompt": a vivid 150-240 word image-generation prompt that preserves THIS exact subject\'s likeness while COMPLETELY RE-POSING it out of any static pose into a dynamic mid-motion action pose and REPLACING the background with a full, dramatic cinematic action environment (low-angle camera, motion, flying debris/sparks/clouds/scenery). Name the exact 5 flat solid palette colours (dark outline / deep shadow, main subject, secondary subject, environment, bright highlight / accent). Keep colour shapes clean and well-sized: NO large block colours (1 cm² max) and NO tiny spaces under 1/5 cm² (0.2 cm² min). No text, no watermarks, no gradients.\n\nThe brief:\n';
+const COLOUR8_SUFFIX = ' Dramatic mid-motion graphic novel ACTION SCENE, dynamic re-posed subject bursting forward in an explosive cinematic environment (NOT a static portrait or plain background), bold screen-print illustration, exactly 5 distinct flat solid colours, crisp sharp contours, sensible clean colour regions (1 cm² max, no tiny spaces under 1/5 cm²), no gradients, no photorealism, no text, no watermarks.';
 async function openAiModels(env) {
   const key = 'oa:models:v1';
   const cached = env.TRIALS && (await env.TRIALS.get(key, 'json'));
@@ -1206,7 +1239,7 @@ async function underSiteCap(env, kind, cap) {
   await env.TRIALS.put(key, String(n + 1), { expirationTtl: 2 * 86400 });
   return true;
 }
-async function astraPlan(env, model, bytes, type, ask = ASTRA_ASK + XMAS_FREE_PROMPT) {
+async function astraPlan(env, model, bytes, type, ask = COLOUR8_ASK + COLOUR8_BRIEF) {
   const res = await fetch('https://api.openai.com/v1/responses', {
     method: 'POST',
     headers: { Authorization: `Bearer ${env.OPENAI_API_KEY}`, 'content-type': 'application/json' },
@@ -1260,19 +1293,21 @@ export async function colouringPipeline(request, env) {
   if (!file || typeof file.arrayBuffer !== 'function') return json({ ok: false, error: 'Missing image file.' }, 400);
   if (file.size > 6 * 1024 * 1024) return json({ ok: false, error: 'Image too large (max 6 MB).' }, 413);
   if (!env.AI) return json({ ok: false, error: 'Workers AI is not enabled on this deployment.' }, 503);
-  if (!(await underColouringCap(request, env))) return json({ ok: false, limit: true, error: `Daily free AI limit reached (${COLOURING_DAILY_CAP}/day). Try again tomorrow.` }, 429);
+  const adminPipe = isAdminKey(request, env, form);
+  if (!adminPipe && !(await underColouringCap(request, env))) return json({ ok: false, limit: true, error: `Daily free AI limit reached (${COLOURING_DAILY_CAP}/day). Try again tomorrow.` }, 429);
   const bytes = new Uint8Array(await file.arrayBuffer());
   const type = file.type || 'image/jpeg';
-  const style = STYLE_LOOKS[form.get('style')] ? String(form.get('style')) : 'xmas';
-  const xmas = style === 'xmas';
+  const hasStudioStyle = Boolean(STYLE_LOOKS[form.get('style')]);
+  const style = hasStudioStyle ? String(form.get('style')) : 'action8';
   const side = (v, d) => { const n = Number(v); return n ? Math.max(512, Math.min(1024, Math.round(n / 16) * 16)) : d; };
   const outW = side(form.get('width'), PIPE_W), outH = side(form.get('height'), PIPE_H);
-  const system = xmas ? PROMPT_SYSTEM : styleSystem(STYLE_LOOKS[style]);
-  const template = STYLE_PROMPTS[style];
-  // the lair asks for engine=astra; the paid path only if the key is set and today's caps allow it
-  const wantAstra = xmas && form.get('engine') === 'astra' && Boolean(env.OPENAI_API_KEY);
-  const colour8 = wantAstra && form.get('look') === 'colour8'; // 🎨 the 8-colour action scene, then ColouringStudio in the lair
-  const astraOk = wantAstra && (await underOpenAiCap(request, env, ASTRA_VISITOR_DAILY_CAP, 'astra')) && (await underSiteCap(env, 'astra', ASTRA_SITE_DAILY_CAP));
+  const system = hasStudioStyle ? styleSystem(STYLE_LOOKS[style]) : PROMPT_SYSTEM;
+  const template = STYLE_PROMPTS[style] || COLOUR8_BRIEF;
+  // the lair asks for engine=astra (no studio style, or look=colour8): always 8-Colour Action Scene, never Christmas
+  const wantColour8 = !hasStudioStyle || form.get('look') === 'colour8';
+  const wantAstra = !hasStudioStyle && form.get('engine') === 'astra' && Boolean(env.OPENAI_API_KEY);
+  const colour8 = wantAstra && wantColour8;
+  const astraOk = wantAstra && (adminPipe || ((await underOpenAiCap(request, env, ASTRA_VISITOR_DAILY_CAP, 'astra')) && (await underSiteCap(env, 'astra', ASTRA_SITE_DAILY_CAP))));
 
   const { readable, writable } = new TransformStream();
   const w = writable.getWriter();
@@ -1301,15 +1336,14 @@ export async function colouringPipeline(request, env) {
     } else if (wantAstra) {
       await send({ step: 'fallback', text: 'Daily OpenAI limit reached - the free AI is making it' });
     }
-    // planned by Astra already: only the drawing falls back
-    // (the 8-colour plan isn't line art: the free AI gets the line-art brief instead, and the lair just offers that page)
-    if (astraPrompt) return freeDraw(colour8 ? XMAS_FREE_PROMPT : astraPrompt);
+    // planned by Astra already: only the drawing falls back (keep the 8-colour action prompt when look=colour8!)
+    if (astraPrompt) return freeDraw(astraPrompt, wantColour8);
 
     // 1. analyse
     let description = '';
     let visionErr = '';
     try {
-      const ask = { prompt: ANALYSE_ASK, image: [...bytes], max_tokens: 220 };
+      const ask = { prompt: wantColour8 ? 'Describe the main subject in this picture in 2-3 sentences: what it is (person, animal, vehicle, robot, creature or object), its recognisable features, pose and main colours.' : ANALYSE_ASK, image: [...bytes], max_tokens: 220 };
       let out;
       try { out = await env.AI.run(VISION_MODEL, ask); } catch (e) {
         // Meta's model wants its licence accepted once per account
@@ -1317,15 +1351,32 @@ export async function colouringPipeline(request, env) {
         await env.AI.run(VISION_MODEL, { prompt: 'agree' }).catch(() => {});
         out = await env.AI.run(VISION_MODEL, ask);
       }
-      description = inkOnly(textOf(out).replace(/\*/g, '')).replace(/\s+/g, ' ').trim().slice(0, 700);
+      const rawDesc = textOf(out).replace(/\*/g, '');
+      description = (wantColour8 ? rawDesc : inkOnly(rawDesc)).replace(/\s+/g, ' ').trim().slice(0, 700);
     } catch (e) { visionErr = String(e?.message || e).slice(0, 300); }
     const seen = Boolean(description); // only a real description goes to the prompt writer (it invents otherwise)
-    if (!description) description = 'the character from the reference picture, with its recognisable shape, face and outfit';
+    if (!description) description = 'the subject from the reference picture, with its recognisable silhouette, details and characteristics';
     if (visionErr) console.warn('colouring-pipeline vision:', visionErr);
     await send({ step: 'analyse', text: description });
 
     // 2. prompt
     let prompt = '';
+    if (wantColour8) {
+      if (seen) try {
+        const out = await env.AI.run(PLAN_MODEL, {
+          messages: [
+            { role: 'system', content: 'Write ONE vivid 130-190 word image-generation prompt transforming the uploaded subject into an EXPLOSIVE 5-colour graphic-novel ACTION SCENE. Keep the subject recognisable, BUT COMPLETELY RE-POSE it into a dynamic mid-motion action pose (leaping, charging, racing, soaring) and REPLACE the background with a full dramatic cinematic action environment (low-angle camera, motion, flying sparks/debris/clouds/scenery). Name 5 flat solid colours (dark outline / deep shadow, main subject, secondary subject, environment, bright highlight / accent). Keep colour shapes clean and well-sized (no large block colours over 1 cm², no tiny spaces under 1/5 cm²). Sharp contours, NO gradients, NO photorealism, NO text, NO watermarks. Reply with the prompt only.' },
+            { role: 'user', content: `Subject: ${description}` },
+          ],
+          max_tokens: 320,
+        });
+        prompt = textOf(out).replace(/^["'\s]+|["'\s]+$/g, '').slice(0, 1400);
+      } catch { /* fallback below */ }
+      if (prompt.length < 60) prompt = `${COLOUR8_BRIEF}\nMain subject: ${description}`;
+      prompt = prompt.replace(/[ \t]+/g, ' ').trim() + COLOUR8_SUFFIX;
+      await send({ step: 'prompt', text: prompt });
+      return freeDraw(prompt, true);
+    }
     if (seen) try {
       const out = await env.AI.run(PLAN_MODEL, {
         messages: [{ role: 'system', content: system }, { role: 'user', content: `Character: ${description}` }],
@@ -1337,11 +1388,11 @@ export async function colouringPipeline(request, env) {
     prompt = inkOnly(prompt).replace(/[ \t]+/g, ' ').trim() + INK_ONLY;
     await send({ step: 'prompt', text: prompt });
 
-    return freeDraw(prompt);
+    return freeDraw(prompt, false);
   })().catch((e) => send({ step: 'error', error: String(e?.message || e) })).finally(() => w.close());
 
   // 3. generate (same FLUX.2 call as the colouring page; gentler prompts if the safety filter trips)
-  async function freeDraw(prompt) {
+  async function freeDraw(prompt, isColour8 = false) {
     const run = async (p) => {
       const f = new FormData();
       f.append('prompt', p);
@@ -1354,7 +1405,10 @@ export async function colouringPipeline(request, env) {
     const flagged = (e) => /3030|flagged|safety|nsfw/i.test(String(e?.message || e || ''));
     let out = null;
     let failed = false;
-    for (const p of [prompt, xmas ? XMAS_GENTLE_PROMPT : template, SAFE_FALLBACK_PROMPT]) {
+    const fallbacks = isColour8
+      ? [prompt, `Explosive 5-colour graphic novel screen-print ACTION SCENE re-posing the uploaded subject into a heroic mid-motion leap with a full dramatic adventure environment, flying energy and dynamic low-angle composition, crisp contours, clean colour shapes (1 cm² max, no tiny spaces under 1/5 cm²), no gradients, no text, no watermarks.`]
+      : [prompt, template, SAFE_FALLBACK_PROMPT];
+    for (const p of fallbacks) {
       try { out = await run(p); break; } catch (e) {
         if (!flagged(e)) { failed = true; await send({ step: 'generate', error: 'The free AI could not draw it - please try again.' }); break; }
       }
@@ -1364,7 +1418,7 @@ export async function colouringPipeline(request, env) {
       if (typeof out.image === 'string') { b64 = out.image; if (b64.startsWith('iVBOR')) mime = 'image/png'; }
       else if (out instanceof Uint8Array) { b64 = bytesToBase64(out); if (out[0] === 0x89) mime = 'image/png'; }
       else if (typeof out?.getReader === 'function') { const u = new Uint8Array(await new Response(out).arrayBuffer()); b64 = bytesToBase64(u); if (u[0] === 0x89) mime = 'image/png'; }
-      await send(b64 ? { step: 'generate', image: `data:${mime};base64,${b64}`, width: outW, height: outH, style } : { step: 'generate', error: 'The free AI returned no picture.' });
+      await send(b64 ? { step: 'generate', image: `data:${mime};base64,${b64}`, width: outW, height: outH, style, ...(isColour8 ? { look: 'colour8' } : {}) } : { step: 'generate', error: 'The free AI returned no picture.' });
     } else if (!failed) {
       await send({ step: 'generate', error: "The free AI's safety filter turned this picture down - please try a different picture." });
     }

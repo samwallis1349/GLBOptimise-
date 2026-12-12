@@ -42,7 +42,7 @@ const getSphere = async () => (sphere ??= await sphereGlb(120, { textureSize: [1
 test('pricing, targets and intent are public', async () => {
   const { call } = setup();
   const pricing = await (await call('/api/v1/pricing')).json();
-  assert.deepEqual(pricing.plans.map((p) => [p.id, p.price.amount, p.quota]), [['trial', 0, 100], ['allaccess', 15, 1000], ['all', 50, 5000]], 'retired plans are never listed');
+  assert.deepEqual(pricing.plans.map((p) => [p.id, p.price.amount, p.quota]), [['trial', 0, 100], ['fullaccess', 7.99, 1000], ['allaccess', 39.99, 1000]], 'retired plans are never listed');
   assert.deepEqual(pricing.products.map((p) => p.id), ['check', 'game-ready', 'app-assets']);
   assert.ok(pricing.advanced.includes('POST /api/v1/3d/reduce'));
   assert.ok((await (await call('/api/v1/targets')).json()).targets.prop);
@@ -609,7 +609,7 @@ test('All Access includes the API: new keys by webhook, existing keys on first u
   // A new subscriber: the webhook issues the key, and the sale is still recorded for the site.
   assert.match((await hook('license_key_created', { order_id: 90, product_id: 1420844, key: 'AAAAAAAA-1111-2222-3333-444444444444' })).api, /key issued \(allaccess\)/);
   const plan = (await (await me('AAAAAAAA-1111-2222-3333-444444444444')).json()).plan;
-  assert.deepEqual([plan.id, plan.name], ['allaccess', 'All Access']);
+  assert.deepEqual([plan.id, plan.name], ['allaccess', 'Lifetime']);
   const sale = await hook('order_created', { order_id: 90, first_order_item: { product_id: 1420844 }, total: 25, currency: 'GBP', status: 'paid' });
   assert.deepEqual(sale, { ok: true }, 'order_created still reaches site sales');
 

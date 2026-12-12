@@ -5,11 +5,13 @@ import { getCurrentPath, onRouteChange } from '../../app/router.js';
 import { iconSvg } from '../utils/icons.js';
 import { openCommandPalette } from '../effects/CommandPalette.js';
 import { openApiPanel } from './ApiLaunchModal.js';
+import { basketCount, openGlobalBasket } from '../../pages/vault/shopBasket.js';
 
 const NAV_LINKS = [
   { label: 'Tools', path: '/tools' },
   { label: 'Shop', path: '/shop' },
   { label: 'Guides', path: '/guides' },
+  { label: 'News', path: '/news' },
   { label: 'About', path: '/about' },
   { label: 'Pricing', path: '/pricing' },
 ];
@@ -51,6 +53,23 @@ export function Header() {
 
 
   // The ◐ theme button was removed (16 Nov review): it did nothing yet. Add it back with the theme switcher.
+
+  const basketBtn = document.createElement('button');
+  basketBtn.type = 'button';
+  basketBtn.className = 'ab-header__basket';
+  basketBtn.setAttribute('aria-label', 'Open checkout basket');
+  basketBtn.style.cssText = 'display:inline-flex;align-items:center;gap:6px;padding:7px 11px;border-radius:10px;border:1px solid rgba(255,255,255,0.14);background:rgba(255,255,255,0.04);color:inherit;font-size:0.82rem;font-weight:600;cursor:pointer;white-space:nowrap;';
+  const initCount = basketCount();
+  basketBtn.innerHTML = `<span aria-hidden="true">🛒</span><span>Basket</span><span data-basket-count${initCount ? '' : ' hidden'} style="min-width:18px;height:18px;padding:0 5px;border-radius:999px;background:var(--accent,#f59e0b);color:#0b0d13;font-size:0.72rem;font-weight:800;display:inline-flex;align-items:center;justify-content:center;">${initCount}</span>`;
+  basketBtn.addEventListener('click', () => openGlobalBasket());
+  window.addEventListener('ab:basket-change', () => {
+    const n = basketCount();
+    const badge = basketBtn.querySelector('[data-basket-count]');
+    if (badge) {
+      badge.textContent = String(n);
+      badge.hidden = n === 0;
+    }
+  });
 
   const tryApi = document.createElement('button');
   tryApi.type = 'button';
@@ -99,14 +118,14 @@ export function Header() {
   document.addEventListener('click', (e) => { if (!menu.hidden && !header.contains(e.target)) setMenu(false); });
   window.matchMedia('(min-width: 900px)').addEventListener?.('change', (e) => { if (e.matches) setMenu(false); });
 
-  right.append(SchemeSwitch(), tryApi, menuToggle);
+  right.append(SchemeSwitch(), basketBtn, tryApi, menuToggle);
   inner.append(brand, nav, search.el, right);
   header.append(inner, menu);
 
   function updateActiveState(path) {
     [...links, ...menuLinks].forEach((link) => {
       const target = link.dataset.path;
-      const isMatch = path === target || (target === '/guides' && path.startsWith('/guides/')) || (target === '/shop' && (path === '/vault' || path.startsWith('/vault/')));
+      const isMatch = path === target || (target === '/guides' && path.startsWith('/guides/')) || (target === '/news' && path.startsWith('/news/')) || (target === '/shop' && (path === '/vault' || path.startsWith('/vault/') || path.startsWith('/shop/') || path === '/robot-lair'));
       link.classList.toggle('is-active', isMatch);
     });
     setMenu(false);

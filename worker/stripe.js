@@ -2,14 +2,17 @@
  * Stripe payments and Asset Bench's own licence keys (16 Nov 2026: replaces Lemon Squeezy, which also issued and
  * checked the keys; Stripe doesn't, so the Worker does).
  *
- *   GET  /checkout?plan=allaccess|team|tool[&tool=<id>]   -> 303 to a Stripe Checkout page
- *   GET  /api/checkout/result?session_id=cs_...           -> { key, plan, tool } for the thank-you page (/thanks)
- *   POST /api/stripe/webhook                              <- Stripe events (signature checked)
- *   POST /api/licenses/activate | validate | deactivate | spend <- the same form fields and answers as Lemon Squeezy's
- *                                                                   License API, plus `spend` for the £5 100-download Site Pack
+ *   GET  /checkout?plan=allaccess|lifetime|fullaccess|team|tool[&tool=<id>] -> 303 to a Stripe Checkout page
+ *   GET  /api/checkout/result?session_id=cs_...                             -> { key, plan, tool } for /thanks
+ *   POST /api/stripe/webhook                                                <- Stripe events (signature checked)
+ *   POST /api/licenses/activate | validate | deactivate | spend             <- licence API
  *
- * Plans: allaccess £15 once (2 machines, Cloud API 'allaccess'), team £50/month (25 machines, Cloud API 'all' =
- * Studio), tool £3 once (unlimited on one tool, 2 devices), sitepack £5 once (100 site-wide downloads, 2 devices).
+ * Plans:
+ *   allaccess  Lifetime £39.99 once (2 machines, Cloud API 'allaccess' 1,000 ops/mo; keeps internal id 'allaccess' for existing buyers)
+ *   fullaccess Full Access £7.99/month subscription (2 machines, Cloud API 'allaccess' 1,000 ops/mo while active/trialing)
+ *   tool       Individual tool £4.99 once (unlimited on one tool, 2 devices)
+ *   sitepack   Legacy Site Pack £5 once (100 site-wide downloads, 2 devices — hidden from UI, kept working)
+ *   team       Legacy Team £50/month (25 machines, Cloud API 'all' = Studio — hidden from UI, kept working)
  * Each is a Stripe product (STRIPE_PRODUCTS var); its default price is looked up, so changing a price in the Stripe
  * dashboard needs no code change.
  *
@@ -41,12 +44,52 @@ const SESSION_TTL = 30 * 86400;
 const SIG_TOLERANCE_S = 300;
 
 export const STRIPE_PLANS = {
-  allaccess: { id: 'allaccess', name: 'All Access', mode: 'payment', limit: 2, apiPlan: 'allaccess' },
+  allaccess: { id: 'allaccess', name: 'Lifetime', mode: 'payment', limit: 2, apiPlan: 'allaccess' },
+  fullaccess: { id: 'fullaccess', name: 'Full Access', mode: 'subscription', limit: 2, apiPlan: 'fullaccess' },
   team: { id: 'team', name: 'Team', mode: 'subscription', limit: 25, apiPlan: 'all' },
-  tool: { id: 'tool', name: 'Single tool', mode: 'payment', limit: 2, apiPlan: null },
+  tool: { id: 'tool', name: 'Individual tool', mode: 'payment', limit: 2, apiPlan: null },
   sitepack: { id: 'sitepack', name: 'Site Pack', mode: 'payment', limit: 2, downloads: 100, unitAmountPence: 500, currency: 'gbp', apiPlan: null },
 };
-const LIVE = new Set(['active', 'trialing', 'past_due']); // past_due: Stripe is still retrying the card
+
+const PLAN_ALIASES = { lifetime: 'allaccess', full_access: 'fullaccess', single_tool: 'tool' };
+export const resolvePlanId = (raw) => {
+  const key = String(raw || '').trim().toLowerCase();
+  const id = PLAN_ALIASES[key] ?? key;
+  return STRIPE_PLANS[id] ? id : null;
+};
+
+/** Live-mode Stripe Price IDs for the current pricing (account acct_1TU9XFDI4yFTZUk4). */
+export const LIVE_PRICES = {
+  tool: 'price_1Ulp8eDI4yFTZUk4KtnsEe7W',
+  fullaccess: 'price_1UlpAWDI4yFTZUk4tMg2YP6N',
+  allaccess: 'price_1Ulp9kDI4yFTZUk4jy6JEeum',
+};
+
+/**
+ * Recognises both new and legacy Stripe Price IDs so in-flight checkouts and existing
+ * buyers still map to the right plan even if session metadata is absent.
+ */
+export const PRICE_TO_PLAN = {
+  // New live prices
+  price_1Ulp8eDI4yFTZUk4KtnsEe7W: 'tool',       // Individual tool £4.99
+  price_1UlpAWDI4yFTZUk4tMg2YP6N: 'fullaccess', // Full Access £7.99/month
+  price_1Ulp9kDI4yFTZUk4jy6JEeum: 'allaccess',  // Lifetime £39.99
+  // Old prices (active in Stripe until archived after deploy)
+  price_1UeclADI4yFTZUk49UaxWlXj: 'tool',       // Old Single Tool £3
+  price_1UcTmZDI4yFTZUk4tjlvJNJX: 'tool',       // Old Single Tool £0.99
+  price_1UecbaDI4yFTZUk4eCRLcF4N: 'allaccess',  // Old All Access £15
+  price_1UcTlVDI4yFTZUk4ricnIqvO: 'allaccess',  // Old All Access £10
+};
+
+const PRICE_ENV_KEYS = {
+  tool: 'PRICE_SINGLE_TOOL',
+  fullaccess: 'PRICE_FULL_ACCESS_MONTHLY',
+  allaccess: 'PRICE_LIFETIME',
+  team: 'PRICE_TEAM',
+  sitepack: 'PRICE_SITE_PACK',
+};
+
+const LIVE = new Set(['active', 'trialing']); // Subscriptions stay active only while active or trialing
 
 const json = (data, status = 200, extra = {}) => new Response(JSON.stringify(data), { status, headers: { 'Content-Type': 'application/json', 'Cache-Control': 'no-store', ...extra } });
 const CORS = { 'Access-Control-Allow-Origin': '*', 'Access-Control-Allow-Methods': 'POST, OPTIONS', 'Access-Control-Allow-Headers': 'Content-Type, Accept' };
@@ -89,7 +132,60 @@ export async function stripe(env, method, path, params) {
 const priceCache = new Map();
 /** Product names in Stripe: when the STRIPE_PRODUCTS id isn't in this mode (e.g. test ids with a live key), the
  *  active product with this exact name is used, so going live only needs the 3 products made with these names. */
-export const PRODUCT_NAMES = { allaccess: 'Asset Bench All Access', team: 'Asset Bench Team', tool: 'Asset Bench Single Tool', sitepack: 'Asset Bench Site Pack' };
+export const PRODUCT_NAMES = {
+  allaccess: 'Asset Bench All Access',
+  fullaccess: 'Asset Bench Full Access (Monthly)',
+  team: 'Asset Bench Team',
+  tool: 'Asset Bench Single Tool',
+  sitepack: 'Asset Bench Site Pack',
+};
+
+function configuredPriceId(env, planId) {
+  const envKey = PRICE_ENV_KEYS[planId];
+  const direct = envKey ? env?.[envKey] : null;
+  if (direct && typeof direct === 'string' && direct.trim()) return direct.trim();
+  const mapPrice = parseVar(env?.STRIPE_PRICES)[planId];
+  if (mapPrice && typeof mapPrice === 'string' && mapPrice.trim()) return mapPrice.trim();
+  if (String(env?.STRIPE_SECRET_KEY || '').startsWith('sk_live_') && LIVE_PRICES[planId]) {
+    return LIVE_PRICES[planId];
+  }
+  return null;
+}
+
+function planFromPriceId(env, priceId) {
+  if (!priceId) return null;
+  for (const [planId, envKey] of Object.entries(PRICE_ENV_KEYS)) {
+    if (env?.[envKey] === priceId) return planId;
+  }
+  const map = parseVar(env?.STRIPE_PRICES);
+  for (const [planId, pid] of Object.entries(map)) {
+    if (pid === priceId && STRIPE_PLANS[planId]) return planId;
+  }
+  return PRICE_TO_PLAN[priceId] ?? null;
+}
+
+async function resolveSessionPlan(env, session) {
+  const fromMeta = resolvePlanId(session?.metadata?.plan);
+  if (fromMeta) return STRIPE_PLANS[fromMeta];
+  const items = session?.line_items?.data ?? [];
+  for (const item of items) {
+    const pid = typeof item?.price === 'string' ? item.price : item?.price?.id;
+    const matched = planFromPriceId(env, pid);
+    if (matched) return STRIPE_PLANS[matched];
+  }
+  if (session?.id && env?.STRIPE_SECRET_KEY) {
+    try {
+      const expanded = await stripe(env, 'GET', `/checkout/sessions/${encodeURIComponent(session.id)}?expand[0]=line_items`);
+      for (const item of expanded?.line_items?.data ?? []) {
+        const pid = typeof item?.price === 'string' ? item.price : item?.price?.id;
+        const matched = planFromPriceId(env, pid);
+        if (matched) return STRIPE_PLANS[matched];
+      }
+    } catch { /* ignore lookup failure */ }
+  }
+  return null;
+}
+
 async function productFor(env, planId) {
   const productId = parseVar(env.STRIPE_PRODUCTS)[planId];
   if (productId) {
@@ -101,6 +197,8 @@ async function productFor(env, planId) {
   return found;
 }
 async function lineItemFor(env, plan) {
+  const configured = configuredPriceId(env, plan.id);
+  if (configured) return { price: configured, quantity: 1 };
   const hit = priceCache.get(plan.id);
   if (hit && Date.now() - hit.at < 3600e3) return { price: hit.price, quantity: 1 };
   try {
@@ -163,7 +261,7 @@ async function syncApiKey(env, hash, record) {
  * Checkout Session object. Returns { key, record, created }.
  */
 export async function licenceForSession(env, session) {
-  const plan = STRIPE_PLANS[session.metadata?.plan];
+  const plan = await resolveSessionPlan(env, session);
   if (!plan) throw new Error('That checkout was not for an Asset Bench plan.');
   const key = await keyForSession(env, session);
   const { hash, record: existing } = await readRecord(env, key);
@@ -267,7 +365,8 @@ export async function handleCheckout(request, env, toolIds = null) {
   const url = new URL(request.url);
   const origin = shopOrigin(request, env);
   const back = (why) => Response.redirect(`${origin}/pricing?checkout=${encodeURIComponent(why)}`, 303);
-  const plan = STRIPE_PLANS[url.searchParams.get('plan')];
+  const planId = resolvePlanId(url.searchParams.get('plan'));
+  const plan = planId ? STRIPE_PLANS[planId] : null;
   if (!plan) return back('unknown-plan');
   const tool = plan.id === 'tool' ? url.searchParams.get('tool') : null;
   if (plan.id === 'tool' && (!tool || (toolIds && !toolIds.has(tool)))) return back('pick-a-tool');
@@ -348,7 +447,8 @@ export async function handleStripeWebhook(request, env, { onShopOrderPaid } = {}
         await onShopOrderPaid(env, o.metadata.orderId, o);
         return json({ ok: true, action: 'shop_order' });
       }
-      if (!paid(o) || !STRIPE_PLANS[o.metadata?.plan]) return json({ ok: true, ignored: true });
+      const plan = paid(o) ? await resolveSessionPlan(env, o) : null;
+      if (!plan) return json({ ok: true, ignored: true });
       const { key, record } = await licenceForSession(env, o);
       if (!record.emailed && await emailKey(env, o.customer_details?.email, key, record).catch(() => false)) {
         record.emailed = true;
@@ -359,6 +459,11 @@ export async function handleStripeWebhook(request, env, { onShopOrderPaid } = {}
     case 'invoice.paid': {
       const sub = typeof o.subscription === 'string' ? o.subscription : o.subscription?.id ?? o.parent?.subscription_details?.subscription;
       if (sub) await setStatusByHash(env, await env.TRIALS.get(`licsub:${sub}`), 'active');
+      return json({ ok: true });
+    }
+    case 'invoice.payment_failed': {
+      const sub = typeof o.subscription === 'string' ? o.subscription : o.subscription?.id ?? o.parent?.subscription_details?.subscription;
+      if (sub) await setStatusByHash(env, await env.TRIALS.get(`licsub:${sub}`), 'inactive');
       return json({ ok: true });
     }
     case 'customer.subscription.updated':
@@ -479,7 +584,7 @@ export async function handleResendKeys(request, env) {
   try { list = await stripe(env, 'GET', `/checkout/sessions?status=complete&limit=50&customer_details[email]=${encodeURIComponent(email)}`); } catch { return done; }
   const found = [];
   for (const s of list.data ?? []) {
-    if (!paid(s) || !STRIPE_PLANS[s.metadata?.plan]) continue;
+    if (!paid(s) || !await resolveSessionPlan(env, s)) continue;
     const { key, record } = await licenceForSession(env, s);
     found.push({ key, record });
   }

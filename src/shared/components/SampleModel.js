@@ -13,16 +13,16 @@ import { takeHandoff } from '../storage/handoff.js';
 // 4 Dec 2026 (user: "use our robot for an initial model in every tool ... call him assetbench robot"): the AssetBench Robot - rigged (47 bones,
 // right-hand prop bone) with 9 clips (Idle, Walk, Run, Jump, Melee Attack...), so rig, animation and weapon tools work too.
 const DEFAULT_SAMPLE = {
-  url: '/vault/models/benchbot.glb',
+  url: '/vault/models/opt/benchbot.glb?v=20261211',
   name: 'assetbench-robot.glb',
   label: 'the AssetBench Robot',
-  poster: '/vault/benchbot-mascot-sm.webp',
+  poster: '/vault/benchbot-mascot-sm.webp?v=20261211',
 };
 const TOOL_SAMPLES = {};
 const sampleFor = (toolId) => TOOL_SAMPLES[toolId] ?? DEFAULT_SAMPLE;
 // Tools that want more than one model to show themselves working: Asset Compare gets BenchBot as A (before) and an
-// optimised copy as B (after), made with scripts/vault-models/optimise-static.mjs --tris 16000.
-const EXTRA = { 'asset-compare': [['/vault/models/benchbot-optimised.glb', 'benchbot-optimised.glb']] };
+// optimised copy as B (after).
+const EXTRA = { 'asset-compare': [['/vault/models/opt/benchbot-optimised.glb?v=20261211', 'benchbot-optimised.glb']] };
 
 async function fetchFile(url, name) {
   const response = await fetch(url);
@@ -113,16 +113,15 @@ export function SampleModel(tool, container) {
     return true;
   };
 
-  // Load straight away (after the tool has mounted), unless the visitor asked the browser to save data
-  // or arrived via ?demo=assetbench-robot (which already loads & auto-optimises the AssetBench Robot).
+  // Never auto-fetch a GLB on page load: show the poster + button until clicked
+  // (only auto-load if arriving via a tool-to-tool handoff with the visitor's own model).
   queueMicrotask(async () => {
     if (await fromHandoff().catch(() => false)) return;
     if (tool.id === 'optimise-glb' && new URLSearchParams(location.search).get('demo')) {
       done();
       return;
     }
-    if (navigator.connection?.saveData) failed();
-    else load();
+    failed();
   });
   return bar;
 }

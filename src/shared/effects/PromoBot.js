@@ -1,5 +1,6 @@
 import { TOOLS } from '../config/tools.js';
-import { ALL_TOOLS_FREE, CHECKOUT_URL, FREE_USES, PRICE_LABEL } from '../config/billing.js';
+import { ALL_TOOLS_FREE, FREE_USES, FULL_ACCESS_CHECKOUT_URL, FULL_ACCESS_PRICE_LABEL, PRICE_LABEL } from '../config/billing.js';
+import { TOOL_PRICE_LABEL } from '../config/toolProducts.js';
 import { hasStoredLicense } from '../../services/LicenseService.js';
 import { navigate } from '../../app/router.js';
 import { iconSvg } from '../utils/icons.js';
@@ -7,7 +8,8 @@ import { openCommandPalette } from './CommandPalette.js';
 
 /**
  * "Bench Bot" — a small floating helper that points visitors at the right
- * tool and nudges toward All Access (£15 once). Entirely rule-based: it
+ * tool and explains Basic, Individual tool (£4.99), Full Access (£7.99/mo)
+ * and Lifetime (£39.99 once). Entirely rule-based: it
  * matches what the visitor types against the TOOLS registry plus a few
  * canned FAQ intents, so there's no API, no cost and nothing leaves the
  * browser. Mounted once from App.js, outside the router's DOM, like the
@@ -63,9 +65,9 @@ function isLive(tool) {
 }
 
 function pricePitch() {
-  if (hasStoredLicense()) return "You've got All Access — every tool and the Cloud API are unlocked. Thanks for backing Asset Bench!";
+  if (hasStoredLicense()) return "Your licence is active — every tool and the Cloud API are unlocked. Thanks for backing Asset Bench!";
   if (ALL_TOOLS_FREE) return 'Every tool is free for everyone at the moment — no trial, no key needed.';
-  return `Every tool works freely in your browser, with ${FREE_USES} free downloads per tool, no card needed. After that, unlock any single tool unlimited for £3 once, grab 100 site-wide downloads for £5, or All Access (${PRICE_LABEL}) for every Asset Bench tool forever plus the Cloud API (1,000 ops/mo) — no subscription, and browser tools never upload your files.`;
+  return `Start free on Basic with ${FREE_USES} free downloads per tool, no card needed. After that, unlock an Individual tool forever for ${TOOL_PRICE_LABEL} once, subscribe to Full Access (${FULL_ACCESS_PRICE_LABEL}, cancel any time), or pay once for Lifetime (${PRICE_LABEL}) — both include every browser tool, every extension and 1,000 Cloud API ops/month. Browser tools never upload your files.`;
 }
 
 /** Scores tools against the message: goal hints first, then registry text overlap. */
@@ -140,7 +142,7 @@ function toolCardHtml(tool) {
 }
 
 const ACTIONS = {
-  buy: () => `<a class="promo-bot__action promo-bot__action--primary" href="${CHECKOUT_URL}" target="_blank" rel="noopener">Get All Access — ${PRICE_LABEL}</a>`,
+  buy: () => `<a class="promo-bot__action promo-bot__action--primary" href="${FULL_ACCESS_CHECKOUT_URL}" target="_blank" rel="noopener">Get Full Access — ${FULL_ACCESS_PRICE_LABEL}</a>`,
   pricing: () => '<button type="button" class="promo-bot__action" data-nav="/pricing">See pricing</button>',
   search: () => '<button type="button" class="promo-bot__action" data-search>Search all tools</button>',
 };
@@ -260,17 +262,26 @@ function dismissNudge() {
   }
 }
 
-/** One gentle speech bubble per session, only for visitors without a license. */
+/** One gentle speech bubble per session, only for visitors without a license — never shown alongside TrialBanner or AllToolsPopup. */
 function scheduleNudge() {
   if (hasStoredLicense()) return;
   try {
     if (sessionStorage.getItem(NUDGE_KEY) === '1') return;
+    if (sessionStorage.getItem('ab_floating_promo_shown')) return;
   } catch {
     return;
   }
 
   setTimeout(() => {
     if (!panel.hidden || nudge) return;
+    // Keep at most ONE promo at a time: skip if the top TrialBanner or AllToolsPopup is active/shown.
+    if (document.querySelector('.trial-banner, .ab-alltools-pop')) return;
+    try {
+      if (sessionStorage.getItem('ab_floating_promo_shown')) return;
+      sessionStorage.setItem('ab_floating_promo_shown', 'bot');
+    } catch {
+      return;
+    }
     nudge = document.createElement('div');
     nudge.className = 'promo-bot__nudge';
     nudge.innerHTML = `

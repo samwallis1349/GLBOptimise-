@@ -1,7 +1,7 @@
 import { APP_NAME, CONTACT_EMAIL, OPERATOR_NAME } from '../../shared/config/app.js';
 import { FREE_USES } from '../../shared/config/billing.js';
 
-const UPDATED = '16 November 2026'; // payments moved from Lemon Squeezy to Stripe
+const UPDATED = '12 December 2026';
 
 export function render(container) {
   container.innerHTML = '';
@@ -22,10 +22,11 @@ export function render(container) {
         usable straight away. Because every tool gives you
         ${FREE_USES} free downloads before you buy, we don't offer refunds if you change
         your mind, no longer need the tools, or bought without trying them
-        first. This applies to All Access, lifetime licences, £5 Site Packs, single-tool
-        licences and Team payments. You can cancel Team at any time to stop
-        future payments; access continues until the end of the month you've
-        paid for, and part-months aren't refunded.
+        first. This applies to Individual tool licences, Full Access monthly
+        payments, Lifetime licences, and earlier All Access, Site Pack and Team
+        payments. You can cancel Full Access (or an existing Team subscription) at
+        any time to stop future payments; access continues until the end of the
+        billing period you've paid for, and part-months aren't refunded.
       </p>
 
       <h2>Try before you buy</h2>

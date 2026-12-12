@@ -84,8 +84,8 @@ test('a £3 single-tool key unlocks that tool unlimited, while All Access unlock
     assert.equal(hasAccess('reduce-polys'), true);
     assert.equal(isUnlocked('optimise-glb'), false, 'single-tool key only unlocks its own tool');
 
-    // All Access unlocks everything permanently.
-    assert.deepEqual(await activateLicense('ALL-ACCESS'), { ok: true });
+    // Lifetime (internal id 'allaccess') unlocks everything permanently.
+    assert.deepEqual(await activateLicense('ALL-ACCESS'), { ok: true, plan: LICENSE_PRODUCT_ID });
     assert.equal(isUnlocked('reduce-polys'), true);
     assert.equal(isUnlocked('optimise-glb'), true);
     assert.equal(hasAccess('optimise-glb'), true);

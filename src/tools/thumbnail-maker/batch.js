@@ -1,6 +1,4 @@
 import {openCataloguePreview} from './cataloguePreview.js';
-import {loadThumbnailModel} from './loadModel.js';
-import {disposeThumbnailModel} from './ThumbnailViewer.js';
 import {validateBatch,runQueue} from './batchQueue.js';
 import {readSettings} from './settings.js';
 import {OutputStore} from './outputStore.js';
@@ -49,7 +47,8 @@ export function mountBatch(page,getViewer,showNotice,showWorkspace,singleBusy){
     if(mode==='all'){items.forEach(i=>{if(i.url)URL.revokeObjectURL(i.url);delete i.url;delete i.outputBytes;delete i.settings;delete i.error;i.status='queued';});store.close();store=new OutputStore();}
     closePreview();page.querySelector('.tm-viewport-results')?.remove();const settings=readSettings(page);running=true;cancel=false;lock(true);find('.tm-export-parts').replaceChildren();render();let viewer;
     try{
-      viewer=getViewer();viewer.controls.enabled=false;
+      const [{loadThumbnailModel},{disposeThumbnailModel}]=await Promise.all([import('./loadModel.js'),import('./ThumbnailViewer.js')]);
+      viewer=await getViewer();viewer.controls.enabled=false;
       await runQueue(mode==='failed'?items.filter(i=>i.status==='failed'):items,async item=>{
         const model=await loadThumbnailModel(item.file,{selfContained:true});
         if(dead){disposeThumbnailModel(model);throw Error('Closed');}

@@ -1,11 +1,1 @@
-{
-  "frame": 512,
-  "foot": [
-    0.5,
-    0.8242
-  ],
-  "frames": {
-    "walk": 15,
-    "idle": 1
-  }
-}
+{"frame":320,"frames":{"walk":15,"idle":1},"foot":[0.5,0.8242],"span":348}

@@ -1,14 +1,14 @@
 /**
- * 🎨 Colour switch (4 Dec 2026, user: "colour switch somewhere to royal"): a swatch button in the header that opens a
- * row of the site's colour schemes (src/styles/schemes.css). Royal is the default; a choice is kept on this device
+ * 🎨 Colour switch: a swatch button in the header that opens a row of the site's colour schemes
+ * (src/styles/schemes.css). Ember is the default (11 Dec 2026); a choice is kept on this device
  * (localStorage 'ab-scheme', '' = Classic; ?scheme=<name> sets it too - src/main.js and index.html apply it on load).
  */
 export const SCHEMES = [
-  { id: 'royal', label: 'Royal (default)', swatch: ['#2a1650', '#8b5cf6', '#f5c542'] },
+  { id: 'ember', label: 'Ember (default)', swatch: ['#241612', '#f97316', '#fbbf24'] },
+  { id: 'light', label: 'White', swatch: ['#ffffff', '#2563eb', '#ea580c'] },
+  { id: 'royal', label: 'Royal', swatch: ['#2a1650', '#8b5cf6', '#f5c542'] },
   { id: '', label: 'Classic', swatch: ['#0b1222', '#ef4444', '#fbbf24'] },
-  { id: 'ember', label: 'Ember', swatch: ['#241612', '#f97316', '#fbbf24'] },
   { id: 'ocean', label: 'Ocean', swatch: ['#06232a', '#14b8a6', '#5eead4'] },
-  { id: 'light', label: 'Light', swatch: ['#f8fafc', '#2563eb', '#ea580c'] },
   { id: 'mono', label: 'Mono', swatch: ['#000000', '#facc15', '#ffffff'] },
 ];
 

@@ -33,11 +33,14 @@ import { bump } from './api/stats.js';
 import { fixPlan, routeQuery, colouringPage, colouringPipeline, pipelineConfig, pbrTexture, boneMap, iconGenerate, screenshotCopy, bookCover, aiSegment } from './api/ai.js';
 import { handleApiV1 } from './api/index.js';
 import { handleCheckout, handleCheckoutResult, handleStripeWebhook, handleLicenses, handleResendKeys, sha256 as sha256Hex2 } from './stripe.js';
+import { handleBasketApi } from './basketCheckout.js';
 import { handleShopOrdersApi, markShopOrderPaid } from './shopOrders.js';
 import { handleApiBillingEvent, isApiProduct } from './api/billing.js';
-import { handleVaultApi, serveVault } from './vault.js';
+import { handleVaultApi, serveVault, serveShop } from './vault.js';
 import { handleMerchApi } from './merch.js'; // 👕 Merch Studio designs from the Vault Artist (20 Nov)
 import { handleColouringApi } from './colouring.js'; // 🎨 ColouringStudio live gallery from Vault Artist automation
+import { handleLairInboxApi } from './lairInbox.js'; // 🤖 Robot Lair -> Shop Agent Inbox relay (6 Dec 2026)
+import { handleNewsApi, handleNewsRss, serveNews } from './newsroom.js'; // 📰 AssetBench Newsroom API & RSS
 
 const TOOL_IDS = new Set(TOOLS.map((tool) => tool.id));
 const USES_IDS = new Set([...TOOL_IDS, 'api-sandbox']);
@@ -941,11 +944,17 @@ async function route(request, env, ctx) {
   }
   if (pathname === '/api/v1' || pathname.startsWith('/api/v1/')) return handleApiV1(request, env, ctx);
   // 🏪 Live Vault listings (worker/vault.js): published by the Vault Keeper, no deploy needed.
+  if (pathname.startsWith('/api/basket/')) return handleBasketApi(request, env, new URL(request.url));
   if (pathname.startsWith('/api/shop-orders/')) return handleShopOrdersApi(request, env, new URL(request.url));
   if (pathname.startsWith('/api/vault/')) return handleVaultApi(request, env, new URL(request.url));
   if (pathname.startsWith('/api/merch/')) return handleMerchApi(request, env, new URL(request.url));
   if (pathname.startsWith('/api/colouring/')) return handleColouringApi(request, env, new URL(request.url));
+  if (pathname.startsWith('/api/lair-inbox/')) return handleLairInboxApi(request, env, new URL(request.url));
+  if (pathname === '/api/news' || pathname.startsWith('/api/news/')) return handleNewsApi(request, env, new URL(request.url));
+  if (pathname === '/rss.xml' || pathname === '/news/rss.xml') return handleNewsRss(request, env, new URL(request.url));
+  if (pathname === '/news' || pathname.startsWith('/news/')) return serveNews(request, env, new URL(request.url));
   if (pathname.startsWith('/vault/')) return serveVault(request, env, new URL(request.url));
+  if (pathname.startsWith('/shop/')) return serveShop(request, env, new URL(request.url));
   if (pathname.startsWith('/api/')) return json({ error: 'Not found' }, 404);
   return env.ASSETS.fetch(request);
 }

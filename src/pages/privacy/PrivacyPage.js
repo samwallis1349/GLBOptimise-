@@ -36,8 +36,8 @@ const sessionHours = Math.round(SESSION_EXPIRY_MS / 3_600_000);
 const STORAGE = [
   ['assetbench_uses_v1', 'Local storage', `How many of their ${FREE_USES} free downloads each tool has used.`, 'Until you clear it'],
   ['assetbench_trial_v2', 'Local storage', 'When you first visited, so we can count new visitors.', 'Until you clear it'],
-  ['assetbench_license_v1', 'Local storage', 'Your All Access (or lifetime) licence key, its activation ID and whether it was valid when last checked. Only set if you activate a key.', 'Until you remove the key or clear it'],
-  ['assetbench_tool_licenses_v1', 'Local storage', 'Single-tool licence keys, as above. Only set if you activate one.', 'Until you remove the key or clear it'],
+  ['assetbench_license_v1', 'Local storage', 'Your Full Access, Lifetime (or earlier All Access / Team) licence key, its activation ID and whether it was valid when last checked. Only set if you activate a key.', 'Until you remove the key or clear it'],
+  ['assetbench_tool_licenses_v1', 'Local storage', 'Individual tool licence keys, as above. Only set if you activate one.', 'Until you remove the key or clear it'],
   ['assetbench_consent_v1', 'Local storage', 'Your privacy choices (Analytics and Advertising on or off), the version of this notice and the date you chose.', 'Until you change it or clear it'],
   ['assetbench_usage_v1', 'Local storage', 'While Analytics is on: how many times this browser has opened each tool, used to order the tool lists when our server can’t be reached.', 'Until you clear it'],
   ['assetbench_usage_sent_v1', 'Local storage', 'While Analytics is on: the date each tool was last counted, so a tool is counted at most once a day.', 'Until you clear it'],
@@ -278,7 +278,7 @@ export function render(container) {
       <p>
         Our browser extension (Reduce Polys, for Chrome and Microsoft Edge) processes your 3D models on your own computer. Models are never
         uploaded to us or anyone else. The extension keeps your licence key and its last settings in Chrome’s
-        extension storage on your device. When you enter a key, it is sent to our server to check it is valid, and a one-way hash of it is stored on our server so a £3 key stays linked to the
+        extension storage on your device. When you enter a key, it is sent to our server to check it is valid, and a one-way hash of it is stored on our server so an individual-tool key stays linked to the
         tool it was bought for. The extension does not use analytics, advertising or cookies, and collects nothing
         else. Removing the extension deletes everything it stored.
       </p>
@@ -318,7 +318,7 @@ export function render(container) {
       <h2 id="third-parties">Who else is involved</h2>
       <ul>
         <li><strong>Cloudflare:</strong> hosts the site, runs the trial and usage-count server, stores trial records and provides visitor statistics.</li>
-        <li><strong>Stripe:</strong> takes payment for licences and the Team subscription, and sends receipts, which show your licence key.</li>
+        <li><strong>Stripe:</strong> takes payment for one-time licences and subscriptions (Full Access and Team), and sends receipts, which show your licence key.</li>
         <li><strong>PayPal:</strong> processes donations.</li>
         <li><strong>jsDelivr</strong> and <strong>Google Fonts</strong>: deliver code libraries and fonts used by some tools.</li>
         <li><strong>Google AdSense</strong>: only once advertising is switched on (see <a href="#advertising">Advertising</a>).</li>

@@ -19,7 +19,6 @@ import {
 import { analyseGeometry, buildSafetyReport, computeBoundingRadius } from './LODAnalysis.js';
 import { generateLODs } from './LODEngine.js';
 import { validateLod } from './LODValidation.js';
-import { LODViewer } from './LODViewer.js';
 import { BatchExporter } from '../../shared/batch/BatchExporter.js';
 
 const ICON = (paths, extra = '') =>
@@ -135,16 +134,22 @@ export function mount(container) {
   wireViewerBar();
   selectPreset(DEFAULT_PRESET_ID);
 
-  state.viewer = new LODViewer({
-    originalHost: byId('gl-viewport-original'),
-    lodHost: byId('gl-viewport-lod'),
-    splitHost: byId('gl-viewports'),
-  });
-
   return () => {
     state.viewer?.dispose();
     stylesheets.forEach((link) => link.remove());
   };
+}
+
+async function ensureViewer() {
+  if (!state.viewer) {
+    const { LODViewer } = await import('./LODViewer.js');
+    state.viewer = new LODViewer({
+      originalHost: byId('gl-viewport-original'),
+      lodHost: byId('gl-viewport-lod'),
+      splitHost: byId('gl-viewports'),
+    });
+  }
+  return state.viewer;
 }
 
 function injectStylesheet(href) {
@@ -232,7 +237,8 @@ async function loadFile(file) {
     el.breakdownPanel.classList.add('hidden');
     el.viewports.dataset.layout = 'single';
 
-    await state.viewer.loadOriginal(buffer);
+    const viewer = await ensureViewer();
+    await viewer.loadOriginal(buffer);
     renderHud('ORIGINAL', stats, file.size);
     renderModelCheck(stats);
     renderLevels();
@@ -475,7 +481,7 @@ function wireViewerBar() {
   document.querySelectorAll('[data-shade]').forEach((btn) =>
     btn.addEventListener('click', () => {
       document.querySelectorAll('[data-shade]').forEach((b) => b.classList.toggle('is-active', b === btn));
-      state.viewer.setWireframeMode(btn.dataset.shade);
+      state.viewer?.setWireframeMode(btn.dataset.shade);
     })
   );
 
@@ -490,10 +496,10 @@ function wireViewerBar() {
     const next = el.grid.getAttribute('aria-pressed') !== 'true';
     el.grid.setAttribute('aria-pressed', String(next));
     el.grid.classList.toggle('is-active', next);
-    state.viewer.setGridVisible(next);
+    state.viewer?.setGridVisible(next);
   });
 
-  el.resetCam.addEventListener('click', () => state.viewer.resetCamera());
+  el.resetCam.addEventListener('click', () => state.viewer?.resetCamera());
 
   // Split-compare divider.
   let dragging = false;
@@ -502,7 +508,7 @@ function wireViewerBar() {
     const rect = el.viewports.getBoundingClientRect();
     const clientX = e.touches ? e.touches[0].clientX : e.clientX;
     const pct = Math.max(2, Math.min(98, ((clientX - rect.left) / rect.width) * 100));
-    state.viewer.setSplitPosition(pct);
+    state.viewer?.setSplitPosition(pct);
     el.splitHandle.style.left = `${pct}%`;
   };
   el.splitHandle.addEventListener('pointerdown', (e) => {
@@ -528,7 +534,7 @@ function setCompareLayout(mode) {
   el.viewports.dataset.layout = mode;
   el.splitHandle.hidden = mode !== 'split';
   if (mode === 'split') {
-    state.viewer.setSplitPosition(50);
+    state.viewer?.setSplitPosition(50);
     el.splitHandle.style.left = '50%';
   }
 
@@ -778,8 +784,8 @@ function restart() {
   state.boundingRadius = 0;
   state.results = null;
   state.selectedLodId = null;
-  state.viewer.original.clear();
-  state.viewer.lod.clear();
+  state.viewer?.original.clear();
+  state.viewer?.lod.clear();
   el.stage.classList.add('hidden');
   el.dropzone.classList.remove('hidden');
   el.results.classList.add('hidden');

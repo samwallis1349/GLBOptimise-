@@ -4,7 +4,7 @@ import { cachedUsageRuns, fetchUsageCounts, formatRunCount } from '../../service
 import { isWidgetWindowMode } from './ToolWidget.js';
 import './siteInfoPopup.css';
 
-const HIDDEN_PATHS = new Set(['/illustration', '/backroom', '/shop', '/vault']);
+const HIDDEN_PATHS = new Set(['/illustration', '/backroom', '/shop', '/vault', '/colouring-studio', '/line-studio']);
 const CYCLE_MS = 5500;
 const SPOTLIGHT_COUNT = 6;
 
@@ -92,7 +92,7 @@ export function initSiteInfoPopup() {
             alt="Texture Rewrapper"
             width="480"
             height="270"
-            loading="eager"
+            loading="lazy"
             decoding="async"
           />
           <span class="ab-info-rail__badge" data-el="badge">New · 2nd on Bench</span>
@@ -215,7 +215,8 @@ export function initSiteInfoPopup() {
   }
 
   const syncRoute = () => {
-    aside.hidden = HIDDEN_PATHS.has(location.pathname);
+    const p = location.pathname;
+    aside.hidden = HIDDEN_PATHS.has(p) || p.startsWith('/shop/') || p.startsWith('/vault/') || p === '/robot-lair';
   };
   syncRoute();
   window.addEventListener('popstate', syncRoute);

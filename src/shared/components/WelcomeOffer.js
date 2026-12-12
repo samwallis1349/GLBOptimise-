@@ -1,4 +1,4 @@
-import { PRICE_LABEL } from '../config/billing.js';
+import { FULL_ACCESS_PRICE_LABEL, PRICE_LABEL } from '../config/billing.js';
 
 // The on-load welcome popup that used to live here was removed: trial and
 // licence messages now appear only where they're relevant (the paywall on a
@@ -15,7 +15,7 @@ export function splashHero(onMissing = () => {}) {
   const hero = document.createElement('div');
   hero.className = 'welcome-offer__hero';
   hero.innerHTML = `
-    <img class="welcome-offer__image" src="${OFFER_IMAGE}" alt="Asset Bench: 30 browser tools and isometric game art for game-ready assets. All Access, every tool for ${PRICE_LABEL}" width="1200" height="630" />
+    <img class="welcome-offer__image" src="${OFFER_IMAGE}" alt="Asset Bench: browser tools and isometric game art for game-ready assets. Full Access ${FULL_ACCESS_PRICE_LABEL} or Lifetime ${PRICE_LABEL}" width="1200" height="630" />
     <div class="welcome-offer__sweep" aria-hidden="true"></div>
     <div class="welcome-offer__embers" aria-hidden="true"></div>
   `;

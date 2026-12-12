@@ -28,7 +28,8 @@ import { engineNotesMarkup } from '../src/shared/config/game2d.js';
 import { TRIPO_GUIDE_PATH, tripoStepsMarkup } from '../src/shared/config/tripo.js';
 import { TOOL_PRICE_LABEL } from '../src/shared/config/toolProducts.js';
 import { setVaultModels } from '../src/shared/config/seo.js';
-import { ASSETS, PACKS, CATEGORIES as VAULT_CATEGORIES } from '../src/pages/vault/vaultCatalog.js';
+import { ASSETS, MERCH, PACKS, CATEGORIES as VAULT_CATEGORIES } from '../src/pages/vault/vaultCatalog.js';
+import { SHOP_PRODUCTS } from '../src/shared/config/shopProducts.js';
 
 // /vault/models/<id> product sheets get real metadata (pageSeo reads these).
 setVaultModels(ASSETS.filter((a) => a.model));
@@ -252,7 +253,7 @@ function renderGuidesHtml(path) {
             `<li><h2><a href="/guides/${esc(g.slug)}">${esc(g.title)}</a></h2><p>${esc(g.description)}</p><p>${esc(g.summary)}</p></li>`,
         ).join('')}
       </ul>
-      <p><a href="/tools">Browse all Asset Bench browser tools</a> · <a href="/pricing">Pricing &amp; All Access</a></p>
+      <p><a href="/tools">Browse all Asset Bench browser tools</a> · <a href="/pricing">Pricing — Full Access &amp; Lifetime</a></p>
     </section>`;
   }
   const guide = getGuideBySlug(path.slice('/guides/'.length));
@@ -451,14 +452,14 @@ export function renderPage(indexHtml, path, preRendered = null) {
           <ul>
             <li>Nothing is uploaded — every tool processes files on your device, so unreleased work stays private.</li>
             <li>No account or install — open a tool and drop a file in.</li>
-            <li>3 free downloads on every tool, then £3 once unlocks any single tool unlimited, £5 gets 100 site-wide downloads, or All Access unlocks every current and future tool for £15 once.</li>
+            <li>Start free on Basic (3 free downloads on every tool), then £4.99 once unlocks an Individual tool unlimited, Full Access (£7.99/month) unlocks every tool + Cloud API while subscribed, or Lifetime (£39.99 once) unlocks every current and future tool forever.</li>
             <li>A free Cloud API for checks, plus paid API operations for pipeline automation.</li>
           </ul>
           <h2>Start here</h2>
           <ul>
             <li><a href="/tools">All ${TOOLS.filter((t) => LIVE.has(t.status)).length} tools</a></li>
             <li><a href="/guides">3D &amp; game asset guides</a></li>
-            <li><a href="/pricing">Pricing — All Access</a></li>
+            <li><a href="/pricing">Pricing — Basic, Individual tool, Full Access &amp; Lifetime</a></li>
           </ul>
         </main>
       </div>`
@@ -468,7 +469,7 @@ export function renderPage(indexHtml, path, preRendered = null) {
           <p>${esc(seo.description)}</p>
           ${tool?.features?.length ? `<ul>${tool.features.map((f) => `<li>${esc(f.label)}</li>`).join('')}</ul>` : ''}
           ${tool && getToolGuide(tool.id) ? toolGuideMarkup(getToolGuide(tool.id)) : ''}
-          ${path === '/2d-games' ? `<p>${esc(TOOL_PRICE_LABEL)} per tool, paid once, or every tool in All Access.</p>
+          ${path === '/2d-games' ? `<p>${esc(TOOL_PRICE_LABEL)} per tool, paid once, or every tool with Full Access (£7.99/month) or Lifetime (£39.99 once).</p>
           <h2>Ready for your engine</h2>${engineNotesMarkup(esc)}` : ''}
           ${path === TRIPO_GUIDE_PATH ? tripoStepsMarkup(esc) : ''}
           <p><a href="/tools">All ${SITE_NAME} tools</a></p>
@@ -661,22 +662,32 @@ export function seoPages() {
       const indexHtml = await readFile(indexPath, 'utf8');
       const preRendered = await preRenderStaticPages();
       const modelPaths = ASSETS.filter((a) => a.model).map((a) => `/vault/models/${a.id}`);
+      const shopSlugs = [
+        ...ASSETS.filter((a) => a.model || a.sub === 'colouring-pages').map((a) => a.id),
+        ...SHOP_PRODUCTS.map((p) => p.id),
+        ...MERCH.map((m) => m.id),
+      ];
+      const shopItemPaths = [...new Set(shopSlugs)].map((slug) => `/shop/${slug}`);
       const guidePaths = GUIDES.map((g) => `/guides/${g.slug}`);
       const paths = [
         ...STATIC_PAGES.map((p) => p.path).filter((p) => p !== '/'),
         ...guidePaths,
         ...TOOLS.map((t) => t.route),
         ...modelPaths,
+        ...shopItemPaths,
       ];
       await mkdir(join(outDir, 'guides'), { recursive: true });
       await mkdir(join(outDir, 'vault', 'models'), { recursive: true });
+      await mkdir(join(outDir, 'shop'), { recursive: true });
       for (const path of paths) {
-        // /vault/models/brass-knight → vault/models/brass-knight.html; /guides/<slug> → guides/<slug>.html
+        // /vault/models/brass-knight → vault/models/brass-knight.html; /shop/<slug> → shop/<slug>.html; /guides/<slug> → guides/<slug>.html
         const file = path.startsWith('/vault/models/')
           ? join(outDir, 'vault', 'models', `${path.slice('/vault/models/'.length)}.html`)
-          : path.startsWith('/guides/')
-            ? join(outDir, 'guides', `${path.slice('/guides/'.length)}.html`)
-            : join(outDir, `${path.slice(1)}.html`);
+          : path.startsWith('/shop/')
+            ? join(outDir, 'shop', `${path.slice('/shop/'.length)}.html`)
+            : path.startsWith('/guides/')
+              ? join(outDir, 'guides', `${path.slice('/guides/'.length)}.html`)
+              : join(outDir, `${path.slice(1)}.html`);
         const paused = TOOLS.find((t) => t.route === path && t.status === 'paused');
         await writeFile(file, paused ? renderNoindexPage(indexHtml, `${paused.name} - temporarily unavailable | ${SITE_NAME}`) : renderPage(indexHtml, path, preRendered));
       }

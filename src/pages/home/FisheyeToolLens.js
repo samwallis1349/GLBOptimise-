@@ -1,6 +1,6 @@
 import './fisheye-lens.css';
 import './tool-carousel.css';
-import { getOrderedTools } from '../../shared/config/tools.js';
+import { getOrderedTools, PINNED_ORDER } from '../../shared/config/tools.js';
 import { cachedUsageRuns, fetchUsageCounts, formatRunCount, rankByUsage } from '../../services/UsageService.js';
 import { isToolWidgetOpen, onToolWidgetChange, openToolWidget } from '../../shared/components/ToolWidget.js';
 import { iconSvg } from '../../shared/utils/icons.js';
@@ -19,7 +19,7 @@ export function FisheyeToolLens() {
   // 1 Dec 2026 (user: "order on most runs"): rank the tool browser by live site-wide runs, like the grids.
   // The free 3D Model Viewer is the home page's own top-left card, so it isn't listed again in this "All N tools" list (same rule as /tools); /glb-viewer stays.
   const listed = getOrderedTools().filter((t) => !t.hideFromToolsPage);
-  const ordered = rankByUsage(listed, cachedUsageRuns())
+  const ordered = rankByUsage(listed, cachedUsageRuns(), PINNED_ORDER)
     .filter((t) => LIVE_STATUSES.has(t.status) && t.thumbnail);
   const tools = (ordered.length ? ordered : listed.filter((t) => t.thumbnail || t.lensThumbnail))
     .map((t) => ({ ...t, _lensSrc: t.lensThumbnail || t.thumbnail }));

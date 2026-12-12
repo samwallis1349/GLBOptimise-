@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { SINGLE_TOOL_PRODUCT_ID, TOOL_DOWNLOADS_LIMIT, TOOL_PRODUCTS } from '../src/shared/config/toolProducts.js';
-import { LICENSE_PRODUCT_ID, LICENSE_STORE_ID, isUnlocked } from '../src/shared/config/billing.js';
+import { FULL_ACCESS_PRODUCT_ID, LICENSE_PRODUCT_ID, LICENSE_STORE_ID, isUnlocked } from '../src/shared/config/billing.js';
 import {
   activateLicense,
   deactivateToolLicense,
@@ -68,9 +68,27 @@ test('a universal single-tool key binds to the activated tool', async () => {
 
 test('the lifetime key still unlocks everything', async () => {
   setup(() => ({ activated: true, instance: { id: 'i1' }, meta: meta(LICENSE_PRODUCT_ID) }));
-  assert.deepEqual(await activateLicense('LIFETIME'), { ok: true });
+  assert.deepEqual(await activateLicense('LIFETIME'), { ok: true, plan: LICENSE_PRODUCT_ID });
   assert.equal(hasStoredLicense(), true);
   assert.deepEqual(getToolLicenses(), []);
+});
+
+test('Full Access monthly key unlocks every tool while active and re-locks when cancelled', async () => {
+  let active = true;
+  setup((action) => {
+    if (action === 'activate') return { activated: true, instance: { id: 'i-fa' }, meta: meta(FULL_ACCESS_PRODUCT_ID) };
+    if (action === 'validate') return { valid: active, meta: meta(FULL_ACCESS_PRODUCT_ID) };
+    return { deactivated: true };
+  });
+  assert.deepEqual(await activateLicense('FULL-ACCESS-KEY'), { ok: true, plan: FULL_ACCESS_PRODUCT_ID });
+  assert.equal(hasStoredLicense(), true);
+  assert.equal(isUnlocked('reduce-polys'), true);
+  assert.equal(isUnlocked('optimise-glb'), true);
+
+  active = false;
+  await revalidateStoredLicense();
+  assert.equal(hasStoredLicense(), false);
+  assert.equal(isUnlocked('reduce-polys'), false);
 });
 
 test('a key for some other product is rejected and handed back', async () => {

@@ -8,7 +8,7 @@ import { activateLicense } from '../../services/LicenseService.js';
  * made for this purchase (GET /api/checkout/result, worker/stripe.js), with Copy and "Use it in this browser". The
  * key is also printed on the receipt Stripe emails (worker/stripe.js handleCheckout). If the payment is still going through (e.g. a bank redirect), it checks again every 3 seconds.
  */
-const PLAN_NAMES = { allaccess: 'All Access', team: 'Team', tool: 'Single tool', sitepack: 'Site Pack' };
+const PLAN_NAMES = { allaccess: 'Lifetime', fullaccess: 'Full Access', team: 'Team', tool: 'Individual tool', sitepack: 'Site Pack' };
 const esc = (v) => String(v ?? '').replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
 
 export function render(container) {
@@ -41,8 +41,10 @@ export function render(container) {
         ? `${dl} site-wide downloads across every Asset Bench tool`
         : r.plan === 'team'
           ? 'Team: every tool and the Cloud API on up to 25 machines'
-          : 'All Access: every tool for good, plus the Cloud API';
-    const hasApi = r.plan === 'allaccess' || r.plan === 'team';
+          : r.plan === 'fullaccess'
+            ? 'Full Access: every tool, browser extensions and the Cloud API while subscribed'
+            : 'Lifetime: every tool for good, plus browser extensions and the Cloud API';
+    const hasApi = r.plan === 'allaccess' || r.plan === 'fullaccess' || r.plan === 'team';
     body.innerHTML = `
       <p><strong>${esc(PLAN_NAMES[r.plan] ?? r.plan)}</strong> - ${esc(what)}.</p>
       <p>Your licence key:</p>

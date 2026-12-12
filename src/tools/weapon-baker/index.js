@@ -18,7 +18,7 @@ import {
   normalizeWeaponGrip,
 } from './sockets.js';
 
-const DEFAULT_CHARACTER_URL = '/vault/models/benchbot.glb'; // 4 Dec 2026: BenchBot (RightHand / RightHandProp bones)
+const DEFAULT_CHARACTER_URL = '/vault/models/opt/benchbot.glb?v=20261211'; // 4 Dec 2026: BenchBot (RightHand / RightHandProp bones)
 const WEAPONS_MANIFEST_URL = '/tools/weapon-baker/weapons/manifest.json';
 
 function injectStylesheet(href) {

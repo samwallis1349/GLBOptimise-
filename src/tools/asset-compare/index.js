@@ -1,9 +1,6 @@
 import stylesUrl from './asset-compare.css?url';
 import { AssetComparePage } from './AssetComparePage.js';
 import { collectAssets, analyseAsset } from '../../shared/glb/analyseGLB.js';
-import { Viewer } from '../../shared/viewer/Viewer.js';
-import { loadModel } from '../../shared/viewer/loadModel.js';
-import { disposeModel } from '../../shared/viewer/disposeModel.js';
 import { navigate } from '../../app/router.js';
 import { downloadBlob } from '../../shared/utils/download.js';
 import { compareAnalyses, toJson, toMarkdown } from './compare/diff.js';
@@ -49,8 +46,7 @@ export function mount(container) {
   container.appendChild(AssetComparePage());
   cacheElements();
 
-  viewers = { a: new Viewer(el.view.a), b: new Viewer(el.view.b) };
-  wireCameraSync();
+  viewers = {};
   wireEvents();
   renderAll();
 
@@ -84,11 +80,32 @@ function cacheElements() {
 
 // ---------------------------------------------------------------- loading
 
+let viewerModsPromise = null;
+function loadViewerMods() {
+  return (viewerModsPromise ??= Promise.all([
+    import('../../shared/viewer/Viewer.js'),
+    import('../../shared/viewer/loadModel.js'),
+    import('../../shared/viewer/disposeModel.js'),
+  ]).then(([{ Viewer }, { loadModel }, { disposeModel }]) => ({ Viewer, loadModel, disposeModel })));
+}
+
+async function ensureViewers() {
+  const mods = await loadViewerMods();
+  if (!disposed && !viewers.a) {
+    viewers = { a: new mods.Viewer(el.view.a), b: new mods.Viewer(el.view.b) };
+    wireCameraSync();
+  }
+  return mods;
+}
+
 async function loadSlot(key, asset) {
   const slot = slots[key];
   const token = ++slot.token;
   Object.assign(slot, { asset, analysis: null, loading: true, error: null, previewError: null });
   renderAll();
+
+  const { loadModel, disposeModel } = await ensureViewers();
+  if (disposed || token !== slot.token) return;
 
   const [analysis, preview] = await Promise.all([
     analyseAsset(asset).catch((err) => ({ error: err })),
@@ -126,11 +143,12 @@ async function reloadPreview(key) {
   const slot = slots[key];
   const token = ++slot.token;
   if (!slot.asset) {
-    viewers[key].clear();
+    viewers[key]?.clear();
     slot.hasModel = false;
     return;
   }
   try {
+    const { loadModel, disposeModel } = await ensureViewers();
     const preview = await loadModel(slot.asset);
     if (disposed || token !== slot.token) {
       disposeModel(preview.scene);
@@ -143,7 +161,7 @@ async function reloadPreview(key) {
     slot.previewError = null;
   } catch (err) {
     slot.previewError = err.message;
-    viewers[key].clear();
+    viewers[key]?.clear();
     slot.hasModel = false;
   }
 }
@@ -196,7 +214,7 @@ function clearSlot(key) {
   const slot = slots[key];
   slot.token++;
   Object.assign(slot, { asset: null, analysis: null, loading: false, error: null, previewError: null, hasModel: false });
-  viewers[key].clear();
+  viewers[key]?.clear();
   renderAll();
 }
 
@@ -233,7 +251,7 @@ function syncing() {
 /** Frames the larger model and mirrors that camera, so relative scale stays visible. */
 function frameBoth() {
   const ready = KEYS.filter((k) => slots[k].hasModel);
-  ready.forEach((k) => viewers[k].resetCamera());
+  ready.forEach((k) => viewers[k]?.resetCamera());
   if (ready.length < 2 || !syncing()) return;
   const radius = (k) => {
     const s = slots[k].analysis?.bounds?.size;
@@ -488,10 +506,10 @@ function wireEvents() {
     b.addEventListener('click', () => {
       viewMode = b.dataset.mode;
       document.querySelectorAll('.ac-seg-btn[data-mode]').forEach((x) => x.setAttribute('aria-pressed', String(x === b)));
-      KEYS.forEach((k) => viewers[k].setViewMode(viewMode));
+      KEYS.forEach((k) => viewers[k]?.setViewMode(viewMode));
     }),
   );
-  el.grid.addEventListener('change', () => KEYS.forEach((k) => viewers[k].setGridVisible(el.grid.checked)));
+  el.grid.addEventListener('change', () => KEYS.forEach((k) => viewers[k]?.setGridVisible(el.grid.checked)));
   el.sync.addEventListener('change', () => {
     if (el.sync.checked && slots.a.hasModel && slots.b.hasModel) {
       const from = leader || 'a';

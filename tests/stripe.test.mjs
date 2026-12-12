@@ -195,3 +195,111 @@ test('£5 site-wide 100-download pack: checkout supports inline GBP £5 fallback
   assert.equal(over.status, 400);
   assert.match(over.error, /100 downloads/);
 });
+
+test('Full Access £7.99/month subscription: checkout mode=subscription, 2-machine limit, Cloud API key, revokes on cancel/unpaid/payment_failed', async () => {
+  const { f, calls } = fakeStripe({});
+  S.resetPriceCache();
+  const env = envOf({
+    fetch: f,
+    RESEND_API_KEY: undefined,
+    PRICE_FULL_ACCESS_MONTHLY: 'price_test_full_799',
+  });
+
+  const res = await S.handleCheckout(new Request('https://www.assetbench.co.uk/checkout?plan=fullaccess'), env);
+  assert.equal(res.status, 303);
+  const params = new URLSearchParams(calls.find((c) => c.url.endsWith('/checkout/sessions')).init.body);
+  assert.equal(params.get('mode'), 'subscription');
+  assert.equal(params.get('line_items[0][price]'), 'price_test_full_799');
+  assert.equal(params.get('metadata[plan]'), 'fullaccess');
+
+  const session = {
+    id: 'cs_test_fullaccess0001',
+    payment_status: 'paid',
+    metadata: { plan: 'fullaccess', licence_ref: 'ref-fa' },
+    subscription: 'sub_fa_1',
+    customer_details: { email: 'sub@example.com' },
+    amount_total: 799,
+    currency: 'gbp',
+    livemode: false,
+  };
+  assert.equal((await hook(env, { type: 'checkout.session.completed', data: { object: session } })).status, 200);
+  const key = await S.keyForSession(env, session);
+  const hash = await S.sha256(key);
+
+  // Activates on up to 2 devices and grants Cloud API fullaccess plan
+  const a1 = await lic(env, 'activate', { license_key: key, instance_name: 'Desktop' });
+  assert.equal(a1.activated, true);
+  assert.equal(a1.meta.product_id, 'fullaccess');
+  assert.equal(a1.license_key.activation_limit, 2);
+  const a2 = await lic(env, 'activate', { license_key: key, instance_name: 'Laptop' });
+  assert.equal(a2.activated, true);
+  const a3 = await lic(env, 'activate', { license_key: key, instance_name: 'Third' });
+  assert.equal(a3.activated, false);
+  assert.equal(JSON.parse(env.TRIALS.m.get(`apikey:${hash}`)).plan, 'fullaccess');
+  assert.equal(JSON.parse(env.TRIALS.m.get(`apikey:${hash}`)).revoked, false);
+
+  // invoice.payment_failed revokes both browser licence and Cloud API key
+  await hook(env, { type: 'invoice.payment_failed', data: { object: { subscription: 'sub_fa_1' } } });
+  assert.equal((await lic(env, 'validate', { license_key: key, instance_id: a1.instance.id })).valid, false);
+  assert.equal(JSON.parse(env.TRIALS.m.get(`apikey:${hash}`)).revoked, true);
+
+  // invoice.paid restores access
+  await hook(env, { type: 'invoice.paid', data: { object: { subscription: 'sub_fa_1' } } });
+  assert.equal((await lic(env, 'validate', { license_key: key, instance_id: a1.instance.id })).valid, true);
+  assert.equal(JSON.parse(env.TRIALS.m.get(`apikey:${hash}`)).revoked, false);
+
+  // trialing stays active, canceled / unpaid / deleted revokes
+  await hook(env, { type: 'customer.subscription.updated', data: { object: { id: 'sub_fa_1', status: 'trialing' } } });
+  assert.equal((await lic(env, 'validate', { license_key: key })).valid, true);
+  await hook(env, { type: 'customer.subscription.updated', data: { object: { id: 'sub_fa_1', status: 'canceled' } } });
+  assert.equal((await lic(env, 'validate', { license_key: key })).valid, false);
+  assert.equal(JSON.parse(env.TRIALS.m.get(`apikey:${hash}`)).revoked, true);
+  await hook(env, { type: 'customer.subscription.deleted', data: { object: { id: 'sub_fa_1', status: 'canceled' } } });
+  assert.equal((await lic(env, 'validate', { license_key: key })).valid, false);
+});
+
+test('live price IDs, ?plan=lifetime alias, and legacy price ID webhook recognition', async () => {
+  const { f, calls } = fakeStripe({});
+  S.resetPriceCache();
+  const env = envOf({
+    fetch: f,
+    STRIPE_SECRET_KEY: 'sk_live_mock',
+    RESEND_API_KEY: undefined,
+  });
+
+  // Live defaults use the new GBP price IDs directly without needing a product lookup
+  await S.handleCheckout(new Request('https://www.assetbench.co.uk/checkout?plan=tool&tool=reduce-polys'), env, new Set(['reduce-polys']));
+  await S.handleCheckout(new Request('https://www.assetbench.co.uk/checkout?plan=fullaccess'), env);
+  await S.handleCheckout(new Request('https://www.assetbench.co.uk/checkout?plan=lifetime'), env);
+  const checkouts = calls.filter((c) => c.url.endsWith('/checkout/sessions')).map((c) => new URLSearchParams(c.init.body));
+  assert.equal(checkouts[0].get('line_items[0][price]'), 'price_1Ulp8eDI4yFTZUk4KtnsEe7W');
+  assert.equal(checkouts[1].get('line_items[0][price]'), 'price_1UlpAWDI4yFTZUk4tMg2YP6N');
+  assert.equal(checkouts[1].get('mode'), 'subscription');
+  assert.equal(checkouts[2].get('line_items[0][price]'), 'price_1Ulp9kDI4yFTZUk4jy6JEeum');
+  assert.equal(checkouts[2].get('metadata[plan]'), 'allaccess', 'lifetime alias stores canonical allaccess plan');
+
+  // Webhook recognises legacy price IDs even when metadata.plan is absent
+  const legacyAllAccess = {
+    id: 'cs_live_legacy_aa',
+    payment_status: 'paid',
+    metadata: {},
+    line_items: { data: [{ price: { id: 'price_1UecbaDI4yFTZUk4eCRLcF4N' } }] },
+    payment_intent: 'pi_old_aa',
+    livemode: true,
+  };
+  const legacySingle = {
+    id: 'cs_live_legacy_st',
+    payment_status: 'paid',
+    metadata: { tool: 'optimise-glb' },
+    line_items: { data: [{ price: { id: 'price_1UeclADI4yFTZUk49UaxWlXj' } }] },
+    payment_intent: 'pi_old_st',
+    livemode: true,
+  };
+  assert.equal((await hook(env, { type: 'checkout.session.completed', data: { object: legacyAllAccess } })).status, 200);
+  assert.equal((await hook(env, { type: 'checkout.session.completed', data: { object: legacySingle } })).status, 200);
+  const oldAaKey = await S.keyForSession(env, legacyAllAccess);
+  const oldStKey = await S.keyForSession(env, legacySingle);
+  assert.equal((await lic(env, 'validate', { license_key: oldAaKey })).meta.product_id, 'allaccess');
+  assert.equal((await lic(env, 'validate', { license_key: oldStKey })).meta.product_id, 'tool');
+  assert.equal((await lic(env, 'validate', { license_key: oldStKey })).meta.tool_id, 'optimise-glb');
+});

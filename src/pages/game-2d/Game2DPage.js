@@ -2,7 +2,7 @@ import { GAME_2D_GROUPS, getToolById } from '../../shared/config/tools.js';
 import { escapeHtml } from '../../shared/components/ToolCard.js';
 import { StatusBadge } from '../../shared/components/StatusBadge.js';
 import { TOOL_PRICE_LABEL } from '../../shared/config/toolProducts.js';
-import { PRICE_LABEL } from '../../shared/config/billing.js';
+import { FULL_ACCESS_PRICE_LABEL, PRICE_LABEL } from '../../shared/config/billing.js';
 import { EXPORTS, engineNotesMarkup } from '../../shared/config/game2d.js';
 import { getToolGuide } from '../../shared/config/toolGuides.js';
 import { toolClip } from '../../shared/config/toolClips.js';
@@ -28,7 +28,7 @@ export function render(container) {
       <div>
         <h1 class="tool-page__title">2D &amp; Isometric Game Tools</h1>
         <p class="tool-page__description">Tools for sprite-based games, from isometric scenes to 2D sprite sheets. Each one runs in your browser, with a quick how-to below.</p>
-        <p class="game-2d__price"><b>${TOOL_PRICE_LABEL}</b> once unlocks any single tool unlimited, no subscription. Or every tool forever in <a href="/pricing">All Access, ${PRICE_LABEL}</a>.</p>
+        <p class="game-2d__price"><b>${TOOL_PRICE_LABEL}</b> once unlocks any Individual tool unlimited, no subscription. Or unlock every tool with <a href="/pricing">Full Access (${FULL_ACCESS_PRICE_LABEL}) or Lifetime (${PRICE_LABEL})</a>.</p>
       </div>
     </div>
     <nav class="game-2d__index" aria-label="Tools on this page">

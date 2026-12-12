@@ -17,7 +17,6 @@ import {
   diffMeasurements,
   validateOptimisation,
 } from './AnimationOptimiserAnalysis.js';
-import { AnimationOptimiserViewer } from './AnimationOptimiserViewer.js';
 
 const SCRUB_RESOLUTION = 1000;
 const STAGES = ['READING', 'OPTIMISING', 'EXPORTING', 'VERIFYING', 'COMPLETE'];
@@ -131,12 +130,18 @@ export function mount(container) {
   el.download.addEventListener('click', downloadResult);
   el.downloadReport.addEventListener('click', downloadReport);
 
-  state.viewer = new AnimationOptimiserViewer(el.viewport);
-
   return () => {
     state.viewer?.dispose();
     stylesheets.forEach((link) => link.remove());
   };
+}
+
+async function ensureViewer() {
+  if (!state.viewer) {
+    const { AnimationOptimiserViewer } = await import('./AnimationOptimiserViewer.js');
+    state.viewer = new AnimationOptimiserViewer(el.viewport);
+  }
+  return state.viewer;
 }
 
 function injectStylesheet(href) {
@@ -212,7 +217,8 @@ async function loadFile(file) {
     el.dropzone.classList.add('hidden');
     el.stage.classList.remove('hidden');
 
-    await state.viewer.loadOriginal(buffer);
+    const viewer = await ensureViewer();
+    await viewer.loadOriginal(buffer);
 
     el.howItWorksPanel.classList.add('hidden');
     el.infoPanel.classList.add('hidden');
@@ -270,9 +276,9 @@ function wireTransport() {
     const next = el.grid.getAttribute('aria-pressed') !== 'true';
     el.grid.setAttribute('aria-pressed', String(next));
     el.grid.classList.toggle('is-active', next);
-    state.viewer.setGridVisible(next);
+    state.viewer?.setGridVisible(next);
   });
-  el.resetCam.addEventListener('click', () => state.viewer.resetCamera());
+  el.resetCam.addEventListener('click', () => state.viewer?.resetCamera());
 
   document.querySelectorAll('[data-variant]').forEach((btn) =>
     btn.addEventListener('click', () => {
@@ -650,7 +656,7 @@ function downloadReport() {
 // ----------------------------------------------------------------- misc
 
 function restart() {
-  state.viewer.clear();
+  state.viewer?.clear();
 
   const keptViewer = state.viewer;
   state = freshState();

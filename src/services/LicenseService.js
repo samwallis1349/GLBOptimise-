@@ -1,4 +1,4 @@
-import { LICENSE_MACHINE_LIMIT, LICENSE_PRODUCT_ID, LICENSE_STORE_ID, SITE_PACK_DOWNLOADS_LIMIT, SITE_PACK_PRODUCT_ID, TEAM_PRODUCT_ID } from '../shared/config/billing.js';
+import { FULL_ACCESS_PRODUCT_ID, LICENSE_MACHINE_LIMIT, LICENSE_PRODUCT_ID, LICENSE_STORE_ID, SITE_PACK_DOWNLOADS_LIMIT, SITE_PACK_PRODUCT_ID, TEAM_PRODUCT_ID } from '../shared/config/billing.js';
 import { SINGLE_TOOL_PRODUCT_ID, TOOL_PRODUCTS } from '../shared/config/toolProducts.js';
 import { TOOLS, getToolById, getToolByRoute } from '../shared/config/tools.js';
 
@@ -269,9 +269,12 @@ async function postForm(action, params) {
   return { ok: response.ok, data };
 }
 
-/** True if the key is an Asset Bench All Access or Team key. */
+/** True if the key is an Asset Bench Lifetime (allaccess), Full Access (fullaccess), or Team key. */
 function isOurProduct(meta) {
-  return meta?.store_id === LICENSE_STORE_ID && (meta?.product_id === LICENSE_PRODUCT_ID || meta?.product_id === TEAM_PRODUCT_ID);
+  return (
+    meta?.store_id === LICENSE_STORE_ID &&
+    (meta?.product_id === LICENSE_PRODUCT_ID || meta?.product_id === FULL_ACCESS_PRODUCT_ID || meta?.product_id === TEAM_PRODUCT_ID)
+  );
 }
 
 function isSingleToolProduct(meta) {
@@ -395,13 +398,14 @@ export async function activateLicense(licenseKey, requestedToolId = null) {
     writeStored({
       key,
       instanceId,
+      plan: meta.product_id,
       valid: true,
       usage: result.data.license_key?.activation_usage ?? null,
       limit: result.data.license_key?.activation_limit ?? LICENSE_MACHINE_LIMIT,
       checkedAt: Date.now(),
     });
     notifyLicenseChange();
-    return { ok: true };
+    return { ok: true, plan: meta.product_id };
   }
 
   if (isSitePackProduct(meta)) {
@@ -534,13 +538,16 @@ export async function revalidateStoredLicense() {
     if (stored.instanceId) params.instance_id = stored.instanceId;
     const result = await postForm('validate', params);
     if (result.ok && typeof result.data?.valid === 'boolean') {
+      const nextValid = result.data.valid && isOurProduct(result.data.meta);
       writeStored({
         ...stored,
-        valid: result.data.valid && isOurProduct(result.data.meta),
+        plan: result.data.meta?.product_id ?? stored.plan ?? LICENSE_PRODUCT_ID,
+        valid: nextValid,
         usage: result.data.license_key?.activation_usage ?? stored.usage,
         limit: result.data.license_key?.activation_limit ?? stored.limit,
         checkedAt: Date.now(),
       });
+      if (nextValid !== stored.valid) notifyLicenseChange();
     }
   } catch {
     /* offline or API hiccup — trust the last known state */

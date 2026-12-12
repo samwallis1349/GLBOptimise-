@@ -26,11 +26,10 @@ export const ALL_TOOLS_SECTION = { id: 'all', label: 'All tools · most runs fir
  * 4 Dec 2026 (user: "RetopoLab ... replace lowest runs top grid").
  */
 export const TOP_GRID_SIZE = 8;
-// 5 Dec 2026 (user: "move merger animator to 2nd tool"): GLB Builder, Merger & Animator right after RetopoLab
-export const TOP_GRID_EXTRAS = ['retopolab', 'glb-builder'];
-// 11 Dec 2026 (user: "post it on the site like other tools replace lowest run tool in top grid"):
-// promoted into the final slot of the top grid, displacing the lowest-run tool there down to the next grid.
-export const TOP_GRID_TAIL = ['character-equipment-animator'];
+// 11 Dec 2026 (user: "move new tool up to 1st place in the webpagge homepage grids"):
+// Character Equipment Animator leads the top grid, followed by RetopoLab and GLB Builder, Merger & Animator.
+export const TOP_GRID_EXTRAS = ['character-equipment-animator', 'retopolab', 'glb-builder'];
+export const TOP_GRID_TAIL = [];
 
 export function applyTopGridExtras(list, extras = TOP_GRID_EXTRAS, size = TOP_GRID_SIZE, tail = TOP_GRID_TAIL) {
   const skip = new Set([...extras, ...tail]);
@@ -49,7 +48,9 @@ export function applyTopGridExtras(list, extras = TOP_GRID_EXTRAS, size = TOP_GR
 
 export function homeSections(tools, categoryId = '') {
   if (!categoryId) return tools.length ? [{ category: ALL_TOOLS_SECTION, tools: applyTopGridExtras(applySlotOffsets(tools)) }] : [];
-  return groupByCategory(tools).filter((g) => g.category.id === categoryId);
+  return groupByCategory(tools)
+    .filter((g) => g.category.id === categoryId)
+    .map((g) => ({ ...g, tools: applyTopGridExtras(g.tools) }));
 }
 
 /** Apply GRID_SLOT_OFFSETS within a single ranked category list. */

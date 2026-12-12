@@ -15,11 +15,11 @@ export function render(container) {
   section.innerHTML = `
     <div class="tool-page__header"><div>
       <h1 class="tool-page__title">Your keys and orders</h1>
-      <p class="tool-page__description">Find a licence key, get a receipt, or manage Team</p>
+      <p class="tool-page__description">Find a licence key, get a receipt, or manage your subscription</p>
     </div></div>
     <div class="panel info-page">
       <h2>Find your licence key</h2>
-      <p>Your key is printed on the receipt Stripe emailed you when you bought, under <strong>Licence key</strong>. Search your inbox for <strong>${APP_NAME}</strong> or <strong>Stripe</strong> (check spam too). Team keys are on every monthly invoice as well.</p>
+      <p>Your key is printed on the receipt Stripe emailed you when you bought, under <strong>Licence key</strong>. Search your inbox for <strong>${APP_NAME}</strong> or <strong>Stripe</strong> (check spam too). Full Access and Team keys are on every monthly invoice as well.</p>
       ${KEY_EMAILS ? `
       <h2>Email me my keys</h2>
       <p>Enter the email address you bought with. We'll email every ${APP_NAME} key bought with it.</p>
@@ -29,10 +29,10 @@ export function render(container) {
         <button type="submit" class="btn btn--primary">Email my keys</button>
       </form>
       <p class="text-secondary" data-el="msg" role="status"></p>` : `<p>Can't find the receipt? <a href="/contact">Contact us</a> with the email address you bought with and we'll send your key.</p>`}
-      <h2>Receipts, card and Team</h2>
+      <h2>Receipts, card and subscriptions</h2>
       ${STRIPE_PORTAL_URL
-        ? `<p>Open the <a href="${esc(STRIPE_PORTAL_URL)}" target="_blank" rel="noopener">billing portal ↗</a> with the same email to see your receipts (and the key on them), change the card for Team, or cancel Team. Cancelling stops the next payment; the key keeps working until the end of the month you've paid for.</p>`
-        : `<p>Every payment comes with an emailed receipt from Stripe. To change the card for Team or cancel it, <a href="/contact">contact us</a> and we'll do it straight away.</p>`}
+        ? `<p>Open the <a href="${esc(STRIPE_PORTAL_URL)}" target="_blank" rel="noopener">billing portal ↗</a> with the same email to see your receipts (and the key on them), update your card, or cancel Full Access or Team. Cancelling stops the next payment; the key keeps working until the end of the billing period you've paid for.</p>`
+        : `<p>Every payment comes with an emailed receipt from Stripe. To update your card or cancel Full Access or Team, <a href="/contact">contact us</a> and we'll do it straight away.</p>`}
     </div>`;
   section.insertAdjacentHTML('afterbegin', '<style>.keys-form{display:flex;gap:10px;flex-wrap:wrap;margin:10px 0}.keys-form input{flex:1;min-width:220px;padding:10px 12px;border-radius:8px}</style>');
   container.appendChild(section);

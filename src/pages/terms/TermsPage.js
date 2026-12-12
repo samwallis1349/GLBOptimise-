@@ -1,8 +1,8 @@
 import { APP_NAME, OPERATOR_NAME } from '../../shared/config/app.js';
-import { ALL_TOOLS_FREE, FREE_USES, PRICE_LABEL, LICENSE_MACHINE_LIMIT, SITE_PACK_DEVICE_LIMIT, SITE_PACK_DOWNLOADS_LIMIT, SITE_PACK_PRICE_LABEL } from '../../shared/config/billing.js';
+import { ALL_TOOLS_FREE, FREE_USES, FULL_ACCESS_PRICE_LABEL, PRICE_LABEL, LICENSE_MACHINE_LIMIT } from '../../shared/config/billing.js';
 import { SINGLE_TOOL_PRODUCT_ID, TOOL_DEVICE_LIMIT, TOOL_PRICE_LABEL, TOOL_PRODUCTS } from '../../shared/config/toolProducts.js';
 
-const UPDATED = '25 November 2026';
+const UPDATED = '12 December 2026';
 
 export function render(container) {
   container.innerHTML = '';
@@ -59,19 +59,23 @@ export function render(container) {
         ${ALL_TOOLS_FREE ? 'At the moment, every tool is temporarily unlocked for everyone; this may end at any time, after which the free download and licence rules apply.' : ''}
       </p>
       <p>
-        All Access is a one-time payment of ${PRICE_LABEL.replace(' once', '')}, not a subscription.
+        <strong>Full Access</strong> is a monthly subscription (${FULL_ACCESS_PRICE_LABEL}) that renews monthly until you cancel.
+        While active, its licence key unlocks every ${APP_NAME} browser tool on up to ${LICENSE_MACHINE_LIMIT} machines,
+        every browser extension, and the Cloud API (1,000 operations per month). If your subscription is cancelled or ends,
+        your key stops unlocking tools at the end of the paid period.
+      </p>
+      <p>
+        <strong>Lifetime</strong> is a one-time payment of ${PRICE_LABEL.replace(' once', '')}, not a subscription.
         Its licence key unlocks every current and future ${APP_NAME} tool in
-        the browser on up to ${LICENSE_MACHINE_LIMIT} machines, plus the Cloud
+        the browser on up to ${LICENSE_MACHINE_LIMIT} machines, every browser extension, plus the Cloud
         API (1,000 operations per month), with no account needed, for as long
-        as ${APP_NAME} is operated. All Access subscriptions taken out before
-        15 November 2026 keep their keys while they remain active, and can be
-        cancelled at any time. Lifetime licences bought before 10 October 2026
-        keep working for as long as ${APP_NAME} is operated.
+        as ${APP_NAME} is operated. Earlier All Access licences, Site Packs and active Team subscriptions
+        continue to be honoured on their original terms.
       </p>
       ${
         singleToolKeys
-          ? `<p>Single-tool licences are also sold for ${TOOL_PRICE_LABEL} as a one-time purchase (unlimited downloads on that tool forever, up to ${TOOL_DEVICE_LIMIT} devices), and a Site Pack is sold for ${SITE_PACK_PRICE_LABEL} as a one-time purchase (${SITE_PACK_DOWNLOADS_LIMIT} downloads shared across every tool, up to ${SITE_PACK_DEVICE_LIMIT} devices).</p>`
-          : `<p>A Site Pack is also sold for ${SITE_PACK_PRICE_LABEL} as a one-time purchase (${SITE_PACK_DOWNLOADS_LIMIT} downloads shared across every tool, up to ${SITE_PACK_DEVICE_LIMIT} devices).</p>`
+          ? `<p><strong>Individual tool</strong> licences are sold for ${TOOL_PRICE_LABEL} as a one-time payment (unlimited downloads on that tool forever, up to ${TOOL_DEVICE_LIMIT} devices).</p>`
+          : ''
       }
       <p>
         Licence keys are checked with our payment provider from time to time.

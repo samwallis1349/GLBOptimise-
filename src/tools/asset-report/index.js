@@ -2,8 +2,6 @@ import stylesUrl from './asset-report.css?url';
 import { AssetReportPage } from './AssetReportPage.js';
 import { ASSET_REPORT_CONFIG } from './config.js';
 import { collectAssets, analyseAsset } from '../../shared/glb/analyseGLB.js';
-import { Viewer } from '../../shared/viewer/Viewer.js';
-import { loadModel } from '../../shared/viewer/loadModel.js';
 import { navigate } from '../../app/router.js';
 import { downloadBlob } from '../../shared/utils/download.js';
 import { filesFromDrop } from './processing/gatherFiles.js';
@@ -164,6 +162,11 @@ async function runBatch(assets) {
 
 async function makeThumbnail(asset) {
   try {
+    const [{ Viewer }, { loadModel }] = await Promise.all([
+      import('../../shared/viewer/Viewer.js'),
+      import('../../shared/viewer/loadModel.js'),
+    ]);
+    if (!state) return null;
     if (!state.viewer) {
       const host = document.createElement('div');
       host.className = 'ar-thumb-host';

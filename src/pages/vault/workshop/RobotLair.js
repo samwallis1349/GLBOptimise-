@@ -32,7 +32,7 @@ import { fetchUsageCounts, cachedUsageRuns } from '../../../services/UsageServic
 import { onSitePulse, getRecentPulses } from '../../../services/SitePulseBus.js';
 import { ROOM, SCREENS, CONVEYOR, WORK_SPOTS, BENCH, SHELF, SHELF_SLOTS, ARM, cellToPx, pxToCell, walkableCells } from './lairGeometry.js';
 import ARM_META from '../../../../public/vault/lair/arm/arm.json';
-import { MODEL_EXT, modelToImage, lockTo8Colours, colouringStudio, svgToPng } from './colourPage.js';
+import { MODEL_EXT, modelToImage, lockTo8Colours, colouringToolConvert, buildActionPackZip } from './colourPage.js';
 
 const NS = 'http://www.w3.org/2000/svg';
 const el = (tag, attrs = {}, kids = []) => {
@@ -47,28 +47,27 @@ const el = (tag, attrs = {}, kids = []) => {
 // Each walker has a character: its strips (scripts/vault-models/lair-iso-strips.mjs), frame size, foot point, drawn size,
 // frames per strip, walking speed (room px/s) and how many 50 ms ticks each frame shows for.
 const CHARS = {
-  bot: { dir: '/vault/lair/benchbot2', frame: 512, foot: [0.5, 0.8242], span: 348, frames: { walk: 15, idle: 1 }, speed: 105, every: 1 },
+  bot: { dir: '/vault/lair/benchbot2', frame: 320, foot: [0.5, 0.8242], span: 348, frames: { walk: 15, idle: 1 }, speed: 105, every: 1 },
 };
 const BOT = CHARS.bot;
 // the painting robot (5 Dec 2026, user: "i need a robot painting on it when a colouring page is ordered, whilst painting
 // animated heavily until product completed, run it through iso to sprite tool"): BenchBot's Paint clip
 // (scripts/vault-models/benchbot-paint-clip.mjs) exported by the Model to Iso Sprites tool (iso-tool-export.mjs) and
 // packed into paint-<yaw> strips; its own foot point, same scale as the walking robot
-// HD tile (5 Dec 2026, "keep as much detail as possible"): span = old 370 x (cell / 272) x (128 / 256) keeps the size
-const PAINTER = { dir: '/vault/lair/painter', frame: 528, foot: [0.5, 0.8144], frames: 18, span: 359 };
+const PAINTER = { dir: '/vault/lair/painter', frame: 320, foot: [0.5, 0.8144], frames: 12, span: 359 };
 // the Gilded Gallery easel (user: "Meshy_AI_Gilded_Gallery_of_Dreams ... optimise that and put in lair in empty space
 // allow me to place it, build a small sandbox opened on M"): 73 MB -> 1.4 MB, one still per facing from the iso tool.
 // canvas: its picture's corners (top-left, top-right, bottom-left) in frame px, for the two facings that show it
 const GALLERY = {
-  dir: '/vault/lair/gallery', frame: 544, foot: [0.5, 0.7996], span: 529, // quad-remesh easel, HD tile (5 Dec 2026)
-  canvas: { 0: [[256, 239], [316, 215], [248, 345]], 90: [[228, 217], [300, 223], [224, 329]] },
+  dir: '/vault/lair/gallery', frame: 448, foot: [0.5, 0.7996], span: 529,
+  canvas: { 0: [[210.8, 196.8], [260.2, 177.1], [204.2, 284.1]], 90: [[187.8, 178.7], [247.1, 183.6], [184.5, 270.9]] },
   home: { x: 600, y: 690, yaw: 90 },
 };
 const GALLERY_KEY = 'ab-lair-gallery-v1';
 // the Free Gift panel's vertical product chooser (user, 5 Dec 2026: "put above it a vertical chooser ... able to swipe
 // through vertically some products the lair offers ... only one atm is the colouring page"): add products here
 const LAIR_PRODUCTS = [
-  { id: 'colouring', name: 'Colouring page', image: '/vault/lair/products/colouring.webp', tag: 'FREE' },
+  { id: 'colouring', name: '5-Colour Action Page', image: '/vault/lair/products/colouring.webp', tag: 'FREE' },
 ];
 const sheetOf = (b, sprite = b.sprite) => (sprite.startsWith('paint') ? PAINTER : b.ch);
 const framesOf = (b, sprite = b.sprite) => (sprite.startsWith('paint') ? PAINTER.frames : b.ch.frames[sprite.startsWith('walk') ? 'walk' : 'idle']);
@@ -77,8 +76,11 @@ const ARM_SPAN = ARM_META.span || 340;
 const TICK = 50; // ms
 const SPEED = 105; // room px per second along the floor
 const PREVIEW_MS = 12000;
-const COLOURING_MS = 16000; // a typical ColouringStudio round trip; progress holds at 85% until the page is back
-const DRAW_MS = 3500; // the page drawing itself in on the monitor once it's back
+const COLOURING_MS = 16000; // a typical ColouringStudio round trip; progress holds at 75% until the page is back
+const SCROLL_POP_MS = 650; // scroll pops up above the easel
+const SCROLL_CAST_MS = 950; // scroll is cast in an arc from easel -> conveyor start
+const BELT_RIDE_MS = 2200; // animated conveyor belt carries the scroll to the robot arm
+const DRAW_MS = BELT_RIDE_MS; // the page drawing itself in on the centre monitor as the scroll rides the belt
 const MAX_UPLOAD = 15 * 1024 * 1024;
 const uid = (p) => `${p}-${Math.random().toString(36).slice(2, 8)}`;
 
@@ -106,18 +108,31 @@ export function mountRobotLair(host, { onOrder = () => {} } = {}) {
   const mon = { left: screen(SCREENS.monLeft), centre: screen(SCREENS.monCentre), right: screen(SCREENS.monRight), mail: screen(SCREENS.mail), sign: screen(SCREENS.sign) };
   for (const s of Object.values(mon)) svg.append(s.g);
 
-  // left monitor: the site's live log
+  // Admin check (owner unlocked with ab-admin- passcode) — gates the Site Log panel to admins only.
+  const isOwner = () => {
+    try { const m = JSON.parse(localStorage.getItem('assetbench_license_v1') || 'null'); return Boolean(m?.admin && m?.valid); } catch { return false; }
+  };
+  const isAdmin = isOwner();
+
+  // left monitor: admin-only Site Log (public visitors see workshop status, never visitor sessions or funnel events)
   const logG = el('g', { class: 'sws-lair__log' });
-  mon.left.body.append(el('text', { class: 'sws-lair__scr-head', x: 3, y: 8 }, ['● SITE LOG']), logG);
+  mon.left.body.append(el('text', { class: 'sws-lair__scr-head', x: 3, y: 8 }, [isAdmin ? '● SITE LOG' : '● WORKSHOP']), logG);
   const logLines = [];
   const logPush = (text, color = '#9fe8ff') => {
     logLines.push({ text: String(text).slice(0, 24), color });
     while (logLines.length > 6) logLines.shift();
     logG.replaceChildren(...logLines.map((l, i) => el('text', { class: `sws-lair__log-line${i === logLines.length - 1 ? ' is-new' : ''}`, x: 3, y: 16.5 + i * 7.2, fill: l.color }, [l.text])));
   };
-  for (const p of getRecentPulses().slice(-6)) logPush(p.label, p.color);
-  if (!logLines.length) logPush('Lair online', '#34d399');
-  const offPulse = onSitePulse((p) => { if (p?.label) logPush(p.label, p.color); });
+  let offPulse = () => {};
+  if (isAdmin) {
+    for (const p of getRecentPulses().slice(-6)) logPush(p.label, p.color);
+    if (!logLines.length) logPush('Lair online', '#34d399');
+    offPulse = onSitePulse((p) => { if (p?.label) logPush(p.label, p.color); });
+  } else {
+    logPush('Lair online', '#34d399');
+    logPush('2 robots active', '#9fe8ff');
+    logPush('6-axis arm ready', '#c9973f');
+  }
 
   // centre monitor: site-wide runs per tool (or a colouring page drawing itself in)
   const statsG = el('g');
@@ -148,7 +163,7 @@ export function mountRobotLair(host, { onOrder = () => {} } = {}) {
     const runs = cachedUsageRuns() || {};
     const total = Object.values(runs).reduce((a, n) => a + (Number(n) || 0), 0);
     const gain = lastTotal == null ? 0 : total - lastTotal;
-    if (gain > 0) logPush(`+${gain} run${gain === 1 ? '' : 's'} on the site`, '#ff4d4d');
+    if (isAdmin && gain > 0) logPush(`+${gain} run${gain === 1 ? '' : 's'} on the site`, '#ff4d4d');
     lastTotal = total;
     drawStats(gain > 0 ? gain : 0);
   };
@@ -433,32 +448,51 @@ export function mountRobotLair(host, { onOrder = () => {} } = {}) {
       <button type="button" class="sws-lair__knob" data-lair-nav="down" title="Go to the Studio" aria-label="Go to the Studio">↓</button>
       <button type="button" class="sws-lair__knob" data-lair-nav="top" title="Back to the top of the Shop" aria-label="Back to the top of the Shop">←</button>
     </div>
-    <div class="sws-lair__pick" role="group" aria-label="Pick a product for the robots to build">
-      <p class="sws-lair__panel-title">Build Selection</p>
-      <button type="button" class="sws-lair__arrow" data-pick="-1" aria-label="Previous product">‹</button>
-      <div class="sws-lair__strip">
-        <img class="sws-lair__ghost" data-ghost="-1" alt="" aria-hidden="true">
-        <button type="button" class="sws-lair__tile" title="Watch the robots build it - free preview">
-          <img class="sws-lair__tile-img" alt="">
-          <span class="sws-lair__tile-name"></span>
-          <span class="sws-lair__tile-go">▶ Build</span>
-        </button>
-        <img class="sws-lair__ghost" data-ghost="1" alt="" aria-hidden="true">
+    <div class="sws-lair__free is-collapsed" data-free-colouring data-lair-panel="free">
+      <span class="sws-lair__fg-rivet is-tl" aria-hidden="true"></span>
+      <span class="sws-lair__fg-rivet is-tr" aria-hidden="true"></span>
+      <span class="sws-lair__fg-rivet is-bl" aria-hidden="true"></span>
+      <span class="sws-lair__fg-rivet is-br" aria-hidden="true"></span>
+      <div class="sws-lair__fg-inner">
+      <div class="sws-lair__menu-bar" data-lair-head="free">
+        <span class="sws-lair__panel-title" data-text="FREE GIFT">FREE GIFT</span>
+        <button type="button" class="sws-lair__collapse is-gold sws-lair__fg-close" data-lair-collapse="free" aria-expanded="false" title="Expand Free Gift" aria-label="Expand Free Gift">+</button>
       </div>
-      <button type="button" class="sws-lair__arrow" data-pick="1" aria-label="Next product">›</button>
-    </div>
-    <div class="sws-lair__free" data-free-colouring>
-      <span class="sws-lair__panel-title">Free Gift</span>
-      <div class="sws-lair__vpick" role="group" tabindex="0" aria-label="Choose a product: swipe up or down, or use the arrows">
-        <button type="button" class="sws-lair__arrow sws-lair__varrow" data-prod-step="-1" aria-label="Previous product">‹</button>
+      <div class="sws-lair__vpick" role="group" tabindex="0" aria-label="Choose a free gift: swipe or use the arrows">
+        <button type="button" class="sws-lair__arrow sws-lair__varrow" data-prod-step="-1" aria-label="Previous gift">
+          <svg viewBox="0 0 12 16" aria-hidden="true"><path d="M8.5 2.5L3 8l5.5 5.5" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></svg>
+        </button>
         <img class="sws-lair__ghost sws-lair__vghost" data-pghost="-1" alt="" aria-hidden="true">
-        <div class="sws-lair__vtile">
-          <img class="sws-lair__vtile-img" alt="">
-          <span class="sws-lair__tile-name sws-lair__vtile-name"></span>
-          <span class="sws-lair__free-tag sws-lair__vtile-tag"></span>
+        <div class="sws-lair__vtile" title="Click to upload an image or 3D model">
+          <span class="sws-lair__vtile-card">
+            <img class="sws-lair__vtile-img" alt="">
+          </span>
+          <svg class="sws-lair__fg-pencils" viewBox="0 0 64 44" aria-hidden="true">
+            <g transform="rotate(-18 14 38)"><rect x="8" y="14" width="6.5" height="28" rx="1" fill="#dc2626" stroke="#1e1b2e" stroke-width="1.2"/><polygon points="8,14 14.5,14 11.25,6" fill="#fde68a" stroke="#1e1b2e" stroke-width="1"/><polygon points="10,9 12.5,9 11.25,6" fill="#dc2626"/></g>
+            <g transform="rotate(-7 24 38)"><rect x="17" y="12" width="6.5" height="30" rx="1" fill="#facc15" stroke="#1e1b2e" stroke-width="1.2"/><polygon points="17,12 23.5,12 20.25,4" fill="#fde68a" stroke="#1e1b2e" stroke-width="1"/><polygon points="19,7 21.5,7 20.25,4" fill="#eab308"/></g>
+            <g transform="rotate(4 33 38)"><rect x="26" y="13" width="6.5" height="29" rx="1" fill="#2563eb" stroke="#1e1b2e" stroke-width="1.2"/><polygon points="26,13 32.5,13 29.25,5" fill="#fde68a" stroke="#1e1b2e" stroke-width="1"/><polygon points="28,8 30.5,8 29.25,5" fill="#2563eb"/></g>
+            <g transform="rotate(14 42 38)"><rect x="35" y="15" width="6.5" height="27" rx="1" fill="#9333ea" stroke="#1e1b2e" stroke-width="1.2"/><polygon points="35,15 41.5,15 38.25,7" fill="#fde68a" stroke="#1e1b2e" stroke-width="1"/><polygon points="37,10 39.5,10 38.25,7" fill="#9333ea"/></g>
+            <g transform="rotate(24 50 38)"><rect x="44" y="17" width="6.5" height="25" rx="1" fill="#16a34a" stroke="#1e1b2e" stroke-width="1.2"/><polygon points="44,17 50.5,17 47.25,9" fill="#fde68a" stroke="#1e1b2e" stroke-width="1"/><polygon points="46,12 48.5,12 47.25,9" fill="#16a34a"/></g>
+          </svg>
+        </div>
+        <div class="sws-lair__fg-titlewrap">
+          <div class="sws-lair__fg-titlebox">
+            <span class="sws-lair__tile-name sws-lair__vtile-name"></span>
+          </div>
+          <span class="sws-lair__free-tag sws-lair__vtile-tag">
+            <svg class="sws-lair__fg-giftico" viewBox="0 0 20 20" aria-hidden="true">
+              <rect x="2.5" y="8" width="15" height="9.5" rx="1.4" fill="#fbbf24" stroke="#451a03" stroke-width="1.4"/>
+              <rect x="1.5" y="5" width="17" height="3.8" rx="1" fill="#fde047" stroke="#451a03" stroke-width="1.3"/>
+              <rect x="8.6" y="5" width="2.8" height="12.5" fill="#b45309"/>
+              <path d="M10 5C8.5 1.8 5 1.8 5.4 4.2 5.7 5.2 8.2 5.2 10 5zm0 0C11.5 1.8 15 1.8 14.6 4.2 14.3 5.2 11.8 5.2 10 5z" fill="#fef08a" stroke="#451a03" stroke-width="1.1"/>
+            </svg>
+            <span class="sws-lair__vtile-tag-txt">FREE</span>
+          </span>
         </div>
         <img class="sws-lair__ghost sws-lair__vghost" data-pghost="1" alt="" aria-hidden="true">
-        <button type="button" class="sws-lair__arrow sws-lair__varrow" data-prod-step="1" aria-label="Next product">›</button>
+        <button type="button" class="sws-lair__arrow sws-lair__varrow" data-prod-step="1" aria-label="Next gift">
+          <svg viewBox="0 0 12 16" aria-hidden="true"><path d="M3.5 2.5L9 8l-5.5 5.5" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></svg>
+        </button>
       </div>
       <div class="sws-lair__free-body">
       <div class="sws-lair__engine" role="group" aria-label="Which AI makes the page" hidden>
@@ -470,24 +504,134 @@ export function mountRobotLair(host, { onOrder = () => {} } = {}) {
       <label class="sws-lair__drop" data-free-drop>
         <input type="file" accept="image/png,image/jpeg,image/webp,.glb,.gltf,.fbx" class="sws-lair__drop-input">
         <img class="sws-lair__drop-thumb" alt="" hidden>
-        <span class="sws-lair__drop-txt">⬆ Drop a picture or 3D model: get your Christmas colouring page</span>
+        <span class="sws-lair__drop-txt">Drop an image or 3D model for a <em>free</em> 5-colour action scene + colouring page (.zip)</span>
       </label>
-      <div class="sws-lair__modes" role="group" aria-label="Which AI makes your page">
-        <span class="sws-lair__pipe-btn is-astra" aria-pressed="true" title="GPT Astra studies your picture and writes the prompt, then GPT Image 2.6 Sunburst draws it - free here; if it's busy the free AI makes it">✨ Astra + Sunburst</span>
+      <div class="sws-lair__modes" role="group" aria-label="5-Colour Action + ColouringStudio">
+        <button type="button" class="sws-lair__pipe-btn is-astra sws-lair__gold-btn sws-lair__fg-plaque" data-free-action aria-pressed="true" title="5-Colour Action Studio: Astra plans a 5-colour graphic-novel action scene, GPT Image 2.6 Sunburst draws it, locked to exact 5 colours + ColouringStudio ZIP">
+          <i class="sws-lair__fg-bolt is-tl" aria-hidden="true"></i>
+          <i class="sws-lair__fg-bolt is-tr" aria-hidden="true"></i>
+          <i class="sws-lair__fg-bolt is-bl" aria-hidden="true"></i>
+          <i class="sws-lair__fg-bolt is-br" aria-hidden="true"></i>
+          <svg class="sws-lair__fg-star" viewBox="0 0 24 24" aria-hidden="true"><polygon points="12,2 14.9,8.6 22,9.3 16.6,14 18.2,21 12,17.3 5.8,21 7.4,14 2,9.3 9.1,8.6" fill="url(#fgStarGrad)" stroke="#78350f" stroke-width="1.3"/><defs><linearGradient id="fgStarGrad" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="#fffbeb"/><stop offset="50%" stop-color="#f59e0b"/><stop offset="100%" stop-color="#b45309"/></linearGradient></defs></svg>
+          <span class="sws-lair__fg-plaque-txt">5-Colour Action +<br>ColouringStudio</span>
+          <svg class="sws-lair__fg-star" viewBox="0 0 24 24" aria-hidden="true"><polygon points="12,2 14.9,8.6 22,9.3 16.6,14 18.2,21 12,17.3 5.8,21 7.4,14 2,9.3 9.1,8.6" fill="url(#fgStarGrad)" stroke="#78350f" stroke-width="1.3"/></svg>
+        </button>
       </div>
-      <ol class="sws-lair__pipe">
-        <li data-st="in">Image in</li><li data-st="analyse">Analysis</li><li data-st="prompt">Prompt</li><li data-st="generate">Generation</li>
-      </ol>
+      <div class="sws-lair__swatches" data-lair-swatches hidden></div>
       <div class="sws-lair__dl" hidden>
-        <a class="sws-lair__dl-a is-main" data-dl="page">⬇ Colouring page</a>
-        <a class="sws-lair__dl-a" data-dl="master" hidden>🎨 8-colour copy</a>
-        <a class="sws-lair__dl-a" data-dl="svg" hidden>SVG</a>
+        <a class="sws-lair__dl-a is-main sws-lair__gold-btn sws-lair__fg-plaque" data-dl="zip">⬇ Download ZIP (Colour + Colouring Page)</a>
+      </div>
+      <ol class="sws-lair__pipe sws-lair__fg-steps" aria-label="Progress stages">
+        <li class="sws-lair__fg-step is-done" data-st="choose">
+          <span class="sws-lair__fg-num">1</span>
+          <span class="sws-lair__fg-tick" aria-hidden="true"><svg viewBox="0 0 16 16"><path d="M3.5 8.2l3 3 6-6.2" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg></span>
+          <svg class="sws-lair__fg-ico" viewBox="0 0 36 28" aria-hidden="true">
+            <path d="M16 4C8.5 4 3 9.2 3 15.2c0 4.5 3.6 7.8 8.2 7.8 2 0 3.3-1 3.3-2.5 0-.8-.4-1.5-.4-2.1 0-1 .8-1.8 1.9-1.8h2.6c4.2 0 7.4-2.8 7.4-6.4C26 6.4 21.8 4 16 4z" fill="#fef3c7" stroke="#451a03" stroke-width="1.6"/>
+            <circle cx="9.2" cy="14" r="2.2" fill="#ef4444"/><circle cx="13" cy="9.5" r="2.2" fill="#facc15"/><circle cx="18.6" cy="9.2" r="2.2" fill="#22c55e"/><circle cx="22.2" cy="12.6" r="2" fill="#3b82f6"/>
+            <path d="M23.5 18.5l8.5-10.5c.8-1 2.2-.2 1.5.9l-7.2 11.4c-.7 1-1.9 1.6-3.1 1.4l-.8-.2.2-.8c.2-.9.5-1.6.9-2.2z" fill="#dc2626" stroke="#451a03" stroke-width="1.3"/>
+            <path d="M21.2 21.8c-1.5.3-2.6-.3-3.1-1.4 1.1-.4 2-1.2 2.7-2.2l1.6 1.3c-.2 1.1-.5 2-1.2 2.3z" fill="#38bdf8" stroke="#1e3a8a" stroke-width="1.1"/>
+          </svg>
+          <span class="sws-lair__fg-lbl">Choose<br>Style</span>
+        </li>
+        <li class="sws-lair__fg-chev" aria-hidden="true"><svg viewBox="0 0 10 16"><path d="M2.5 2.5L8 8l-5.5 5.5" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round"/></svg></li>
+        <li class="sws-lair__fg-step is-active" data-st="customise" role="button" tabindex="0" title="Drop or pick an image or 3D model">
+          <span class="sws-lair__fg-num">2</span>
+          <span class="sws-lair__fg-tick" aria-hidden="true"><svg viewBox="0 0 16 16"><path d="M3.5 8.2l3 3 6-6.2" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg></span>
+          <svg class="sws-lair__fg-ico" viewBox="0 0 32 28" aria-hidden="true">
+            <g transform="rotate(-38 16 14)">
+              <rect x="8" y="10" width="16" height="8" rx="1.2" fill="#facc15" stroke="#451a03" stroke-width="1.6"/>
+              <rect x="8" y="13" width="16" height="2.4" fill="#f59e0b"/>
+              <rect x="23" y="10" width="4.2" height="8" rx="1" fill="#fb7185" stroke="#451a03" stroke-width="1.4"/>
+              <rect x="21.5" y="10" width="2.2" height="8" fill="#cbd5e1" stroke="#451a03" stroke-width="1.1"/>
+              <polygon points="8,10 8,18 2,14" fill="#fde68a" stroke="#451a03" stroke-width="1.5" stroke-linejoin="round"/>
+              <polygon points="4.3,12.5 4.3,15.5 2,14" fill="#1e293b"/>
+            </g>
+          </svg>
+          <span class="sws-lair__fg-lbl">Customise</span>
+        </li>
+        <li class="sws-lair__fg-chev" aria-hidden="true"><svg viewBox="0 0 10 16"><path d="M2.5 2.5L8 8l-5.5 5.5" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round"/></svg></li>
+        <li class="sws-lair__fg-step is-locked" data-st="download" role="button" tabindex="0" title="Download your finished ZIP">
+          <span class="sws-lair__fg-num">3</span>
+          <span class="sws-lair__fg-tick" aria-hidden="true"><svg viewBox="0 0 16 16"><path d="M3.5 8.2l3 3 6-6.2" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg></span>
+          <svg class="sws-lair__fg-ico" viewBox="0 0 32 28" aria-hidden="true">
+            <path d="M16 4v12.5m0 0l-5.2-5.2M16 16.5l5.2-5.2" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>
+            <path d="M6.5 18.5v3.5a2 2 0 002 2h15a2 2 0 002-2v-3.5" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round"/>
+          </svg>
+          <span class="sws-lair__fg-lbl">Download</span>
+        </li>
+      </ol>
       </div>
       </div>
     </div>`);
   wrap.querySelector('[data-lair-nav="down"]').addEventListener('click', onOrder);
   wrap.querySelector('[data-lair-nav="top"]').addEventListener('click', () => window.scrollTo({ top: 0, behavior: 'smooth' }));
   host.append(wrap);
+
+  // --- collapsible Robot Lair overlay menu (free) — starts collapsed by default ---
+  const LAIR_COLLAPSE_KEY = 'ab-lair-collapsed-v2';
+  let lairCollapsed = {};
+  try { lairCollapsed = JSON.parse(localStorage.getItem(LAIR_COLLAPSE_KEY) || '{}') || {}; } catch { lairCollapsed = {}; }
+  const setLairCollapsed = (id, collapsed, save = true) => {
+    const panel = wrap.querySelector(`[data-lair-panel="${id}"]`);
+    const btn = wrap.querySelector(`[data-lair-collapse="${id}"]`);
+    if (!panel || !btn) return;
+    panel.classList.toggle('is-collapsed', collapsed);
+    btn.setAttribute('aria-expanded', String(!collapsed));
+    btn.textContent = id === 'free' ? (collapsed ? '+' : '✕') : (collapsed ? '▸' : '▾');
+    const label = id === 'studio' ? 'ColouringStudio' : 'Free Gift';
+    btn.title = collapsed ? `Expand ${label}` : `Collapse ${label}`;
+    btn.setAttribute('aria-label', btn.title);
+    lairCollapsed[id] = collapsed;
+    if (save) {
+      try { localStorage.setItem(LAIR_COLLAPSE_KEY, JSON.stringify(lairCollapsed)); } catch { /* ignore */ }
+    }
+  };
+  for (const id of ['free']) {
+    const initial = lairCollapsed[id] !== undefined ? Boolean(lairCollapsed[id]) : true;
+    setLairCollapsed(id, initial, false);
+    const btn = wrap.querySelector(`[data-lair-collapse="${id}"]`);
+    const head = wrap.querySelector(`[data-lair-head="${id}"]`);
+    btn?.addEventListener('click', (e) => {
+      e.stopPropagation();
+      setLairCollapsed(id, !lairCollapsed[id]);
+    });
+    head?.addEventListener('click', (e) => {
+      if (e.target.closest('button')) return;
+      if (lairCollapsed[id]) setLairCollapsed(id, false);
+    });
+  }
+
+  // Relay every generated lair image to /api/lair-inbox/submit -> Habitat Shop Agent Inbox (non-blocking)
+  const titleFromFile = (rawName, fallback) => {
+    const clean = String(rawName || '')
+      .replace(/\.[^.]+$/, '')
+      .replace(/[-_]+/g, ' ')
+      .replace(/\s+/g, ' ')
+      .trim();
+    if (!clean || /^(image|artwork|model|upload|file|photo|img)$/i.test(clean)) return fallback;
+    return clean.replace(/\b\w/g, (c) => c.toUpperCase()).slice(0, 64);
+  };
+  const sendToShopAgent = async ({ name, sourceName = '', source = 'lair-5colour', colouringBlob, masterBlob = null, zipBlob = null, palette = [], uniqueColorCount = 0, analysis = '', prompt = '' }) => {
+    if (!colouringBlob) return;
+    try {
+      const fd = new FormData();
+      fd.append('meta', JSON.stringify({
+        name: name || 'Robot Lair Action Colouring Page',
+        sourceName,
+        source,
+        palette,
+        uniqueColorCount,
+        analysis,
+        prompt,
+        formats: [...(masterBlob ? ['Master Coloured'] : []), 'PNG', 'JPG', 'SVG', 'WebP', ...(zipBlob ? ['ZIP'] : [])],
+      }));
+      fd.append('colouring', colouringBlob, 'colouring-page.png');
+      if (masterBlob) fd.append('master', masterBlob, 'action-scene-5-colour.png');
+      if (zipBlob) fd.append('zip', zipBlob, 'action-pack.zip');
+      const res = await fetch('/api/lair-inbox/submit', { method: 'POST', body: fd });
+      if (res.ok) logPush('🛍 Sent to Shop Agent Inbox', '#34d399');
+    } catch { /* non-blocking: never disrupt visitor download */ }
+  };
 
   // --- jobs -------------------------------------------------------------------------------------------
   // job: { kind: 'order' | 'preview' | 'colouring', name, image, productId, started, ms, progress, status, href, download }
@@ -514,14 +658,15 @@ export function mountRobotLair(host, { onOrder = () => {} } = {}) {
     drawG.setAttribute('visibility', on ? 'visible' : 'hidden');
     statsG.setAttribute('visibility', on ? 'hidden' : 'visible');
     if (!on) return;
-    const sending = job.phase === 'sending';
-    const d = sending ? 0 : job.status === 'ready' ? 1 : Math.min(1, (now - job.drawStart) / DRAW_MS);
+    const sending = job.phase === 'sending' || job.phase === 'cast';
+    const d = job.status === 'ready' ? 1 : job.phase === 'conveyor' ? Math.min(1, (now - (job.beltStart || now)) / BELT_RIDE_MS) : 0;
     drawClip.setAttribute('width', CW * d);
     pen.setAttribute('x', sending ? (CW - 2) * (0.5 + 0.5 * Math.sin(now / 350)) : CW * d - 1);
     pen.setAttribute('visibility', job.status === 'ready' ? 'hidden' : 'visible');
     sendTxt.setAttribute('visibility', sending ? 'visible' : 'hidden');
   };
 
+  const isPageJob = (j) => !!j && (j.kind === 'colouring' || (j.kind === 'preview' && /colouring/.test(j.productId || '')));
   const showJob = () => {
     const building = job && job.status !== 'ready';
     jobG.setAttribute('visibility', building ? 'visible' : 'hidden');
@@ -530,20 +675,36 @@ export function mountRobotLair(host, { onOrder = () => {} } = {}) {
     drawColouring();
     if (!job) return;
     const label = job.name.toUpperCase();
-    parcel.setAttribute('visibility', 'visible');
+    const pageFlow = isPageJob(job);
     if (building) {
       const pct = Math.round(job.progress);
-      jobG.querySelector('text').textContent = job.kind === 'colouring'
-        ? (job.phase === 'sending' ? `🤖 At ColouringStudio · ${pct}%` : `✏ Drawing your page · ${pct}%`)
-        : `🔧 Building ${job.name} · ${pct}%`;
+      if (job.kind === 'colouring') {
+        const msg = job.phase === 'cast'
+          ? `📜 Scroll cast to conveyor · ${pct}%`
+          : job.phase === 'conveyor'
+            ? `⚙ Belt delivering to arm · ${pct}%`
+            : `🎨 Painting 5-colour scene · ${pct}%`;
+        jobG.querySelector('text').textContent = msg;
+      } else {
+        jobG.querySelector('text').textContent = `🔧 Building ${job.name} · ${pct}%`;
+      }
       jobG.querySelector('.sws-lair__job-bar').setAttribute('width', (340 * pct) / 100);
-      const t = Math.min(1, job.progress / 100);
-      parcel.setAttribute('transform', `translate(${c0[0] + (c1[0] - c0[0]) * t} ${c0[1] + (c1[1] - c0[1]) * t - 8})`);
-      parcelTxt.textContent = label.slice(0, Math.max(1, Math.ceil(label.length * Math.min(1, t * 2.2)))); // written as it rolls
-      belt.classList.add('is-moving');
+      if (pageFlow) {
+        // Page production choreography: robot paints at easel -> scroll pops & casts -> animated belt carries scroll -> arm shelves it
+        parcel.setAttribute('visibility', 'hidden');
+        const onBelt = job.kind === 'colouring' ? job.phase === 'conveyor' : job.progress >= 78;
+        belt.classList.toggle('is-moving', onBelt);
+      } else {
+        parcel.setAttribute('visibility', 'visible');
+        const t = Math.min(1, job.progress / 100);
+        parcel.setAttribute('transform', `translate(${c0[0] + (c1[0] - c0[0]) * t} ${c0[1] + (c1[1] - c0[1]) * t - 8})`);
+        parcelTxt.textContent = label.slice(0, Math.max(1, Math.ceil(label.length * Math.min(1, t * 2.2)))); // written as it rolls
+        belt.classList.add('is-moving');
+      }
     } else {
-      // done: the parcel leaves the belt and is stored as a box on the shelf
+      // done: the scroll/parcel leaves the belt and is stored as a box on the shelf by the robot arm
       parcel.setAttribute('visibility', 'hidden');
+      scrollG.setAttribute('visibility', 'hidden');
       if (!job.shelved) { job.shelved = true; armPlace(job.name, job.orderId || ''); }
       belt.classList.remove('is-moving');
       readyG.querySelector('image').setAttribute('href', job.image);
@@ -581,8 +742,10 @@ export function mountRobotLair(host, { onOrder = () => {} } = {}) {
     vpick.querySelector('.sws-lair__vtile-img').src = pr.image;
     vpick.querySelector('.sws-lair__vtile-name').textContent = pr.name;
     const tag = vpick.querySelector('.sws-lair__vtile-tag');
-    tag.textContent = pr.tag || '';
-    tag.hidden = !pr.tag;
+    const tagTxt = tag?.querySelector('.sws-lair__vtile-tag-txt');
+    if (tagTxt) tagTxt.textContent = pr.tag || '';
+    else if (tag) tag.textContent = pr.tag || '';
+    if (tag) tag.hidden = !pr.tag;
     for (const g of vpick.querySelectorAll('[data-pghost]')) g.src = prodRel(Number(g.dataset.pghost)).image;
     for (const b of prodArrows) b.disabled = PN < 2;
     vpick.classList.toggle('is-single', PN < 2);
@@ -617,7 +780,22 @@ export function mountRobotLair(host, { onOrder = () => {} } = {}) {
   const dropInput = drop.querySelector('input');
   const dropTxt = drop.querySelector('.sws-lair__drop-txt');
   const dropThumb = drop.querySelector('.sws-lair__drop-thumb');
-  const say = (t, bad = false) => { dropTxt.textContent = t; drop.classList.toggle('is-bad', bad); };
+  const freeActionBtn = wrap.querySelector('[data-free-action]');
+  if (freeActionBtn) freeActionBtn.addEventListener('click', () => dropInput.click());
+  const say = (t, bad = false) => {
+    const str = String(t ?? '');
+    dropTxt.replaceChildren();
+    str.split(/(\bfree\b)/i).forEach((part) => {
+      if (/^free$/i.test(part)) {
+        const em = document.createElement('em');
+        em.textContent = part;
+        dropTxt.append(em);
+      } else if (part) {
+        dropTxt.append(document.createTextNode(part));
+      }
+    });
+    drop.classList.toggle('is-bad', bad);
+  };
   // the AI pipeline (user, 4 Dec 2026: "add a pipeline to the lair via button: image in - image analysis - prompt for
   // colouring page - generation"): POST /api/ai/colouring-pipeline streams one line per step; each step lights up
   // here, and what the AIs saw and wrote scrolls through the left monitor's log
@@ -625,19 +803,35 @@ export function mountRobotLair(host, { onOrder = () => {} } = {}) {
   // Sunburst draws. The free AI is no longer a choice, only the automatic backup if OpenAI fails or runs out of credit.
   const pipeList = wrap.querySelector('.sws-lair__pipe');
   const usePipe = true;
+  const STEP_MAP = { in: 'choose', analyse: 'customise', prompt: 'customise', generate: 'download' };
   const pipeStep = (st, state, tip = '') => {
-    const li = pipeList.querySelector(`[data-st="${st}"]`);
+    const key = STEP_MAP[st] || st;
+    const li = pipeList.querySelector(`[data-st="${key}"]`);
     if (!li) return;
-    li.className = state ? `is-${state}` : '';
+    li.classList.remove('is-done', 'is-run', 'is-active', 'is-bad', 'is-locked');
+    if (state) li.classList.add(`is-${state}`);
     if (tip) li.title = tip;
   };
-  const pipeReset = () => pipeList.querySelectorAll('li').forEach((li) => { li.className = ''; li.removeAttribute('title'); });
+  const pipeReset = () => {
+    pipeStep('choose', 'done');
+    pipeStep('customise', 'active');
+    pipeStep('download', 'locked');
+  };
+  pipeList.querySelector('[data-st="customise"]')?.addEventListener('click', () => dropInput.click());
+  pipeList.querySelector('[data-st="download"]')?.addEventListener('click', () => {
+    const a = dlRow.querySelector('[data-dl="zip"]');
+    if (a && !a.hidden && a.href) a.click();
+    else dropInput.click();
+  });
+  wrap.querySelector('.sws-lair__vtile')?.addEventListener('click', () => dropInput.click());
   const askPipe = async (img) => {
     const fd = new FormData();
     fd.append('image', img, 'artwork.jpg');
     // user, 5 Dec 2026: Astra plans the page, GPT Image 2.6 Sunburst draws it; the Worker falls back to the free AI
     fd.append('engine', 'astra');
     fd.append('look', 'colour8'); // 🎨 a full-colour 8-colour action scene, traced by ColouringStudio below
+    const lk = licenceKey();
+    if (lk) fd.append('license_key', lk);
     pipeStep('in', 'done');
     pipeStep('analyse', 'run');
     const res = await fetch('/api/ai/colouring-pipeline', { method: 'POST', body: fd });
@@ -649,6 +843,8 @@ export function mountRobotLair(host, { onOrder = () => {} } = {}) {
     const dec = new TextDecoder();
     let buf = '';
     let result = null;
+    let analysisText = '';
+    let promptText = '';
     const NEXT = { analyse: 'prompt', prompt: 'generate' };
     for (;;) {
       const { value, done } = await reader.read();
@@ -665,10 +861,10 @@ export function mountRobotLair(host, { onOrder = () => {} } = {}) {
         pipeStep(o.step, 'done', o.text || '');
         if (o.engine && o.step !== 'generate') logPush(`🧠 ${o.engine}`, '#10b981');
         if (NEXT[o.step]) pipeStep(NEXT[o.step], 'run');
-        if (o.step === 'analyse') { logPush('👁 Analysis:', '#38bdf8'); logPush(o.text.slice(0, 120), '#9ccfe8'); say('Analysed - writing the colouring page prompt…'); }
-        if (o.step === 'prompt') { logPush('✍ Prompt:', '#a855f7'); logPush(o.text.slice(0, 120), '#cdb3f0'); say('Prompt written - generating the page…'); }
+        if (o.step === 'analyse') { analysisText = String(o.text || ''); logPush('👁 Analysis:', '#38bdf8'); logPush(o.text.slice(0, 120), '#9ccfe8'); say('Analysed - writing the 5-colour action prompt…'); }
+        if (o.step === 'prompt') { promptText = String(o.text || ''); logPush('✍ Prompt:', '#a855f7'); logPush(o.text.slice(0, 120), '#cdb3f0'); say('Prompt written - generating 5-colour action scene…'); }
         if (o.step === 'generate') {
-          result = { ok: true, image: o.image, provider: o.provider || 'cf', look: o.look || '', format: /^data:image\/png/.test(o.image) ? 'png' : 'jpg' };
+          result = { ok: true, image: o.image, provider: o.provider || 'cf', look: o.look || '', format: /^data:image\/png/.test(o.image) ? 'png' : 'jpg', analysis: analysisText, prompt: promptText };
           if (o.engine) logPush(`🎨 Drawn by ${o.engine}`, '#10b981');
         }
       }
@@ -679,6 +875,7 @@ export function mountRobotLair(host, { onOrder = () => {} } = {}) {
   };
   let srcUrl = '';
   let pageUrl = '';
+  let easelUrl = '';
   // ★ Pro AI (user, 4 Dec 2026: "a button to use the paid AI ... licence only"): ColouringStudio's OpenAI converter,
   // the same request its own Pro AI button makes; the Worker checks the licence and counts the Pro credit, so it costs
   // the site nothing unless a paying customer runs it (GPT Image 2.6 Sunburst at medium quality)
@@ -694,11 +891,7 @@ export function mountRobotLair(host, { onOrder = () => {} } = {}) {
     } catch { /* storage blocked */ }
     return '';
   };
-  // the owner (browser unlocked with the ab-admin- passcode, see LicenseService) runs Pro free: the Worker sees the
-  // admin key, takes no credit and has no limit (user, 4 Dec 2026: "make free for me to use")
-  const isOwner = () => {
-    try { const m = JSON.parse(localStorage.getItem('assetbench_license_v1') || 'null'); return Boolean(m?.admin && m?.valid); } catch { return false; }
-  };
+  // isOwner is defined above for admin-only gating.
   const engLink = freeEl.querySelector('.sws-lair__eng-link');
   freeEl.querySelectorAll('[data-engine]').forEach((b) => b.addEventListener('click', () => {
     engine = b.dataset.engine;
@@ -711,45 +904,17 @@ export function mountRobotLair(host, { onOrder = () => {} } = {}) {
       : engine === 'claude' ? '✳ Claude draws it as line art (SVG) - drop a picture'
         : '⬆ Drop an image here, or click to choose', needKey);
   }));
-  // the Christmas titles, stamped on in hollow bubble letters the free AI can't misspell (user: "do the text fix"):
-  // a white halo knocks out any lines under them, then a thick black outline, white inside to colour in
-  const addTitles = async (blob) => {
-    const bmp = await createImageBitmap(blob);
-    const c = document.createElement('canvas');
-    c.width = bmp.width;
-    c.height = bmp.height;
-    const g = c.getContext('2d');
-    g.fillStyle = '#fff';
-    g.fillRect(0, 0, c.width, c.height);
-    g.drawImage(bmp, 0, 0);
-    const W = c.width;
-    const stamp = (text, cy, maxH) => {
-      let size = maxH;
-      const font = (n) => `900 ${n}px "Arial Black", "Arial Rounded MT Bold", Impact, sans-serif`;
-      g.font = font(size);
-      const fit = (W * 0.9) / g.measureText(text).width;
-      if (fit < 1) { size *= fit; g.font = font(size); }
-      g.textAlign = 'center';
-      g.textBaseline = 'middle';
-      g.lineJoin = 'round';
-      g.strokeStyle = '#fff';
-      g.lineWidth = size * 0.5;
-      g.strokeText(text, W / 2, cy);
-      g.strokeStyle = '#000';
-      g.lineWidth = Math.max(3, size * 0.13);
-      g.strokeText(text, W / 2, cy);
-      g.fillStyle = '#fff';
-      g.fillText(text, W / 2, cy);
-    };
-    const H = c.height;
-    stamp('ULTIMATE CHRISTMAS', H * 0.065, H * 0.085);
-    stamp('DELIVERY', H * 0.155, H * 0.095);
-    stamp('DECEMBER 25', H * 0.935, H * 0.085);
-    return new Promise((r) => c.toBlob(r, 'image/png'));
-  };
-  // ⬇ the finished files (user, 5 Dec 2026: "present it for download"): the colouring page, its 8-colour Master Copy, SVG
+  // ⬇ the finished ZIP (6 Dec 2026: colour copy + ColouringStudio colouring page copy) + verified 8-colour swatches
   const dlRow = freeEl.querySelector('.sws-lair__dl');
+  const swatchRow = freeEl.querySelector('[data-lair-swatches]');
   const dlFiles = {};
+  const setSwatches = (palette = null) => {
+    if (!swatchRow) return;
+    if (!palette?.length) { swatchRow.hidden = true; swatchRow.innerHTML = ''; return; }
+    swatchRow.innerHTML = `<div class="sws-lair__sw-head"><span class="sws-lair__sw-cnt">${palette.length}/5</span></div>`
+      + `<div class="sws-lair__sw-tray">${palette.map((hex) => `<span class="sws-lair__sw-cell" title="${hex}"><i class="sws-lair__sw-pip" style="background:${hex}"></i><i class="sws-lair__sw" style="background:${hex}"></i></span>`).join('')}</div>`;
+    swatchRow.hidden = false;
+  };
   const setDownloads = (files) => {
     for (const k of Object.keys(dlFiles)) { URL.revokeObjectURL(dlFiles[k]); delete dlFiles[k]; }
     for (const a of dlRow.querySelectorAll('[data-dl]')) {
@@ -777,6 +942,7 @@ export function mountRobotLair(host, { onOrder = () => {} } = {}) {
     if (!/^image\/(png|jpeg|webp)$/.test(file.type)) { say('Use a PNG, JPG or WebP picture, or a GLB / FBX model', true); return; }
     if (file.size > MAX_UPLOAD) { say('That picture is over 15 MB', true); return; }
     setDownloads(null);
+    setSwatches(null);
     freeEl.classList.remove('is-ready');
     const pro = engine !== 'free'; // ★ Pro AI (OpenAI) or ✳ Claude
     const provider = engine === 'claude' ? 'claude' : pro ? 'openai' : 'cf';
@@ -803,7 +969,7 @@ export function mountRobotLair(host, { onOrder = () => {} } = {}) {
     colourImg.removeAttribute('href');
     freeEl.classList.add('is-busy');
     say(provider === 'claude' ? 'The lair agent is taking it to Claude to draw…' : pro ? 'The lair agent is taking it to ColouringStudio ★ Pro…' : 'The lair agent is taking it to ColouringStudio…');
-    begin({ kind: 'colouring', name: 'Colouring page', image: srcUrl, ms: COLOURING_MS, phase: 'sending' });
+    begin({ kind: 'colouring', name: '5-Colour Action Pack', image: srcUrl, ms: COLOURING_MS, phase: 'sending' });
     logPush('🤖 Agent → ColouringStudio', '#a855f7');
     const mine = job;
     try {
@@ -817,7 +983,7 @@ export function mountRobotLair(host, { onOrder = () => {} } = {}) {
         fd.append('width', '688');
         fd.append('height', '1024');
         fd.append('provider', via);
-        fd.append('style', 'xmas');
+        fd.append('style', 'clean');
         if (paid) {
           fd.append('source', 'lair');
           if (key) fd.append('license_key', key);
@@ -850,37 +1016,75 @@ export function mountRobotLair(host, { onOrder = () => {} } = {}) {
       if (data.provider === 'claude') logPush('✳ Claude drew it', '#d97757');
       if (job !== mine) return;
       let out = await (await fetch(data.image)).blob();
-      let files;
-      if (data.look === 'colour8') {
-        // 🎨 the full-colour scene -> exactly 8 colours (the Master Copy) -> ColouringStudio traces the page
-        logPush('🎨 Action scene drawn in colour', '#f59e0b');
-        say('Locking it to 8 colours…');
-        const { canvas, palette } = await lockTo8Colours(out);
-        logPush(`🎨 8 colours: ${palette.join(' ')}`, '#f59e0b');
-        const master = await addTitles(await new Promise((r) => canvas.toBlob(r, 'image/png'))).catch(() => null);
-        if (job !== mine) return;
-        say('ColouringStudio is tracing your colouring page…');
-        logPush('🖍 → ColouringStudio (colour → lines)', '#a855f7');
-        const svg = await colouringStudio(canvas, { title: 'AssetBench Christmas colouring page' });
-        if (job !== mine) return;
-        out = await addTitles(await svgToPng(svg, canvas.width, canvas.height)).catch(() => null);
-        if (!out) throw new Error('ColouringStudio could not finish the page');
-        files = {
-          page: { blob: out, name: 'assetbench-colouring-page.png' },
-          ...(master ? { master: { blob: master, name: 'assetbench-8-colour-copy.png' } } : {}),
-          svg: { blob: new Blob([svg], { type: 'image/svg+xml' }), name: 'assetbench-colouring-page.svg' },
-        };
-      } else {
-        if (data.format !== 'svg') out = await addTitles(out).catch(() => out);
-        files = { page: { blob: out, name: `assetbench-colouring-page.${data.format === 'svg' ? 'svg' : 'png'}` } };
-      }
+      // 🎨 5-Colour Action Scene -> lock & verify EXACTLY 5 distinct RGB colours (colour copy) ->
+      // pass straight through the live ColouringStudio instance if available (local engine fallback) -> single .zip
+      logPush('🎨 Action scene generated', '#f59e0b');
+      say('Quantising to exactly 5 distinct colours…');
+      const { canvas, pngBlob: colourCopyBlob, palette, uniqueColorCount } = await lockTo8Colours(out, 5);
+      setSwatches(palette);
+      logPush(`🎨 Verified ${uniqueColorCount}/5 colours: ${palette.join(' ')}`, '#f59e0b');
+      if (job !== mine) return;
+
+      // Show the actual 5-colour painting on the easel canvas as the robot finishes painting it
+      if (easelUrl) URL.revokeObjectURL(easelUrl);
+      easelUrl = URL.createObjectURL(colourCopyBlob);
+      job.easelImage = easelUrl;
+
+      say('Running colour scene through our ColouringStudio tool…');
+      logPush('🖍 → ColouringStudio tool', '#a855f7');
+      const { pngBlob: colouringPngBlob, svg: colouringSvg, via: colouringVia } = await colouringToolConvert(canvas, {
+        title: 'AssetBench 5-Colour Action Colouring Page',
+        style: 'scene',
+        licenseKey: key || licenceKey(),
+      });
+      if (job !== mine) return;
+      if (!colouringPngBlob) throw new Error('ColouringStudio could not render the colouring page');
+      logPush(colouringVia === 'colouring-tool' ? '✓ ColouringStudio tool done' : '✓ ColouringStudio outlines done', '#34d399');
+
+      say('Packaging ZIP (colour copy + colouring page)…');
+      const zipBlob = await buildActionPackZip({ colourBlob: colourCopyBlob, colouringPngBlob, colouringSvg, colourCount: 5 });
+      if (job !== mine) return;
+
+      // Forward every generated lair pack (5-colour master + colouring page + ZIP) to Shop Agent Inbox
+      const baseTitle = titleFromFile(file?.name, '5-Colour Action Scene');
+      sendToShopAgent({
+        name: `${baseTitle} — 5-Colour Action Page`,
+        sourceName: file?.name || '',
+        source: 'lair-5colour',
+        colouringBlob: colouringPngBlob,
+        masterBlob: colourCopyBlob,
+        zipBlob,
+        palette,
+        uniqueColorCount,
+        analysis: data?.analysis || '',
+        prompt: data?.prompt || '',
+      });
+
+      const files = {
+        zip: { blob: zipBlob, name: 'assetbench-5-colour-action-pack.zip' },
+      };
       setDownloads(files);
       if (pageUrl) URL.revokeObjectURL(pageUrl);
-      pageUrl = URL.createObjectURL(out);
+      pageUrl = URL.createObjectURL(colouringPngBlob);
       colourImg.setAttribute('href', pageUrl);
-      Object.assign(job, { phase: 'drawing', drawStart: performance.now(), image: pageUrl, href: pageUrl, download: files.page.name });
-      logPush('📄 Page back from ColouringStudio', '#34d399');
-      say('Your page is back - drawing it in…');
+      const nowCast = performance.now();
+      Object.assign(job, {
+        phase: reduce ? 'ready' : 'cast',
+        castStart: nowCast,
+        drawStart: nowCast,
+        image: pageUrl,
+        href: dlFiles.zip,
+        download: files.zip.name,
+      });
+      if (reduce) {
+        job.progress = 100;
+        job.status = 'ready';
+        dlRow.hidden = false;
+        freeEl.classList.add('is-ready');
+        showJob();
+      }
+      logPush('📜 Scroll cast: easel → belt → shelf', '#f59e0b');
+      say('Scroll cast to conveyor belt — arm shelving…');
     } catch (err) {
       if (job !== mine) return;
       logPush('✗ ColouringStudio: try again', '#ff4d4d');
@@ -897,25 +1101,6 @@ export function mountRobotLair(host, { onOrder = () => {} } = {}) {
   for (const ev of ['dragenter', 'dragover']) drop.addEventListener(ev, (e) => { e.preventDefault(); drop.classList.add('is-over'); });
   for (const ev of ['dragleave', 'drop']) drop.addEventListener(ev, () => drop.classList.remove('is-over'));
   drop.addEventListener('drop', (e) => { e.preventDefault(); startColouring(e.dataTransfer?.files?.[0]); });
-
-  // the selector: a square of the chosen product, the ones either side faint, arrows to step through them
-  let pick = 0;
-  const N = SHOP_PRODUCTS.length;
-  const at = (k) => SHOP_PRODUCTS[(((pick + k) % N) + N) % N];
-  const showPick = (announce) => {
-    const p = at(0);
-    wrap.querySelector('.sws-lair__tile-img').src = p.image;
-    wrap.querySelector('.sws-lair__tile-name').textContent = p.shortName || p.name;
-    wrap.querySelector('.sws-lair__tile').setAttribute('aria-label', `Build ${p.shortName || p.name} (free preview)`);
-    for (const g of wrap.querySelectorAll('[data-ghost]')) g.src = at(Number(g.dataset.ghost)).image;
-    if (announce && !(job && job.status !== 'ready')) setSign(`CHOSEN · ${(p.shortName || p.name).toUpperCase()}`);
-  };
-  const step = (d) => { pick = (pick + d + N) % N; showPick(true); };
-  wrap.querySelectorAll('[data-pick]').forEach((b) => b.addEventListener('click', () => step(Number(b.dataset.pick))));
-  wrap.querySelectorAll('[data-ghost]').forEach((g) => g.addEventListener('click', () => step(Number(g.dataset.ghost))));
-  wrap.querySelector('.sws-lair__pick').addEventListener('keydown', (e) => { if (e.key === 'ArrowLeft') step(-1); if (e.key === 'ArrowRight') step(1); });
-  wrap.querySelector('.sws-lair__tile').addEventListener('click', () => startPreview(at(0).id));
-  showPick(false);
 
   const openReady = () => {
     if (!job || job.status !== 'ready') return;
@@ -1003,12 +1188,106 @@ export function mountRobotLair(host, { onOrder = () => {} } = {}) {
     armView.setAttribute('viewBox', `${arm.frame * AF} 0 ${AF} ${AF}`);
   };
   botLayer.append(armG);
-  svg.append(carried);
+  // Rolled parchment scroll that pops up above the easel, casts in an arc onto the animated conveyor belt, and rides to the arm
+  const scrollBurst = el('g', { class: 'sws-lair__scroll-burst' }, [
+    el('circle', { r: 54, fill: 'none', stroke: '#fde68a', 'stroke-width': 3.5, 'stroke-dasharray': '10 12', opacity: 0.9 }),
+    el('circle', { r: 34, fill: '#f5a524', opacity: 0.25 }),
+  ]);
+  const scrollG = el('g', { class: 'sws-lair__scroll', visibility: 'hidden' }, [
+    scrollBurst,
+    el('ellipse', { cx: 0, cy: 16, rx: 46, ry: 12, fill: '#000', opacity: 0.32 }),
+    // wooden/gold scroll rods at both ends
+    el('rect', { x: -54, y: -15, width: 12, height: 30, rx: 5, fill: '#b45309', stroke: '#3b2410', 'stroke-width': 2.5 }),
+    el('rect', { x: 42, y: -15, width: 12, height: 30, rx: 5, fill: '#b45309', stroke: '#3b2410', 'stroke-width': 2.5 }),
+    el('circle', { cx: -54, cy: 0, r: 5.5, fill: '#fbbf24', stroke: '#3b2410', 'stroke-width': 2 }),
+    el('circle', { cx: 54, cy: 0, r: 5.5, fill: '#fbbf24', stroke: '#3b2410', 'stroke-width': 2 }),
+    // rolled cream parchment body
+    el('rect', { x: -44, y: -17, width: 88, height: 34, rx: 11, fill: '#fef3c7', stroke: '#5a3a10', 'stroke-width': 3 }),
+    el('line', { x1: -36, y1: -8, x2: 36, y2: -8, stroke: '#f59e0b', 'stroke-width': 2, opacity: 0.45 }),
+    el('line', { x1: -36, y1: 8, x2: 36, y2: 8, stroke: '#b45309', 'stroke-width': 2, opacity: 0.3 }),
+    // crimson ribbon + gold wax seal
+    el('rect', { x: -8, y: -18, width: 16, height: 36, rx: 2, fill: '#dc2626', stroke: '#5a1010', 'stroke-width': 2 }),
+    el('circle', { cx: 0, cy: 0, r: 9, fill: '#f59e0b', stroke: '#5a1010', 'stroke-width': 2 }),
+    el('circle', { cx: 0, cy: 0, r: 4, fill: '#fef3c7' }),
+  ]);
+  const easeOutBack = (t) => { const c1 = 1.70158; const c3 = c1 + 1; return 1 + c3 * Math.pow(t - 1, 3) + c1 * Math.pow(t - 1, 2); };
+  const updateScroll = (now) => {
+    if (!job || job.status !== 'building' || reduce || !isPageJob(job)) {
+      scrollG.setAttribute('visibility', 'hidden');
+      return;
+    }
+    const sx = easel.pos[0];
+    const sy = easel.pos[1] - 240;
+    if (job.kind === 'colouring') {
+      if (job.phase === 'cast') {
+        const elap = Math.max(0, now - (job.castStart || now));
+        scrollG.setAttribute('visibility', 'visible');
+        if (elap < SCROLL_POP_MS) {
+          const u = Math.min(1, elap / SCROLL_POP_MS);
+          const pop = easeOutBack(u);
+          const sc = 0.2 + 0.85 * pop;
+          const py = sy + 64 * (1 - pop);
+          scrollBurst.setAttribute('visibility', 'visible');
+          scrollBurst.setAttribute('transform', `scale(${(0.5 + u * 0.9).toFixed(3)}) rotate(${(u * 60).toFixed(1)})`);
+          scrollBurst.setAttribute('opacity', String(Math.max(0, 1 - u * 0.6)));
+          scrollG.setAttribute('transform', `translate(${sx.toFixed(1)} ${py.toFixed(1)}) rotate(${(-14 + 14 * u).toFixed(1)}) scale(${sc.toFixed(3)})`);
+        } else {
+          const v = Math.min(1, (elap - SCROLL_POP_MS) / SCROLL_CAST_MS);
+          const x = sx + (c0[0] - sx) * v;
+          const y = sy + (c0[1] - 14 - sy) * v - 190 * Math.sin(Math.PI * v);
+          const rot = ang * v + 360 * v;
+          const sc = 1.05 - 0.17 * v;
+          scrollBurst.setAttribute('visibility', 'hidden');
+          scrollG.setAttribute('transform', `translate(${x.toFixed(1)} ${y.toFixed(1)}) rotate(${rot.toFixed(1)}) scale(${sc.toFixed(3)})`);
+        }
+        return;
+      }
+      if (job.phase === 'conveyor') {
+        const w = Math.min(1, Math.max(0, (now - (job.beltStart || now)) / BELT_RIDE_MS));
+        const x = c0[0] + (c1[0] - c0[0]) * w;
+        const y = c0[1] + (c1[1] - c0[1]) * w - 14;
+        scrollG.setAttribute('visibility', 'visible');
+        scrollBurst.setAttribute('visibility', 'hidden');
+        scrollG.setAttribute('transform', `translate(${x.toFixed(1)} ${y.toFixed(1)}) rotate(${ang.toFixed(1)}) scale(0.88)`);
+        return;
+      }
+      scrollG.setAttribute('visibility', 'hidden');
+      return;
+    }
+    // Preview colouring-page product: 0..62% paint -> 62..78% scroll pop & cast -> 78..100% animated belt
+    const p = job.progress || 0;
+    if (p < 62) { scrollG.setAttribute('visibility', 'hidden'); return; }
+    scrollG.setAttribute('visibility', 'visible');
+    if (p < 70) {
+      const u = (p - 62) / 8;
+      const pop = easeOutBack(u);
+      scrollBurst.setAttribute('visibility', 'visible');
+      scrollBurst.setAttribute('transform', `scale(${(0.5 + u * 0.9).toFixed(3)})`);
+      scrollG.setAttribute('transform', `translate(${sx.toFixed(1)} ${(sy + 60 * (1 - pop)).toFixed(1)}) scale(${(0.2 + 0.85 * pop).toFixed(3)})`);
+    } else if (p < 78) {
+      const v = (p - 70) / 8;
+      const x = sx + (c0[0] - sx) * v;
+      const y = sy + (c0[1] - 14 - sy) * v - 185 * Math.sin(Math.PI * v);
+      scrollBurst.setAttribute('visibility', 'hidden');
+      scrollG.setAttribute('transform', `translate(${x.toFixed(1)} ${y.toFixed(1)}) rotate(${(ang * v + 360 * v).toFixed(1)}) scale(${(1.05 - 0.17 * v).toFixed(3)})`);
+    } else {
+      const w = Math.min(1, (p - 78) / 22);
+      const x = c0[0] + (c1[0] - c0[0]) * w;
+      const y = c0[1] + (c1[1] - c0[1]) * w - 14;
+      scrollBurst.setAttribute('visibility', 'hidden');
+      scrollG.setAttribute('transform', `translate(${x.toFixed(1)} ${y.toFixed(1)}) rotate(${ang.toFixed(1)}) scale(0.88)`);
+    }
+  };
+  svg.append(scrollG, carried);
 
   // --- one clock ---------------------------------------------------------------------------------------
   let tick = 0;
   let last = performance.now();
-  const painting = () => !!job && job.status === 'building' && (job.kind === 'colouring' || /colouring/.test(job.productId || ''));
+  const painting = () => !!job && job.status === 'building' && (
+    job.kind === 'colouring'
+      ? job.phase === 'sending'
+      : (/colouring/.test(job.productId || '') && (job.progress || 0) < 62)
+  );
   const workCell = (b) => (b.idx === 0 && painting() ? easel.paintCell : workCells[b.idx]);
   const stepWalker = (b, now, dt, busyAll) => {
     const busy = busyAll && !b.wanderOnly;
@@ -1060,36 +1339,62 @@ export function mountRobotLair(host, { onOrder = () => {} } = {}) {
       if (b.state === 'idle') b.until = now + 800;
     }
   };
+  let inView = true;
+  const viewObs = typeof IntersectionObserver === 'function'
+    ? new IntersectionObserver((entries) => {
+        inView = entries.some((e) => e.isIntersecting);
+      }, { rootMargin: '120px' })
+    : null;
+  viewObs?.observe(wrap);
+
   const timer = setInterval(() => {
-    if (document.hidden) { last = performance.now(); return; }
+    if (document.hidden || (!inView && (!job || job.status !== 'building'))) { last = performance.now(); return; }
     const now = performance.now();
     const dt = Math.min(0.2, (now - last) / 1000);
     last = now;
     tick++;
     if (job && job.kind !== 'order' && job.status === 'building') {
       if (job.kind === 'colouring') {
-        job.progress = job.phase === 'sending'
-          ? Math.min(85, ((now - job.started) / job.ms) * 100)
-          : 85 + 15 * Math.min(1, (now - job.drawStart) / DRAW_MS);
+        if (job.phase === 'sending') {
+          job.progress = Math.min(75, ((now - job.started) / job.ms) * 75);
+        } else if (job.phase === 'cast') {
+          const castDur = SCROLL_POP_MS + SCROLL_CAST_MS;
+          const elap = now - (job.castStart || now);
+          job.progress = 75 + 10 * Math.min(1, elap / castDur);
+          if (elap >= castDur) {
+            job.phase = 'conveyor';
+            job.beltStart = now;
+            belt.classList.add('is-moving');
+            showJob();
+          }
+        } else if (job.phase === 'conveyor') {
+          const elap = now - (job.beltStart || now);
+          job.progress = 85 + 15 * Math.min(1, elap / BELT_RIDE_MS);
+        }
         drawColouring(now);
       } else job.progress = Math.min(100, ((now - job.started) / job.ms) * 100);
       if (job.progress >= 100) {
         job.status = 'ready';
+        job.phase = 'ready';
         logPush(`✓ ${job.name} ready`, '#34d399');
         if (job.kind === 'colouring') {
           dlRow.hidden = false;
           freeEl.classList.add('is-ready');
-          say(dlRow.querySelector('[data-dl="master"]:not([hidden])') ? '✓ Ready - download your page and its 8-colour copy' : '✓ Ready - click the spinning page to download it');
+          pipeStep('choose', 'done');
+          pipeStep('customise', 'done');
+          pipeStep('download', 'done');
+          say('✓ Ready — download your ZIP (5-colour copy + colouring page)');
         }
       }
       if (tick % 4 === 0 || job.status === 'ready') showJob();
     }
+    updateScroll(now);
     const busy = !!job && job.status === 'building';
     for (const b of walkers) {
       if (reduce) setSprite(b, busy && !b.wanderOnly ? 'idle-180' : `idle-${b.yaw}`);
       else stepWalker(b, now, dt, busy);
     }
-    if (tick % 2 === 0 && !reduce) stepArm(); // the arm at 10 fps
+    if (tick % 4 === 0 && !reduce) stepArm(); // 5 fps for 22-frame low-mem strip (same real-time duration)
     if (!reduce) { // each character's frames at its own pace (the robot's 15-frame walk at 20 fps: a 0.75 s stride)
       for (const b of walkers) {
         if (tick % b.ch.every) continue;
@@ -1100,15 +1405,23 @@ export function mountRobotLair(host, { onOrder = () => {} } = {}) {
     }
     // back to front by where their feet are
     // the easel's canvas: the order's picture painted in as the job goes, a wet dab of paint at the brush edge
-    const pOn = painting() && !!job.image && !reduce;
-    canvasG.setAttribute('visibility', pOn || (job?.status === 'ready' && /colouring/.test(`${job.kind} ${job.productId || ''}`)) ? 'visible' : 'hidden');
+    const pOn = painting() && !!(job.easelImage || job.image) && !reduce;
+    const easelVisible = pOn || (job && isPageJob(job) && (job.phase === 'cast' || job.phase === 'conveyor' || job.status === 'ready'));
+    canvasG.setAttribute('visibility', easelVisible ? 'visible' : 'hidden');
     if (pOn) {
-      const d = Math.min(1, (job.progress || 0) / 100);
-      if (canvasImg.getAttribute('href') !== job.image) canvasImg.setAttribute('href', job.image);
+      const targetImg = job.easelImage || job.image;
+      const d = Math.min(1, (job.progress || 0) / (job.kind === 'colouring' ? 75 : 62));
+      if (canvasImg.getAttribute('href') !== targetImg) canvasImg.setAttribute('href', targetImg);
       canvasClipRect.setAttribute('width', CANVAS_W * d);
+      canvasDab.setAttribute('visibility', 'visible');
       canvasDab.setAttribute('cx', CANVAS_W * d);
       canvasDab.setAttribute('cy', CANVAS_H * (0.5 + 0.4 * Math.sin(now / 160)));
       canvasDab.setAttribute('fill', ['#ef4444', '#3b82f6', '#facc15', '#22c55e', '#a855f7'][Math.floor(now / 400) % 5]);
+    } else if (easelVisible) {
+      const targetImg = job.easelImage || job.image;
+      if (targetImg && canvasImg.getAttribute('href') !== targetImg) canvasImg.setAttribute('href', targetImg);
+      canvasClipRect.setAttribute('width', CANVAS_W);
+      canvasDab.setAttribute('visibility', 'hidden');
     }
     const order = [...walkers, arm, easel].sort((a, c) => a.pos[1] - c.pos[1]);
     if (order.some((b, i) => botLayer.children[i] !== b.g)) botLayer.append(...order.map((b) => b.g));
@@ -1183,11 +1496,16 @@ export function mountRobotLair(host, { onOrder = () => {} } = {}) {
   window.addEventListener('keydown', onKey);
 
   return () => {
+    viewObs?.disconnect();
     window.removeEventListener('keydown', onKey);
     clearInterval(timer);
     clearInterval(usageTimer);
     offPulse();
     window.removeEventListener('ab:lair-order', onOrderStatus);
+    if (srcUrl) URL.revokeObjectURL(srcUrl);
+    if (easelUrl) URL.revokeObjectURL(easelUrl);
+    if (pageUrl) URL.revokeObjectURL(pageUrl);
+    for (const k of Object.keys(dlFiles)) { URL.revokeObjectURL(dlFiles[k]); delete dlFiles[k]; }
     wrap.remove();
   };
 }

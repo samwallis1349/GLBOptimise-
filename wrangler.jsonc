@@ -23,7 +23,7 @@
     // straight from the static assets.
     // /checkout: the Worker hands the buyer to Stripe Checkout (worker/stripe.js, 16 Nov 2026).
     // /vault/*: live Vault listings (worker/vault.js) - the built file when there is one, else the listing from KV.
-    "run_worker_first": ["/api/*", "/go/*", "/checkout", "/vault/*"]
+    "run_worker_first": ["/api/*", "/go/*", "/checkout", "/vault/*", "/shop/*", "/news/*", "/rss.xml"]
   },
   // The Cloud API (/api/v1) encodes KTX2 textures and simplifies meshes on
   // the Worker, which needs more than the default 30 s of CPU per request.
@@ -31,10 +31,14 @@
   "limits": { "cpu_ms": 300000 },
   "vars": {
     "TRIAL_GENERATION": "2026-10-reset-1",
-    // 💳 Stripe (worker/stripe.js, 16 Nov 2026): plan -> Stripe product. These are the TEST-mode (sandbox) products;
-    // swap in the live product ids when going live. Secrets: STRIPE_SECRET_KEY, STRIPE_WEBHOOK_SECRET, RESEND_API_KEY
+    // 💳 Stripe (worker/stripe.js): live product & price IDs (account acct_1TU9XFDI4yFTZUk4).
+    // For local test-mode testing, override PRICE_SINGLE_TOOL / PRICE_FULL_ACCESS_MONTHLY / PRICE_LIFETIME in .dev.vars.
+    // Secrets: STRIPE_SECRET_KEY, STRIPE_WEBHOOK_SECRET, optional LICENSE_SECRET, RESEND_API_KEY
     // (npx wrangler secret put <NAME>). MAIL_FROM must be an address on a domain verified in Resend.
-    "STRIPE_PRODUCTS": { "allaccess": "prod_VdkF6Q24EUb3P0", "team": "prod_VdkFuN4SX5iSMA", "tool": "prod_VdkFP5Dd72KAvX" },
+    "STRIPE_PRODUCTS": { "allaccess": "prod_VdlIT19PULBRG2", "fullaccess": "prod_VnQ0wazN1VUgea", "tool": "prod_VdlJJouwL7palE" },
+    "PRICE_SINGLE_TOOL": "price_1Ulp8eDI4yFTZUk4KtnsEe7W",
+    "PRICE_FULL_ACCESS_MONTHLY": "price_1UlpAWDI4yFTZUk4tMg2YP6N",
+    "PRICE_LIFETIME": "price_1Ulp9kDI4yFTZUk4jy6JEeum",
     "MAIL_FROM": "Asset Bench <keys@assetbench.co.uk>"
   },
   // Trial start times keyed by a salted hash of the visitor's IP.

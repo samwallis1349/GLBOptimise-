@@ -85,6 +85,7 @@ export default defineConfig({
     // index.html and every advert card hid itself. Borrow the live site's banners (reading only needs no key).
     proxy: {
       '/api/ai': { target: 'https://www.assetbench.co.uk', changeOrigin: true },
+      '/api/lair-inbox': { target: 'https://www.assetbench.co.uk', changeOrigin: true },
       '/api/banner': { target: 'https://www.assetbench.co.uk', changeOrigin: true },
       '/api/stats': { target: 'https://www.assetbench.co.uk', changeOrigin: true },
       '/api/usage': { target: 'https://www.assetbench.co.uk', changeOrigin: true },

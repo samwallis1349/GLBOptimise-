@@ -52,7 +52,7 @@ export function HeroSection() {
         <div class="il-hero-artwork-frame il-reveal il-reveal-stagger-2" id="hero-frame">
           <div class="il-hero-img-container">
             <img 
-              src="/illustration/hero-world.jpg" 
+              src="/illustration/hero-world.webp" 
               alt="An imaginary floating creative world featuring isometric architecture, drawing instruments, and expressive characters" 
               class="il-hero-img"
               loading="eager"

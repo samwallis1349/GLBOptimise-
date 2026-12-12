@@ -10,7 +10,6 @@ import { HARD_FILE_LIMIT } from './config/limits.js';
 
 import { rigInspectorMarkup } from './markup.js';
 import { analyseRig, buildRigChecks } from './RigAnalysis.js';
-import { RigViewer } from './RigViewer.js';
 
 function freshState() {
   return {
@@ -85,12 +84,18 @@ export function mount(container) {
   el.restart.addEventListener('click', restart);
   el.downloadReport.addEventListener('click', downloadReport);
 
-  state.viewer = new RigViewer(el.viewport);
-
   return () => {
     state.viewer?.dispose();
     stylesheets.forEach((link) => link.remove());
   };
+}
+
+async function ensureViewer() {
+  if (!state.viewer) {
+    const { RigViewer } = await import('./RigViewer.js');
+    state.viewer = new RigViewer(el.viewport);
+  }
+  return state.viewer;
 }
 
 function injectStylesheet(href) {
@@ -168,7 +173,8 @@ async function loadFile(file) {
     el.dropzone.classList.add('hidden');
     el.stage.classList.remove('hidden');
 
-    await state.viewer.load(buffer);
+    const viewer = await ensureViewer();
+    await viewer.load(buffer);
     state.meshVisible = true;
     state.skeletonVisible = state.viewer.hasSkeleton;
     el.meshToggle.checked = true;
@@ -208,7 +214,7 @@ function wireViewerBar() {
   document.querySelectorAll('[data-shade]').forEach((btn) =>
     btn.addEventListener('click', () => {
       document.querySelectorAll('[data-shade]').forEach((b) => b.classList.toggle('is-active', b === btn));
-      state.viewer.setWireframeMode(btn.dataset.shade);
+      state.viewer?.setWireframeMode(btn.dataset.shade);
     })
   );
 
@@ -226,10 +232,10 @@ function wireViewerBar() {
     const next = el.grid.getAttribute('aria-pressed') !== 'true';
     el.grid.setAttribute('aria-pressed', String(next));
     el.grid.classList.toggle('is-active', next);
-    state.viewer.setGridVisible(next);
+    state.viewer?.setGridVisible(next);
   });
 
-  el.resetCam.addEventListener('click', () => state.viewer.resetCamera());
+  el.resetCam.addEventListener('click', () => state.viewer?.resetCamera());
 }
 
 // ------------------------------------------------------------------ HUD
@@ -405,7 +411,7 @@ function restart() {
   state.buffer = null;
   state.analysis = null;
   state.checkReport = null;
-  state.viewer.clear();
+  state.viewer?.clear();
   el.stage.classList.add('hidden');
   el.dropzone.classList.remove('hidden');
   el.summaryPanel.classList.add('hidden');

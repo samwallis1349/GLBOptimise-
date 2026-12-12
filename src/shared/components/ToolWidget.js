@@ -233,7 +233,7 @@ export function resizeToolWidgetCustom(width, height, presetId = null) {
  * when available (no URL bar, always-on-top, auto-closes when the site is left),
  * with automatic fallback to `window.open(..., 'popup=yes')`.
  */
-export function popoutNativeWindow(tool = activeTool || getToolById('line-studio'), { size = currentSizeKey, at = null } = {}) {
+export function popoutNativeWindow(tool = activeTool || getToolById('optimise-glb'), { size = currentSizeKey, at = null } = {}) {
   if (!tool) return null;
   bindHomepageLifecycle();
   activeTool = tool;
@@ -332,7 +332,7 @@ function openFallbackPopupWindow(tool, url, width, height, left, top) {
  * By default (`detach = true`), attempts to launch as an OS-level desktop window outside the browser
  * (which closes automatically when the site is left), and also supports a resizable floating widget dock.
  */
-export function openToolWidget(toolOrId = 'line-studio', { detach = true, size = currentSizeKey, forceDock = false } = {}) {
+export function openToolWidget(toolOrId = 'optimise-glb', { detach = true, size = currentSizeKey, forceDock = false } = {}) {
   bindHomepageLifecycle();
   const tool = typeof toolOrId === 'string' ? getToolById(toolOrId) : toolOrId;
   if (!tool) return null;
@@ -937,26 +937,13 @@ export function initToolWidgetListener() {
     const widgetParam = params.get('widget');
     const sizeParam = params.get('wsize') || 'm';
     if (widgetParam) {
-      const toolId = widgetParam === '1' || widgetParam === 'true' ? 'line-studio' : widgetParam;
-      const tool = getToolById(toolId) || getToolById('line-studio');
+      const toolId = widgetParam === '1' || widgetParam === 'true' ? 'optimise-glb' : widgetParam;
+      const tool = getToolById(toolId) || getToolById('optimise-glb');
       if (tool) setTimeout(() => openToolWidget(tool, { detach: false, forceDock: true, size: sizeParam }), 80);
     }
     if (params.get('preview-popout') === '1') {
       setTimeout(() => openPopoutPreviewModal(), 120);
       return;
-    }
-    // The pop-out widget announcement opens by itself far less (16 Nov, user: "sort popup for less appearances"):
-    // never on a first visit, only on a tool page (where a widget makes sense), and at most once every 30 days.
-    // It used to open once per browser session on any page but home, pricing and the legal pages.
-    // The hero's "Pop a tool out" link and the tool pages' Pop out buttons still open it any time.
-    const due = popoutPromoDue(); // first, so every visit is counted whichever page it starts on
-    const onToolPage = TOOLS.some((t) => t.route === location.pathname);
-    if (!widgetParam && window.innerWidth >= 700 && onToolPage && due) {
-      setTimeout(() => {
-        if (document.querySelector('.welcome-modal-overlay, .modal-overlay')) return;
-        markPopoutPromoShown();
-        openPopoutPreviewModal();
-      }, 2500);
     }
   }
 }
@@ -966,7 +953,7 @@ export function initToolWidgetListener() {
  * Lets the user choose any of the 22 tools, preview S / M / L / XL window sizes live,
  * and launch it as a standalone OS desktop widget or docked floating widget.
  */
-export function openPopoutPreviewModal(initialToolId = 'line-studio') {
+export function openPopoutPreviewModal(initialToolId = 'optimise-glb') {
   document.querySelector('.popout-preview-overlay')?.remove();
 
   const availableTools = TOOLS.filter((t) => t.status === 'available' || t.status === 'beta');

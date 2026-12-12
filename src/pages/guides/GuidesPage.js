@@ -77,7 +77,7 @@ function openGuidePopout(guide) {
           ${
             guide.image
               ? `<div class="guide-popout__thumb">
-                  <img src="${guide.image}" alt="${escapeHtml(guide.imageAlt || guide.title)}" width="480" height="480" decoding="async" />
+                  <img src="${guide.image}" alt="${escapeHtml(guide.imageAlt || guide.title)}" width="480" height="480" loading="lazy" decoding="async" />
                 </div>`
               : ''
           }
@@ -159,8 +159,9 @@ function renderIndex() {
       <div>
         <h1 class="tool-page__title">3D &amp; Game Asset Guides</h1>
         <p class="tool-page__description">
-          Practical, factual guides on shrinking GLB files, optimising rigged characters, choosing Draco vs Meshopt vs KTX2,
-          setting mobile and VR polygon budgets, and rendering 2:1 isometric sprite sheets.
+          Practical, factual guides covering our newest and most popular tools — quad retopology in RetopoLab, merging &amp;
+          animating GLBs, ColouringStudio, VectorForge, PBR texture swapping, animation retargeting, shrinking GLBs, and
+          isometric sprite workflows.
         </p>
       </div>
     </div>

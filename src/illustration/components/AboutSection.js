@@ -15,7 +15,7 @@ export function AboutSection() {
         <div class="il-about-media-col il-reveal">
           <div class="il-about-portrait-frame">
             <img 
-              src="/illustration/illustrator-portrait.jpg" 
+              src="/illustration/illustrator-portrait.webp" 
               alt="Illustrated portrait of ${STUDIO_INFO.artistName} in the creative atelier" 
               class="il-about-portrait"
               loading="lazy" 

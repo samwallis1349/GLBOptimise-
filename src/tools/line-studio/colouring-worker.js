@@ -301,13 +301,19 @@ function vectorizeViaSvgFirst({ rgba, workWidth, workHeight, outputWidth, output
 
   const outlineShapes = [];
   const solidInkShapes = [];
+  const totalCanvasArea = Math.max(1, outputWidth * outputHeight);
 
   for (const layer of rawLayers) {
     const luma = hexLuma(layer.color);
-    if (luma < 34) {
-      for (const sh of layer.shapes) solidInkShapes.push(sh);
-    } else {
-      for (const sh of layer.shapes) outlineShapes.push(sh);
+    for (const sh of layer.shapes) {
+      const areaFrac = (sh.area || 0) / totalCanvasArea;
+      // Never fill large dark regions (night skies, dark cliffs, boots, shadows) solid black —
+      // outline them as clean fillable white colouring regions; only tiny eye/pupil dots stay solid.
+      if (luma < 28 && areaFrac < 0.0035) {
+        solidInkShapes.push(sh);
+      } else {
+        outlineShapes.push(sh);
+      }
     }
   }
 

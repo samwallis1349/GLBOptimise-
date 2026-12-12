@@ -36,15 +36,18 @@ export function BentoCard(tool, { runs } = {}) {
   const still = clip?.poster ?? tool.thumbnail;
   const runCount = runs ?? cachedUsageRuns()[tool.id] ?? 0;
 
-  const card = document.createElement('a');
+  const card = document.createElement(tool.liveViewer ? 'div' : 'a');
   card.className = tool.isNew ? 'bento-card bento-card--new' : 'bento-card';
-  card.href = tool.route;
+  if (tool.liveViewer) card.dataset.href = tool.route;
+  else card.href = tool.route;
   card.dataset.status = tool.status;
   card.dataset.dim = getToolDimension(tool).id;
   if (category) card.dataset.category = category.id;
 
   const cta = isAvailable
-    ? `<span class="bento-card__cta"><span>Open Tool</span><span aria-hidden="true">→</span></span>`
+    ? (tool.liveViewer
+        ? `<a class="bento-card__cta" href="${tool.route}"><span>Open Tool</span><span aria-hidden="true">→</span></a>`
+        : `<span class="bento-card__cta"><span>Open Tool</span><span aria-hidden="true">→</span></span>`)
     : '<span class="bento-card__cta bento-card__cta--soon"><span>Coming soon</span></span>';
 
   card.innerHTML = `
@@ -63,7 +66,7 @@ export function BentoCard(tool, { runs } = {}) {
       ${category ? `<div class="bento-card__category">${escapeHtml(category.label)}</div>` : ''}
       <div class="bento-card__top">
         <span class="bento-card__tab" aria-hidden="true">${iconSvg(tool.icon, { class: 'bento-card__tab-icon' })}</span>
-        <h3 class="bento-card__name">${accentTitle(tool.name)}</h3>
+        <h3 class="bento-card__name">${tool.liveViewer ? `<a class="bento-card__title-link" href="${tool.route}">${accentTitle(tool.name)}</a>` : accentTitle(tool.name)}</h3>
         <span class="bento-card__badges"></span>
       </div>
       ${featureChips(tool)}
@@ -141,7 +144,7 @@ export function BentoCard(tool, { runs } = {}) {
 
   // 16 Nov review: every live tool said 'Available' - only the meaningful statuses (Beta, Coming soon...) show.
   if (tool.status !== 'available') card.querySelector('.bento-card__badges').appendChild(StatusBadge(tool.status));
-  if (tool.cardVideo && !reduceMotion) cycleVideo(card, tool.cardVideo);
+  if (tool.cardVideo && canHover && !reduceMotion) playOnHover(card, tool.cardVideo.src);
   else if (clip && canHover && !reduceMotion) playOnHover(card, clip.src);
   return card;
 }
@@ -255,23 +258,22 @@ function mountLiveViewer(card) {
   import('../../pages/vault/fileViewer.js').then(({ mountFileViewer }) => {
     mountFileViewer(slot, {
       title: 'Drop your GLB, FBX or OBJ here to view it',
-      initialModel: { url: '/vault/models/benchbot-viewer.glb?v=4', name: 'AssetBench Bot · rigged', clip: 'Samba Dance' },
+      initialModel: {
+        url: '/vault/models/opt/benchbot-viewer.glb?v=20261211',
+        poster: '/vault/benchbot-mascot-sm.webp?v=20261211',
+        name: 'AssetBench Bot · rigged',
+        clip: 'Samba Dance',
+      },
       compactInfo: true,
-      spin: false, // 3 Dec 2026 (user: "stop the camera rotating on robot ... just a 0 degree view")
+      spin: false,
       front: true,
     });
     card.classList.add('is-viewing');
     const small = slot.querySelector('.vfv__drop small');
     if (small) small.textContent = 'Free, private model viewer. Drop a file or click to choose one.';
   }).catch(() => slot.remove());
-  slot.addEventListener('click', (e) => {
-    // A file input's own click opens the picker - cancelling it (as below) would stop the picker opening, and it
-    // doesn't follow the card's link anyway. Every other click in the viewer is cancelled so the card doesn't navigate.
-    if (e.target.matches?.('input[type="file"]')) return;
-    e.preventDefault(); // stay on the page
-    const picker = e.target.closest('label')?.querySelector('input[type="file"]');
-    if (picker && e.target !== picker) picker.click();
-  });
+  // Card is a <div> (with real links on the title and Open Tool CTA), so the 3D canvas, <select> animation picker,
+  // file inputs and zoom buttons all work natively with zero link-click/drag conflicts.
   // a model in the card makes it the stage: keep it open, and let the card grow to show it
   slot.addEventListener('change', () => card.classList.add('is-viewing'), true);
   slot.addEventListener('drop', () => card.classList.add('is-viewing'), true);

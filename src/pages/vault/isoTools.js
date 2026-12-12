@@ -97,7 +97,7 @@ export function mountIsoTools(slot) {
             </div>
           </div>
         </div>
-        <p class="vlt-tools__note" data-mock-note>Uses the Vault's small previews. <a href="/pricing">Unlock All Access</a> for the full-resolution files.</p>
+        <p class="vlt-tools__note" data-mock-note>Uses the Vault's small previews. <a href="/pricing">Unlock Full Access or Lifetime</a> for the full-resolution files.</p>
       </div>
     </div>
 
@@ -351,7 +351,7 @@ export function mountIsoTools(slot) {
     if (!b) return;
     mock.brush = mock.brush === b.dataset.piece ? null : b.dataset.piece;
     renderPalette();
-    q('[data-mock-note]').innerHTML = mock.brush ? `Click a tile to place <strong>${esc(assetOf(mock.brush).name)}</strong>. Press Esc or click it again to stop.` : 'Uses the Vault\'s small previews. <a href="/pricing">Unlock All Access</a> for the full-resolution files.';
+    q('[data-mock-note]').innerHTML = mock.brush ? `Click a tile to place <strong>${esc(assetOf(mock.brush).name)}</strong>. Press Esc or click it again to stop.` : 'Uses the Vault\'s small previews. <a href="/pricing">Unlock Full Access or Lifetime</a> for the full-resolution files.';
   });
   q('[data-mock-pack]').addEventListener('change', renderPalette);
   q('[data-mock-angle]').addEventListener('change', (e) => { mock.angle = e.target.value; regrid(); save(); });

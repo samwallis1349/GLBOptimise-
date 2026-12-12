@@ -1,7 +1,7 @@
 <!doctype html>
 <html lang="en">
   <head>
-    <script>/* colour scheme before first paint: Royal unless the visitor picked another (src/main.js, SchemeSwitch.js) */try{var s=localStorage.getItem('ab-scheme');s=s===null?'royal':s;if(s)document.documentElement.dataset.scheme=s}catch(e){document.documentElement.dataset.scheme='royal'}</script>
+    <script>/* colour scheme before first paint: Ember unless the visitor picked another (src/main.js, SchemeSwitch.js) */try{var s=localStorage.getItem('ab-scheme');s=s===null?'ember':s;if(s)document.documentElement.dataset.scheme=s}catch(e){document.documentElement.dataset.scheme='ember'}</script>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>GLB Optimiser, 3D Converters &amp; Game Asset Tools — Asset Bench</title>
@@ -48,12 +48,43 @@
         "operatingSystem": "Any (runs in browser)",
         "description": "30+ free-to-try browser tools for game-ready assets: compress and convert GLB/FBX models, reduce polygons, generate LODs, pack PBR textures, make isometric sprites and more. Nothing is uploaded — 3 free downloads on every tool.",
         "url": "https://www.assetbench.co.uk/",
-        "offers": {
-          "@type": "Offer",
-          "price": "15.00",
-          "priceCurrency": "GBP",
-          "description": "All Access: every tool unlocked for good (£15 once), £3 once unlocks any single tool unlimited, or £5 Site Pack (100 site-wide downloads), after 3 free downloads per tool"
-        }
+        "offers": [
+          {
+            "@type": "Offer",
+            "name": "Basic",
+            "price": "0.00",
+            "priceCurrency": "GBP",
+            "description": "3 free downloads per tool, no card needed"
+          },
+          {
+            "@type": "Offer",
+            "name": "Individual tool",
+            "price": "4.99",
+            "priceCurrency": "GBP",
+            "description": "One tool unlocked with unlimited downloads forever, on up to 2 devices"
+          },
+          {
+            "@type": "Offer",
+            "name": "Full Access",
+            "price": "7.99",
+            "priceCurrency": "GBP",
+            "priceSpecification": {
+              "@type": "UnitPriceSpecification",
+              "price": "7.99",
+              "priceCurrency": "GBP",
+              "billingDuration": 1,
+              "unitCode": "MON"
+            },
+            "description": "Every browser tool, browser extension and 1,000 Cloud API operations/month while subscribed. Cancel any time."
+          },
+          {
+            "@type": "Offer",
+            "name": "Lifetime",
+            "price": "39.99",
+            "priceCurrency": "GBP",
+            "description": "Every current and future browser tool, 1,000 Cloud API operations/month and all browser extensions on 2 machines. One-time payment."
+          }
+        ]
       }
     </script>
     <link rel="preload" href="/fonts/inter-latin-wght-normal.woff2" as="font" type="font/woff2" crossorigin />

@@ -69,12 +69,12 @@ export function mountShopGadget(payCard, { onOrderQueued } = {}) {
 
   payCard.innerHTML = `
     <div class="swg" data-swg>
-      <!-- Top Bar: Brand Eyebrow + Optional Orders Pill -->
-      <div class="swg__top">
+      <!-- Top Bar: Brand Eyebrow + Optional Orders Pill + Collapse -->
+      <div class="swg__top" data-swg-top>
         <span class="swg__eyebrow">✦ ASSETBENCH SHOP · PRODUCTION</span>
         <div class="swg__top-r">
-          <button type="button" class="swg__topbtn" data-swg-ai-toggle title="Optional AI product finder">✨ Finder</button>
           <button type="button" class="swg__topbtn" data-swg-orders-btn hidden title="Track your shop orders">📦 Orders</button>
+          <button type="button" class="swg__topbtn swg__collapse" data-swg-collapse aria-expanded="true" title="Collapse shop order menu" aria-label="Collapse shop order menu">▾</button>
         </div>
       </div>
 
@@ -127,6 +127,35 @@ export function mountShopGadget(payCard, { onOrderQueued } = {}) {
   const aiGoBtn = payCard.querySelector('[data-swg-ai-go]');
   const aiResEl = payCard.querySelector('[data-swg-ai-res]');
   const ordersBtn = payCard.querySelector('[data-swg-orders-btn]');
+  const swgRoot = payCard.querySelector('[data-swg]');
+  const swgTop = payCard.querySelector('[data-swg-top]');
+  const collapseBtn = payCard.querySelector('[data-swg-collapse]');
+  const SWG_COLLAPSE_KEY = 'ab-swg-collapsed-v1';
+  let swgCollapsed = false;
+  try { swgCollapsed = localStorage.getItem(SWG_COLLAPSE_KEY) === '1'; } catch { swgCollapsed = false; }
+  const setSwgCollapsed = (collapsed, save = true) => {
+    swgCollapsed = Boolean(collapsed);
+    swgRoot?.classList.toggle('is-collapsed', swgCollapsed);
+    payCard.classList.toggle('is-collapsed', swgCollapsed);
+    if (collapseBtn) {
+      collapseBtn.setAttribute('aria-expanded', String(!swgCollapsed));
+      collapseBtn.textContent = swgCollapsed ? '▸' : '▾';
+      collapseBtn.title = swgCollapsed ? 'Expand shop order menu' : 'Collapse shop order menu';
+      collapseBtn.setAttribute('aria-label', collapseBtn.title);
+    }
+    if (save) {
+      try { localStorage.setItem(SWG_COLLAPSE_KEY, swgCollapsed ? '1' : '0'); } catch { /* ignore */ }
+    }
+  };
+  setSwgCollapsed(swgCollapsed, false);
+  collapseBtn?.addEventListener('click', (e) => {
+    e.stopPropagation();
+    setSwgCollapsed(!swgCollapsed);
+  });
+  swgTop?.addEventListener('click', (e) => {
+    if (e.target.closest('button')) return;
+    if (swgCollapsed) setSwgCollapsed(false);
+  });
 
   function refreshOrdersButton() {
     const saved = loadSavedOrders();
@@ -168,7 +197,7 @@ export function mountShopGadget(payCard, { onOrderQueued } = {}) {
 
   function renderCategory() {
     const cat = SHOP_CATEGORIES.find((c) => c.id === activeCategory) || SHOP_CATEGORIES[0];
-    const items = getShopProductsByCategory(cat.id);
+    const items = getShopProductsByCategory(cat.id).filter((p) => liveMap[p.id] !== false);
 
     catsEl.querySelectorAll('[data-swg-cat]').forEach((btn) => {
       const on = btn.dataset.swgCat === cat.id;
@@ -481,8 +510,8 @@ export function mountShopGadget(payCard, { onOrderQueued } = {}) {
     });
   });
 
-  // Optional AI Product Finder events
-  aiToggleBtn.addEventListener('click', () => {
+  // Optional AI Product Finder events (kept null-safe when duplicate Finder toggle is removed)
+  aiToggleBtn?.addEventListener('click', () => {
     aiForm.hidden = !aiForm.hidden;
     aiToggleBtn.classList.toggle('is-on', !aiForm.hidden);
     if (!aiForm.hidden) aiInput.focus();
@@ -552,6 +581,7 @@ export function mountShopGadget(payCard, { onOrderQueued } = {}) {
       const ref = existing || { orderId: urlOrder, token: urlToken, productName: 'Shop Order', createdAt: new Date().toISOString() };
       saveOrderRef(ref);
       refreshOrdersButton();
+      setSwgCollapsed(false);
       openOrderView(ref, urlSession);
     }
   } catch { /* ignore */ }
@@ -561,6 +591,7 @@ export function mountShopGadget(payCard, { onOrderQueued } = {}) {
   const onStudioOrder = (e) => {
     const p = getShopProduct(e.detail?.productId);
     if (!p || disposed) return;
+    setSwgCollapsed(false);
     if (p.category !== activeCategory) payCard.querySelector(`[data-swg-cat="${p.category}"]`)?.click();
     openDetail(p.id);
     payCard.scrollIntoView({ behavior: 'smooth', block: 'center' });

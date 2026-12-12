@@ -19,10 +19,11 @@ import { payMethodsHtml } from '../config/billing.js';
  * tone: 'plain' (white CTA) | 'amber' (featured, amber wash + amber CTA) | 'copper'.
  * features: strings, or { text, off: true } for not-included, or { text, tag } for a pill.
  */
-export function PlanCard({ title, badge, badgeStyle = 'tag', lede, head, lines = [], price, cta, ctaHref, renews, features = [], tone = 'plain' }) {
+export function PlanCard({ title, badge, badgeStyle = 'tag', lede, head, lines = [], price, cta, ctaHref, renews, features = [], tone = 'plain', hidePayMethods = false, sameTab = false }) {
   const card = document.createElement('article');
   card.className = `panel plan-card plan-card--${tone}`;
   const items = features.map((f) => (typeof f === 'string' ? { text: f } : f));
+  const linkAttrs = sameTab ? '' : ' target="_blank" rel="noopener"';
   card.innerHTML = `
     <h2 class="plan-card__title">
       <span>${title}</span>
@@ -37,9 +38,9 @@ export function PlanCard({ title, badge, badgeStyle = 'tag', lede, head, lines =
       </div>
     </div>
     <p class="plan-card__price">${price}</p>
-    <a class="plan-card__cta" href="${ctaHref}" target="_blank" rel="noopener">${cta}</a>
+    <a class="plan-card__cta" href="${ctaHref}"${linkAttrs}>${cta}</a>
     ${renews ? `<p class="plan-card__renews">${renews}</p>` : ''}
-    ${payMethodsHtml('pay-methods pay-methods--card')}
+    ${hidePayMethods ? '' : payMethodsHtml('pay-methods pay-methods--card')}
     <ul class="plan-card__features">
       ${items.map((f) => `<li class="${f.off ? 'is-off' : ''}"><span>${f.text}</span>${f.tag ? `<em class="plan-card__tag">${f.tag}</em>` : ''}</li>`).join('')}
     </ul>

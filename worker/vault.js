@@ -210,7 +210,7 @@ export async function handleVaultApi(request, env, url) {
 export async function serveVault(request, env, url) {
   const built = await env.ASSETS.fetch(request);
   if (built.status !== 404 || !env.TRIALS || !['GET', 'HEAD'].includes(request.method)) return built;
-  const file = /^\/vault\/((?:models\/)?[a-z0-9-]+(?:-(?:sm|master))?\.(?:webp|glb))$/.exec(url.pathname)?.[1];
+  const file = /^\/vault\/((?:models\/(?:opt\/)?)?[a-z0-9-]+(?:-(?:sm|master))?\.(?:webp|glb))$/.exec(url.pathname)?.[1];
   if (file) {
     const found = await getFile(env, file);
     if (!found) return built;
@@ -218,13 +218,27 @@ export async function serveVault(request, env, url) {
       headers: {
         'Content-Type': found.type || TYPES[file.split('.').pop()],
         'Content-Length': String(found.size),
-        'Cache-Control': 'public, max-age=300',
+        'Cache-Control': 'public, max-age=31536000, immutable',
+        'Access-Control-Allow-Origin': '*',
       },
     });
   }
   const page = /^\/vault\/models\/([a-z0-9-]+)\/?$/.exec(url.pathname)?.[1];
   if (page && (await readIndex(env)).some((a) => a.id === page && a.model)) {
     // The 404 response's body is the app shell (dist/404.html); with a 200 the router renders the product sheet.
+    const headers = new Headers(built.headers);
+    headers.set('Cache-Control', 'public, max-age=60');
+    return new Response(built.body, { status: 200, headers });
+  }
+  return built;
+}
+
+/** /shop/*: serves prerendered static pages first; falls back to the app shell (200) for live listings so /shop/[slug] works without redeploy. */
+export async function serveShop(request, env, url) {
+  const built = await env.ASSETS.fetch(request);
+  if (built.status !== 404 || !['GET', 'HEAD'].includes(request.method)) return built;
+  const slug = /^\/shop\/([a-z0-9-]+)\/?$/.exec(url.pathname)?.[1];
+  if (slug && env.TRIALS && (await readIndex(env)).some((a) => a.id === slug)) {
     const headers = new Headers(built.headers);
     headers.set('Cache-Control', 'public, max-age=60');
     return new Response(built.body, { status: 200, headers });

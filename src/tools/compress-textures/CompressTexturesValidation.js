@@ -1,5 +1,4 @@
 import { readGlb } from './glb/createIO.js';
-import { loadGlbForPreview } from './viewer/loadModel.js';
 import { analyseTextures } from './CompressTexturesAnalysis.js';
 
 /**
@@ -85,6 +84,7 @@ export async function validateCompression({ outputBuffer, originalStats, filenam
 
   // ---- 6. A real renderer loads it --------------------------------------
   try {
+    const { loadGlbForPreview } = await import('./viewer/loadModel.js');
     const scene = await loadGlbForPreview(outputBuffer);
     let meshCount = 0;
     let mapCount = 0;

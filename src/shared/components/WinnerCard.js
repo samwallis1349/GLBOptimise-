@@ -19,7 +19,7 @@ const reduceMotion = typeof matchMedia === 'function' && matchMedia('(prefers-re
  * @param {{ badge?: string }} [options]
  * @returns {HTMLElement}
  */
-export function WinnerCard(tool, { badge = 'Most used tool' } = {}) {
+export function WinnerCard(tool, { badge = 'Most used tool', lazy = false } = {}) {
   const category = getCategoryById(tool.category);
   const clip = toolClip(tool.id);
   const still = clip?.poster ?? tool.banner ?? tool.thumbnail;
@@ -30,7 +30,7 @@ export function WinnerCard(tool, { badge = 'Most used tool' } = {}) {
   if (category) card.style.setProperty('--card-accent', `var(${category.accent})`);
   card.innerHTML = `
     <a class="winner-card__media" href="${tool.route}" tabindex="-1" aria-hidden="true">
-      ${still ? `<img class="winner-card__still" src="${still}" alt="" fetchpriority="high" decoding="async">` : ''}
+      ${still ? `<img class="winner-card__still" src="${still}" alt="" ${lazy ? 'loading="lazy"' : 'fetchpriority="high"'} decoding="async">` : ''}
       ${clip ? '<video class="winner-card__video" muted loop playsinline preload="none"></video>' : ''}
       <span class="winner-card__live"${clip ? '' : ' hidden'}><i></i>Live preview</span>
     </a>
@@ -125,18 +125,29 @@ export function WinnerCard(tool, { badge = 'Most used tool' } = {}) {
   onToolWidgetChange(syncWidgetState);
 
   const video = card.querySelector('video');
-  if (video && !reduceMotion && typeof IntersectionObserver === 'function') {
+  if (video && !reduceMotion) {
     video.addEventListener('playing', () => card.classList.add('is-playing'));
-    const observer = new IntersectionObserver(([entry]) => {
-      if (!card.isConnected) return observer.disconnect();
-      if (entry.isIntersecting) {
-        if (!video.src) video.src = clip.src;
-        video.play().catch(() => {});
-      } else {
-        video.pause();
-      }
-    }, { threshold: 0.35 });
-    observer.observe(card);
+    const startClip = () => {
+      if (document.hidden || !card.isConnected) return;
+      if (!video.src) video.src = clip.src;
+      video.play().catch(() => {});
+    };
+    const stopClip = () => {
+      video.pause();
+      card.classList.remove('is-playing');
+    };
+    card.addEventListener('pointerenter', startClip);
+    card.addEventListener('pointerleave', stopClip);
+    card.addEventListener('focusin', startClip);
+    card.addEventListener('focusout', (e) => { if (!card.contains(e.relatedTarget)) stopClip(); });
+    document.addEventListener('visibilitychange', () => { if (document.hidden) stopClip(); });
+    if (typeof IntersectionObserver === 'function') {
+      const observer = new IntersectionObserver(([entry]) => {
+        if (!card.isConnected) return observer.disconnect();
+        if (!entry.isIntersecting) stopClip();
+      }, { threshold: 0.1 });
+      observer.observe(card);
+    }
   }
 
   return card;

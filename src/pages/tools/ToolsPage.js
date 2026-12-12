@@ -181,7 +181,7 @@ export function render(container) {
 
 /** Each section's lead tool gets the homepage's live-preview card; only the page's first one says "Most used". */
 function featureCard(tool, { first }) {
-  const card = WinnerCard(tool, first ? {} : { badge: 'Featured' });
+  const card = WinnerCard(tool, first ? { lazy: false } : { badge: 'Featured', lazy: true });
   card.classList.add('bento-feature');
   return card;
 }

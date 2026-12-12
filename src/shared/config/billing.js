@@ -3,9 +3,10 @@ import { FREE_USES, FREE_USES_PER_TOOL, usesLeft } from '../../services/UsesServ
 import { getToolById } from './tools.js';
 
 /**
- * Every visitor gets FREE_USES_PER_TOOL (3) free downloads per tool, no card needed. Every tool always opens
- * and fully functions; once a tool's free downloads are used, clicking download opens the pricing popup
- * (£3 once to unlock that tool unlimited, £5 Site Pack for 100 site-wide downloads, or £15 All Access forever).
+ * Every visitor gets FREE_USES_PER_TOOL (3) free downloads per tool, no card needed (Basic plan). Every tool always
+ * opens and fully functions; once a tool's free downloads are used, clicking download opens the pricing popup
+ * (£4.99 once for an Individual tool unlimited forever, £7.99/month Full Access, or £39.99 once for Lifetime).
+ * Legacy Site Pack and Team keys remain supported for existing buyers.
  * The counts live in services/UsesService.js and services/DownloadGate.js spends them.
  */
 export { FREE_USES, FREE_USES_PER_TOOL };
@@ -37,21 +38,29 @@ export const payMethodsHtml = (cls = 'pay-methods') => `<div class="${cls}">
 export const DONATE_URL = 'https://www.paypal.com/ncp/payment/SUD2ZPA339KCY';
 
 /**
- * All Access: £15 once, every tool unlocked forever, plus the Cloud API's 1,000 operations a month (15 Nov 2026, user:
- * "change the main 10/m to £10 for ever"; it was a £10/month subscription). Team stays monthly.
+ * Lifetime (internal plan ID 'allaccess' so existing All Access keys keep working):
+ * £39.99 once, every current and future tool unlocked forever, plus 1,000 Cloud API operations/month and all extensions.
  */
-export const PRICE_LABEL = '£15 once'; // 22 Nov 2026: £15 (was £10); Stripe default price price_1UecbaDI4yFTZUk4eCRLcF4N
+export const PRICE_LABEL = '£39.99 once'; // Stripe price price_1Ulp9kDI4yFTZUk4jy6JEeum (lookup: lifetime_3999)
 
-/** The price as the plan cards show it. */
-export const PRICE_HTML = '<b>£15</b> once, unlocked forever';
+/** The Lifetime price as the plan cards show it. */
+export const PRICE_HTML = '<b>£39.99</b> once, unlocked forever';
 
-
-/** 💳 Stripe (16 Nov 2026): the Worker's /checkout makes a Stripe Checkout page for the plan (worker/stripe.js). */
+/** 💳 Stripe: the Worker's /checkout makes a Stripe Checkout page for Lifetime (internal id: allaccess). */
 export const CHECKOUT_URL = '/checkout?plan=allaccess';
+
+/**
+ * Full Access (monthly subscription): £7.99/month, every browser tool, 1,000 Cloud API ops/month and all extensions
+ * while active or trialing. Cancel any time.
+ */
+export const FULL_ACCESS_PRODUCT_ID = 'fullaccess';
+export const FULL_ACCESS_PRICE_LABEL = '£7.99/month'; // Stripe price price_1UlpAWDI4yFTZUk4tMg2YP6N
+export const FULL_ACCESS_PRICE_HTML = '<b>£7.99</b>/month, billed monthly';
+export const FULL_ACCESS_CHECKOUT_URL = '/checkout?plan=fullaccess';
 
 export const DISCOUNT_CODE = 'G0MTE1NA';
 
-/** Site-wide download pack: £5 once for 100 downloads usable across every gated tool on up to 2 devices. */
+/** Legacy Site Pack (£5 once for 100 downloads) — hidden from new pricing UI, kept working for existing keys. */
 export const SITE_PACK_PRODUCT_ID = 'sitepack';
 export const SITE_PACK_PRICE_LABEL = '£5';
 export const SITE_PACK_DOWNLOADS_LIMIT = 100;
@@ -59,10 +68,7 @@ export const SITE_PACK_DEVICE_LIMIT = 2;
 export const SITE_PACK_CHECKOUT_URL = '/checkout?plan=sitepack';
 
 /**
- * Team: every tool + 5,000 Cloud API operations/month on one key for a studio.
- * It is the Lemon Squeezy product the API calls Studio (worker/api/plans.js
- * `all`; API_LS_CHECKOUTS in wrangler.jsonc), and LicenseService also accepts
- * its keys for the browser tools.
+ * Legacy Team (£50/month, 25 machines, 5,000 API ops/month) — hidden from new pricing UI, kept working for existing keys.
  */
 export const TEAM_PRODUCT_ID = 'team'; // licence API product_id (worker/stripe.js)
 export const TEAM_PRICE_LABEL = '£50/month';
@@ -70,9 +76,8 @@ export const TEAM_MACHINES = 25;
 export const TEAM_CHECKOUT_URL = '/checkout?plan=team';
 
 /**
- * Lemon Squeezy IDs for the All Access product (formerly the £9.99 lifetime
- * product; its old one-off keys stay valid). Team keys (TEAM_PRODUCT_ID) are
- * accepted too; keys from any other store/product are rejected.
+ * Licence IDs for Lifetime (internal 'allaccess' — keeps every existing All Access key valid).
+ * Full Access ('fullaccess') and legacy Team ('team') keys are accepted by LicenseService too.
  */
 export const LICENSE_STORE_ID = 'assetbench';
 export const LICENSE_PRODUCT_ID = 'allaccess';
@@ -89,16 +94,16 @@ export const KEY_EMAILS = false;
 /** Stripe's customer portal login (invoices, card, cancelling Team). Set once the portal is switched on in Stripe. */
 export const STRIPE_PORTAL_URL = '';
 
-/** True if this tool has unlimited downloads: free tool, All Access / Team key, £3 single-tool key, or everything is free. */
+/** True if this tool has unlimited downloads: free tool, Lifetime / Full Access / Team key, Individual tool key, or everything is free. */
 export function isUnlocked(toolId) {
   if (toolId != null && getToolById(toolId)?.free) return true; // tools marked `free` in tools.js are never gated
-  if (toolId != null && hasToolLicense(toolId)) return true; // £3 single-tool key unlocks this tool unlimited
+  if (toolId != null && hasToolLicense(toolId)) return true; // Individual tool key unlocks this tool unlimited
   return ALL_TOOLS_FREE || hasStoredLicense();
 }
 
 /**
- * True if the visitor can use this tool now: unlimited access (All Access / Team / single-tool key / free tool),
- * or remaining downloads (free download or £5 site-wide pack). Without a tool ID it only asks about All Access.
+ * True if the visitor can use this tool now: unlimited access (Lifetime / Full Access / Team / Individual tool / free tool),
+ * or remaining downloads (Basic 3 free downloads or legacy Site Pack). Without a tool ID it checks full-suite access.
  */
 export function hasAccess(toolId) {
   return isUnlocked(toolId) || (toolId != null && usesLeft(toolId) > 0);

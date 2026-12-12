@@ -8,7 +8,6 @@ import { renderToolIdentity } from '../../shared/components/ToolIdentity.js';
 import { downloadArrayBuffer } from './utils/download.js';
 import { formatBytes, formatNumber } from './utils/formatting.js';
 import { HARD_FILE_LIMIT } from './config/limits.js';
-import { CompareViewer } from './viewer/CompareViewer.js';
 
 import { compressTexturesMarkup } from './markup.js';
 import {
@@ -137,16 +136,22 @@ export async function mount(container) {
   renderEstimate();
   renderFormatNote();
 
-  state.viewer = new CompareViewer({
-    originalHost: byId('ct-viewport-original'),
-    reducedHost: byId('ct-viewport-compressed'),
-    splitHost: byId('ct-viewports'),
-  });
-
   return () => {
     state.viewer?.dispose();
     stylesheets.forEach((link) => link.remove());
   };
+}
+
+async function ensureViewer() {
+  if (!state.viewer) {
+    const { CompareViewer } = await import('./viewer/CompareViewer.js');
+    state.viewer = new CompareViewer({
+      originalHost: byId('ct-viewport-original'),
+      reducedHost: byId('ct-viewport-compressed'),
+      splitHost: byId('ct-viewports'),
+    });
+  }
+  return state.viewer;
 }
 
 function injectStylesheet(href) {
@@ -242,7 +247,8 @@ async function loadFile(file) {
     el.results.classList.add('hidden');
     setCompareLayout('single');
 
-    await state.viewer.loadOriginal(buffer);
+    const viewer = await ensureViewer();
+    await viewer.loadOriginal(buffer);
     renderHud('ORIGINAL', analysis, file.size);
     renderCheck();
     renderTable();
@@ -446,10 +452,10 @@ function wireViewerBar() {
     const next = el.grid.getAttribute('aria-pressed') !== 'true';
     el.grid.setAttribute('aria-pressed', String(next));
     el.grid.classList.toggle('is-active', next);
-    state.viewer.setGridVisible(next);
+    state.viewer?.setGridVisible(next);
   });
 
-  el.resetCam.addEventListener('click', () => state.viewer.resetCamera());
+  el.resetCam.addEventListener('click', () => state.viewer?.resetCamera());
 
   let dragging = false;
   const move = (e) => {
@@ -457,7 +463,7 @@ function wireViewerBar() {
     const rect = el.viewports.getBoundingClientRect();
     const clientX = e.touches ? e.touches[0].clientX : e.clientX;
     const pct = Math.max(2, Math.min(98, ((clientX - rect.left) / rect.width) * 100));
-    state.viewer.setSplitPosition(pct);
+    state.viewer?.setSplitPosition(pct);
     el.splitHandle.style.left = `${pct}%`;
   };
   el.splitHandle.addEventListener('pointerdown', (e) => {
@@ -475,7 +481,7 @@ function setCompareLayout(mode) {
   el.viewports.dataset.layout = mode;
   el.splitHandle.hidden = mode !== 'split';
   if (mode === 'split') {
-    state.viewer.setSplitPosition(50);
+    state.viewer?.setSplitPosition(50);
     el.splitHandle.style.left = '50%';
   }
   const after = state.validation?.stats;
@@ -886,8 +892,8 @@ function restart() {
   state.validation = null;
   state.compressedImages = null;
   state.overrides = {};
-  state.viewer.original.clear();
-  state.viewer.reduced.clear();
+  state.viewer?.original.clear();
+  state.viewer?.reduced.clear();
   el.stage.classList.add('hidden');
   el.dropzone.classList.remove('hidden');
   el.results.classList.add('hidden');

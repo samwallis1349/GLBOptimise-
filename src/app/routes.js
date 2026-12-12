@@ -141,6 +141,29 @@ export const routes = [
     },
   },
   {
+    path: '/news',
+    handler: page('/news', () => import('../pages/news/NewsPage.js')),
+  },
+  {
+    path: '/news/assetbench',
+    handler: page('/news', () => import('../pages/news/NewsPage.js')),
+  },
+  {
+    path: '/news/api-docs',
+    handler: page('/news', () => import('../pages/news/NewsPage.js')),
+  },
+  {
+    path: '/news/desk',
+    handler: page('/news', () => import('../pages/news/NewsPage.js')),
+  },
+  {
+    path: '/news/:slug',
+    handler: async (params, container) => {
+      applyHead(`/news/${params.slug}`);
+      return (await import('../pages/news/NewsPage.js')).render(container, params);
+    },
+  },
+  {
     path: '/tripo-to-game-ready',
     handler: page('/tripo-to-game-ready', () => import('../pages/tripo/TripoPage.js')),
   },
@@ -161,9 +184,26 @@ export const routes = [
     handler: page('/shop', async () => { await (await import('../pages/vault/liveListings.js')).loadLiveListings(); return import('../pages/vault/VaultPage.js'); }),
   },
   {
+    path: '/shop/:slug',
+    handler: async (params, container) => {
+      applyHead(`/shop/${params.slug}`);
+      await (await import('../pages/vault/liveListings.js')).loadLiveListings();
+      return (await import('../pages/vault/ShopItemPage.js')).render(container, params);
+    },
+  },
+  {
+    path: '/robot-lair',
+    handler: page('/robot-lair', () => import('../pages/vault/RobotLairPage.js')),
+  },
+  {
     path: '/vault',
     // Live listings first (pages/vault/liveListings.js): the Shop page builds its lists from ASSETS when it loads.
     handler: page('/shop', async () => { await (await import('../pages/vault/liveListings.js')).loadLiveListings(); return import('../pages/vault/VaultPage.js'); }),
+  },
+  {
+    // 🛒 Multi-item Shop Basket checkout confirmation & download hub (worker/basketCheckout.js).
+    path: '/basket/thanks',
+    handler: page('/basket/thanks', () => import('../pages/vault/BasketThanksPage.js')),
   },
   {
     // 💷 21 Nov: where Stripe sends a buyer after the £3 character-pack payment link (worker/packs.js).
@@ -214,6 +254,13 @@ export const routes = [
   {
     path: '/wizard-compare',
     handler: page('/wizard-compare', () => import('../pages/wizard-compare/WizardComparePage.js')),
+  },
+  {
+    path: '/colouring-widget',
+    handler: async (params, container) => {
+      document.title = 'Action Colouring Widget — Asset Bench';
+      return (await import('../pages/widget-preview/ColouringWidgetPreviewPage.js')).render(container, params);
+    },
   },
   {
     path: '/illustration',

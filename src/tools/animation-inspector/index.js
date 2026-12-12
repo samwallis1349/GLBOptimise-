@@ -10,7 +10,6 @@ import { HARD_FILE_LIMIT } from './config/limits.js';
 
 import { animationInspectorMarkup } from './markup.js';
 import { analyseAnimations, buildAnimationChecks, PATH_META } from './AnimationAnalysis.js';
-import { AnimationViewer } from './AnimationViewer.js';
 import { CurveEditor } from './CurveEditor.js';
 
 const SCRUB_RESOLUTION = 1000;
@@ -111,7 +110,6 @@ export function mount(container) {
   el.restart.addEventListener('click', restart);
   el.downloadReport.addEventListener('click', downloadReport);
 
-  state.viewer = new AnimationViewer(el.viewport);
   state.curves = new CurveEditor(el.curveCanvas);
 
   return () => {
@@ -119,6 +117,14 @@ export function mount(container) {
     state.curves?.dispose();
     stylesheets.forEach((link) => link.remove());
   };
+}
+
+async function ensureViewer() {
+  if (!state.viewer) {
+    const { AnimationViewer } = await import('./AnimationViewer.js');
+    state.viewer = new AnimationViewer(el.viewport);
+  }
+  return state.viewer;
 }
 
 function injectStylesheet(href) {
@@ -195,7 +201,8 @@ async function loadFile(file) {
     el.dropzone.classList.add('hidden');
     el.stage.classList.remove('hidden');
 
-    await state.viewer.load(buffer);
+    const viewer = await ensureViewer();
+    await viewer.load(buffer);
 
     el.howItWorksPanel.classList.add('hidden');
     el.infoPanel.classList.add('hidden');
@@ -371,10 +378,10 @@ function wireTransport() {
     const next = el.grid.getAttribute('aria-pressed') !== 'true';
     el.grid.setAttribute('aria-pressed', String(next));
     el.grid.classList.toggle('is-active', next);
-    state.viewer.setGridVisible(next);
+    state.viewer?.setGridVisible(next);
   });
 
-  el.resetCam.addEventListener('click', () => state.viewer.resetCamera());
+  el.resetCam.addEventListener('click', () => state.viewer?.resetCamera());
 }
 
 function stepFrame(direction) {
@@ -576,7 +583,7 @@ function downloadReport() {
 // ----------------------------------------------------------------- misc
 
 function restart() {
-  state.viewer.clear();
+  state.viewer?.clear();
   state.curves.clear();
 
   state.file = null;

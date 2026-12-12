@@ -1,4 +1,5 @@
 import { EXTENSIONS } from '../config/extensions.js';
+import { TOOL_PRICE_LABEL } from '../config/toolProducts.js';
 import { trackApiEvent } from './ApiLaunchModal.js';
 import { openExtensionsModal, downloadZip, BROWSERS, detectBrowser, steps } from './ExtensionsModal.js';
 import { toolClip } from '../config/toolClips.js';
@@ -122,7 +123,7 @@ export function openExtensionLaunchModal() {
           <p><strong>Downloaded.</strong> To install it in ${browser.name}:</p>
           <ol>${steps(browser)}</ol>
         </div>
-        <p class="ext-launch__price">Free health check, always. Then 10 free rig, animation and compare runs, and £3 once for unlimited use.</p>
+        <p class="ext-launch__price">Free health check, always. Then 10 free rig, animation and compare runs, and ${TOOL_PRICE_LABEL} once for unlimited use (or included with Full Access &amp; Lifetime).</p>
         <div class="ext-launch__foot">
           <button class="ext-launch__all" type="button">See all ${others + 1} extensions</button>
           <button class="ext-launch__later" type="button">Maybe later</button>

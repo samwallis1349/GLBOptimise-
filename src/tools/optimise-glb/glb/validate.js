@@ -1,5 +1,4 @@
 import { analyseGlb } from './analyse.js';
-import { loadGlbForPreview } from '../viewer/loadModel.js';
 
 const DURATION_TOLERANCE = 0.05; // seconds
 
@@ -43,6 +42,7 @@ export async function validateOptimisedGlb(optimisedBuffer, originalAnalysis, cl
 
   // Step 2: reload with Three.js's real GLTFLoader.
   try {
+    const { loadGlbForPreview } = await import('../viewer/loadModel.js');
     const scene = await loadGlbForPreview(optimisedBuffer);
     if (!scene || scene.children.length === 0) {
       warn('threejs-load', 'Three.js loaded the file but the scene appears empty.');

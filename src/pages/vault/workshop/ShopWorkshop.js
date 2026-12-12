@@ -341,7 +341,7 @@ const WORKSHOP_CONFIG = {
     // Both 6-axis industrial robot arms + their buildable stations share workbench-1 (back table)
     { id: 'robot-arm', model: '/workshop/models/interiors/robot-arm-6axis.glb', at: [0.082, -0.105], width: 0.076, yaw: 0, clip: 'Pose_Home', onTop: true, faceTable: true, armMotion: true },
     { id: 'robot-arm-2', model: '/workshop/models/interiors/robot-arm-6axis.glb', at: [-0.082, -0.105], width: 0.076, yaw: 180, clip: 'Pose_Home', onTop: true, faceTable: true, armMotion: true },
-    { id: 'assetbench-bot', model: '/workshop/models/interiors/assetbench-bot.glb?v=4', at: [0.14, 0.14], height: 0.18, yaw: 45, clip: 'Idle', wander: { around: [0, 0], radius: [0.25, 0.36] } },
+    { id: 'assetbench-bot', model: '/workshop/models/interiors/assetbench-bot.glb?v=5', at: [0.14, 0.14], height: 0.18, yaw: 45, clip: 'Idle', wander: { around: [0, 0], radius: [0.25, 0.36] } },
   ],
 };
 
@@ -830,7 +830,7 @@ export function mountShopWorkshop(slot, opts = {}) {
       drawerBody.innerHTML = `
         <div class="sws__drawer-acts">
           <button type="button" class="sws__cta sws__cta--primary" data-sws-send-sit>🪑 Send BenchBot to Sit</button>
-          <a class="sws__cta" href="/pricing">✦ All Access · £15 →</a>
+          <a class="sws__cta" href="/pricing">✦ Full Access · £7.99/mo →</a>
         </div>
       `;
       drawerBody.querySelector('[data-sws-send-sit]')?.addEventListener('click', () => {

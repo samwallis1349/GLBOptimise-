@@ -1,5 +1,6 @@
 import { openModal } from './Modal.js';
 import { EXTENSIONS, EXTENSION_SPOTLIGHT } from '../config/extensions.js';
+import { TOOL_PRICE_LABEL } from '../config/toolProducts.js';
 import { trackApiEvent } from './ApiLaunchModal.js';
 import { getToolById } from '../config/tools.js';
 import { downloadBlob } from '../utils/download.js';
@@ -90,7 +91,7 @@ function spotlight() {
         ${ext.url
           ? `<a class="btn btn--primary" href="${ext.url}" target="_blank" rel="noopener" data-spot="store">Add to Chrome, it's free</a>`
           : ext.download ? '<button type="button" class="btn btn--primary" data-spot="download">Download free</button>' : ''}
-        <small>${ext.url ? '10 free uses, then £3 once for unlimited use' : ext.status === 'review' ? 'In Chrome Web Store review · works in Chrome, Edge and Brave now' : '10 free uses, then £3 once'}</small>
+        <small>${ext.url ? `10 free uses, then ${TOOL_PRICE_LABEL} once for unlimited use` : ext.status === 'review' ? 'In Chrome Web Store review · works in Chrome, Edge and Brave now' : `10 free uses, then ${TOOL_PRICE_LABEL} once`}</small>
       </div>
     </div>`;
   if (clips.length && !reduceMotion) {
@@ -187,7 +188,7 @@ export function openExtensionsModal() {
       <button type="button" role="tab" class="ext-modal__mode" data-mode="manual">Manual download</button>
       <button type="button" role="tab" class="ext-modal__mode" data-mode="store">Chrome Web Store</button>
     </div>
-    <p class="ext-modal__intro">Asset Bench tools in your browser toolbar. Free to install, 10 free uses, then £3 once per extension for unlimited use. Your files never leave your computer, and an All Access key unlocks them all.</p>
+    <p class="ext-modal__intro">Asset Bench tools in your browser toolbar. Free to install, 10 free uses, then ${TOOL_PRICE_LABEL} once per extension for unlimited use. Your files never leave your computer, and a Full Access or Lifetime key unlocks them all.</p>
     <ul class="ext-modal__list"></ul>
     <section class="ext-modal__manual" hidden>
       <div class="ext-modal__manual-head">

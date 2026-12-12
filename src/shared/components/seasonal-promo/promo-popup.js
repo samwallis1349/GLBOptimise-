@@ -26,7 +26,7 @@
     onClose: null,
     launchHeader: true,
     toolCount: 33,
-    launchImage: '/assets/what-is-assetbench.jpg',
+    launchImage: '/assets/what-is-assetbench.webp?v=20261211',
     launchEyebrow: 'Game Dev Tools',
     launchTitle: 'Browser tools for game-ready 3D & 2D assets',
     launchDesc: '',
@@ -233,7 +233,7 @@
     var launchHeaderHtml = cfg.launchHeader
       ? '<section class="spp-launch" aria-label="What is Asset Bench?">' +
           '<div class="spp-launch-media">' +
-            '<img src="' + escapeHtml(cfg.launchImage || '/assets/what-is-assetbench.jpg') + '" alt="Asset Bench game dev tools" loading="eager" />' +
+            '<img src="' + escapeHtml(cfg.launchImage || '/assets/what-is-assetbench.webp?v=20261211') + '" alt="Asset Bench game dev tools" loading="lazy" decoding="async" />' +
           '</div>' +
           '<div class="spp-launch-copy">' +
             '<div class="spp-launch-top">' +

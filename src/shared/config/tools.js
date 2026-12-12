@@ -1044,11 +1044,11 @@ export function getToolsByCategory(categoryId) {
  * every other tool ranks purely by live site-wide runs (UsageService.js).
  */
 export const PINNED_ORDER = [
-  // 3 Dec 2026 (user: "put optimise glb tool as 2nd tool" ... "behind view port"): viewer first, Optimise GLB 2nd
+  'character-equipment-animator', // 1st place: Character Equipment Animator (featured top-left card)
   '3d-model-viewer', // Live 3D viewer card on row 1 (hidden on /tools)
-  'optimise-glb',    // 2nd, right after the viewer
+  'optimise-glb',    // Right after the viewer
   // 5 Dec 2026 (user: "move fbx retarget animation up to top grid move colouring studio down")
-  'fbx-retarget-animation', // 3rd, in the top grid whatever its runs
+  'fbx-retarget-animation', // In the top grid whatever its runs
 ];
 
 /**
@@ -1063,6 +1063,7 @@ export const HELD_BELOW = { 'line-studio': 8 };
  * site-wide runs (/api/usage, 1 Dec 2026) with Optimise GLB pinned 1st.
  */
 export const POPULARITY_ORDER = [
+  'character-equipment-animator',
   'optimise-glb',
   '3d-model-viewer',
   'fbx-retarget-animation', // 51 runs (top grid)
@@ -1095,7 +1096,6 @@ export const POPULARITY_ORDER = [
   'asset-report',
   'ktx2-texture-encoder',
   'palm-bake',
-  'character-equipment-animator',
   'variant-forge',
   'asset-pipeline',
   'mobile-ready-checker',

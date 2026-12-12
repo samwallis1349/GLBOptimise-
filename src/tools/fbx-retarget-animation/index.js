@@ -95,6 +95,14 @@ export function mount(container) {
         <!-- Left: 3D Preview Stage (Target Character + Amber Source Skeleton on Grid) -->
         <div class="rb-stage-card">
           <div class="rb-viewport" id="rbViewport">
+            <div class="rb-poster-overlay" id="rbPosterOverlay" style="position:absolute;inset:0;z-index:12;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;background:radial-gradient(circle at 50% 42%,rgba(245,158,11,0.14),rgba(10,12,18,0.92) 72%);padding:24px;text-align:center;">
+              <img src="/vault/benchbot-mascot-sm.webp?v=20261211" alt="BenchBot rigged character preview" width="200" height="200" decoding="async" style="width:176px;height:176px;object-fit:contain;filter:drop-shadow(0 14px 28px rgba(0,0,0,0.55));" />
+              <div style="max-width:340px;">
+                <p style="margin:0 0 6px;font-size:15px;font-weight:700;color:#f8fafc;">Ready to retarget animations</p>
+                <p style="margin:0;font-size:12.5px;color:#94a3b8;">Drop your rigged character &amp; FBX clip on the right, or load our BenchBot + Dance demo.</p>
+              </div>
+              <button type="button" class="rb-btn rb-btn--amber" id="rbLoadDemoBtn">▶ Load BenchBot &amp; Dance Demo</button>
+            </div>
             <div class="rb-hud-top">
               <span class="rb-badge" id="rbStageBadge">Your character appears here</span>
               <span class="rb-badge rbs-src-badge" data-rbs-src hidden></span>
@@ -413,7 +421,7 @@ export function mount(container) {
     animEntries: [], // [{ id, sourceScene, sourceBaseSnap, sourceClip, fileName, name, enabled, bakedClip, report, mapping }]
     customMapping: {}, // { [targetBoneName]: sourceBoneName }
     activePreviewEntryId: null,
-    playing: true,
+    playing: !(typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches),
     scrubbing: false,
     speed: 1,
     showSkeletons: true,
@@ -683,6 +691,7 @@ export function mount(container) {
   const tmpHipsPos = new THREE.Vector3();
   function animate(now) {
     rafId = requestAnimationFrame(animate);
+    if (document.hidden) { lastTime = now; return; }
     const dt = Math.min(0.1, (now - lastTime) / 1000);
     lastTime = now;
 
@@ -786,6 +795,8 @@ export function mount(container) {
   // --------------------------------------------------------- Step 1: Load Character
   async function handleCharacterFiles(fileList) {
     try {
+      const ov = container.querySelector('#rbPosterOverlay');
+      if (ov) { ov.hidden = true; ov.style.display = 'none'; }
       el.notice.hidden = true;
       const loadedList = await loadRigOrAnimationFiles(fileList);
       const loaded = loadedList[0];
@@ -1525,7 +1536,7 @@ export function mount(container) {
       let characterFile = presetChar;
       try { // 1 Dec 2026 (user: "change the fbx retargeter from rune character to our rigged robot"): BenchBot, rigged (53 bones),
         // 100k triangles, hips offset fixed - the home page viewer's model. (Was the Runestone Guardian, 30 Nov.)
-        const r = await fetch('/vault/models/benchbot-viewer.glb?v=4');
+        const r = await fetch('/vault/models/opt/benchbot-viewer.glb?v=20261211');
         if (r.ok) characterFile = new File([await r.arrayBuffer()], 'BenchBot.glb', { type: 'model/gltf-binary' });
       } catch { /* preset character instead */ }
       if (disposed) return;
@@ -1561,7 +1572,20 @@ export function mount(container) {
       if (!disposed) showNotice(`Preset load error: ${err?.message || err}`);
     }
   }
-  loadStartupDemo();
+  const rbPosterOverlay = container.querySelector('#rbPosterOverlay');
+  const rbLoadDemoBtn = container.querySelector('#rbLoadDemoBtn');
+  rbLoadDemoBtn?.addEventListener('click', async () => {
+    if (rbLoadDemoBtn.disabled) return;
+    rbLoadDemoBtn.disabled = true;
+    rbLoadDemoBtn.textContent = 'Loading BenchBot demo…';
+    try {
+      await loadStartupDemo();
+      if (rbPosterOverlay) { rbPosterOverlay.hidden = true; rbPosterOverlay.style.display = 'none'; }
+    } catch {
+      rbLoadDemoBtn.disabled = false;
+      rbLoadDemoBtn.textContent = '▶ Load BenchBot & Dance Demo';
+    }
+  });
 
   // ---- Studio: step title / pills / active card follow progress (30 Nov, from retarget-baker-usage.mp4)
   const STEPS = {

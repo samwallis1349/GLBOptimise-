@@ -13,7 +13,6 @@ import { stripAnimationsMarkup } from './markup.js';
 import { analyseAnimations, PATH_LABELS } from './StripAnimationsAnalysis.js';
 import { stripAnimations } from './StripAnimationsEngine.js';
 import { validateStrip } from './StripAnimationsValidation.js';
-import { StripAnimationsViewer } from './StripAnimationsViewer.js';
 import { triggerSuccessBurst } from '../../shared/effects/SuccessBurst.js';
 import { countUp } from '../../shared/effects/CountUp.js';
 
@@ -134,13 +133,19 @@ export function mount(container) {
   wireViewerBar();
   wireActions();
 
-  state.viewer = new StripAnimationsViewer(el.viewport);
-
   return () => {
     stopPlayback();
     state.viewer?.dispose();
     stylesheets.forEach((link) => link.remove());
   };
+}
+
+async function ensureViewer() {
+  if (!state.viewer) {
+    const { StripAnimationsViewer } = await import('./StripAnimationsViewer.js');
+    state.viewer = new StripAnimationsViewer(el.viewport);
+  }
+  return state.viewer;
 }
 
 function injectStylesheet(href) {
@@ -225,7 +230,8 @@ async function loadFile(file) {
     el.detailsPanel.classList.add('hidden');
     disableTransport();
 
-    await state.viewer.load(buffer);
+    const viewer = await ensureViewer();
+    await viewer.load(buffer);
     renderHud();
     renderModelCheck();
     renderModelInfo();
@@ -645,7 +651,7 @@ function wireViewerBar() {
   document.querySelectorAll('[data-shade]').forEach((btn) =>
     btn.addEventListener('click', () => {
       document.querySelectorAll('[data-shade]').forEach((b) => b.classList.toggle('is-active', b === btn));
-      state.viewer.setWireframeMode(btn.dataset.shade);
+      state.viewer?.setWireframeMode(btn.dataset.shade);
     })
   );
 
@@ -653,10 +659,10 @@ function wireViewerBar() {
     const next = el.grid.getAttribute('aria-pressed') !== 'true';
     el.grid.setAttribute('aria-pressed', String(next));
     el.grid.classList.toggle('is-active', next);
-    state.viewer.setGridVisible(next);
+    state.viewer?.setGridVisible(next);
   });
 
-  el.resetCam.addEventListener('click', () => state.viewer.resetCamera());
+  el.resetCam.addEventListener('click', () => state.viewer?.resetCamera());
 }
 
 // -------------------------------------------------------------- strip & validate
@@ -804,7 +810,7 @@ function restart() {
   state.clipStatus = new Map();
   state.selectedIndex = null;
   state.resultBuffer = null;
-  state.viewer.clear();
+  state.viewer?.clear();
 
   el.stage.classList.add('hidden');
   el.dropzone.classList.remove('hidden');

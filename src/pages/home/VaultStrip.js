@@ -22,8 +22,8 @@ const MODEL_FIRST = [...STRIP].sort((a, b) => (isModel(b) ? 1 : 0) - (isModel(a)
 export function VaultStrip() {
   const tone = (packId) => PACKS.find((p) => p.id === packId)?.tone ?? 'var(--accent)';
   const tile = (a, copy) => `
-    <a class="vstrip__tile" href="${isModel(a) ? '/shop#vlt-characters' : '/shop'}" style="--tone:${tone(a.pack)}"${copy ? ' tabindex="-1" aria-hidden="true"' : ''}>
-      <span class="vstrip__stage"><img src="/vault/${a.id}-sm.webp" alt="${copy ? '' : a.name}" loading="${copy ? 'lazy' : 'eager'}" decoding="async" /></span>
+    <a class="vstrip__tile" href="${isModel(a) ? `/shop/${encodeURIComponent(a.id)}` : '/shop'}" style="--tone:${tone(a.pack)}"${copy ? ' tabindex="-1" aria-hidden="true"' : ''}>
+      <span class="vstrip__stage"><img src="/vault/${a.id}-sm.webp?v=20261211" alt="${copy ? '' : a.name}" loading="lazy" decoding="async" width="240" height="240" /></span>
       <span class="vstrip__angle">${isModel(a) ? `3D · ${a.clips?.length ?? 0} clips` : angleLabel(a.angle)}</span>
       <span class="vstrip__name">${a.name}</span>
     </a>`;

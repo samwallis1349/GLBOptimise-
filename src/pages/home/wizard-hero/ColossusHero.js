@@ -1,26 +1,25 @@
 import './colossus-hero.css';
+import {
+  registerActiveViewer,
+  unregisterActiveViewer,
+  disposeObject3D,
+} from '../../../shared/utils/webglRegistry.js';
 
 /**
- * Homepage hero: the Neon Cube Companion on a slow turntable, cycling through its
- * Mixamo animations (Walking → Running → Agree Gesture), with interactive clip pills
- * and the full rigged/animated model offered as a free download underneath.
+ * Homepage free rigged model showcase: The Director.
  *
- * A still (public/hero/poster.webp) shows at once, so every visitor sees him
- * whatever their browser can do. The 3D version loads on top and fades in
- * after its first frame. It is skipped, and the still stays, when WebGL is
- * unavailable, the visitor asked for reduced motion or Data Saver, or loading
- * fails. Visitors can drag to turn him or click an animation pill to switch clips.
- *
- * public/hero/neon-cube-web.glb (~2.3 MB) and the download are both built by
- * scripts/hero/build-neon-cube-web.mjs.
+ * Performance rules:
+ *  - Shows a static WebP poster (loading="lazy", below the fold) + "View in 3D" button.
+ *  - NEVER loads Three.js or GLB on page load; loads dynamically on click.
+ *  - Registers with webglRegistry so at most ONE WebGL viewer is active site-wide.
+ *  - Animations do NOT autoplay: starts paused on frame 0, animates on click or hover,
+ *    pauses when off-screen or tab is hidden, and stays stopped for prefers-reduced-motion.
  */
-const MODEL_URL = '/hero/director-walker.glb';
+const MODEL_URL = '/hero/director-walker.glb?v=20261211';
 const DOWNLOAD_URL = '/hero/director-walker.glb';
 const DOWNLOAD_NAME = 'assetbench-director.glb';
 const DOWNLOAD_NOTE = 'Download is the full rigged character: 1.1 MB · 15k triangles · Rigged + 10 Mixamo animations · Mobile-ready · Free to use';
-/** Turntable speed, radians per second. */
 const SPIN_SPEED = 0.32;
-/** Seconds each animation plays before crossfading to the next in auto-cycle mode. */
 const CYCLE_INTERVAL_SEC = 4.2;
 
 const ANIM_LABELS = {
@@ -88,21 +87,10 @@ function webglAvailable() {
   try {
     const canvas = document.createElement('canvas');
     const opts = { failIfMajorPerformanceCaveat: false };
-    return Boolean(canvas.getContext('webgl2', opts) || canvas.getContext('webgl', opts) || canvas.getContext('experimental-webgl', opts));
+    return Boolean(canvas.getContext('webgl2', opts) || canvas.getContext('webgl', opts));
   } catch {
     return false;
   }
-}
-
-/** Why the 3D version should not load, or null when it should. */
-function reasonToStayStill() {
-  if (window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) return 'reduced motion';
-  const connection = navigator.connection;
-  if (connection?.saveData || /(^|-)2g$/.test(connection?.effectiveType || '')) return 'data saver';
-  if (!webglAvailable()) return 'no WebGL';
-  // Phones get the still and a "View in 3D" button rather than 2.3 MB of model up front (16 Nov review).
-  if (window.matchMedia?.('(max-width: 700px)').matches) return 'small screen';
-  return null;
 }
 
 export function ColossusHero() {
@@ -115,13 +103,13 @@ export function ColossusHero() {
     <div class="colossus-hero__eyebrow">Free rigged &amp; animated model</div>
     <div class="colossus-hero__stage" data-el="stage">
       <picture class="colossus-hero__poster" data-el="poster">
-        <img src="/hero/poster.webp" width="927" height="800" decoding="async" fetchpriority="high"
-          alt="The Neon Cube Companion, a glowing sci-fi cube character with Mixamo animations">
+        <img src="/hero/poster.webp?v=20261211" width="927" height="800" loading="lazy" decoding="async"
+          alt="The Director, a free rigged and animated 3D character from Asset Bench">
       </picture>
       <div class="colossus-hero__anims" data-el="anims" hidden aria-label="Character animations"></div>
-      <button type="button" class="colossus-hero__play" data-el="play" hidden><span aria-hidden="true">▶</span> View in 3D</button>
+      <button type="button" class="colossus-hero__play" data-el="play"><span aria-hidden="true">▶</span> View in 3D</button>
     </div>
-    <p class="colossus-hero__caption">The Director <span>·</span> cycling animations (<b data-el="clip-name">Walk</b>) <span>·</span> drag to turn</p>
+    <p class="colossus-hero__caption">The Director <span>·</span> 10 animations (<b data-el="clip-name">Walk</b>) <span>·</span> click View in 3D to inspect</p>
     <p class="colossus-hero__proof">Shrunk for web &amp; mobile with our own tools: <b>36.5 MB → 1.1 MB</b>, <b>309k → 15k triangles</b>, <b>10 animations</b> kept. <a href="/optimise-glb">Try it on yours →</a></p>
     <form class="colossus-hero__download" id="free-model" data-el="download">
       <input type="email" name="email" placeholder="Email for more free models (optional)" autocomplete="email" aria-label="Email address, optional">
@@ -130,7 +118,6 @@ export function ColossusHero() {
     </form>
   `;
 
-  // The download never waits on the email: it's saved in the background (worker /api/subscribe).
   const form = section.querySelector('[data-el="download"]');
   form.addEventListener('submit', (event) => {
     event.preventDefault();
@@ -160,49 +147,89 @@ export function ColossusHero() {
   const clipNameEl = section.querySelector('[data-el="clip-name"]');
 
   function mount() {
-    let disposed = false;
-    let renderer;
-    let frameId = 0;
-    let resizeObserver;
-    let visibilityObserver;
-    let visible = true;
-    let previousTime = 0;
+    let unmounted = false;
+    let teardownLive = null;
+    const reduceMotion = window.matchMedia?.('(prefers-reduced-motion: reduce)')?.matches;
+
     const showStill = () => {
       stage.classList.remove('is-live');
+      stage.dataset.mode = 'poster';
       poster.hidden = false;
+      animsBar.hidden = true;
+      if (webglAvailable()) {
+        play.disabled = false;
+        play.lastChild.textContent = ' View in 3D';
+        play.hidden = false;
+      } else {
+        play.hidden = true;
+      }
     };
 
-    // When he stays still (reduced motion, Data Saver, or a failed load),
-    // the visitor can still choose to load the 3D version.
-    const offerPlay = (label) => {
-      play.lastChild.textContent = ` ${label}`;
-      play.hidden = false;
-    };
+    showStill();
+
     play.onclick = () => {
-      play.hidden = true;
+      play.disabled = true;
+      play.lastChild.textContent = ' Loading 3D…';
       start();
     };
 
-    const still = reasonToStayStill();
-    if (still) {
-      stage.dataset.mode = `still: ${still}`;
-      if (still !== 'no WebGL') offerPlay('View in 3D');
-    } else {
-      const begin = () => setTimeout(() => !disposed && start(), 40);
-      if (document.readyState === 'loading') window.addEventListener('DOMContentLoaded', begin, { once: true });
-      else begin();
-    }
-
     async function start() {
+      let thisDisposed = false;
+      let renderer = null;
+      let scene = null;
+      let dracoLoader = null;
+      let frameId = 0;
+      let resizeObserver = null;
+      let visibilityObserver = null;
+      let onVisChange = null;
+      let onEnter = null;
+      let onLeave = null;
+
+      const teardown = () => {
+        if (thisDisposed) return;
+        thisDisposed = true;
+        unregisterActiveViewer(teardown);
+        if (frameId) {
+          cancelAnimationFrame(frameId);
+          frameId = 0;
+        }
+        resizeObserver?.disconnect();
+        visibilityObserver?.disconnect();
+        if (onVisChange) document.removeEventListener('visibilitychange', onVisChange);
+        if (onEnter) stage.removeEventListener('pointerenter', onEnter);
+        if (onLeave) stage.removeEventListener('pointerleave', onLeave);
+        dracoLoader?.dispose();
+        if (scene) {
+          disposeObject3D(scene);
+          scene = null;
+        }
+        if (renderer) {
+          try {
+            renderer.renderLists?.dispose?.();
+            renderer.dispose();
+          } catch { /* ignore */ }
+          renderer.domElement?.remove();
+          renderer = null;
+        }
+        if (teardownLive === teardown) teardownLive = null;
+        if (!unmounted) showStill();
+      };
+
+      teardownLive = teardown;
+      registerActiveViewer(teardown);
+
       try {
-        const [THREE, { GLTFLoader }, { MeshoptDecoder }] = await Promise.all([
+        const [THREE, { GLTFLoader }, { DRACOLoader }, { MeshoptDecoder }] = await Promise.all([
           import('three'),
           import('three/examples/jsm/loaders/GLTFLoader.js'),
+          import('three/examples/jsm/loaders/DRACOLoader.js'),
           import('three/examples/jsm/libs/meshopt_decoder.module.js'),
         ]);
-        if (disposed) return;
+        if (thisDisposed || unmounted) { teardown(); return; }
+        if (MeshoptDecoder?.ready) await MeshoptDecoder.ready;
+        if (thisDisposed || unmounted) { teardown(); return; }
 
-        const scene = new THREE.Scene();
+        scene = new THREE.Scene();
         const camera = new THREE.PerspectiveCamera(34, 1, 0.01, 100);
         camera.position.set(0, 0.12, 4.9);
         camera.lookAt(0, 0, 0);
@@ -214,7 +241,20 @@ export function ColossusHero() {
         rim.position.set(3, 2, -3);
         scene.add(rim);
 
-        renderer = new THREE.WebGLRenderer({ alpha: true, antialias: true, powerPreference: 'default', failIfMajorPerformanceCaveat: false });
+        const loader = new GLTFLoader();
+        dracoLoader = new DRACOLoader();
+        dracoLoader.setDecoderPath('/draco/');
+        loader.setDRACOLoader(dracoLoader);
+        loader.setMeshoptDecoder(MeshoptDecoder);
+
+        const gltf = await loader.loadAsync(MODEL_URL);
+        if (thisDisposed || unmounted) {
+          disposeObject3D(gltf?.scene);
+          teardown();
+          return;
+        }
+
+        renderer = new THREE.WebGLRenderer({ alpha: true, antialias: true, powerPreference: 'low-power', failIfMajorPerformanceCaveat: false });
         renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
         renderer.setClearColor(0x000000, 0);
         renderer.outputColorSpace = THREE.SRGBColorSpace;
@@ -222,29 +262,18 @@ export function ColossusHero() {
         renderer.toneMappingExposure = 0.98;
         renderer.domElement.className = 'colossus-hero__canvas';
         renderer.domElement.setAttribute('aria-hidden', 'true');
-        // A lost GPU context (driver reset, too many tabs) falls back to the still.
         renderer.domElement.addEventListener('webglcontextlost', (event) => {
           event.preventDefault();
-          showStill();
+          teardown();
         });
         stage.append(renderer.domElement);
 
-        const loader = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder);
-        const gltf = await loader.loadAsync(MODEL_URL);
-        if (disposed) {
-          gltf.scene.traverse((node) => {
-            node.geometry?.dispose();
-            for (const material of Array.isArray(node.material) ? node.material : [node.material]) {
-              material?.dispose();
-            }
-          });
-          return;
-        }
-
-        // Apply The Director's signature gold coat shader and keep metallics readable.
         applyGoldCoat(THREE, gltf.scene);
         gltf.scene.traverse((node) => {
-          if (node.material) node.material.metalness = Math.min(node.material.metalness, 0.3);
+          if (node.material) {
+            const mats = Array.isArray(node.material) ? node.material : [node.material];
+            mats.forEach((m) => { if (m.metalness !== undefined) m.metalness = Math.min(m.metalness, 0.3); });
+          }
           if (node.isSkinnedMesh) node.frustumCulled = false;
         });
 
@@ -259,7 +288,6 @@ export function ColossusHero() {
         turntable.add(model);
         scene.add(turntable);
 
-        // Set up AnimationMixer to cycle through all clips in the GLB.
         const clips = Array.isArray(gltf.animations) ? [...gltf.animations] : [];
         clips.forEach(pinHips);
         const preferredOrder = ['Walking', 'Running', 'Roundhouse_Kick', 'Walk_Turn_Left', 'Walk_Turn_Right', 'RunFast', 'Run_02', 'Sit_and_Drink', 'Sit_Cross_Legged', 'Walk_to_Sit'];
@@ -273,7 +301,49 @@ export function ColossusHero() {
         let currentClipIndex = 0;
         let currentAction = null;
         let cycleElapsed = 0;
-        let autoCycle = true;
+        let autoCycle = false;
+        // Animations start paused on frame 0 (no autoplay); hover or click starts them.
+        let animating = false;
+        let animPinned = false;
+        let inViewport = true;
+        let previousTime = 0;
+
+        const canRun = () => !thisDisposed && inViewport && !document.hidden && animating;
+
+        const tick = (time) => {
+          if (!canRun()) {
+            frameId = 0;
+            previousTime = 0;
+            return;
+          }
+          frameId = requestAnimationFrame(tick);
+          const delta = previousTime ? Math.min((time - previousTime) / 1000, 0.05) : 0;
+          previousTime = time;
+          if (mixer) {
+            mixer.update(delta);
+            if (autoCycle && clips.length > 1) {
+              cycleElapsed += delta;
+              if (cycleElapsed >= CYCLE_INTERVAL_SEC) {
+                playClipAt((currentClipIndex + 1) % clips.length, 0.4);
+              }
+            }
+          }
+          if (dragX === null) turntable.rotation.y += delta * SPIN_SPEED;
+          renderer.render(scene, camera);
+        };
+
+        const syncLoop = () => {
+          if (canRun()) {
+            if (!frameId) {
+              previousTime = 0;
+              frameId = requestAnimationFrame(tick);
+            }
+          } else if (frameId) {
+            cancelAnimationFrame(frameId);
+            frameId = 0;
+            previousTime = 0;
+          }
+        };
 
         const playClipAt = (index, crossfadeSec = 0.35) => {
           if (!mixer || !clips.length) return;
@@ -288,6 +358,7 @@ export function ColossusHero() {
           }
           currentAction = nextAction;
           cycleElapsed = 0;
+          mixer.update(0);
 
           const label = formatClipLabel(clip.name);
           if (clipNameEl) clipNameEl.textContent = label;
@@ -297,41 +368,41 @@ export function ColossusHero() {
             });
             const cycleBtn = animsBar.querySelector('[data-cycle-toggle]');
             if (cycleBtn) {
-              cycleBtn.setAttribute('aria-pressed', String(autoCycle));
-              cycleBtn.textContent = autoCycle ? '⟳ Auto' : '⟳ Cycle';
+              cycleBtn.setAttribute('aria-pressed', String(animating));
+              cycleBtn.textContent = animating ? '⏸ Pause' : '▶ Play';
             }
           }
+          renderer.render(scene, camera);
         };
 
         if (clips.length > 0) {
           mixer = new THREE.AnimationMixer(model);
           if (animsBar) {
             animsBar.innerHTML = `
-              <button type="button" class="colossus-hero__anim-btn colossus-hero__anim-btn--cycle" data-cycle-toggle title="Cycle through all animations automatically" aria-pressed="true">⟳ Auto</button>
-              ${clips
-                .map(
-                  (clip, idx) =>
-                    `<button type="button" class="colossus-hero__anim-btn" data-clip-idx="${idx}" aria-pressed="${idx === 0}">${formatClipLabel(clip.name)}</button>`,
-                )
-                .join('')}
+              <button type="button" class="colossus-hero__anim-btn colossus-hero__anim-btn--cycle" data-cycle-toggle aria-pressed="false">▶ Play</button>
+              ${clips.map((clip, idx) => `<button type="button" class="colossus-hero__anim-btn" data-clip-idx="${idx}" aria-pressed="${idx === 0}">${formatClipLabel(clip.name)}</button>`).join('')}
             `;
             animsBar.hidden = false;
             animsBar.querySelectorAll('[data-clip-idx]').forEach((btn) => {
               btn.addEventListener('click', () => {
                 autoCycle = false;
+                animating = !reduceMotion;
+                animPinned = animating;
                 playClipAt(Number(btn.dataset.clipIdx), 0.3);
+                syncLoop();
               });
             });
             animsBar.querySelector('[data-cycle-toggle]')?.addEventListener('click', () => {
-              autoCycle = !autoCycle;
-              if (autoCycle) playClipAt((currentClipIndex + 1) % clips.length, 0.35);
-              else playClipAt(currentClipIndex, 0.1);
+              animating = !animating;
+              animPinned = animating;
+              autoCycle = animating;
+              playClipAt(currentClipIndex, 0.1);
+              syncLoop();
             });
           }
           playClipAt(0, 0);
         }
 
-        // Drag to turn; the turntable resumes on release.
         let dragX = null;
         const canvas = renderer.domElement;
         canvas.style.touchAction = 'none';
@@ -343,14 +414,31 @@ export function ColossusHero() {
           if (dragX === null) return;
           turntable.rotation.y += (event.clientX - dragX) * 0.01;
           dragX = event.clientX;
+          if (!frameId) renderer.render(scene, camera);
         });
-        const release = () => {
-          dragX = null;
-        };
+        const release = () => { dragX = null; };
         canvas.addEventListener('pointerup', release);
         canvas.addEventListener('pointercancel', release);
 
+        onEnter = () => {
+          if (reduceMotion || animPinned) return;
+          animating = true;
+          const cycleBtn = animsBar?.querySelector('[data-cycle-toggle]');
+          if (cycleBtn) { cycleBtn.setAttribute('aria-pressed', 'true'); cycleBtn.textContent = '⏸ Pause'; }
+          syncLoop();
+        };
+        onLeave = () => {
+          if (animPinned) return;
+          animating = false;
+          const cycleBtn = animsBar?.querySelector('[data-cycle-toggle]');
+          if (cycleBtn) { cycleBtn.setAttribute('aria-pressed', 'false'); cycleBtn.textContent = '▶ Play'; }
+          syncLoop();
+        };
+        stage.addEventListener('pointerenter', onEnter);
+        stage.addEventListener('pointerleave', onLeave);
+
         const resize = () => {
+          if (thisDisposed || !renderer) return;
           const { width, height } = stage.getBoundingClientRect();
           if (!width || !height) return;
           renderer.setSize(width, height, false);
@@ -361,66 +449,36 @@ export function ColossusHero() {
         if ('ResizeObserver' in window) {
           resizeObserver = new ResizeObserver(resize);
           resizeObserver.observe(stage);
-        } else {
-          window.addEventListener('resize', resize);
         }
         resize();
 
-        // Only animate while he is on screen: saves battery once the visitor scrolls on.
         if ('IntersectionObserver' in window) {
           visibilityObserver = new IntersectionObserver(([entry]) => {
-            visible = entry.isIntersecting;
-          });
+            inViewport = Boolean(entry?.isIntersecting);
+            syncLoop();
+          }, { threshold: 0.01 });
           visibilityObserver.observe(stage);
         }
 
-        let shown = false;
-        const tick = (time) => {
-          if (disposed) return;
-          frameId = requestAnimationFrame(tick);
-          const delta = previousTime ? Math.min((time - previousTime) / 1000, 0.05) : 0;
-          previousTime = time;
-          if (!visible && shown) return;
-          if (mixer) {
-            mixer.update(delta);
-            if (autoCycle && clips.length > 1) {
-              cycleElapsed += delta;
-              if (cycleElapsed >= CYCLE_INTERVAL_SEC) {
-                playClipAt((currentClipIndex + 1) % clips.length, 0.4);
-              }
-            }
-          }
-          if (dragX === null) turntable.rotation.y += delta * SPIN_SPEED;
-          renderer.render(scene, camera);
-          if (!shown) {
-            shown = true;
-            stage.classList.add('is-live');
-            stage.dataset.mode = 'live';
-            // The still stays underneath until the fade has finished.
-            setTimeout(() => {
-              if (!disposed && stage.classList.contains('is-live')) poster.hidden = true;
-            }, 600);
-          }
-        };
-        frameId = requestAnimationFrame(tick);
+        onVisChange = () => syncLoop();
+        document.addEventListener('visibilitychange', onVisChange);
+
+        play.hidden = true;
+        stage.classList.add('is-live');
+        stage.dataset.mode = 'live';
+        poster.hidden = true;
+        renderer.render(scene, camera);
       } catch (error) {
-        if (disposed) return;
-        console.warn('Hero character stays still: the 3D version could not load.', error);
-        stage.dataset.mode = 'still: load failed';
-        renderer?.dispose();
-        renderer?.domElement.remove();
-        showStill();
-        offerPlay('Try again');
+        if (!thisDisposed) {
+          console.warn('Hero character stays still:', error);
+          teardown();
+        }
       }
     }
 
     return () => {
-      disposed = true;
-      cancelAnimationFrame(frameId);
-      resizeObserver?.disconnect();
-      visibilityObserver?.disconnect();
-      renderer?.dispose();
-      renderer?.domElement.remove();
+      unmounted = true;
+      teardownLive?.();
     };
   }
 

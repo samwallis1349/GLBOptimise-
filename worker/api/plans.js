@@ -3,8 +3,9 @@
  * licence keys on, and the licence key is the API key (worker/api/billing.js).
  *
  *   Free        100 operations a month, one key per network.
- *   All Access  the site's £15 one-off licence (£10 until 22 Nov 2026) (a monthly subscription until 15 Nov 2026); the API is included.
- *   Studio      £50/month for teams that need 5,000 operations.
+ *   Full Access £7.99/month subscription; includes every browser tool + 1,000 API ops/month while active.
+ *   Lifetime    £39.99 one-off licence (keeps internal id 'allaccess' so existing buyers keep access); 1,000 API ops/month.
+ *   Studio      £50/month legacy team plan (5,000 ops/month; kept so existing keys work).
  *
  * `engines` gates which endpoint families a key may call (texture
  * endpoints work with either); `quota` is operations per calendar month
@@ -26,22 +27,34 @@ export const PLANS = {
     batchMaxMB: 40,
     summary: 'Every API, 100 operations a month. Checks are free and unlimited. One key per network.',
   },
-  allaccess: {
-    id: 'allaccess',
-    name: 'All Access',
-    price: { amount: 15, currency: 'GBP', interval: 'once' }, // 15 Nov 2026: one-off (was monthly); its quota still resets monthly
+  fullaccess: {
+    id: 'fullaccess',
+    name: 'Full Access',
+    price: { amount: 7.99, currency: 'GBP', interval: 'month' },
     quota: 1000,
     period: 'month',
     engines: ['2d', '3d'],
     maxUploadMB: 50,
     batchMaxMB: 100,
-    summary: 'Included with All Access, £15 once: every website tool for good, plus 1,000 Cloud API operations/month. Your All Access licence key is your API key.',
+    summary: 'Included with Full Access, £7.99/month: every browser tool, browser extensions, and 1,000 Cloud API operations/month while active. Cancel any time.',
     bestValue: true,
+  },
+  allaccess: {
+    id: 'allaccess',
+    name: 'Lifetime',
+    price: { amount: 39.99, currency: 'GBP', interval: 'once' },
+    quota: 1000,
+    period: 'month',
+    engines: ['2d', '3d'],
+    maxUploadMB: 50,
+    batchMaxMB: 100,
+    summary: 'Included with Lifetime, £39.99 once: every current and future browser tool for good, plus 1,000 Cloud API operations/month. Your Lifetime licence key is your API key.',
   },
   // Id 'all' is kept from the first release so keys minted on it stay valid.
   all: {
     id: 'all',
     name: 'Studio',
+    legacy: true,
     price: { amount: 50, currency: 'GBP', interval: 'month' },
     quota: 5000,
     period: 'month',
@@ -84,7 +97,7 @@ export const ADVANCED_ENDPOINTS = [
  * Plans for display: every plan except retired ones.
  * Checkout links go to the site's own /checkout, which hands over to Stripe (worker/stripe.js; 16 Nov 2026).
  */
-const CHECKOUT_PLAN = { allaccess: 'allaccess', all: 'team' };
+const CHECKOUT_PLAN = { fullaccess: 'fullaccess', allaccess: 'allaccess', all: 'team' };
 export function publicPlans(env = {}) {
   return Object.values(PLANS).filter((p) => !p.legacy).map(({ id, name, price, quota, period, engines, maxUploadMB, batchMaxMB, summary, bestValue }) => ({
     id, name, price, quota, period, engines, maxUploadMB, batchMaxMB, summary, bestValue: Boolean(bestValue),

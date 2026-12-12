@@ -6,6 +6,291 @@
 
 export const GUIDES = [
   {
+    slug: 'quad-retopology-for-ai-and-sculpted-3d-models',
+    title: 'Automatic quad retopology for AI & sculpted 3D models',
+    description:
+      'Turn dense triangulated Tripo, Meshy and ZBrush meshes into clean quad-dominant topology with RetopoLab in your browser, ready for clean shading, UV unwrapping and rigging.',
+    category: 'Retopology · New',
+    readTime: '6 min read',
+    updated: '6 December 2026',
+    image: '/thumbnails/retopolab.webp',
+    imageAlt: 'RetopoLab automatic quad retopology turning a dense mesh into clean quads',
+    gallery: [
+      { src: '/thumbnails/reduce-polys.webp', caption: 'Pair quad retopology with controlled polygon budgets for mobile, web and desktop games.' },
+      { src: '/thumbnails/3d-model-viewer.webp', caption: 'Inspect edge flow, shading and triangle counts right in the browser before exporting.' },
+    ],
+    summary:
+      'AI generators and digital sculpts produce messy, uneven triangle soups that pinch when deformed and waste polygons on flat areas. RetopoLab rebuilds clean quad flow directly in the browser.',
+    tools: ['retopolab', 'reduce-polys', 'optimise-glb', '3d-model-viewer', 'mobile-ready-checker'],
+    sections: [
+      {
+        heading: 'Why raw AI & sculpted meshes need quad retopology',
+        paragraphs: [
+          'Models exported from Tripo, Meshy, photogrammetry scans or sculpting packages typically arrive as irregular triangle soups — 100,000 to 500,000 tiny slivers packed unevenly across the surface. Even after simple decimation, long thin triangles cause shading artefacts under specular PBR lighting and crease awkwardly when a character bends its elbows, knees or shoulders.',
+          'Quad-dominant retopology redistributes polygons into clean edge loops that follow surface curvature and silhouette lines. The result shades cleanly, unwraps into tidy UV islands, subdivides predictably, and deforms smoothly when skinned to a skeleton.',
+        ],
+        table: {
+          headers: ['Asset Type', 'Recommended Quad Target', 'Why It Works'],
+          rows: [
+            ['Web & Mobile Prop', '1,500 – 4,000 quads', 'Clean silhouettes with tiny download size and fast GPU skinning'],
+            ['Hero Weapon / Vehicle', '4,000 – 12,000 quads', 'Holds bevels and curved highlights cleanly at close-up distances'],
+            ['Game Character Body', '8,000 – 20,000 quads', 'Enough joint loops for shoulders, knees and hips without blowing VR budgets'],
+            ['Desktop / Cutscene Asset', '20,000 – 45,000 quads', 'Crisp close-up curvature ready for normal baking and LOD generation'],
+          ],
+        },
+      },
+      {
+        heading: 'Step 1: Drop your GLB, FBX or OBJ into RetopoLab',
+        paragraphs: [
+          'Open RetopoLab (/retopolab) and drop in your dense GLB, glTF, FBX or OBJ file. Everything runs locally on your device — no cloud queue and no uploads. Switch on the wireframe overlay to see where the source mesh is wasting triangles.',
+          'Choose a target quad budget that matches your game platform rather than keeping arbitrary detail. Most AI-generated props look virtually identical at 4,000–8,000 clean quads compared to 150,000 raw triangles once textures are applied.',
+        ],
+      },
+      {
+        heading: 'Step 2: Check curvature flow and preserve sharp creases',
+        paragraphs: [
+          'Preview the retopologised quad mesh with smooth shading and wireframe toggled on. Check silhouette-critical areas — faces, hands, armour rims, blades and mechanical chamfers — to confirm edge loops follow the natural form without collapsing narrow details.',
+        ],
+        bullets: [
+          'Hard-surface props & armour: keep crease preservation high so flat panels stay crisp.',
+          'Organic creatures & characters: aim for even quad density around limbs and torso so rigging weights blend smoothly.',
+          'Need multiple distance tiers? Run the clean output through Generate LODs (/generate-lods) afterwards.',
+        ],
+      },
+      {
+        heading: 'Step 3: Optimise and verify in 3D Model Viewer',
+        paragraphs: [
+          'Export your retopologised GLB from RetopoLab, then run a final pass through Optimise GLB (/optimise-glb) to downscale textures and apply Meshopt or Draco compression. Drop the finished file into 3D Model Viewer (/glb-viewer) or Mobile Ready Checker (/mobile-ready-checker) to confirm triangle count, draw calls and decoded texture VRAM before dropping it into Unity, Unreal, Godot or Three.js.',
+        ],
+      },
+    ],
+  },
+  {
+    slug: 'merge-arrange-animate-multiple-glb-models',
+    title: 'How to merge, arrange & animate multiple 3D models into one GLB',
+    description:
+      'Combine separate GLB, glTF, FBX and OBJ assets onto a single scene, snap pivots and scales, layer animations and export one clean game-ready GLB with GLB Builder, Merger & Animator.',
+    category: 'Scene Building · Popular',
+    readTime: '6 min read',
+    updated: '6 December 2026',
+    image: '/thumbnails/glb-builder.webp',
+    imageAlt: 'GLB Builder, Merger & Animator arranging and merging multiple 3D assets into one GLB',
+    gallery: [
+      { src: '/thumbnails/3d-model-viewer.webp', caption: 'Inspect the combined scene hierarchy, triangles and clips in 3D Model Viewer.' },
+      { src: '/thumbnails/optimise-glb.webp', caption: 'Compress the merged GLB with Meshopt/Draco and WebP textures for instant web loading.' },
+    ],
+    summary:
+      'Instead of round-tripping through Blender just to combine props, kitbash modular buildings or package multiple meshes with animations into one file, GLB Builder, Merger & Animator lets you stage and export directly in the browser.',
+    tools: ['glb-builder', 'convert-files', 'optimise-glb', '3d-model-viewer', 'model-splitter'],
+    sections: [
+      {
+        heading: 'When merging multiple 3D assets into one GLB saves hours',
+        paragraphs: [
+          'Game scenes, web configurators and marketplace packs often start as separate downloads: a base tower, a separate lantern, a hero character, shields, foliage and ground tiles. Loading ten separate GLBs in Three.js or placing them individually across engine scenes adds extra HTTP requests, draw calls and alignment headaches.',
+          'GLB Builder, Merger & Animator (/glb-builder) gives you a live 3D ground plane where you can drop multiple GLB, glTF, FBX and OBJ models together, position and scale them accurately, attach or preview animations, and export a single unified GLB ready for any engine.',
+        ],
+      },
+      {
+        heading: 'Step 1: Drop your assets and normalise scale & floor alignment',
+        paragraphs: [
+          'Drag two or more GLB, FBX or OBJ files onto the canvas in GLB Builder, Merger & Animator (/glb-builder). Because FBX exports from Maya or Mixamo often arrive in centimetres (100× larger than glTF metres), check each piece against the ground grid and scale or snap its feet to Y = 0.',
+          'Use the transform gizmos to translate, rotate and scale each piece relative to the scene origin (0, 0, 0) so your finished diorama, kitbashed prop or character-plus-pedestal drops cleanly onto floors in Unity, Unreal and Godot.',
+        ],
+        bullets: [
+          'Keep the main focal pivot centred on X = 0, Z = 0 with the base resting cleanly at Y = 0.',
+          'Check mixed formats: if an older OBJ or FBX needs separate pre-conversion, Convert Files (/convert-files) handles it locally.',
+          'Need to extract just one part out of a combined pack first? Use Model Splitter (/model-splitter).',
+        ],
+      },
+      {
+        heading: 'Step 2: Combine animations and export one clean GLB',
+        paragraphs: [
+          'When you include animated or rigged assets alongside static scenery or props, preview the motion right inside the builder viewport before exporting. Once your layout and timing look right, export the unified GLB.',
+          'For web or mobile delivery, pass the merged GLB through Optimise GLB (/optimise-glb) to deduplicate shared materials, shrink textures and compress geometry into a single fast-loading file.',
+        ],
+      },
+    ],
+  },
+  {
+    slug: 'turn-photos-and-3d-models-into-colouring-pages',
+    title: 'Turning photos, art & 3D models into print-ready colouring pages',
+    description:
+      'Use ColouringStudio to convert photos, game illustrations and 3D GLB/FBX renders into crisp, clean black-and-white colouring pages with both high-res PNG and scalable SVG output.',
+    category: '2D & Print · Popular',
+    readTime: '5 min read',
+    updated: '6 December 2026',
+    image: '/thumbnails/line-studio.webp',
+    imageAlt: 'ColouringStudio turning colourful character art into crisp black-and-white colouring lines',
+    gallery: [
+      { src: '/thumbnails/image-to-vector.webp', caption: 'Export clean SVG line art that prints razor-sharp at A4, Letter or poster size.' },
+      { src: '/thumbnails/thumbnail-maker.webp', caption: 'Render clean front-on stills of 3D models first, then trace them into printable pages.' },
+    ],
+    summary:
+      'Simple edge-detection filters leave noisy grey speckles and broken lines that look terrible when printed. ColouringStudio traces smooth, closed black-on-white contours ready for markers, pencils and commercial colouring books.',
+    tools: ['line-studio', 'image-to-vector', 'thumbnail-maker', 'alpha-cutout'],
+    sections: [
+      {
+        heading: 'What makes a great printable colouring page',
+        paragraphs: [
+          'A good colouring page needs three things: bold, unbroken black outlines; pure white fillable regions with zero muddy grey shading; and sensible shape sizes so there are no giant empty black blobs or microscopic speckled clutter.',
+          'ColouringStudio (/colouring-studio) is built specifically for this. Instead of dumping raw Sobel edge noise onto your image, it simplifies colour regions and traces smooth, balanced line weights that print cleanly on home inkjet printers or KDP/Etsy colouring books.',
+        ],
+      },
+      {
+        heading: 'Step 1: Prepare a clean photo, illustration or 3D model render',
+        paragraphs: [
+          'Drop any PNG, JPG or WebP directly into ColouringStudio (/colouring-studio). High-contrast subjects with clear silhouettes — characters, mascots, pets, vehicles, fantasy props and game art — trace most cleanly.',
+          'Working from a 3D GLB or FBX character? Either capture a crisp orthographic/front render in Thumbnail Maker (/thumbnail-maker) first, or drop your 3D model straight into the Robot Lair on the Shop page (/shop#vlt-colouring) to generate both a vibrant action-scene poster and a matched print-ready colouring page ZIP.',
+        ],
+      },
+      {
+        heading: 'Step 2: Tune line weight & edge smoothness and export PNG + SVG',
+        paragraphs: [
+          'Adjust line weight and edge accuracy in real time until outer silhouettes feel bold and inner details stay crisp without turning noisy. Thicker lines (1.2–1.6) suit younger kids and felt-tip markers; finer lines (0.8–1.1) suit detailed gaming posters and coloured pencils.',
+          'Download both the print-ready white-background PNG (for instant sharing and printing) and the scalable SVG vector (so you can resize to A4, A3 or US Letter with zero pixelation).',
+        ],
+        bullets: [
+          'Always export SVG if you plan to lay out multi-page print books in Affinity, Illustrator or Canva.',
+          'Want flat coloured vector layers as well as black-and-white lines? Open the same artwork in VectorForge (/image-to-vector).',
+        ],
+      },
+    ],
+  },
+  {
+    slug: 'convert-png-and-game-art-to-clean-svg-vectors',
+    title: 'Converting PNGs, logos & game art into clean layered SVGs',
+    description:
+      'Trace raster PNG, JPG and WebP artwork, game UI badges, merch prints and icons into crisp, resolution-independent SVGs locally in the browser with VectorForge.',
+    category: '2D & Vector · New',
+    readTime: '5 min read',
+    updated: '6 December 2026',
+    image: '/thumbnails/image-to-vector.webp',
+    imageAlt: 'VectorForge converting raster PNG art into sharp scalable SVG vector paths',
+    gallery: [
+      { src: '/thumbnails/alpha-cutout.webp', caption: 'Remove messy backgrounds first with SpriteSheet Forge for crisp transparent cutouts.' },
+      { src: '/thumbnails/app-icon-generator.webp', caption: 'Feed clean vectors into Icon Generator for Xcode, Android and game UI packs.' },
+    ],
+    summary:
+      'Raster PNGs blur the moment you scale them onto 4K UIs, store banners or T-shirts. VectorForge traces clean Bezier paths with controlled colour palettes directly on your device.',
+    tools: ['image-to-vector', 'alpha-cutout', 'app-icon-generator', 'line-studio'],
+    sections: [
+      {
+        heading: 'When to convert raster artwork into SVG',
+        paragraphs: [
+          'AI-generated logos, game icons, faction emblems, stickers and T-shirt graphics almost always arrive as flat PNGs or JPEGs. Scaling them up for high-DPI Retina displays, Steam capsule art or print-on-demand merch reveals jagged edges and compression artefacts.',
+          'VectorForge (/image-to-vector) converts raster art into clean mathematical SVG curves right inside your browser — keeping file sizes tiny and edges razor-sharp at any resolution from a 16 px favicon to a 4-metre banner.',
+        ],
+      },
+      {
+        heading: 'Step 1: Clean up backgrounds and choose the right colour count',
+        paragraphs: [
+          'If your source image has a cluttered or solid box background, strip it cleanly first in SpriteSheet Forge (/alpha-cutout) so the tracer focuses only on your subject.',
+          'Drop the image into VectorForge (/image-to-vector) and dial in the palette count to match the style: 2 colours for bold monochrome stamps and icons, 4–8 colours for crisp screen-print posters and emblems, or 12–16 colours for detailed game illustrations.',
+        ],
+        table: {
+          headers: ['Artwork Type', 'Suggested Palette', 'Best Export Use'],
+          rows: [
+            ['Logos & UI Icons', '2 – 4 colours', 'Web SVG, Xcode XCAssets, crisp game HUDs'],
+            ['Screen-Print / Merch Art', '4 – 8 colours', 'T-shirts, stickers, posters, Merch Studio'],
+            ['Stylised Game Badges', '8 – 16 colours', 'High-DPI store graphics & scalable decals'],
+          ],
+        },
+      },
+      {
+        heading: 'Step 2: Smooth curves and ship across web, apps & merch',
+        paragraphs: [
+          'Preview the traced SVG side-by-side against the original raster image, zooming in to confirm corners stay sharp without stair-stepping. Export your clean SVG to drop directly into React/HTML, Figma, Illustrator, XCAssets Generator (/xcassets-generator) or Merch Studio (/merch-studio).',
+        ],
+      },
+    ],
+  },
+  {
+    slug: 'swap-pbr-textures-and-build-3d-variants-in-browser',
+    title: 'Swapping PBR texture packs & creating 3D variants in the browser',
+    description:
+      'Wrap new seamless PBR material sets onto any 3D GLB/FBX model with Texture Rewrapper, pack ORM maps cleanly, and generate colour & material variants with Variant Forge.',
+    category: 'Materials & PBR · New',
+    readTime: '6 min read',
+    updated: '6 December 2026',
+    image: '/thumbnails/texture-rewrapper.webp',
+    imageAlt: 'Texture Rewrapper wrapping seamless PBR materials onto a 3D helmet model',
+    gallery: [
+      { src: '/thumbnails/variant-forge.webp', caption: 'Generate faction skins, elemental recolours and material variants in minutes.' },
+      { src: '/thumbnails/pack-pbr.webp', caption: 'Combine AO, Roughness and Metallic maps into a single GPU-friendly ORM texture.' },
+    ],
+    summary:
+      'One good 3D mesh can power ten different props, enemy tiers or biome variations when you swap its PBR materials cleanly — without ever opening Blender or Substance.',
+    tools: ['texture-rewrapper', 'variant-forge', 'pack-pbr', 'compress-textures', 'optimise-glb'],
+    sections: [
+      {
+        heading: 'Why material swapping beats re-modelling every prop',
+        paragraphs: [
+          'In real game production, reusing a clean low-poly mesh across multiple factions, rarity tiers or biomes saves both art hours and memory. A single knight helmet or sci-fi crate can become bronze, weathered iron, mossy stone or neon cyber-chrome simply by swapping or tinting its PBR maps.',
+          'Asset Bench’s browser material tools — Texture Rewrapper (/texture-rewrapper), Variant Forge (/variant-forge) and Pack PBR (/pack-pbr) — let you re-skin GLB and FBX models live in 3D and export engine-ready files in seconds.',
+        ],
+      },
+      {
+        heading: 'Step 1: Wrap new seamless PBR sets onto a model',
+        paragraphs: [
+          'Open Texture Rewrapper (/texture-rewrapper) and drop your GLB or FBX model alongside a PBR texture folder or .zip (albedo/base colour, normal, roughness, metallic and AO maps). The tool automatically matches map slots by filename, lets you adjust UV tiling and rotation live in the 3D viewport, and bakes the new materials cleanly into an exported GLB.',
+        ],
+      },
+      {
+        heading: 'Step 2: Generate faction skins & material variants',
+        paragraphs: [
+          'Need five colourways or rarity tiers (common iron, rare gold, epic obsidian, ice, toxic) from one hero asset? Open Variant Forge (/variant-forge) to tweak base-colour palettes, roughness, metallic sheen and emissive accents per material slot, previewing each variant under realtime PBR lighting before exporting.',
+        ],
+        bullets: [
+          'Use Pack PBR (/pack-pbr) whenever separate AO, Roughness and Metallic PNGs need to be channel-packed into one glTF/Unity/Unreal ORM texture.',
+          'Finish with Compress Textures (/compress-textures) or Optimise GLB (/optimise-glb) so every variant stays lean in VRAM.',
+        ],
+      },
+    ],
+  },
+  {
+    slug: 'preview-3d-rigs-and-render-turntable-videos',
+    title: 'Inspecting 3D rigs & rendering 360° turntable videos and thumbnails',
+    description:
+      'Preview GLB, FBX, OBJ and STL models with live animations and bone skeletons in 3D Model Viewer, then capture studio thumbnails and 360° spin videos with GLB Spin and Thumbnail Maker.',
+    category: 'Preview & Showcase · Popular',
+    readTime: '5 min read',
+    updated: '6 December 2026',
+    image: '/thumbnails/3d-model-viewer.webp',
+    imageAlt: '3D Model Viewer displaying a rigged 3D character with animation controls and model stats',
+    gallery: [
+      { src: '/thumbnails/motion-forge.webp', caption: 'GLB Spin renders smooth 360° turntable MP4/WebM clips for store listings and socials.' },
+      { src: '/thumbnails/thumbnail-maker.webp', caption: 'Batch-render crisp transparent PNG thumbnails for asset catalogues and inventory icons.' },
+    ],
+    summary:
+      'Before uploading a 3D asset to a game engine, store page or client review, inspect its skeleton and animations privately in 3D Model Viewer, then generate matching turntable videos and thumbnails in one workflow.',
+    tools: ['3d-model-viewer', 'motion-forge', 'thumbnail-maker', 'rig-inspector', 'animation-inspector'],
+    sections: [
+      {
+        heading: 'Step 1: Instant private checks in 3D Model Viewer',
+        paragraphs: [
+          'Drop any GLB, glTF, FBX, OBJ, STL or textured ZIP straight into 3D Model Viewer (/glb-viewer) — or right into the live viewer card on the Asset Bench homepage. Nothing leaves your computer.',
+          'Orbit 360°, toggle wireframe, inspect the live triangle/mesh/material/bone counts, switch through every embedded animation clip, and toggle skeleton bones to verify skinning and scale before importing into Unity, Unreal or Godot.',
+        ],
+      },
+      {
+        heading: 'Step 2: Render 360° turntable videos with GLB Spin',
+        paragraphs: [
+          'When you need a polished showcase clip for itch.io, Sketchfab, Fab, Discord, YouTube Shorts or social posts, open GLB Spin (/motion-forge). Choose lighting, camera elevation, background and spin speed, play an animation clip while rotating, and export a crisp turntable video directly from the browser.',
+        ],
+      },
+      {
+        heading: 'Step 3: Batch transparent thumbnails with Thumbnail Maker',
+        paragraphs: [
+          'For inventory icons, shop cards or multi-model asset packs, open Thumbnail Maker (/thumbnail-maker). Frame one consistent camera angle and studio lighting rig, then batch-render matching transparent PNG or WebP thumbnails across dozens of GLB/FBX models at once.',
+        ],
+        bullets: [
+          'Match camera elevation across every item in a pack so shop grids and in-game inventories feel cohesive.',
+          'Need deeper bone-hierarchy or keyframe diagnostics? Jump straight into Rig Inspector (/rig-inspector) or Animation Inspector (/animation-inspector).',
+        ],
+      },
+    ],
+  },
+  {
     slug: 'glb-under-10mb',
     title: 'How to get a GLB under 10 MB for the web',
     description:

@@ -8,7 +8,7 @@ import { initCursorSpotlight } from '../../shared/effects/CursorSpotlight.js';
 import { iconSvg } from '../../shared/utils/icons.js';
 import { openCommandPalette } from '../../shared/effects/CommandPalette.js';
 import { ColossusHero } from './wizard-hero/ColossusHero.js';
-import { CHECKOUT_URL, DONATE_URL, FREE_USES, PRICE_LABEL, SITE_PACK_DOWNLOADS_LIMIT, SITE_PACK_PRICE_LABEL, TEAM_PRICE_LABEL, isUnlocked } from '../../shared/config/billing.js';
+import { DONATE_URL, FREE_USES, FULL_ACCESS_CHECKOUT_URL, FULL_ACCESS_PRICE_LABEL, PRICE_LABEL, isUnlocked } from '../../shared/config/billing.js';
 import { AdvertCard } from '../../shared/components/AdvertCard.js';
 import { TOOL_PRICE_LABEL } from '../../shared/config/toolProducts.js';
 import { AdSenseAd } from '../../shared/components/AdSenseAd.js';
@@ -18,7 +18,6 @@ import { FisheyeToolLens } from './FisheyeToolLens.js';
 import { openExtensionsModal, EXTENSION_ICON } from '../../shared/components/ExtensionsModal.js';
 import { openPopoutPreviewModal } from '../../shared/components/ToolWidget.js';
 import { ApiKeyCard } from '../../shared/components/ToolApiModal.js';
-import { openLaunchHybridPopup } from '../../services/SeasonalPromoPopup.js';
 
 const LIVE_STATUSES = new Set(['available', 'beta']);
 
@@ -75,7 +74,7 @@ function CompactHero() {
     <div class="hero-compact__text">
       <h1 class="hero-compact__title">ASSET <span class="accent">BENCH</span><span class="visually-hidden">: browser tools and isometric art for game-ready assets</span></h1>
       <p class="hero-compact__line">${liveCount} browser tools for game-ready 3D and 2D assets. <span>They run on your device.</span></p>
-      ${isUnlocked() ? '' : `<a class="hero-compact__offer" href="${CHECKOUT_URL}" target="_blank" rel="noopener" title="Every tool unlocked for good, plus 1,000 Cloud API operations a month. No subscription."><b>All ${liveCount} tools</b> · ${PRICE_LABEL}</a>`}
+      ${isUnlocked() ? '' : `<a class="hero-compact__offer" href="${FULL_ACCESS_CHECKOUT_URL}" target="_blank" rel="noopener" title="Every tool unlocked while subscribed, plus 1,000 Cloud API operations a month. Cancel any time."><b>All ${liveCount} tools</b> · ${FULL_ACCESS_PRICE_LABEL}</a>`}
     </div>
     <div class="hero-compact__actions">
       <button type="button" class="hero-finder__search hero-compact__search" aria-label="Search Asset Bench tools">
@@ -100,11 +99,6 @@ function CompactHero() {
     form?.scrollIntoView({ behavior: 'smooth', block: 'center' });
     form?.querySelector('input')?.focus({ preventScroll: true });
   });
-  try {
-    if (!localStorage.getItem('ab_what_is_seen')) {
-      requestAnimationFrame(() => openLaunchHybridPopup());
-    }
-  } catch { /* ignore storage errors */ }
   return hero;
 }
 
@@ -122,7 +116,7 @@ function openAboutPopupModal(liveCount) {
   overlay.innerHTML = `
     <div style="position:relative;width:100%;max-width:520px;background:var(--surface,#141720);border:1px solid var(--border,rgba(255,255,255,0.12));border-radius:16px;overflow:hidden;box-shadow:0 24px 64px rgba(0,0,0,0.55);color:var(--text,#f5f7fa);">
       <button type="button" data-close aria-label="Close" style="position:absolute;top:12px;right:12px;z-index:2;width:32px;height:32px;border-radius:999px;border:1px solid rgba(255,255,255,0.18);background:rgba(15,18,26,0.8);color:#fff;font-size:18px;line-height:1;cursor:pointer;display:flex;align-items:center;justify-content:center;">&times;</button>
-      <img src="/assets/what-is-assetbench.jpg" alt="Asset Bench game dev tools" style="width:100%;height:220px;object-fit:cover;display:block;border-bottom:1px solid var(--border,rgba(255,255,255,0.1));" />
+      <img src="/assets/what-is-assetbench.webp?v=20261211" alt="Asset Bench game dev tools" loading="lazy" decoding="async" width="520" height="220" style="width:100%;height:220px;object-fit:cover;display:block;border-bottom:1px solid var(--border,rgba(255,255,255,0.1));" />
       <div style="padding:1.25rem 1.4rem 1.4rem;">
         <span style="display:inline-block;font-size:0.72rem;font-weight:700;letter-spacing:0.08em;text-transform:uppercase;color:var(--accent,#ff7a18);margin-bottom:0.4rem;">Game Dev Tools</span>
         <h2 style="margin:0 0 0.6rem;font-size:1.35rem;line-height:1.25;">Browser tools for game-ready 3D &amp; 2D assets</h2>
@@ -363,7 +357,7 @@ function IsoAssetsBlock() {
   return section;
 }
 
-/** The three ways to pay, straight after the tools, linking to the full pricing page. */
+/** The four plans, straight after the tools, linking to the full pricing page. */
 function PricingStrip() {
   const strip = document.createElement('section');
   strip.className = 'pricing-strip container';
@@ -371,11 +365,10 @@ function PricingStrip() {
   strip.dataset.layoutId = 'home-pricing-strip';
   strip.dataset.layoutName = 'Pricing Strip';
   strip.innerHTML = `
-    <a class="pricing-strip__item" href="/pricing"><span>Free</span><b>£0</b><small>${FREE_USES} free downloads each tool, no card</small></a>
-    <a class="pricing-strip__item" href="/pricing"><span>Single tool</span><b>${TOOL_PRICE_LABEL}</b><small>unlimited on one tool</small></a>
-    <a class="pricing-strip__item" href="/pricing"><span>Site Pack</span><b>${SITE_PACK_PRICE_LABEL}</b><small>${SITE_PACK_DOWNLOADS_LIMIT} downloads site-wide</small></a>
-    <a class="pricing-strip__item pricing-strip__item--featured" href="/pricing"><span>All Access</span><b>${PRICE_LABEL}</b><small>every tool + the API</small></a>
-    <a class="pricing-strip__item" href="/pricing"><span>Team</span><b>${TEAM_PRICE_LABEL}</b><small>25 machines + 5,000 API ops</small></a>
+    <a class="pricing-strip__item" href="/pricing"><span>Basic</span><b>£0</b><small>${FREE_USES} free downloads per tool, no card</small></a>
+    <a class="pricing-strip__item" href="/pricing"><span>Individual tool</span><b>${TOOL_PRICE_LABEL}</b><small>one tool, unlimited forever</small></a>
+    <a class="pricing-strip__item pricing-strip__item--featured" href="/pricing"><span>Full Access</span><b>${FULL_ACCESS_PRICE_LABEL}</b><small>every tool + API, cancel any time</small></a>
+    <a class="pricing-strip__item" href="/pricing"><span>Lifetime</span><b>${PRICE_LABEL}</b><small>every tool forever + API</small></a>
   `;
   return strip;
 }

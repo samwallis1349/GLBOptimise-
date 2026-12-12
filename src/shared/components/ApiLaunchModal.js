@@ -10,9 +10,9 @@ const PRODUCTS = [
 
 /** worker/api/plans.js */
 const PLANS = [
-  { name: 'Free', price: '£0', ops: '10 sandbox downloads · 100 API ops/mo', note: 'No card needed.' },
-  { name: 'All Access', price: '£15 once', ops: 'Unlimited downloads · 1,000 API ops/mo', note: 'Unlocks every website tool too.', featured: true },
-  { name: 'Studio', price: '£50/mo', ops: '5,000 operations/month', note: 'For whole asset libraries.' },
+  { name: 'Basic', price: '£0', ops: '10 sandbox downloads · 100 API ops/mo', note: 'No card needed.' },
+  { name: 'Full Access', price: '£7.99/mo', ops: 'Unlimited downloads · 1,000 API ops/mo', note: 'Every website tool & extension. Cancel any time.', featured: true },
+  { name: 'Lifetime', price: '£39.99 once', ops: 'Unlimited downloads · 1,000 API ops/mo', note: 'Pay once. Every current & future tool forever.' },
 ];
 
 function seen(key) {

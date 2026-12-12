@@ -1,268 +1,20 @@
 import { ASSETS, PACKS, angleLabel, typeLabel, isModel } from './vaultCatalog.js';
 import { buyLink, PACK_PRICE } from './liveListings.js'; // 💷 £3 packs (21 Nov)
+import { mountViewer, versionedUrl, VAULT_ASSET_VERSION } from './modelViewer.js';
 import './vault.css';
 
 /**
- * Vault model item page (/vault/models/:id) — the complete 10-section product sheet:
- *  1. Header (Name, Tagline, Price, Commercial Use • Royalty-Free • Instant Download badges)
- *  2. Media Gallery (1. Hero shot, 2. 360° turntable GIF, 3. Animation preview, 4. Wireframe + textures, 5. Engine preview, 6. Scale reference)
- *  3. Quick Facts (Formats, Textures, Geometry, Rigging, Animations, Compatibility, Licence)
- *  4. Overview (1-sentence hook, bulleted key features, use cases)
- *  5. Animations Included (Movement, Combat, Expressive + interactive 3D pose cards)
- *  6. What's in the Download (Model files, Texture maps, Documentation / import guides, README)
- *  7. Full Specifications (Polygons, UV mapping, Textures, Rig details, Animations, File formats, Scale/units, Compatibility, Licence terms, Price)
- *  8. Why Buy From AssetBench (Royalty-free forever, Free updates, Clean editable files, Full documentation, Direct support)
- *  9. Tags & Keywords (8–12 relevant search terms)
- * 10. Pre-Publish Checklist (Hero image, Turntable GIF, Animation preview, Specs table, Price, Tags, Mobile preview)
+ * Vault / Shop 3D model product page (/shop/:slug and /vault/models/:id).
+ * Shows a static WebP poster first and loads the compressed /opt/ GLB on demand
+ * when the visitor clicks "View in 3D" or any animation clip.
  */
 
 const MODELS = () => ASSETS.filter(isModel);
 const find = (id) => MODELS().find((a) => a.id === id);
 const packOf = (id) => PACKS.find((p) => p.id === id);
 const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
-const img = (id, small = false) => `/vault/${id}${small ? '-sm' : ''}.webp`;
-const POSE = (id, clip, small = false) => `/vault/${id}-${clip.toLowerCase()}-pose${small ? '-sm' : ''}.webp`;
-
-/** Lightweight animated 3D viewer: the model's own GLB on a slow turntable, playing its clips,
- *  with interactive Wireframe and Engine/Scale Grid toggles plus drag-to-orbit. */
-function mountViewer(stage, posterUrl, modelUrl, onReady, { distance = 4.4, lift = 0.28 } = {}) { // un-rigged models sit further back (21 Nov)
-  let poster = null;
-  if (posterUrl) {
-    poster = document.createElement('img');
-    poster.className = 'vmp-viewer__poster';
-    poster.src = posterUrl;
-    poster.alt = '';
-    stage.append(poster);
-  }
-
-  const can3d = (() => {
-    try {
-      const c = document.createElement('canvas');
-      return Boolean(c.getContext('webgl2') || c.getContext('webgl'));
-    } catch { return false; }
-  })();
-  if (!can3d || window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) {
-    stage.dataset.mode = 'still';
-    return () => { };
-  }
-
-  let disposed = false;
-  let cleanup = () => { };
-  (async () => {
-    try {
-      const [THREE, { GLTFLoader }, { MeshoptDecoder }] = await Promise.all([
-        import('three'),
-        import('three/examples/jsm/loaders/GLTFLoader.js'),
-        import('three/examples/jsm/libs/meshopt_decoder.module.js'),
-      ]);
-      if (disposed) return;
-
-      const scene = new THREE.Scene();
-      const camera = new THREE.PerspectiveCamera(32, 1, 0.01, 100);
-      // Balanced studio lighting without harsh white blowout
-      scene.add(new THREE.AmbientLight(0xffffff, 0.35));
-      scene.add(new THREE.HemisphereLight(0xeef2f7, 0x2c3340, 0.75));
-      const topLeftKey = new THREE.DirectionalLight(0xfff1dc, 1.7);
-      topLeftKey.position.set(-3.8, 5.5, 4.5);
-      scene.add(topLeftKey);
-      const rightLight = new THREE.DirectionalLight(0xcbdcf5, 0.9);
-      rightLight.position.set(4.2, 3.8, 3.8);
-      scene.add(rightLight);
-      const frontFill = new THREE.DirectionalLight(0xf1f5f9, 0.55);
-      frontFill.position.set(0, 1.2, 5.0);
-      scene.add(frontFill);
-      const backRim = new THREE.DirectionalLight(0x94a3b8, 0.95);
-      backRim.position.set(0, 4.5, -4.5);
-      scene.add(backRim);
-
-      const renderer = new THREE.WebGLRenderer({ alpha: true, antialias: true, powerPreference: 'low-power' });
-      renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
-      renderer.setClearColor(0x000000, 0);
-      renderer.outputColorSpace = THREE.SRGBColorSpace;
-      renderer.toneMapping = THREE.ACESFilmicToneMapping;
-      renderer.toneMappingExposure = 1.0;
-      renderer.domElement.className = 'vmp-viewer__canvas';
-      renderer.domElement.setAttribute('aria-hidden', 'true');
-      stage.append(renderer.domElement);
-
-      const loader = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder);
-      const gltf = await loader.loadAsync(modelUrl);
-      if (disposed) return;
-      const model = gltf.scene;
-
-      // Soften overly high metalness so white studio lights illuminate every detail of the brass armour without dark crush
-      model.traverse((n) => {
-        if (n.isMesh && n.material) {
-          const m = n.material;
-          if (m.metalness !== undefined && m.metalness > 0.65) m.metalness = 0.62;
-          if (m.roughness !== undefined && m.roughness < 0.25) m.roughness = 0.32;
-          m.needsUpdate = true;
-        }
-      });
-
-      // Rigged characters: measure from where the bones actually place the mesh.
-      model.updateMatrixWorld(true);
-      const box = new THREE.Box3().setFromObject(model);
-      const size = box.getSize(new THREE.Vector3());
-      const center = box.getCenter(new THREE.Vector3());
-      const scale = 2.6 / Math.max(size.x, size.y, size.z, 0.001);
-      model.scale.setScalar(scale);
-      model.position.set(-center.x * scale, -center.y * scale, -center.z * scale);
-      scene.add(model);
-
-      const clips = gltf.animations ?? [];
-      const mixer = new THREE.AnimationMixer(model);
-      const actions = new Map(clips.map((c) => [c.name, mixer.clipAction(c)]));
-      let activeClip = '';
-      let clipForcedWhilePaused = false;
-      const play = (name, forced = false) => {
-        const byName = actions.get(name)?.getClip().name
-          ?? clips.find((c) => c.name.toLowerCase().startsWith(String(name).toLowerCase()))?.name;
-        if (!byName) return false;
-        actions.forEach((a) => a.stop());
-        actions.get(byName).reset().play();
-        activeClip = byName;
-        if (forced) clipForcedWhilePaused = true;
-        return true;
-      };
-      const started = clips.find((c) => /idle/i.test(c.name)) ?? clips[0];
-      if (started) play(started.name, false);
-
-      // Turntable pivot — character faces +Z towards camera, slightly angled for a heroic three-quarter opening view
-      const pivot = new THREE.Group();
-      scene.add(pivot);
-      model.rotation.y = 0;
-      pivot.add(model);
-      pivot.rotation.y = 0.22;
-      let spinning = true;
-
-      // Optional wireframe overlay & engine grid helpers
-      let wireframeOn = false;
-      const wireMeshes = [];
-      model.traverse((n) => {
-        if (n.isMesh) {
-          const wfMat = new THREE.MeshBasicMaterial({
-            color: 0x38f2d8,
-            wireframe: true,
-            transparent: true,
-            opacity: 0.42,
-          });
-          const wf = n.isSkinnedMesh
-            ? new THREE.SkinnedMesh(n.geometry, wfMat)
-            : new THREE.Mesh(n.geometry, wfMat);
-          if (n.isSkinnedMesh && wf.bind) wf.bind(n.skeleton, n.bindMatrix);
-          wf.position.copy(n.position);
-          wf.rotation.copy(n.rotation);
-          wf.scale.copy(n.scale);
-          wf.visible = false;
-          n.parent.add(wf);
-          wireMeshes.push(wf);
-        }
-      });
-
-      const floorY = (-size.y * scale) / 2;
-      const gridGroup = new THREE.Group();
-      const gridHelper = new THREE.GridHelper(4.2, 12, 0x38f2d8, 0x3a362e);
-      gridHelper.position.y = floorY;
-      gridGroup.add(gridHelper);
-      const boundsBox = new THREE.Box3(
-        new THREE.Vector3((-size.x * scale) / 2, floorY, (-size.z * scale) / 2),
-        new THREE.Vector3((size.x * scale) / 2, (size.y * scale) / 2, (size.z * scale) / 2),
-      );
-      const boxHelper = new THREE.Box3Helper(boundsBox, 0xd8a95f);
-      gridGroup.add(boxHelper);
-      gridGroup.visible = false;
-      scene.add(gridGroup);
-
-      // Pointer drag to orbit horizontally
-      let dragging = false;
-      let lastX = 0;
-      const canvasEl = renderer.domElement;
-      canvasEl.addEventListener('pointerdown', (e) => {
-        dragging = true;
-        lastX = e.clientX;
-        canvasEl.setPointerCapture?.(e.pointerId);
-      });
-      canvasEl.addEventListener('pointermove', (e) => {
-        if (!dragging) return;
-        const dx = e.clientX - lastX;
-        lastX = e.clientX;
-        pivot.rotation.y += dx * 0.012;
-      });
-      const stopDrag = () => { dragging = false; };
-      canvasEl.addEventListener('pointerup', stopDrag);
-      canvasEl.addEventListener('pointercancel', stopDrag);
-
-      camera.position.set(0, size.y * scale * lift, distance);
-      camera.lookAt(0, 0, 0);
-      const api = {
-        play: (name) => play(name, true),
-        get activeClip() { return activeClip; },
-        clipNames: clips.map((c) => c.name),
-        get spinning() { return spinning; },
-        set spinning(v) { spinning = Boolean(v); if (!spinning) clipForcedWhilePaused = false; },
-        setSpinning: (v) => { spinning = Boolean(v); if (!spinning) clipForcedWhilePaused = false; },
-        get wireframe() { return wireframeOn; },
-        setWireframe: (v) => {
-          wireframeOn = Boolean(v);
-          wireMeshes.forEach((m) => { m.visible = wireframeOn; });
-        },
-        get grid() { return gridGroup.visible; },
-        setGrid: (v) => {
-          gridGroup.visible = Boolean(v);
-        },
-      };
-      onReady?.(api);
-
-      let visible = true;
-      const vis = 'IntersectionObserver' in window ? new IntersectionObserver(([e]) => { visible = e.isIntersecting; }) : null;
-      if (vis) vis.observe(stage);
-      const ro = 'ResizeObserver' in window ? new ResizeObserver(() => resize()) : null;
-      if (ro) ro.observe(stage);
-
-      const resize = () => {
-        const { width, height } = stage.getBoundingClientRect();
-        if (!width || !height) return;
-        renderer.setSize(width, height, false);
-        camera.aspect = width / height;
-        camera.updateProjectionMatrix();
-        renderer.render(scene, camera);
-      };
-      resize();
-
-      let prev = 0;
-      let frameId = 0;
-      const tick = (t) => {
-        if (disposed) return;
-        frameId = requestAnimationFrame(tick);
-        const delta = prev ? Math.min((t - prev) / 1000, 0.05) : 0;
-        prev = t;
-        if (!visible) return;
-        if (spinning || clipForcedWhilePaused) mixer?.update(delta);
-        if (spinning && !dragging) pivot.rotation.y += delta * 0.6;
-        renderer.render(scene, camera);
-      };
-      frameId = requestAnimationFrame(tick);
-      stage.classList.add('is-live');
-      stage.dataset.mode = 'live';
-      if (poster) setTimeout(() => { if (!disposed) poster.remove(); }, 600);
-
-      cleanup = () => {
-        cancelAnimationFrame(frameId);
-        vis?.disconnect();
-        ro?.disconnect();
-        renderer.dispose();
-        renderer.domElement.remove();
-      };
-    } catch (e) {
-      if (disposed) return;
-      console.warn('Vault model preview stays still:', e);
-      stage.dataset.mode = 'still';
-    }
-  })();
-
-  return () => { disposed = true; cleanup(); };
-}
+const img = (id, small = false, ver = VAULT_ASSET_VERSION) => versionedUrl(`/vault/${id}${small ? '-sm' : ''}.webp`, ver);
+const POSE = (id, clip, small = false) => versionedUrl(`/vault/${id}-${clip.toLowerCase()}-pose${small ? '-sm' : ''}.webp`);
 
 /** Technical Vector Schematics (Humanoid Rig, PBR Stack, Metric & Iso View) */
 function vectorSchematicsBox() {
@@ -347,7 +99,7 @@ function turnaroundsStrip(a) {
       <div class="vmp-art">
         ${views.map((id) => `
           <figure class="vmp-art__item" data-lightbox-src="${img(id)}" data-lightbox-title="${esc(`${a.name} — ${viewLabels[id] || 'Product view'}`)}" role="button" tabindex="0">
-            <img src="${img(id)}" alt="${esc(a.name)} — ${esc(viewLabels[id] || 'product art')}" />
+            <img src="${img(id, true)}" alt="${esc(a.name)} — ${esc(viewLabels[id] || 'product art')}" loading="lazy" decoding="async" width="560" height="560" />
             <figcaption>${esc(viewLabels[id] || id)}</figcaption>
           </figure>
         `).join('')}
@@ -606,17 +358,34 @@ function renderStatic(container, root, a) {
 
   const stage = root.querySelector('[data-viewer]');
   const statusEl = root.querySelector('[data-viewer-status]');
-  const stop = mountViewer(stage, img(a.id), a.model, (api) => {
-    stage.dataset.mode = 'live';
-    const badge = root.querySelector('[data-badge]');
+  if (statusEl) statusEl.textContent = 'Click "View in 3D" to inspect & orbit';
+  const badge = root.querySelector('[data-badge]');
+  let apiRef = null;
+  const stop = mountViewer(stage, img(a.id, true, a.live), a.model, (api) => {
+    apiRef = api;
     badge.disabled = false;
-    badge.addEventListener('click', () => { api.setSpinning(!api.spinning); badge.textContent = api.spinning ? 'Turntable' : 'Paused'; });
-    for (const [sel, get, set] of [['[data-toggle-wire]', () => api.wireframe, api.setWireframe], ['[data-toggle-grid]', () => api.grid, api.setGrid]]) {
-      const b = root.querySelector(sel);
-      b?.addEventListener('click', () => { if (!set) return; set(!get()); b.setAttribute('aria-pressed', String(get())); b.classList.toggle('is-on', get()); });
-    }
+    badge.textContent = api.spinning ? 'Turntable' : 'Paused';
     if (statusEl) statusEl.textContent = 'Drag to rotate';
-    }, { distance: 6.2, lift: 0.05 });
+  }, { distance: 6.2, lift: 0.05, version: a.live || VAULT_ASSET_VERSION, launchLabel: 'View in 3D', alt: a.name, eagerPoster: true });
+
+  badge?.addEventListener('click', () => {
+    if (!apiRef) { stop.start(); return; }
+    apiRef.setSpinning(!apiRef.spinning);
+    badge.textContent = apiRef.spinning ? 'Turntable' : 'Paused';
+  });
+  for (const [sel, prop, setter] of [
+    ['[data-toggle-wire]', 'wireframe', 'setWireframe'],
+    ['[data-toggle-grid]', 'grid', 'setGrid'],
+  ]) {
+    const b = root.querySelector(sel);
+    b?.addEventListener('click', async () => {
+      const api = apiRef || await stop.start();
+      if (!api) return;
+      api[setter](!api[prop]);
+      b.setAttribute('aria-pressed', String(api[prop]));
+      b.classList.toggle('is-on', api[prop]);
+    });
+  }
   const box = root.querySelector('[data-zoom-box]');
   root.querySelectorAll('[data-zoom]').forEach((f) => {
     const open = () => { box.querySelector('[data-zoom-img]').src = f.dataset.zoom; box.querySelector('[data-zoom-cap]').textContent = `${a.name} - ${f.querySelector('figcaption').textContent}`; box.showModal(); };
@@ -820,83 +589,107 @@ export function render(container, params = {}) {
   const wireBtn = root.querySelector('[data-toggle-wire]');
   const gridBtn = root.querySelector('[data-toggle-grid]');
 
-  // The turntable badge doubles as its pause/resume control.
+  // The turntable badge doubles as its start/pause/resume control.
   const badge = root.querySelector('[data-badge]');
-  badge.textContent = 'Turntable · spinning';
+  badge.textContent = 'View in 3D';
   badge.removeAttribute('disabled');
+  if (statusEl) statusEl.innerHTML = 'Click <strong>View in 3D</strong> or any animation clip below to load the interactive model';
 
   let viewer = null;
+  const setBadge = () => {
+    if (!viewer) {
+      badge.textContent = 'View in 3D';
+      badge.classList.remove('is-paused');
+      return;
+    }
+    badge.textContent = viewer.spinning ? 'Turntable · spinning' : 'Turntable · paused';
+    badge.classList.toggle('is-paused', !viewer.spinning);
+  };
   const updateStatus = () => {
     if (!viewer || !statusEl) return;
     const extras = [viewer.wireframe && 'Wireframe ON', viewer.grid && '1.8m Grid ON'].filter(Boolean).join(' · ');
     statusEl.innerHTML = `Playing: <strong>${esc(viewer.activeClip || 'Idle')}</strong>${extras ? ` · <span>${esc(extras)}</span>` : ' · Drag to rotate'}`;
   };
 
-  const stopViewer = mountViewer(stage, img(a.id), a.model, (api) => {
+  const stopViewer = mountViewer(stage, img(a.id, true, a.live), a.model, (api) => {
     viewer = api;
-    const setBadge = () => {
-      badge.textContent = viewer.spinning ? 'Turntable · spinning' : 'Turntable · paused';
-      badge.classList.toggle('is-paused', !viewer.spinning);
-    };
-    badge.addEventListener('click', () => {
-      viewer.spinning = !viewer.spinning;
-      viewer.setSpinning(viewer.spinning);
-      setBadge();
-    });
     setBadge();
-
-    wireBtn?.addEventListener('click', () => {
-      viewer.setWireframe(!viewer.wireframe);
-      wireBtn.classList.toggle('is-active', viewer.wireframe);
-      wireBtn.setAttribute('aria-pressed', String(viewer.wireframe));
-      updateStatus();
-    });
-
-    gridBtn?.addEventListener('click', () => {
-      viewer.setGrid(!viewer.grid);
-      gridBtn.classList.toggle('is-active', viewer.grid);
-      gridBtn.setAttribute('aria-pressed', String(viewer.grid));
-      updateStatus();
-    });
-
-    // Highlight Idle initially
     root.querySelectorAll('[data-clip]').forEach((x) => x.classList.toggle('is-playing', x.dataset.clip === (viewer.activeClip || 'Idle')));
-
-    // Any clip chip or action thumbnail plays that clip on the viewer and scrolls it into view.
-    root.querySelectorAll('[data-clip]').forEach((b) => b.addEventListener('click', () => {
-      const name = b.dataset.clip;
-      if (viewer.play(name)) {
-        root.querySelectorAll('[data-clip]').forEach((x) => x.classList.toggle('is-playing', x.dataset.clip === name));
-        updateStatus();
-        if (b.hasAttribute('data-view')) stage.scrollIntoView({ behavior: 'smooth', block: 'center' });
-      }
-    }));
-
-    // Media Gallery "Try in 3D" & stage strip quick actions
-    root.querySelectorAll('[data-viewer-action]').forEach((btn) => btn.addEventListener('click', () => {
-      const act = btn.dataset.viewerAction;
-      if (act === 'turntable') {
-        viewer.spinning = true;
-        viewer.setSpinning(true);
-        setBadge();
-      } else if (act === 'wireframe') {
-        viewer.setWireframe(!viewer.wireframe);
-        wireBtn?.classList.toggle('is-active', viewer.wireframe);
-        wireBtn?.setAttribute('aria-pressed', String(viewer.wireframe));
-      } else if (act === 'grid') {
-        viewer.setGrid(!viewer.grid);
-        gridBtn?.classList.toggle('is-active', viewer.grid);
-        gridBtn?.setAttribute('aria-pressed', String(viewer.grid));
-      } else if (act?.startsWith('clip:')) {
-        const clip = act.slice(5);
-        if (viewer.play(clip)) {
-          root.querySelectorAll('[data-clip]').forEach((x) => x.classList.toggle('is-playing', x.dataset.clip === clip));
-        }
-      }
-      updateStatus();
-      stage.scrollIntoView({ behavior: 'smooth', block: 'center' });
-    }));
+    updateStatus();
+  }, {
+    version: a.live || VAULT_ASSET_VERSION,
+    launchLabel: 'View in 3D',
+    alt: a.name,
+    onDispose: () => {
+      viewer = null;
+      setBadge();
+      if (statusEl) statusEl.innerHTML = 'Click <strong>View in 3D</strong> or any animation clip below to load the interactive model';
+    },
   });
+
+  badge.addEventListener('click', async () => {
+    if (!viewer) {
+      await stopViewer.start();
+      return;
+    }
+    viewer.spinning = !viewer.spinning;
+    viewer.setSpinning(viewer.spinning);
+    setBadge();
+  });
+
+  wireBtn?.addEventListener('click', async () => {
+    const api = viewer || await stopViewer.start();
+    if (!api) return;
+    api.setWireframe(!api.wireframe);
+    wireBtn.classList.toggle('is-active', api.wireframe);
+    wireBtn.setAttribute('aria-pressed', String(api.wireframe));
+    updateStatus();
+  });
+
+  gridBtn?.addEventListener('click', async () => {
+    const api = viewer || await stopViewer.start();
+    if (!api) return;
+    api.setGrid(!api.grid);
+    gridBtn.classList.toggle('is-active', api.grid);
+    gridBtn.setAttribute('aria-pressed', String(api.grid));
+    updateStatus();
+  });
+
+  // Any clip chip or action thumbnail boots 3D on demand if needed, plays that clip, and scrolls it into view.
+  root.querySelectorAll('[data-clip]').forEach((b) => b.addEventListener('click', async () => {
+    const name = b.dataset.clip;
+    if (b.hasAttribute('data-view')) stage.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    const api = viewer || await stopViewer.start(name);
+    if (api && api.play(name)) {
+      root.querySelectorAll('[data-clip]').forEach((x) => x.classList.toggle('is-playing', x.dataset.clip === name));
+      updateStatus();
+    }
+  }));
+
+  // Media Gallery "Try in 3D" & stage strip quick actions
+  root.querySelectorAll('[data-viewer-action]').forEach((btn) => btn.addEventListener('click', async () => {
+    const act = btn.dataset.viewerAction;
+    stage.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    const clipInit = act?.startsWith('clip:') ? act.slice(5) : null;
+    const api = viewer || await stopViewer.start(clipInit);
+    if (!api) return;
+    if (act === 'turntable') {
+      api.spinning = true;
+      api.setSpinning(true);
+      setBadge();
+    } else if (act === 'wireframe') {
+      api.setWireframe(!api.wireframe);
+      wireBtn?.classList.toggle('is-active', api.wireframe);
+      wireBtn?.setAttribute('aria-pressed', String(api.wireframe));
+    } else if (act === 'grid') {
+      api.setGrid(!api.grid);
+      gridBtn?.classList.toggle('is-active', api.grid);
+      gridBtn?.setAttribute('aria-pressed', String(api.grid));
+    } else if (clipInit && api.play(clipInit)) {
+      root.querySelectorAll('[data-clip]').forEach((x) => x.classList.toggle('is-playing', x.dataset.clip === clipInit));
+    }
+    updateStatus();
+  }));
 
   // Lightbox inspection for Media Gallery & Turnarounds
   const lightbox = root.querySelector('[data-lightbox]');

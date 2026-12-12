@@ -1,7 +1,5 @@
 import { ThumbnailMakerPage } from './ThumbnailMakerPage.js';
-import { ThumbnailViewer, disposeThumbnailModel } from './ThumbnailViewer.js';
 import { mountBatch } from './batch.js';
-import { loadThumbnailModel } from './loadModel.js';
 import { THUMBNAIL_MAKER_CONFIG } from './config.js';
 import {mountPresets} from './presets.js';
 import {readSettings} from './settings.js';
@@ -19,9 +17,19 @@ export function mount(container) {
     replace: byId('tm-replace'), download: byId('tm-download'),
   };
   let viewer = null;
+  let viewerModsPromise = null;
+  const loadViewerMods = () => (viewerModsPromise ??= Promise.all([
+    import('./ThumbnailViewer.js'),
+    import('./loadModel.js'),
+  ]).then(([v, l]) => ({ ...v, ...l })));
+  const ensureViewer = async () => {
+    const mods = await loadViewerMods();
+    viewer ||= new mods.ThumbnailViewer(el.viewer);
+    return { viewer, ...mods };
+  };
   let baseName = 'model';
   let loading=false,dead=false,exporting=false;
-  const batch=mountBatch(page,()=>viewer ||= new ThumbnailViewer(el.viewer),showNotice,()=>{el.drop.hidden=true;el.workspace.hidden=false;el.download.disabled=true;el.loading.textContent='Choose settings, then generate the batch';el.loading.hidden=false;},()=>loading||exporting);
+  const batch=mountBatch(page,async ()=>(await ensureViewer()).viewer,showNotice,()=>{el.drop.hidden=true;el.workspace.hidden=false;el.download.disabled=true;el.loading.textContent='Choose settings, then generate the batch';el.loading.hidden=false;},()=>loading||exporting);
   function applySettings(reframe=false){const s=readSettings(page);syncBackground();el.colourValue.value=s.colour.toUpperCase();el.exposureValue.value=s.exposure.toFixed(1);if(viewer){viewer.setLighting(s.lighting);viewer.renderer.toneMappingExposure=s.exposure;viewer.setShadow(s.shadow,s.shadowStrength);if(reframe)viewer.frame(s.angle);}}
   mountPresets(page,applySettings,showNotice,()=>loading||exporting||batch.isBusy());
   byId('tm-angle').addEventListener('change',()=>viewer?.frame(byId('tm-angle').value));
@@ -56,10 +64,10 @@ export function mount(container) {
     el.name.textContent = file.name;
     baseName = file.name.replace(/\.[^.]+$/, '').replace(/[^a-z0-9_-]+/gi, '-');
     try {
-      viewer ||= new ThumbnailViewer(el.viewer);
+      const { viewer: v, loadThumbnailModel, disposeThumbnailModel } = await ensureViewer();
       const model=await loadThumbnailModel(files.length > 1 ? files : file);
       if(dead){disposeThumbnailModel(model);return;}
-      viewer.setModel(model);applySettings(true);
+      v.setModel(model);applySettings(true);
       el.loading.hidden = true; el.download.disabled = false;
       showNotice('Model ready. Adjust the view, then download your PNG.');
     } catch (error) {
@@ -85,8 +93,8 @@ export function mount(container) {
       const image = await createImageBitmap(file, {imageOrientation:'flipY'});
       if (dead) { image.close(); return; }
       if (image.width > 8192 || image.height > 8192) { image.close(); throw Error('Use an image no larger than 8192 pixels on either side.'); }
-      viewer ||= new ThumbnailViewer(el.viewer);
-      viewer.setBackgroundImage(image);
+      const { viewer: v } = await ensureViewer();
+      v.setBackgroundImage(image);
       byId('tm-background-name').textContent = file.name + ' - fills the canvas. Image stays in this session; re-import it when using saved looks later.';
       syncBackground();
     } catch (error) { showNotice(`Could not load background: ${error.message}`, true); }

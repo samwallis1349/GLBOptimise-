@@ -44,7 +44,7 @@ export const EXTENSIONS = [
   {
     id: 'reduce-polys',
     name: 'Reduce Polys',
-    blurb: 'Cut GLB triangle counts in your browser. Free model check, 10 free reduces, then £3 once for unlimited use.',
+    blurb: 'Cut GLB triangle counts in your browser. Free model check, 10 free reduces, then £4.99 once for unlimited use.',
     tools: ['reduce-polys'],
     url: CHROME_EXTENSIONS['reduce-polys'].url,
     status: 'live',
@@ -53,7 +53,7 @@ export const EXTENSIONS = [
   {
     id: 'texture-compressor',
     name: 'GLB Texture Compressor',
-    blurb: 'Free texture check, plus 10 free KTX2 compressions and resizes, then £3 once for unlimited use.',
+    blurb: 'Free texture check, plus 10 free KTX2 compressions and resizes, then £4.99 once for unlimited use.',
     tools: ['compress-textures', 'texture-resizer'],
     url: null,
     status: 'review',
@@ -62,7 +62,7 @@ export const EXTENSIONS = [
   {
     id: 'inspector',
     name: 'GLB Inspector',
-    blurb: 'Free health check, plus 10 free rig, animation and compare runs, then £3 once for unlimited use.',
+    blurb: 'Free health check, plus 10 free rig, animation and compare runs, then £4.99 once for unlimited use.',
     tools: ['inspect-glb', 'rig-inspector', 'animation-inspector', 'asset-compare'],
     url: null,
     status: 'review',
@@ -72,7 +72,7 @@ export const EXTENSIONS = [
   {
     id: 'animation-tools',
     name: 'Animation Tools',
-    blurb: 'Free clip list for GLB, glTF and FBX, plus 10 free strips and keyframe optimisations, then £3 once for unlimited use.',
+    blurb: 'Free clip list for GLB, glTF and FBX, plus 10 free strips and keyframe optimisations, then £4.99 once for unlimited use.',
     tools: ['strip-animations', 'animation-optimiser'],
     url: null,
     status: 'planned',
@@ -81,7 +81,7 @@ export const EXTENSIONS = [
   {
     id: 'converter',
     name: '3D Converter',
-    blurb: 'Convert FBX, GLB, OBJ and glTF, split, merge and make LODs. Free file info, 10 free runs, then £3 once for unlimited use.',
+    blurb: 'Convert FBX, GLB, OBJ and glTF, split, merge and make LODs. Free file info, 10 free runs, then £4.99 once for unlimited use.',
     tools: ['convert-files', 'glb-builder', 'model-splitter', 'generate-lods'],
     url: null,
     status: 'planned',
@@ -90,7 +90,7 @@ export const EXTENSIONS = [
   {
     id: 'app-assets',
     name: 'App Assets',
-    blurb: 'Free icon check, plus 10 free icon sets and Xcode image sets, then £3 once for unlimited use.',
+    blurb: 'Free icon check, plus 10 free icon sets and Xcode image sets, then £4.99 once for unlimited use.',
     tools: ['app-icon-generator', 'xcassets-generator'],
     url: null,
     status: 'planned',
@@ -99,7 +99,7 @@ export const EXTENSIONS = [
   {
     id: 'image-tools',
     name: 'Sprite Studio',
-    blurb: 'Free sprite-sheet check, plus 10 free cutouts, line-art clean-ups and iso sprite sheets, then £3 once for unlimited use.',
+    blurb: 'Free sprite-sheet check, plus 10 free cutouts, line-art clean-ups and iso sprite sheets, then £4.99 once for unlimited use.',
     tools: ['alpha-cutout', 'line-studio', 'model-to-iso-sprites'],
     url: null,
     status: 'planned',

@@ -129,6 +129,33 @@ input[type=text]{font:500 12px var(--mono);color:var(--text);background:var(--fi
 .btn.primary:hover{filter:brightness(1.08)}
 .btn:disabled{opacity:.38;cursor:default;filter:none}
 
+/* Compact embedded Robot Lair mini instance (?lair=1) */
+html.is-lair-mini body{padding:4px;overflow:hidden;background:#080c16}
+html.is-lair-mini .wrap{gap:4px}
+html.is-lair-mini .hero,
+html.is-lair-mini .bar,
+html.is-lair-mini .dock .dock-row,
+html.is-lair-mini .pipe-box,
+html.is-lair-mini .openai-bar,
+html.is-lair-mini .paywall-bar,
+html.is-lair-mini .dl-row{display:none!important}
+html.is-lair-mini .card{border-color:rgba(61,220,132,.32)}
+html.is-lair-mini .stage-pad{padding:4px}
+html.is-lair-mini .ba-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:4px}
+html.is-lair-mini .pane-head{padding:2px 5px}
+html.is-lair-mini .pane-badge{font-size:7.5px;letter-spacing:.08em}
+html.is-lair-mini .pane-sub{display:none}
+html.is-lair-mini .vp{min-height:82px;max-height:108px;aspect-ratio:1/1.15;padding:3px}
+html.is-lair-mini .empty-after{padding:6px;font-size:9px;line-height:1.2}
+html.is-lair-mini .empty-after strong{font-size:10px;margin-bottom:2px}
+html.is-lair-mini .busy{padding:6px}
+html.is-lair-mini .busy-box{padding:6px 8px;gap:4px}
+html.is-lair-mini .spinner{width:16px;height:16px;border-width:2px}
+html.is-lair-mini .busy-box span{font-size:8px}
+html.is-lair-mini .dock{padding:3px 6px;border-color:rgba(148,163,184,.16);background:#0a1120}
+html.is-lair-mini .status{font-size:9px;line-height:1.25;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+html.is-lair-mini .vp.drag::after{font-size:11px;inset:3px}
+
 /* AI pipeline (picture -> analysis -> prompt -> generation), as in the Robot Lair */
 .pipe-box{display:flex;flex-direction:column;gap:8px;padding:10px 12px;background:rgba(56,189,248,.06);border:1px solid rgba(56,189,248,.35)}
 .pipe-steps{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(4,1fr);gap:6px;counter-reset:st}
@@ -282,7 +309,7 @@ input[type=text]{font:500 12px var(--mono);color:var(--text);background:var(--fi
     <div class="paywall-bar" id="proPaywall" hidden>
       <div>
         <p>★ Pro AI (OpenAI) is a paid feature</p>
-        <small>Included with Line Studio (£3 · 20/mo) and All-Access / Team licences (50–100/mo). Free AI stays free for everyone.</small>
+        <small>Included with Line Studio (£4.99 · 20/mo) and Full Access / Lifetime licences (50–100/mo). Free AI stays free for everyone.</small>
       </div>
       <div class="paywall-actions">
         <input type="text" id="licKeyInput" placeholder="Paste licence key…" spellcheck="false" aria-label="Asset Bench licence key">
@@ -305,6 +332,8 @@ input[type=text]{font:500 12px var(--mono);color:var(--text);background:var(--fi
 <script>
 (() => {
 const $ = id => document.getElementById(id);
+const IS_LAIR_MINI = window.location.search.includes('lair=1');
+if (IS_LAIR_MINI) document.documentElement.classList.add('is-lair-mini');
 const MAX = 2048;
 
 let W = 0, H = 0;
@@ -549,6 +578,8 @@ async function runPipeline(blob, aw, ah, myJob) {
   fd.append('style', stylePreset);
   fd.append('width', String(aw));
   fd.append('height', String(ah));
+  const lk = getStoredLicenseKey();
+  if (lk) fd.append('license_key', lk);
   pipeStep('in', 'done');
   pipeStep('analyse', 'run');
   const res = await fetch('/api/ai/colouring-pipeline', { method: 'POST', body: fd });
@@ -643,8 +674,8 @@ async function generateColouringPage() {
     fd.append('height', String(ah));
     fd.append('provider', useOpenAi ? 'openai' : 'cf');
     fd.append('style', stylePreset);
+    if (licKey) fd.append('license_key', licKey);
     if (useOpenAi) {
-      fd.append('license_key', licKey);
       fd.append('model', openaiTier === 'mini-med' ? 'gpt-image-1-mini' : 'gpt-image-2.6-sunburst');
       fd.append('quality', openaiTier === 'pro-high' ? 'high' : 'medium');
     }
@@ -698,9 +729,11 @@ async function generateColouringPage() {
 
     const secs = ((performance.now() - t0) / 1000).toFixed(1);
     status('ok', `Done in ${secs}s (${outW}×${outH}) — Transparent PNG (${fmtB(transBlob.size)}) & Print PNG (${fmtB(whiteBlob.size)}) ready to download.`);
+    return { ok: true, whiteBlob, transBlob, width: outW, height: outH };
   } catch (err) {
-    if (myJob !== jobSeq) return;
+    if (myJob !== jobSeq) return { ok: false, error: 'Cancelled' };
     status('err', err.message || 'Generation failed.');
+    return { ok: false, error: err.message || 'Generation failed.' };
   } finally {
     if (myJob === jobSeq) {
       $('busy').hidden = true;
@@ -739,7 +772,104 @@ function loadVaultSample(autoGen = false) {
   img.src = '/vault/garden-coin.webp';
 }
 $('sampleKnightBtn').addEventListener('click', () => loadVaultSample(true));
-loadVaultSample(false);
+if (!IS_LAIR_MINI) {
+  loadVaultSample(false);
+} else {
+  status('', 'Online — drop an image or wait for the Robot Lair…');
+}
+
+// Robot Lair bridge: allows the embedded mini ColouringStudio instance to announce online status
+// and directly process generated 8-colour copies from the Robot Lair (or accept direct image drops).
+const blobToDataUrl = (blob) => new Promise((resolve, reject) => {
+  const fr = new FileReader();
+  fr.onload = () => resolve(fr.result);
+  fr.onerror = () => reject(new Error('Could not read output blob'));
+  fr.readAsDataURL(blob);
+});
+const notifyParent = (payload) => {
+  if (window.parent && window.parent !== window) {
+    window.parent.postMessage(payload, window.location.origin);
+  }
+};
+const buildEmbeddedSvg = async (tBlob, w, h) => {
+  const b64 = await blobToDataUrl(tBlob);
+  return `<svg xmlns="http://www.w3.org/2000/svg" width="${w}" height="${h}" viewBox="0 0 ${w} ${h}">\n  <image width="${w}" height="${h}" href="${b64}"/>\n</svg>\n`;
+};
+
+if (IS_LAIR_MINI) {
+  const origLoadFile = loadFile;
+  loadFile = function lairMiniLoadFile(file) {
+    notifyParent({ type: 'ab-cs-direct-start', name: file?.name || 'artwork.png' });
+    if (!file || (!/^image\//.test(file.type) && !/\.svg$/i.test(file.name))) {
+      status('err', 'Please choose a PNG, WebP, JPG, or SVG image.');
+      return;
+    }
+    const url = URL.createObjectURL(file);
+    const img = new Image();
+    img.onload = async () => {
+      loadImage(img, file.name || 'artwork.png', false);
+      URL.revokeObjectURL(url);
+      provider = 'cf';
+      stylePreset = 'scene';
+      const res = await generateColouringPage();
+      if (res?.ok && res.whiteBlob) {
+        try {
+          const whiteDataUrl = await blobToDataUrl(res.whiteBlob);
+          const svg = res.transBlob ? await buildEmbeddedSvg(res.transBlob, res.width, res.height) : '';
+          notifyParent({ type: 'ab-cs-direct-done', name: file.name || 'artwork.png', whiteDataUrl, svg, width: res.width, height: res.height });
+        } catch {}
+      }
+    };
+    img.onerror = () => { URL.revokeObjectURL(url); status('err', 'Could not open that image.'); };
+    img.src = url;
+  };
+  void origLoadFile;
+}
+
+window.addEventListener('message', async (ev) => {
+  if (ev.origin !== window.location.origin) return;
+  const msg = ev.data || {};
+  if (msg.type === 'ab-cs-ping') {
+    notifyParent({ type: 'ab-cs-ready', online: true });
+    return;
+  }
+  if (msg.type === 'ab-cs-process' && msg.dataUrl) {
+    const reqId = msg.jobId;
+    try {
+      const img = new Image();
+      await new Promise((resolve, reject) => {
+        img.onload = resolve;
+        img.onerror = () => reject(new Error('ColouringStudio could not load the colour copy.'));
+        img.src = msg.dataUrl;
+      });
+      if (msg.licenseKey) manualLicenseKey = String(msg.licenseKey).trim();
+      provider = 'cf';
+      stylePreset = msg.style || 'scene';
+      loadImage(img, msg.name || 'action-scene-8-colour.png', false);
+      const res = await generateColouringPage();
+      if (!res?.ok || !res.whiteBlob) {
+        notifyParent({ type: 'ab-cs-error', jobId: reqId, error: res?.error || 'ColouringStudio failed to convert.' });
+        return;
+      }
+      const whiteDataUrl = await blobToDataUrl(res.whiteBlob);
+      const transDataUrl = res.transBlob ? await blobToDataUrl(res.transBlob) : whiteDataUrl;
+      const svg = res.transBlob ? await buildEmbeddedSvg(res.transBlob, res.width, res.height) : '';
+      notifyParent({
+        type: 'ab-cs-done',
+        jobId: reqId,
+        whiteDataUrl,
+        transDataUrl,
+        svg,
+        width: res.width,
+        height: res.height,
+      });
+    } catch (err) {
+      notifyParent({ type: 'ab-cs-error', jobId: reqId, error: err?.message || 'ColouringStudio error' });
+    }
+  }
+});
+
+notifyParent({ type: 'ab-cs-ready', online: true });
 })();
 </script>
 </body>

@@ -16,8 +16,9 @@ export function mount(container) {
 
   wireGenerator();
 
-  document.querySelectorAll('[data-slot]').forEach((slot) => {
+  container.querySelectorAll('.pbr-slot[data-slot]').forEach((slot) => {
     const id = slot.dataset.slot; const input = slot.querySelector('[data-file]');
+    if (!input) return;
     const open = (event) => { if (event.target.closest('[data-remove]')) return; input.click(); };
     slot.addEventListener('click', open);
     slot.addEventListener('keydown', (event) => { if (event.key === 'Enter' || event.key === ' ') { event.preventDefault(); open(event); } });
@@ -26,9 +27,9 @@ export function mount(container) {
     for (const type of ['dragleave', 'dragend']) slot.addEventListener(type, () => slot.classList.remove('is-dragging'));
     slot.addEventListener('drop', (event) => { event.preventDefault(); slot.classList.remove('is-dragging'); if (event.dataTransfer.files[0]) loadSource(id, event.dataTransfer.files[0]); });
   });
-  document.querySelectorAll('[data-remove]').forEach((button) => button.addEventListener('click', (event) => { event.stopPropagation(); removeSource(button.dataset.remove); }));
-  document.querySelectorAll('[data-preset]').forEach((button) => button.addEventListener('click', () => applyPreset(button.dataset.preset)));
-  document.querySelectorAll('[data-channel], [data-invert]').forEach((control) => control.addEventListener('change', () => { state.preset = 'custom'; document.querySelectorAll('[data-preset]').forEach((b) => b.classList.remove('is-active')); invalidate(); updateSummary(); }));
+  container.querySelectorAll('[data-remove]').forEach((button) => button.addEventListener('click', (event) => { event.stopPropagation(); removeSource(button.dataset.remove); }));
+  container.querySelectorAll('[data-preset]').forEach((button) => button.addEventListener('click', () => applyPreset(button.dataset.preset)));
+  container.querySelectorAll('[data-channel], [data-invert]').forEach((control) => control.addEventListener('change', () => { state.preset = 'custom'; container.querySelectorAll('[data-preset]').forEach((b) => b.classList.remove('is-active')); invalidate(); updateSummary(); }));
   el.resolution.addEventListener('change', () => { invalidate(); updateSummary(); });
   byId('pbr-clear').addEventListener('click', () => PACK_PBR_CONFIG.sources.forEach((source) => removeSource(source.id)));
   el.pack.addEventListener('click', packChannels);
@@ -60,7 +61,7 @@ export function mount(container) {
       removeSource(id);
       const url = URL.createObjectURL(file);
       state.sources[id] = { file, bitmap, url, width: bitmap.width, height: bitmap.height };
-      const slot = document.querySelector(`[data-slot="${id}"]`);
+      const slot = container.querySelector(`.pbr-slot[data-slot="${id}"]`);
       const img = slot.querySelector('img'); img.src = url; img.hidden = false; slot.querySelector('.pbr-slot-preview span').hidden = true;
       slot.querySelector('.pbr-slot-meta').textContent = `${file.name} · ${bitmap.width} × ${bitmap.height}`;
       slot.querySelector('[data-remove]').hidden = false; slot.classList.add('has-file');
@@ -70,7 +71,7 @@ export function mount(container) {
 
   function removeSource(id) {
     const old = state.sources[id]; if (old) { old.bitmap.close?.(); URL.revokeObjectURL(old.url); delete state.sources[id]; }
-    const slot = document.querySelector(`[data-slot="${id}"]`); if (!slot) return;
+    const slot = container.querySelector(`.pbr-slot[data-slot="${id}"]`); if (!slot) return;
     const source = PACK_PBR_CONFIG.sources.find((entry) => entry.id === id); const img = slot.querySelector('img'); img.hidden = true; img.removeAttribute('src');
     slot.querySelector('.pbr-slot-preview span').hidden = false; slot.querySelector('.pbr-slot-meta').textContent = 'Drop or click to add';
     slot.querySelector('[data-remove]').hidden = true; slot.classList.remove('has-file'); invalidate(); updateSummary();
@@ -78,8 +79,8 @@ export function mount(container) {
 
   function applyPreset(id) {
     const preset = PACK_PBR_CONFIG.presets[id]; state.preset = id;
-    document.querySelectorAll('[data-preset]').forEach((button) => button.classList.toggle('is-active', button.dataset.preset === id));
-    preset.map.forEach((value, index) => { document.querySelector(`[data-channel="${index}"]`).value = value; document.querySelector(`[data-invert="${index}"]`).checked = preset.invert[index]; });
+    container.querySelectorAll('[data-preset]').forEach((button) => button.classList.toggle('is-active', button.dataset.preset === id));
+    preset.map.forEach((value, index) => { container.querySelector(`[data-channel="${index}"]`).value = value; container.querySelector(`[data-invert="${index}"]`).checked = preset.invert[index]; });
     el.name.value = `material${preset.filename}`; invalidate(); updateSummary();
   }
 

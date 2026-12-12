@@ -39,9 +39,18 @@ export function mount(container) {
     </section>`;
   page.append(body);
   container.append(page);
-  mountFileViewer(body.querySelector('[data-viewer]'), {
+  const stopViewer = mountFileViewer(body.querySelector('[data-viewer]'), {
     title: 'Drag & drop your own model, or click to choose',
-    initialModel: { url: '/vault/models/benchbot-viewer.glb?v=4', name: 'AssetBench Bot · rigged', clip: 'Samba Dance' },
+    initialModel: {
+      url: '/vault/models/opt/benchbot-viewer.glb?v=20261211',
+      poster: '/vault/benchbot-mascot-sm.webp?v=20261211',
+      name: 'AssetBench Bot · rigged',
+      clip: 'Samba Dance',
+    },
+    spin: false,
   });
-  return () => link.remove();
+  return () => {
+    stopViewer?.();
+    link.remove();
+  };
 }

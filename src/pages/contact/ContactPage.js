@@ -41,7 +41,7 @@ export function render(container) {
       <ul>
         <li>Technical support or a problem opening, converting or exporting an asset in any browser tool</li>
         <li>Bug reports, browser compatibility issues or unexpected geometry/texture output</li>
-        <li>All Access, single-tool or Team licence activation, device resets and payment questions</li>
+        <li>Individual tool, Full Access, Lifetime (or earlier All Access / Team) licence activation, device resets and payment questions</li>
         <li>Cloud API integration questions, higher monthly operation limits or custom quotas</li>
         <li>Vault 3D character packs, licensing clarifications and press or partnership enquiries</li>
         <li>Ideas for new 3D, texture or 2D game-development tools you would like to see on ${APP_NAME}</li>
@@ -50,7 +50,7 @@ export function render(container) {
       <h2>Orders and licence keys</h2>
       <p>
         Payments are processed securely by Stripe, and your licence key is shown immediately after checkout and
-        printed on the receipt Stripe emails you. To recover a lost key, view past receipts or manage a Team
+        printed on the receipt Stripe emails you. To recover a lost key, view past receipts or manage a Full Access or Team
         subscription, visit <a href="${MY_ORDERS_URL}">Your keys and orders</a> and enter the email address you
         bought with.
       </p>

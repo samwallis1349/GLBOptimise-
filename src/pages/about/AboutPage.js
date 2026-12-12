@@ -1,6 +1,7 @@
 import { APP_NAME, APP_TAGLINE, CONTACT_EMAIL, OPERATOR_NAME } from '../../shared/config/app.js';
 import { CATEGORIES, TOOLS } from '../../shared/config/tools.js';
-import { ALL_TOOLS_FREE, FREE_USES, PRICE_LABEL, LICENSE_MACHINE_LIMIT, SITE_PACK_DOWNLOADS_LIMIT, SITE_PACK_PRICE_LABEL, DONATE_URL } from '../../shared/config/billing.js';
+import { ALL_TOOLS_FREE, FREE_USES, FULL_ACCESS_PRICE_LABEL, PRICE_LABEL, LICENSE_MACHINE_LIMIT, DONATE_URL } from '../../shared/config/billing.js';
+import { TOOL_PRICE_LABEL } from '../../shared/config/toolProducts.js';
 
 const LIVE_STATUSES = new Set(['available', 'beta']);
 
@@ -76,13 +77,12 @@ export function render(container) {
       <div class="panel info-page info-page--wide">
         <h2>Free downloads and paid access</h2>
         <p>
-          Try ${APP_NAME} before you pay: every tool stays open and fully usable, with ${FREE_USES} free
+          Try ${APP_NAME} before you pay: on Basic (free), every tool stays open and fully usable with ${FREE_USES} free
           downloads per tool, no card and no time limit. After
-          that, clicking download opens the pricing popup where you can unlock that tool unlimited for £3 once,
-          grab a ${SITE_PACK_PRICE_LABEL} Site Pack (${SITE_PACK_DOWNLOADS_LIMIT} downloads across every tool),
-          or All Access (${PRICE_LABEL}, no subscription) unlocking
+          that, unlock an Individual tool unlimited forever for ${TOOL_PRICE_LABEL} once, subscribe to Full Access
+          (${FULL_ACCESS_PRICE_LABEL}, cancel any time), or pay once for Lifetime (${PRICE_LABEL}) — both unlocking
           every current and future browser tool on up to ${LICENSE_MACHINE_LIMIT}
-          machines plus the <a href="/docs/">Cloud API</a> (1,000 operations/month using the same licence key) for good, with no account.
+          machines, every browser extension, and the <a href="/docs/">Cloud API</a> (1,000 operations/month using the same licence key), with no account needed.
           ${ALL_TOOLS_FREE ? 'At the moment, every tool is temporarily unlocked for everyone.' : ''}
           See <a href="/pricing">pricing</a> for details.
         </p>

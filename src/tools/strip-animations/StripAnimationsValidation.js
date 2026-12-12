@@ -1,5 +1,4 @@
 import { readGlb } from './glb/createIO.js';
-import { loadGlbWithAnimations } from './viewer/loadModel.js';
 import { analyseAnimations } from './StripAnimationsAnalysis.js';
 
 /**
@@ -37,6 +36,7 @@ export async function validateStrip({ outputBuffer, originalAnalysis, expectedKe
   // match what we expect to remain.
   let threeAnimations = [];
   try {
+    const { loadGlbWithAnimations } = await import('./viewer/loadModel.js');
     const { scene, animations } = await loadGlbWithAnimations(outputBuffer);
     threeAnimations = animations;
     if (!scene || scene.children.length === 0) {

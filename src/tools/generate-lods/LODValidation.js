@@ -1,5 +1,4 @@
 import { readGlb } from './glb/createIO.js';
-import { loadGlbForPreview } from './viewer/loadModel.js';
 import { analyseGeometry } from './LODAnalysis.js';
 
 /**
@@ -41,6 +40,7 @@ export async function validateLod({ outputBuffer, originalDocument, originalStat
 
   // 2. Reload with a real renderer.
   try {
+    const { loadGlbForPreview } = await import('./viewer/loadModel.js');
     const scene = await loadGlbForPreview(outputBuffer);
     if (!scene || scene.children.length === 0) {
       warn('threejs-load', 'Three.js loaded the file but the scene appears empty.');

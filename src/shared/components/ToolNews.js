@@ -53,7 +53,7 @@ export function ToolNews(tool) {
           <span class="tool-news__tag tool-news__tag--partner">${iconSvg('zap', { class: 'tool-news__tag-icon' })} AssetBench API</span>
         </div>
         <h3 class="tool-news__card-title">Run AssetBench From Your Own Code</h3>
-        <p class="tool-news__card-text">Check a GLB against phones, Quest and the web, then make it game-ready in one call: fewer polygons, WebP or KTX2 textures and LODs. 100 free operations a month, included with All Access.</p>
+        <p class="tool-news__card-text">Check a GLB against phones, Quest and the web, then make it game-ready in one call: fewer polygons, WebP or KTX2 textures and LODs. 100 free operations a month, or 1,000/month with Full Access &amp; Lifetime.</p>
         <div class="tool-news__card-action">
           <a class="btn btn--secondary tool-news__partner-btn" href="/docs/">
             Try the API Free <span aria-hidden="true">→</span>

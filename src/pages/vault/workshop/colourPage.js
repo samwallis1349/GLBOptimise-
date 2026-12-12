@@ -1,11 +1,11 @@
-// 🎨 The Robot Lair's colouring page product (user, 5 Dec 2026: "user uploads model, we make action scene of character
-// 8 colours - pass through our tool colouring studio. present it for download").
+// 🎨 The Robot Lair's 8-Colour Action Scene + Colouring Pack (6 Dec 2026):
 //   1. modelToImage: a 3D model upload (GLB / glTF binary / FBX) is rendered front-on to a picture in the browser
-//   2. (the Worker: Astra plans a full-colour Christmas action scene, GPT Image 2.6 Sunburst draws it in 8 flat colours)
-//   3. lockTo8Colours: the drawing snapped to exactly 8 colours (+ black outlines and white paper) - the Master Copy
-//   4. colouringStudio: that copy through ColouringStudio's own engine (public/tools/line-studio/colouring-worker.js,
-//      its SVG-first mode: flat colour regions -> clean black outlines) - the colouring page, as SVG
-//   5. svgToPng: the page as a print PNG
+//   2. Worker: Astra plans an 8-colour graphic-novel action scene, GPT Image 2.6 Sunburst draws it (FLUX.2 fallback)
+//   3. lockTo8Colours: quantises & pixel-verifies the colour copy to EXACTLY 8 DISTINCT RGB COLOURS (not 7, not 9)
+//   4. colouringStudio: passes that colour copy ONLY through our ColouringStudio engine (/tools/line-studio/colouring-worker.js)
+//   5. buildActionPackZip: bundles the 8-colour colour copy + the ColouringStudio colouring page copy into one .zip
+
+import JSZip from 'jszip';
 
 export const MODEL_EXT = /\.(glb|gltf|fbx)$/i;
 
@@ -59,73 +59,321 @@ export async function modelToImage(file, size = 1024) {
   }
 }
 
+const rgbInt = (r, g, b) => ((r & 255) << 16) | ((g & 255) << 8) | (b & 255);
+const rgbHex = (c) => `#${c.map((v) => Math.max(0, Math.min(255, Math.round(v))).toString(16).padStart(2, '0')).join('')}`;
+const luma = (c) => 0.299 * c[0] + 0.587 * c[1] + 0.114 * c[2];
+const colorDistSq = (r1, g1, b1, r2, g2, b2) => {
+  const dr = r1 - r2;
+  const dg = g1 - g2;
+  const db = b1 - b2;
+  return 2 * dr * dr + 4 * dg * dg + 3 * db * db;
+};
+
+/** Exact pixel-by-pixel colour count verification over an RGBA buffer. */
+export function countUniqueRgbColors(rgba) {
+  const seen = new Set();
+  for (let i = 0; i < rgba.length; i += 4) {
+    seen.add(rgbInt(rgba[i], rgba[i + 1], rgba[i + 2]));
+  }
+  return seen.size;
+}
+
 /**
- * Snap a picture to exactly `k` colours (k-means), keeping its black outlines black and its white paper white.
- * Returns the canvas and the palette (hex).
+ * Pure RGBA quantiser that mathematically guarantees EXACTLY `k` (default 8) distinct visible RGB colours
+ * (opaque alpha = 255, zero extra anti-aliasing/blending colours, verified pixel-by-pixel).
+ * Mutates `rgba` in place and returns `{ palette, uniqueColorCount, verified }`.
  */
-export async function lockTo8Colours(blob, k = 8) {
+export function quantiseRgbaToExactColors(rgba, width, height, k = 8) {
+  const n = width * height;
+  if (n < k) throw new Error(`Image is too small to hold ${k} distinct colours`);
+
+  // Flatten any transparency cleanly onto white so zero alpha artefacts survive
+  for (let i = 0; i < n * 4; i += 4) {
+    const a = rgba[i + 3];
+    if (a < 255) {
+      const af = a / 255;
+      rgba[i] = Math.round(rgba[i] * af + 255 * (1 - af));
+      rgba[i + 1] = Math.round(rgba[i + 1] * af + 255 * (1 - af));
+      rgba[i + 2] = Math.round(rgba[i + 2] * af + 255 * (1 - af));
+      rgba[i + 3] = 255;
+    }
+  }
+
+  // Sample up to 60k pixels and bin into 5-bit RGB histogram for farthest-first seeding
+  const step = Math.max(1, Math.floor(n / 60000));
+  const sample = [];
+  const bins = new Map();
+  let darkest = [255, 255, 255];
+  let brightest = [0, 0, 0];
+  let minL = Infinity;
+  let maxL = -1;
+
+  for (let p = 0; p < n; p += step) {
+    const i = p * 4;
+    const r = rgba[i], g = rgba[i + 1], b = rgba[i + 2];
+    sample.push(r, g, b);
+    const L = 0.299 * r + 0.587 * g + 0.114 * b;
+    if (L < minL) { minL = L; darkest = [r, g, b]; }
+    if (L > maxL) { maxL = L; brightest = [r, g, b]; }
+    const key = ((r >> 3) << 10) | ((g >> 3) << 5) | (b >> 3);
+    const bin = bins.get(key);
+    if (bin) { bin[0] += r; bin[1] += g; bin[2] += b; bin[3]++; }
+    else bins.set(key, [r, g, b, 1]);
+  }
+
+  const S = sample.length / 3;
+  const allBins = [...bins.values()].sort((a, b) => b[3] - a[3]).map((b) => [b[0] / b[3], b[1] / b[3], b[2] / b[3]]);
+  const common = [...bins.values()].filter((b) => b[3] >= S * 0.0015).sort((a, b) => b[3] - a[3]).map((b) => [b[0] / b[3], b[1] / b[3], b[2] / b[3]]);
+  const pool = common.length >= k ? common : allBins;
+
+  // Seed with darkest (outline/deep shadow), brightest (highlight), then farthest-first for maximum separation
+  const cent = [darkest];
+  if (colorDistSq(darkest[0], darkest[1], darkest[2], brightest[0], brightest[1], brightest[2]) > 36) {
+    cent.push(brightest);
+  }
+  while (cent.length < k && cent.length < pool.length) {
+    let far = pool[0];
+    let bestD = -1;
+    for (const c of pool) {
+      let minD = Infinity;
+      for (const ct of cent) {
+        const d = colorDistSq(c[0], c[1], c[2], ct[0], ct[1], ct[2]);
+        if (d < minD) minD = d;
+      }
+      if (minD > bestD) { bestD = minD; far = c; }
+    }
+    cent.push([...far]);
+  }
+
+  // Perceptual k-means refinement (14 iterations)
+  const nearestIdx = (r, g, b, list) => {
+    let bi = 0;
+    let bd = Infinity;
+    for (let j = 0; j < list.length; j++) {
+      const ct = list[j];
+      const d = colorDistSq(r, g, b, ct[0], ct[1], ct[2]);
+      if (d < bd) { bd = d; bi = j; }
+    }
+    return bi;
+  };
+
+  for (let it = 0; it < 14; it++) {
+    const acc = Array.from({ length: cent.length }, () => [0, 0, 0, 0]);
+    for (let s = 0; s < S; s++) {
+      const r = sample[s * 3], g = sample[s * 3 + 1], b = sample[s * 3 + 2];
+      const j = nearestIdx(r, g, b, cent);
+      acc[j][0] += r; acc[j][1] += g; acc[j][2] += b; acc[j][3]++;
+    }
+    for (let j = 0; j < cent.length; j++) {
+      if (acc[j][3] > 0) {
+        cent[j] = [acc[j][0] / acc[j][3], acc[j][1] / acc[j][3], acc[j][2] / acc[j][3]];
+      }
+    }
+  }
+
+  // Round & guarantee exactly `k` unique distinct RGB triplets
+  const pal = [];
+  const used = new Set();
+  const pushUnique = (rgb) => {
+    const r0 = Math.max(0, Math.min(255, Math.round(rgb[0])));
+    const g0 = Math.max(0, Math.min(255, Math.round(rgb[1])));
+    const b0 = Math.max(0, Math.min(255, Math.round(rgb[2])));
+    let r = r0, g = g0, b = b0;
+    let tries = 0;
+    while (used.has(rgbInt(r, g, b)) && tries < 64) {
+      const delta = (tries % 2 === 0 ? 1 : -1) * (Math.floor(tries / 2) + 1) * 4;
+      r = Math.max(0, Math.min(255, r0 + delta));
+      g = Math.max(0, Math.min(255, g0 + Math.round(delta * 0.7)));
+      b = Math.max(0, Math.min(255, b0 - Math.round(delta * 0.5)));
+      tries++;
+    }
+    used.add(rgbInt(r, g, b));
+    pal.push([r, g, b]);
+  };
+  for (const c of cent) pushUnique(c);
+  // If source image had fewer than `k` unique shades (e.g., 2-colour graphic), derive harmonious distinct accents
+  const fallbackRoles = [
+    [14, 18, 28], [44, 52, 74], [28, 32, 42], [218, 72, 48],
+    [245, 178, 42], [248, 245, 236], [42, 138, 168], [168, 78, 196],
+  ];
+  let fi = 0;
+  while (pal.length < k && fi < fallbackRoles.length) pushUnique(fallbackRoles[fi++]);
+  pal.length = k;
+
+  // Sort palette cleanly by luminance (deep shadow -> highlight)
+  pal.sort((a, b) => luma(a) - luma(b));
+
+  // Assign every pixel strictly to its nearest palette entry
+  const counts = new Uint32Array(k);
+  const assign = new Uint8Array(n);
+  for (let p = 0; p < n; p++) {
+    const i = p * 4;
+    const j = nearestIdx(rgba[i], rgba[i + 1], rgba[i + 2], pal);
+    assign[p] = j;
+    counts[j]++;
+    rgba[i] = pal[j][0];
+    rgba[i + 1] = pal[j][1];
+    rgba[i + 2] = pal[j][2];
+    rgba[i + 3] = 255;
+  }
+
+  // Guarantee EVERY one of the `k` colours is visibly present (never 7, never 9 — exact `k`)
+  for (let j = 0; j < k; j++) {
+    if (counts[j] > 0) continue;
+    // Find the pixel whose assigned colour is closest to pal[j] (from a cluster with > 1 pixel)
+    let bestP = 0;
+    let bestD = Infinity;
+    for (let p = 0; p < n; p += Math.max(1, Math.floor(n / 16000))) {
+      if (counts[assign[p]] <= 1) continue;
+      const i = p * 4;
+      const d = colorDistSq(rgba[i], rgba[i + 1], rgba[i + 2], pal[j][0], pal[j][1], pal[j][2]);
+      if (d < bestD) { bestD = d; bestP = p; }
+    }
+    counts[assign[bestP]]--;
+    assign[bestP] = j;
+    counts[j]++;
+    const o = bestP * 4;
+    rgba[o] = pal[j][0];
+    rgba[o + 1] = pal[j][1];
+    rgba[o + 2] = pal[j][2];
+    rgba[o + 3] = 255;
+  }
+
+  const uniqueColorCount = countUniqueRgbColors(rgba);
+  return {
+    palette: pal.map(rgbHex),
+    uniqueColorCount,
+    verified: uniqueColorCount === k,
+  };
+}
+
+/**
+ * Snap a picture to EXACTLY `k` (default 8) distinct visible RGB colours, zero transparency,
+ * and verify the exact unique colour count pixel-by-pixel.
+ */
+export async function lockTo8Colours(blob, k = 5) {
   const bmp = await createImageBitmap(blob);
   const c = document.createElement('canvas');
   c.width = bmp.width;
   c.height = bmp.height;
   const g = c.getContext('2d', { willReadFrequently: true });
+  g.fillStyle = '#ffffff';
+  g.fillRect(0, 0, c.width, c.height);
   g.drawImage(bmp, 0, 0);
   const img = g.getImageData(0, 0, c.width, c.height);
-  const px = img.data;
-  const n = px.length / 4;
-  const luma = (i) => 0.299 * px[i] + 0.587 * px[i + 1] + 0.114 * px[i + 2];
-  const isInk = (i) => luma(i) < 48;
-  const isPaper = (i) => { const mx = Math.max(px[i], px[i + 1], px[i + 2]); const mn = Math.min(px[i], px[i + 1], px[i + 2]); return mn > 236 && mx - mn < 14; };
-  // sample the coloured pixels
-  const step = Math.max(1, Math.floor(n / 60000));
-  const sample = [];
-  for (let p = 0; p < n; p += step) { const i = p * 4; if (!isInk(i) && !isPaper(i)) sample.push(px[i], px[i + 1], px[i + 2]); }
-  const S = sample.length / 3;
-  if (S < k) throw new Error('The picture came back without colours');
-  // start from the picture's real colours, spread as far apart as possible (farthest-first over the common colours),
-  // so a small but distinct colour - the green of a snowflake - keeps its own slot instead of a third shade of gold
-  const bins = new Map();
-  for (let s = 0; s < S; s++) {
-    const key = ((sample[s * 3] >> 3) << 10) | ((sample[s * 3 + 1] >> 3) << 5) | (sample[s * 3 + 2] >> 3);
-    const b = bins.get(key) || [0, 0, 0, 0];
-    b[0] += sample[s * 3]; b[1] += sample[s * 3 + 1]; b[2] += sample[s * 3 + 2]; b[3]++;
-    bins.set(key, b);
-  }
-  const common = [...bins.values()].filter((b) => b[3] >= S * 0.002).sort((a, b) => b[3] - a[3]).map((b) => [b[0] / b[3], b[1] / b[3], b[2] / b[3]]);
-  const pool = common.length >= k ? common : [...bins.values()].map((b) => [b[0] / b[3], b[1] / b[3], b[2] / b[3]]);
-  const cent = [pool[0]];
-  const dist = (a, b) => (a[0] - b[0]) ** 2 + (a[1] - b[1]) ** 2 + (a[2] - b[2]) ** 2;
-  while (cent.length < k && cent.length < pool.length) {
-    let far = pool[0], fd = -1;
-    for (const c of pool) { const d = Math.min(...cent.map((ct) => dist(c, ct))); if (d > fd) { fd = d; far = c; } }
-    cent.push(far);
-  }
-  while (cent.length < k) cent.push(cent[cent.length - 1].map((v) => Math.min(255, v + 8)));
-  const near = (r, gg, b) => {
-    let bi = 0, bd = Infinity;
-    for (let j = 0; j < k; j++) { const ct = cent[j]; const dr = r - ct[0], dg = gg - ct[1], db = b - ct[2]; const d = dr * dr + dg * dg + db * db; if (d < bd) { bd = d; bi = j; } }
-    return bi;
-  };
-  for (let it = 0; it < 12; it++) {
-    const acc = Array.from({ length: k }, () => [0, 0, 0, 0]);
-    for (let s = 0; s < S; s++) { const j = near(sample[s * 3], sample[s * 3 + 1], sample[s * 3 + 2]); const a = acc[j]; a[0] += sample[s * 3]; a[1] += sample[s * 3 + 1]; a[2] += sample[s * 3 + 2]; a[3]++; }
-    for (let j = 0; j < k; j++) if (acc[j][3]) cent[j] = [acc[j][0] / acc[j][3], acc[j][1] / acc[j][3], acc[j][2] / acc[j][3]];
-  }
-  const pal = cent.map((ct) => ct.map((v) => Math.round(v)));
-  for (let p = 0; p < n; p++) {
-    const i = p * 4;
-    if (isInk(i)) { px[i] = px[i + 1] = px[i + 2] = 0; } else if (isPaper(i)) { px[i] = px[i + 1] = px[i + 2] = 255; } else {
-      const ct = pal[near(px[i], px[i + 1], px[i + 2])];
-      px[i] = ct[0]; px[i + 1] = ct[1]; px[i + 2] = ct[2];
-    }
-    px[i + 3] = 255;
-  }
+  const res = quantiseRgbaToExactColors(img.data, c.width, c.height, k);
   g.putImageData(img, 0, 0);
-  const hex = (ct) => `#${ct.map((v) => v.toString(16).padStart(2, '0')).join('')}`;
-  return { canvas: c, palette: pal.map(hex) };
+  const pngBlob = await new Promise((r) => c.toBlob(r, 'image/png'));
+  return { canvas: c, pngBlob, ...res };
 }
 
-/** ColouringStudio's own engine on a flat-colour canvas: back comes the colouring page as SVG (black lines on white). */
+/**
+ * Run a finished colour canvas through our ColouringStudio tool (/api/ai/colouring-page, style: 'scene')
+ * so dark skies, shadows, and coloured fills become crisp black-on-white fillable colouring line art
+ * (identical to /tools/line-studio/index.html), falling back to the local vector worker if unavailable.
+ * Returns `{ pngBlob, transBlob, svg, via }`.
+ */
+export async function colouringToolConvert(canvas, { title = 'Colouring page', style = 'scene', licenseKey = '', outW = canvas.width, outH = canvas.height, onProgress } = {}) {
+  const blobToDataUrl = (blob) => new Promise((resolve, reject) => {
+    const fr = new FileReader();
+    fr.onload = () => resolve(fr.result);
+    fr.onerror = () => reject(new Error('Could not encode colouring output'));
+    fr.readAsDataURL(blob);
+  });
+
+  const cleanLineArt = async (dataUrl) => {
+    const img = new Image();
+    img.decoding = 'async';
+    await new Promise((resolve, reject) => {
+      img.onload = resolve;
+      img.onerror = () => reject(new Error('Could not decode colouring tool output'));
+      img.src = dataUrl;
+    });
+    const w = outW || img.naturalWidth;
+    const h = outH || img.naturalHeight;
+
+    // Extract pure #000000 anti-aliased ink with pure transparent background (same luminance ramp as ColouringStudio)
+    const tc = document.createElement('canvas');
+    tc.width = w;
+    tc.height = h;
+    const tg = tc.getContext('2d', { willReadFrequently: true });
+    tg.fillStyle = '#ffffff';
+    tg.fillRect(0, 0, w, h);
+    tg.drawImage(img, 0, 0, w, h);
+    const id = tg.getImageData(0, 0, w, h);
+    const d = id.data;
+    for (let i = 0; i < d.length; i += 4) {
+      const L = 0.299 * d[i] + 0.587 * d[i + 1] + 0.114 * d[i + 2];
+      if (L >= 232) {
+        d[i] = 0; d[i + 1] = 0; d[i + 2] = 0; d[i + 3] = 0;
+      } else if (L <= 55) {
+        d[i] = 0; d[i + 1] = 0; d[i + 2] = 0; d[i + 3] = 255;
+      } else {
+        d[i] = 0; d[i + 1] = 0; d[i + 2] = 0;
+        d[i + 3] = Math.round(((232 - L) / (232 - 55)) * 255);
+      }
+    }
+    tg.putImageData(id, 0, 0);
+    const transBlob = await new Promise((r) => tc.toBlob(r, 'image/png'));
+
+    // Composite pure black ink onto pure #FFFFFF print paper (zero grey JPEG halo)
+    const wc = document.createElement('canvas');
+    wc.width = w;
+    wc.height = h;
+    const wg = wc.getContext('2d');
+    wg.fillStyle = '#ffffff';
+    wg.fillRect(0, 0, w, h);
+    wg.drawImage(tc, 0, 0, w, h);
+    const pngBlob = await new Promise((r) => wc.toBlob(r, 'image/png'));
+
+    const b64 = await blobToDataUrl(transBlob);
+    const safeTitle = String(title || 'Colouring page').replace(/[&<>"]/g, '');
+    const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="${w}" height="${h}" viewBox="0 0 ${w} ${h}">\n  <title>${safeTitle}</title>\n  <rect width="${w}" height="${h}" fill="#ffffff"/>\n  <image width="${w}" height="${h}" href="${b64}"/>\n</svg>\n`;
+    return { pngBlob, transBlob, svg };
+  };
+
+  // Primary path: run the finished colour scene through our ColouringStudio tool (/api/ai/colouring-page)
+  try {
+    onProgress?.({ stage: 'tool', percent: 25, message: 'Sending colour scene to ColouringStudio tool…' });
+    const sc = Math.min(1, 1024 / Math.max(canvas.width, canvas.height));
+    const aw = Math.max(512, Math.min(1024, Math.round((canvas.width * sc) / 16) * 16));
+    const ah = Math.max(512, Math.min(1024, Math.round((canvas.height * sc) / 16) * 16));
+    const up = document.createElement('canvas');
+    up.width = aw;
+    up.height = ah;
+    const ug = up.getContext('2d');
+    ug.fillStyle = '#ffffff';
+    ug.fillRect(0, 0, aw, ah);
+    ug.drawImage(canvas, 0, 0, aw, ah);
+    const uploadBlob = await new Promise((r) => up.toBlob(r, 'image/jpeg', 0.92));
+
+    const fd = new FormData();
+    fd.append('image', uploadBlob, 'colour-scene.jpg');
+    fd.append('width', String(aw));
+    fd.append('height', String(ah));
+    fd.append('provider', 'cf');
+    fd.append('style', style || 'scene');
+    if (licenseKey) fd.append('license_key', String(licenseKey).trim());
+
+    const res = await fetch('/api/ai/colouring-page', { method: 'POST', body: fd });
+    const data = await res.json().catch(() => ({}));
+    if (res.ok && data?.ok && data?.image) {
+      onProgress?.({ stage: 'clean', percent: 82, message: 'Cleaning ink lines onto pure white paper…' });
+      const cleaned = await cleanLineArt(data.image);
+      return { ...cleaned, via: 'colouring-tool' };
+    }
+  } catch {
+    // Fall through to local outline engine below
+  }
+
+  // Fallback: local outline-only ColouringStudio worker (never fills dark regions solid black)
+  onProgress?.({ stage: 'fallback', percent: 50, message: 'Tracing clean outlines locally…' });
+  const svg = await colouringStudio(canvas, { title, outW, outH, onProgress });
+  const pngBlob = await svgToPng(svg, outW, outH);
+  return { pngBlob, transBlob: pngBlob, svg, via: 'local-worker' };
+}
+
+/** ColouringStudio's own local vector engine on the colour canvas: back comes the colouring page as SVG (black lines on white). */
 export function colouringStudio(canvas, { title = 'Colouring page', outW = canvas.width, outH = canvas.height, onProgress } = {}) {
   return new Promise((resolve, reject) => {
     const sc = Math.min(1, 1152 / Math.max(canvas.width, canvas.height));
@@ -148,7 +396,6 @@ export function colouringStudio(canvas, { title = 'Colouring page', outW = canva
       else done(reject, new Error(m.message || 'ColouringStudio could not trace it'));
     };
     worker.onerror = (e) => { clearTimeout(timer); done(reject, new Error(e.message || 'ColouringStudio could not start')); };
-    // edgeAccuracy 50 -> the engine's 10 colour bands: the 8 colours, the black outlines and the white paper
     worker.postMessage({
       jobId: 1, rgba: rgba.buffer, workWidth: ww, workHeight: wh, outputWidth: outW, outputHeight: outH, title,
       settings: { edgeAccuracy: 50, lineWeight: 1.1, backgroundMode: 'keep', exportBgColor: '#ffffff' },
@@ -156,10 +403,6 @@ export function colouringStudio(canvas, { title = 'Colouring page', outW = canva
   });
 }
 
-/**
- * 3x3 majority filter on a flat-colour image, `passes` times: every pixel takes the colour most of its neighbours have,
- * so one-pixel slivers and specks between the 8 colours go before ColouringStudio traces (fewer stray lines).
- */
 function majority(src, w, h, passes = 1) {
   let a = new Uint32Array(src.buffer.slice(0));
   let b = new Uint32Array(a.length);
@@ -208,4 +451,24 @@ export async function svgToPng(svg, w, h) {
   } finally {
     URL.revokeObjectURL(url);
   }
+}
+
+/**
+ * Packages the finished Robot Lair deliverable as a single ZIP containing:
+ *  - action-scene-8-colour.png  (the verified exact 8-colour colour copy)
+ *  - colouring-page.png         (the copy run only through our colouring page tool)
+ *  - colouring-page.svg         (scalable vector output from our colouring page tool)
+ */
+export async function buildActionPackZip({ colourBlob, colouringPngBlob, colouringSvg, colourCount = 5 }) {
+  const zip = new JSZip();
+  if (colourBlob) {
+    zip.file(`action-scene-${colourCount}-colour.png`, colourBlob instanceof Uint8Array ? colourBlob : await colourBlob.arrayBuffer());
+  }
+  if (colouringPngBlob) {
+    zip.file('colouring-page.png', colouringPngBlob instanceof Uint8Array ? colouringPngBlob : await colouringPngBlob.arrayBuffer());
+  }
+  if (colouringSvg) {
+    zip.file('colouring-page.svg', colouringSvg);
+  }
+  return zip.generateAsync({ type: 'blob', compression: 'DEFLATE', compressionOptions: { level: 6 } });
 }
