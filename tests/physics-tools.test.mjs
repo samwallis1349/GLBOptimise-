@@ -215,3 +215,86 @@ describe('Rapier WASM Drop Simulation (Asset Arranger #3)', () => {
     assert.ok(endY >= 0.4 && endY <= 0.7, `Expected unit cube centre to rest on Y=0 ground (~0.5, got ${endY})`);
   });
 });
+
+describe('Equipment Animator Gravity & Body/Floor Collisions', () => {
+  it('pulls a backpack downward under gravity and prevents clipping into torso capsule or floor', async () => {
+    const THREE = await import('three');
+    const { buildCharacterBodyColliders, buildEquipmentProbes } = await import(
+      '../src/tools/character-equipment-animator/collisions.js'
+    );
+    const { DEFAULT_MOTION_PARAMS, SecondaryMotionSimulator } = await import(
+      '../src/tools/character-equipment-animator/physics.js'
+    );
+
+    // Build a simple humanoid skeleton (Hips -> Spine -> Spine2 -> Head) + body mesh
+    const charRoot = new THREE.Group();
+    const hips = new THREE.Bone(); hips.name = 'Hips'; hips.position.set(0, 0.9, 0);
+    const spine = new THREE.Bone(); spine.name = 'Spine'; spine.position.set(0, 0.25, 0);
+    const chest = new THREE.Bone(); chest.name = 'Spine2'; chest.position.set(0, 0.3, 0);
+    const head = new THREE.Bone(); head.name = 'Head'; head.position.set(0, 0.25, 0);
+    hips.add(spine); spine.add(chest); chest.add(head);
+    charRoot.add(hips);
+    const bodyMesh = new THREE.Mesh(new THREE.BoxGeometry(0.4, 1.75, 0.28), new THREE.MeshBasicMaterial());
+    bodyMesh.position.set(0, 0.875, 0);
+    charRoot.add(bodyMesh);
+    charRoot.updateMatrixWorld(true);
+
+    const bodyColliders = buildCharacterBodyColliders(charRoot);
+    assert.ok(bodyColliders.capsules.length >= 2, `Expected torso + head capsules, got ${bodyColliders.capsules.length}`);
+
+    // Attach a backpack rig on the spine
+    const socket = new THREE.Group();
+    socket.name = 'AB_Equipment_Socket';
+    socket.position.set(0, 0.05, -0.22);
+    spine.add(socket);
+
+    const rigContainer = new THREE.Group();
+    const rootBone = new THREE.Bone(); rootBone.name = 'AB_Equip_Root';
+    const childBone = new THREE.Bone(); childBone.name = 'AB_Equip_Bone_1'; childBone.position.set(0, -0.2, 0);
+    rootBone.add(childBone);
+    rigContainer.add(rootBone);
+    const packMesh = new THREE.Mesh(new THREE.BoxGeometry(0.26, 0.36, 0.16), new THREE.MeshBasicMaterial());
+    rootBone.add(packMesh);
+    socket.add(rigContainer);
+    charRoot.updateMatrixWorld(true);
+
+    const rig = {
+      container: rigContainer,
+      rootBone,
+      bones: [rootBone, childBone],
+      boneDepths: [0, 1],
+      restTransforms: [
+        { position: rootBone.position.clone(), quaternion: rootBone.quaternion.clone(), scale: rootBone.scale.clone() },
+        { position: childBone.position.clone(), quaternion: childBone.quaternion.clone(), scale: childBone.scale.clone() },
+      ],
+    };
+    const equipProbes = buildEquipmentProbes(rig);
+    assert.equal(equipProbes.length, 2);
+
+    const colCtx = { bodyColliders, equipProbes, activeSlot: 'spine' };
+    const sim = new SecondaryMotionSimulator();
+    sim.reset(socket, rig, colCtx);
+
+    // 1. Step with Gravity preset -> backpack should sag downward (-Y)
+    const params = { ...DEFAULT_MOTION_PARAMS, preset: 'gravity', gravity: 100, bodyCollision: true, floorCollision: true };
+    for (let i = 0; i < 40; i += 1) {
+      spine.rotation.x = 0.28 * Math.sin(i * 0.15); // lean forward/back like running
+      charRoot.updateMatrixWorld(true);
+      sim.step(1 / 60, socket, rig, params, colCtx);
+    }
+    assert.ok(rootBone.position.y < -0.005, `Expected backpack to sag under gravity (got y=${rootBone.position.y})`);
+
+    // 2. Push socket right into the torso & step -> Body Collision must detect contact and push outward!
+    socket.position.set(0, 0.05, -0.04);
+    charRoot.updateMatrixWorld(true);
+    sim.step(1 / 60, socket, rig, params, colCtx);
+    assert.ok(sim.lastContacts.length > 0, 'Expected active torso collision contact when backpack overlaps torso');
+    assert.ok(sim.lastContacts.some((c) => /torso|back/i.test(c.partName)), 'Expected Torso / Back contact');
+
+    // 3. Lower character so equipment touches floor -> Floor Collision must detect Floor contact!
+    socket.position.set(0, -1.35, -0.35);
+    charRoot.updateMatrixWorld(true);
+    sim.step(1 / 60, socket, rig, params, colCtx);
+    assert.ok(sim.lastContacts.some((c) => c.capsuleId === 'floor'), 'Expected Floor collision contact');
+  });
+});

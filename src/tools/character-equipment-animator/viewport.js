@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
 import { TransformControls } from 'three/examples/jsm/controls/TransformControls.js';
+import { CollisionDebugOverlay } from './collisions.js';
 
 /**
  * Interactive 3D studio viewport for Character Equipment Animator.
@@ -22,9 +23,11 @@ export class EquipmentViewport {
     this.disposed = false;
     this.addPointMode = false;
     this.gizmoMode = 'rig'; // 'rig' | 'move' | 'rotate' | 'scale'
+    this.objectSelected = false; // Object-only selection mode (hides rig clutter, highlights equipment, enables direct drag)
     this.showRigOverlay = true;
     this.showAttachmentMarker = true;
     this.showCharacterSkeleton = false;
+    this.showCollisions = false;
     this.showGrid = true;
 
     this.characterRoot = null;
@@ -178,7 +181,23 @@ export class EquipmentViewport {
     this.boneLineObj = null;
     this.skelHelper = null;
 
-    // Pointer raycasting for clicking rig points or placing new points on equipment
+    // Live wireframe overlay for character body collision capsules & equipment probes
+    this.collisionOverlay = new CollisionDebugOverlay();
+    this.scene.add(this.collisionOverlay.group);
+
+    // Amber bounding-box selection highlight shown around the equipment when selected
+    this.selectionBoxHelper = null;
+
+    // Direct screen-plane drag state when dragging the selected equipment object directly
+    this._directDrag = {
+      active: false,
+      plane: new THREE.Plane(),
+      startHitWorld: new THREE.Vector3(),
+      startSocketWorld: new THREE.Vector3(),
+      tmpHit: new THREE.Vector3(),
+    };
+
+    // Pointer raycasting for clicking equipment, rig points, or placing new points
     this._raycaster = new THREE.Raycaster();
     this._pointer = new THREE.Vector2();
     this._pointerDownPos = { x: 0, y: 0 };
@@ -188,9 +207,11 @@ export class EquipmentViewport {
     this._onPointerUp = this._handlePointerUp.bind(this);
 
     const dom = this.renderer.domElement;
-    dom.addEventListener('pointerdown', this._onPointerDown);
+    // Capture phase on pointerdown so direct object dragging preempts OrbitControls cleanly
+    dom.addEventListener('pointerdown', this._onPointerDown, true);
     dom.addEventListener('pointermove', this._onPointerMove);
     dom.addEventListener('pointerup', this._onPointerUp);
+    window.addEventListener('pointerup', this._onPointerUp);
 
     // Axis orientation cube 2D overlay context
     this._axisCtx = this.axisCanvas ? this.axisCanvas.getContext('2d') : null;
@@ -200,11 +221,10 @@ export class EquipmentViewport {
     this._ro.observe(this.container);
     this.resize();
 
-    // Render loop
+    // Render loop (deferred via rAF so constructor completes before first onFrame callback)
     this._clock = new THREE.Clock();
-    this._raf = 0;
     this._tick = this._tick.bind(this);
-    this._tick();
+    this._raf = requestAnimationFrame(this._tick);
   }
 
   _createAttachmentMarker() {
@@ -309,33 +329,77 @@ export class EquipmentViewport {
         this.attachmentMarkerGroup.visible = this.showAttachmentMarker;
       }
     }
+    this._rebuildSelectionHelper();
     this.syncRigPoints(this.rigPoints, this.selectedPointId);
   }
 
+  _rebuildSelectionHelper() {
+    if (this.selectionBoxHelper) {
+      this.scene.remove(this.selectionBoxHelper);
+      this.selectionBoxHelper.geometry?.dispose?.();
+      this.selectionBoxHelper.material?.dispose?.();
+      this.selectionBoxHelper = null;
+    }
+    if (!this.equipmentContainer) return;
+    this.selectionBoxHelper = new THREE.BoxHelper(this.equipmentContainer, 0xffc845);
+    this.selectionBoxHelper.material.transparent = true;
+    this.selectionBoxHelper.material.opacity = 0.85;
+    this.selectionBoxHelper.visible = this.objectSelected;
+    this.selectionBoxHelper.userData.isViewportHelper = true;
+    this.scene.add(this.selectionBoxHelper);
+  }
+
   isDraggingEquipment() {
-    return this._draggingGizmo && this.gizmoMode !== 'rig';
+    return (this._draggingGizmo && this.gizmoMode !== 'rig') || this._directDrag.active;
+  }
+
+  setObjectSelected(selected, preferredMode = 'move') {
+    const next = !!selected && !!this.socketGroup;
+    this.objectSelected = next;
+    if (next) {
+      if (this.addPointMode) this.setAddPointMode(false);
+      this.gizmoMode = ['move', 'rotate', 'scale'].includes(preferredMode) ? preferredMode : 'move';
+      this.rigOverlayGroup.visible = false; // Hide rig-point clutter so ONLY the equipment object is active
+    } else {
+      this.gizmoMode = 'rig';
+      this.rigOverlayGroup.visible = this.showRigOverlay;
+    }
+    if (this.selectionBoxHelper) {
+      this.selectionBoxHelper.visible = this.objectSelected;
+    }
+    this._attachGizmoToSelected();
+    this.renderer.domElement.style.cursor = this.objectSelected ? 'move' : (this.addPointMode ? 'crosshair' : 'grab');
   }
 
   setGizmoMode(mode = 'rig') {
     const valid = ['rig', 'move', 'rotate', 'scale'].includes(mode) ? mode : 'rig';
     this.gizmoMode = valid;
+    this.objectSelected = valid !== 'rig' && !!this.socketGroup;
     if (valid !== 'rig' && this.addPointMode) {
       this.setAddPointMode(false);
     }
+    this.rigOverlayGroup.visible = this.objectSelected ? false : this.showRigOverlay;
+    if (this.selectionBoxHelper) {
+      this.selectionBoxHelper.visible = this.objectSelected;
+    }
+    this.renderer.domElement.style.cursor = this.objectSelected ? 'move' : (this.addPointMode ? 'crosshair' : 'grab');
     this._attachGizmoToSelected();
   }
 
   setAddPointMode(enabled) {
     this.addPointMode = !!enabled;
-    this.renderer.domElement.style.cursor = this.addPointMode ? 'crosshair' : 'grab';
+    this.renderer.domElement.style.cursor = this.addPointMode ? 'crosshair' : (this.objectSelected ? 'move' : 'grab');
     if (!this.addPointMode) this.hoverMarker.visible = false;
-    if (this.addPointMode && this.gizmoMode !== 'rig') {
+    if (this.addPointMode && (this.gizmoMode !== 'rig' || this.objectSelected)) {
+      this.objectSelected = false;
       this.gizmoMode = 'rig';
+      this.rigOverlayGroup.visible = this.showRigOverlay;
+      if (this.selectionBoxHelper) this.selectionBoxHelper.visible = false;
       this._attachGizmoToSelected();
     }
   }
 
-  setVisibilityOptions({ showRigOverlay, showAttachmentMarker, showCharacterSkeleton, showGrid } = {}) {
+  setVisibilityOptions({ showRigOverlay, showAttachmentMarker, showCharacterSkeleton, showCollisions, showGrid } = {}) {
     if (showRigOverlay !== undefined) {
       this.showRigOverlay = showRigOverlay;
       this.rigOverlayGroup.visible = showRigOverlay;
@@ -350,10 +414,23 @@ export class EquipmentViewport {
       this.showCharacterSkeleton = showCharacterSkeleton;
       if (this.skelHelper) this.skelHelper.visible = showCharacterSkeleton;
     }
+    if (showCollisions !== undefined) {
+      this.showCollisions = showCollisions;
+      this.collisionOverlay?.setVisible(showCollisions);
+    }
     if (showGrid !== undefined) {
       this.showGrid = showGrid;
       this.gridHelper.visible = showGrid;
     }
+  }
+
+  rebuildCollisionOverlay(bodyColliders, equipProbes) {
+    this.collisionOverlay?.rebuild(bodyColliders, equipProbes);
+    this.collisionOverlay?.setVisible(this.showCollisions);
+  }
+
+  updateCollisionOverlay(bodyColliders, rig, equipProbes, contacts, activeSlot) {
+    this.collisionOverlay?.update(bodyColliders, rig, equipProbes, contacts, activeSlot);
   }
 
   syncRigPoints(rigPoints = [], selectedPointId = null) {
@@ -525,12 +602,68 @@ export class EquipmentViewport {
     return meshes;
   }
 
+  _intersectEquipmentHit() {
+    if (!this.equipmentContainer) return null;
+    const meshes = this._getEquipmentMeshes();
+    if (meshes.length) {
+      const hits = this._raycaster.intersectObjects(meshes, false);
+      if (hits.length > 0) return hits[0].point.clone();
+    }
+    // Fallback to live world bounding box so clicking anywhere inside the amber selection frame grabs smoothly
+    this.equipmentContainer.updateMatrixWorld(true);
+    const box = new THREE.Box3().setFromObject(this.equipmentContainer);
+    if (!box.isEmpty()) {
+      const pt = new THREE.Vector3();
+      if (this._raycaster.ray.intersectBox(box, pt)) return pt;
+    }
+    return null;
+  }
+
   _handlePointerDown(e) {
     if (e.button !== 0) return;
     this._pointerDownPos = { x: e.clientX, y: e.clientY };
+
+    // Direct drag on equipment object when Object-Only Move mode is active (and not grabbing a TransformControls axis)
+    if (this.objectSelected && this.gizmoMode === 'move' && !this._draggingGizmo && !this.addPointMode && this.socketGroup) {
+      if (this.transformControls.axis) return;
+      this._updatePointer(e);
+      this._raycaster.setFromCamera(this._pointer, this.camera);
+      const hitPoint = this._intersectEquipmentHit();
+      if (hitPoint) {
+        e.stopImmediatePropagation();
+        const camDir = new THREE.Vector3();
+        this.camera.getWorldDirection(camDir);
+        this._directDrag.active = true;
+        this._directDrag.startHitWorld.copy(hitPoint);
+        this._directDrag.plane.setFromNormalAndCoplanarPoint(camDir.negate(), hitPoint);
+        this.socketGroup.updateMatrixWorld(true);
+        this.socketGroup.getWorldPosition(this._directDrag.startSocketWorld);
+        this.controls.enabled = false;
+        this.renderer.domElement.style.cursor = 'grabbing';
+      }
+    }
   }
 
   _handlePointerMove(e) {
+    if (this._directDrag.active && this.socketGroup) {
+      this._updatePointer(e);
+      this._raycaster.setFromCamera(this._pointer, this.camera);
+      if (this._raycaster.ray.intersectPlane(this._directDrag.plane, this._directDrag.tmpHit)) {
+        const delta = this._directDrag.tmpHit.clone().sub(this._directDrag.startHitWorld);
+        const targetWorld = this._directDrag.startSocketWorld.clone().add(delta);
+        if (this.socketGroup.parent) {
+          this.socketGroup.parent.updateMatrixWorld(true);
+          const localPos = this.socketGroup.parent.worldToLocal(targetWorld);
+          this.socketGroup.position.copy(localPos);
+        } else {
+          this.socketGroup.position.copy(targetWorld);
+        }
+        this.socketGroup.updateMatrixWorld(true);
+        this.callbacks.onEquipmentGizmoChange?.(this.socketGroup);
+      }
+      return;
+    }
+
     if (!this.addPointMode || this._draggingGizmo) {
       this.hoverMarker.visible = false;
       return;
@@ -552,7 +685,16 @@ export class EquipmentViewport {
   }
 
   _handlePointerUp(e) {
+    if (this._directDrag.active) {
+      this._directDrag.active = false;
+      this.controls.enabled = true;
+      this.renderer.domElement.style.cursor = this.objectSelected ? 'move' : 'grab';
+      this.callbacks.onEquipmentGizmoEnd?.();
+      return;
+    }
+
     if (e.button !== 0 || this._draggingGizmo) return;
+    if (e.target !== this.renderer.domElement) return;
     const dist = Math.hypot(e.clientX - this._pointerDownPos.x, e.clientY - this._pointerDownPos.y);
     if (dist > 6) return; // Was an orbit drag, not a click
 
@@ -584,6 +726,22 @@ export class EquipmentViewport {
           this.callbacks.onRigPointAdded?.(localPos);
           return;
         }
+      }
+      return;
+    }
+
+    // 3. Direct click on the equipment selects ONLY the equipment object to move/reposition it!
+    if (this.equipmentContainer && this.socketGroup) {
+      const hitPoint = this._intersectEquipmentHit();
+      if (hitPoint) {
+        if (!this.objectSelected) {
+          this.callbacks.onObjectSelectionChanged?.(true);
+        }
+        return;
+      }
+      // Clicking empty space (away from gizmo & equipment) deselects object back to normal view
+      if (this.objectSelected && !this.transformControls.axis) {
+        this.callbacks.onObjectSelectionChanged?.(false);
       }
     }
   }
@@ -718,10 +876,15 @@ export class EquipmentViewport {
     const dt = Math.min(this._clock.getDelta(), 0.1);
 
     // Let controller update AnimationMixer + secondary-motion physics
-    this.callbacks.onFrame?.(dt);
+    this.callbacks.onFrame?.(dt, this);
 
     // Keep 3D gizmo glued to the selected rig point as the character moves
     this._syncGizmoProxyPosition();
+
+    // Keep amber selection highlight synced around the equipment
+    if (this.selectionBoxHelper && this.objectSelected && this.equipmentContainer) {
+      this.selectionBoxHelper.update();
+    }
 
     this.controls.update();
     this.renderer.render(this.scene, this.camera);
@@ -733,9 +896,16 @@ export class EquipmentViewport {
     cancelAnimationFrame(this._raf);
     this._ro.disconnect();
     const dom = this.renderer.domElement;
-    dom.removeEventListener('pointerdown', this._onPointerDown);
+    dom.removeEventListener('pointerdown', this._onPointerDown, true);
     dom.removeEventListener('pointermove', this._onPointerMove);
     dom.removeEventListener('pointerup', this._onPointerUp);
+    window.removeEventListener('pointerup', this._onPointerUp);
+    if (this.selectionBoxHelper) {
+      this.scene.remove(this.selectionBoxHelper);
+      this.selectionBoxHelper.geometry?.dispose?.();
+      this.selectionBoxHelper.material?.dispose?.();
+    }
+    this.collisionOverlay?.dispose();
     this.transformControls.detach();
     this.transformControls.dispose();
     this.controls.dispose();

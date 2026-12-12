@@ -20,6 +20,7 @@ import {
   validateRigWeights,
 } from './rigger.js';
 import { DEFAULT_MOTION_PARAMS, SecondaryMotionSimulator } from './physics.js';
+import { buildCharacterBodyColliders, buildEquipmentProbes } from './collisions.js';
 import {
   exportCombinedAnimatedGlb,
   restoreNodeTransforms,
@@ -28,7 +29,7 @@ import {
 } from './exporter.js';
 import { EquipmentViewport } from './viewport.js';
 
-const SAMPLE_CHARACTER_URL = '/vault/models/benchbot.glb';
+const SAMPLE_CHARACTER_URL = '/vault/models/opt/benchbot.glb?v=20261211';
 const SAMPLE_CHARACTER_NAME = 'AssetBench-Robot.glb';
 const SAMPLE_EQUIPMENT_URL = '/tools/character-equipment-animator/sample-backpack.glb';
 const SAMPLE_EQUIPMENT_NAME = 'Backpack.glb';
@@ -80,7 +81,7 @@ function downloadBlob(blob, filename) {
 }
 
 const ICONS = {
-  cubeLogo: `<svg class="cea-logo__cube" viewBox="0 0 36 36" fill="none" aria-hidden="true"><path d="M18 3L31 10.5V25.5L18 33L5 25.5V10.5L18 3Z" fill="#f5b025"/><path d="M18 3L31 10.5L18 18L5 10.5L18 3Z" fill="#ffd260"/><path d="M18 18L31 10.5V25.5L18 33V18Z" fill="#d98c0b"/><path d="M18 18V33M18 18L5 10.5M18 18L31 10.5" stroke="#111520" stroke-width="1.6"/></svg>`,
+  cubeLogo: `<img class="cea-logo__cube" src="/branding/asset-bench-logo.png" alt="AssetBench logo" width="32" height="32" decoding="async" />`,
   person: `<svg width="15" height="15" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><circle cx="12" cy="7" r="4"/><path d="M4 21v-2a6 6 0 0 1 6-6h4a6 6 0 0 1 6 6v2H4z"/></svg>`,
   pack: `<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="5" y="7" width="14" height="14" rx="3"/><path d="M9 7V5a3 3 0 0 1 6 0v2"/><path d="M9 14h6"/></svg>`,
   wrench: `<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14.7 6.3a1 1 0 0 0 0 1.4l1.6 1.6a1 1 0 0 0 1.4 0l3.77-3.77a6 6 0 0 1-7.94 7.94l-6.91 6.91a2.12 2.12 0 0 1-3-3l6.91-6.91a6 6 0 0 1 7.94-7.94l-3.76 3.76z"/></svg>`,
@@ -93,6 +94,7 @@ const ICONS = {
   staticBox: `<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 3l8 4.5v9L12 21l-8-4.5v-9L12 3z"/><path d="M12 12l8-4.5M12 12v9M12 12L4 7.5"/></svg>`,
   swayWaves: `<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M3 8c3-2.5 6 2.5 9 0s6 2.5 9 0"/><path d="M3 13c3-2.5 6 2.5 9 0s6 2.5 9 0"/><path d="M3 18c3-2.5 6 2.5 9 0s6 2.5 9 0"/></svg>`,
   bounceArrows: `<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 4v16"/><path d="M8 8l4-4 4 4"/><path d="M8 16l4 4 4-4"/></svg>`,
+  gravityDrop: `<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v11"/><path d="M8 10l4 4 4-4"/><circle cx="12" cy="18.5" r="2.5"/></svg>`,
   fullscreen: `<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M8 3H5a2 2 0 0 0-2 2v3m18 0V5a2 2 0 0 0-2-2h-3m0 18h3a2 2 0 0 0 2-2v-3M3 16v3a2 2 0 0 0 2 2h3"/></svg>`,
   camera: `<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z"/><circle cx="12" cy="13" r="4"/></svg>`,
   gear: `<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>`,
@@ -106,6 +108,7 @@ const ICONS = {
   rotate: `<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M21 12a9 9 0 1 1-2.64-6.36L21 8"/><path d="M21 3v5h-5"/></svg>`,
   scale: `<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><polyline points="15 3 21 3 21 9"/><polyline points="9 21 3 21 3 15"/><line x1="21" y1="3" x2="14" y2="10"/><line x1="3" y1="21" x2="10" y2="14"/></svg>`,
   rigNode: `<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><circle cx="12" cy="12" r="3"/><circle cx="19" cy="5" r="2"/><circle cx="5" cy="19" r="2"/><line x1="14.2" y1="9.8" x2="17.5" y2="6.5"/><line x1="9.8" y1="14.2" x2="6.5" y2="17.5"/></svg>`,
+  selectObj: `<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 4l7.2 16 2.6-6.2L20 11.2 4 4z"/></svg>`,
   hand: `<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M18 11V6a2 2 0 0 0-4 0v4"/><path d="M14 10V4a2 2 0 0 0-4 0v6"/><path d="M10 10.5V6a2 2 0 0 0-4 0v8"/><path d="M18 8a2 2 0 1 1 4 0v6a8 8 0 0 1-8 8h-2c-2.8 0-4.5-.8-5.9-2.2L3.3 16a2 2 0 0 1 2.8-2.8L8 15"/></svg>`,
 };
 
@@ -152,9 +155,13 @@ export function mount(container) {
     clipThumbs: new Map(),
     exportClipSelection: new Set(),
 
-    // Motion
+    // Motion & Collisions
     motion: { ...DEFAULT_MOTION_PARAMS },
     simulator: new SecondaryMotionSimulator(),
+    bodyColliders: null,
+    equipProbes: [],
+    showCollisions: false,
+    lastContactText: 'Clear',
 
     // Export
     exporting: false,
@@ -164,6 +171,7 @@ export function mount(container) {
     combinedThumb: '',
     addPointMode: false,
     gizmoMode: 'rig', // 'rig' | 'move' | 'rotate' | 'scale'
+    objectSelected: false,
   };
 
   const thumbRenderer = new ThumbnailRenderer();
@@ -174,13 +182,13 @@ export function mount(container) {
         <!-- A. TOP HEADER -->
         <div class="cea-topbar">
           <div class="cea-brand-group">
-            <div class="cea-logo">
+            <a class="cea-logo" href="/" title="AssetBench Home">
               ${ICONS.cubeLogo}
               <span class="cea-logo__asset">Asset</span><span class="cea-logo__bench">Bench</span>
-            </div>
+            </a>
             <span class="cea-divider" aria-hidden="true"></span>
             <div class="cea-title-stack">
-              <h1 class="cea-tool-title">Character <span>Equipment Animator</span></h1>
+              <h1 class="cea-tool-title">Character <span>Equipment Creator</span></h1>
               <span class="cea-title-sub">ASSETBENCH.CO.UK · ATTACH. RIG. ANIMATE. EXPORT.</span>
             </div>
           </div>
@@ -270,12 +278,22 @@ export function mount(container) {
           <!-- D. CENTRAL 3D VIEWPORT -->
           <section class="cea-viewport-shell" id="ceaViewportShell">
             <div class="cea-viewport-host" id="ceaViewportHost"></div>
+            <div class="cea-poster-overlay" id="ceaPosterOverlay" style="position:absolute;inset:0;z-index:18;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;background:radial-gradient(circle at 50% 42%,rgba(245,158,11,0.14),rgba(10,12,18,0.92) 72%);padding:24px;text-align:center;">
+              <img src="/vault/benchbot-mascot-sm.webp?v=20261211" alt="BenchBot character preview" width="200" height="200" decoding="async" style="width:180px;height:180px;object-fit:contain;filter:drop-shadow(0 14px 28px rgba(0,0,0,0.55));" />
+              <div style="max-width:340px;">
+                <p style="margin:0 0 6px;font-size:15px;font-weight:700;color:#f8fafc;">Load a character &amp; equipment to start rigging</p>
+                <p style="margin:0;font-size:12.5px;color:#94a3b8;">Drop your own GLBs on the left, or load our rigged BenchBot &amp; Backpack demo in one click.</p>
+              </div>
+              <button type="button" class="cea-btn-amber" id="ceaLoadDemoBtn" style="width:auto;padding:10px 20px;">▶ Load Demo Robot &amp; Backpack</button>
+            </div>
             <canvas class="cea-axis-cube" id="ceaAxisCanvas" width="96" height="96" title="Click to reset camera view"></canvas>
 
             <div class="cea-vp-toast" id="ceaToast"></div>
 
-            <!-- Clearly labelled in-viewport Object Transform & Place in Hand toolbar -->
+            <!-- Clearly labelled in-viewport Object Selection, Transform & Place in Hand toolbar -->
             <div class="cea-vp-transform-bar" role="toolbar" aria-label="Viewport object transform controls">
+              <button type="button" class="cea-tbar-btn cea-tbar-btn--select" id="ceaSelectObjBtn" title="Select ONLY the equipment object to drag & reposition it cleanly (Q)">${ICONS.selectObj} Select Object</button>
+              <span class="cea-tbar-sep" aria-hidden="true"></span>
               <button type="button" class="cea-tbar-btn" data-gizmo="move" title="Move equipment in 3D viewport (W)">${ICONS.move} Move</button>
               <button type="button" class="cea-tbar-btn" data-gizmo="rotate" title="Rotate equipment in 3D viewport (E)">${ICONS.rotate} Rotate</button>
               <button type="button" class="cea-tbar-btn" data-gizmo="scale" title="Scale equipment in 3D viewport (R)">${ICONS.scale} Scale</button>
@@ -307,6 +325,7 @@ export function mount(container) {
               <label class="cea-check-row"><span>Show Rig Points &amp; Gizmo</span><input type="checkbox" id="ceaOptRig" checked /></label>
               <label class="cea-check-row"><span>Attachment Marker</span><input type="checkbox" id="ceaOptMarker" checked /></label>
               <label class="cea-check-row"><span>Character Skeleton</span><input type="checkbox" id="ceaOptSkel" /></label>
+              <label class="cea-check-row"><span>Collision Hulls</span><input type="checkbox" id="ceaOptCollisions" /></label>
               <label class="cea-check-row"><span>Ground Grid</span><input type="checkbox" id="ceaOptGrid" checked /></label>
               <div class="cea-vp-pop-btns">
                 <button type="button" class="cea-btn-mini" id="ceaFrameCharBtn">Frame Hero</button>
@@ -315,6 +334,8 @@ export function mount(container) {
             </div>
 
             <div class="cea-vp-dock">
+              <span class="cea-vp-brand" aria-label="AssetBench"><img src="/branding/asset-bench-logo.png" alt="" width="16" height="16" decoding="async" /><span>ASSETBENCH</span></span>
+              <span class="cea-vp-dock-sep" aria-hidden="true"></span>
               <div class="cea-vp-hint" id="ceaVpHint">${ICONS.mouse} <span>Drag to adjust rig points</span></div>
               <span class="cea-vp-dock-sep" aria-hidden="true"></span>
               <button type="button" class="cea-dock-btn is-active" data-cam-view="hero" title="3/4 Hero profile view">3/4 Hero</button>
@@ -409,6 +430,10 @@ export function mount(container) {
                   ${ICONS.bounceArrows}
                   <span>Bounce</span>
                 </button>
+                <button type="button" class="cea-preset-card" data-preset="gravity" title="World gravity sag, pendulum hang &amp; body collision (ideal for backpacks, capes, pouches)">
+                  ${ICONS.gravityDrop}
+                  <span>Gravity</span>
+                </button>
               </div>
 
               <div class="cea-slider-group">
@@ -432,6 +457,32 @@ export function mount(container) {
                     <input type="range" class="cea-slider" id="ceaSwaySlider" min="0" max="100" step="1" value="40" />
                     <span class="cea-pct-pill" id="ceaSwayVal">40%</span>
                   </div>
+                </div>
+                <div class="cea-slider-item">
+                  <div class="cea-field-label"><span>Gravity Pull (Backpack / Hang)</span></div>
+                  <div class="cea-slider-row">
+                    <input type="range" class="cea-slider" id="ceaGravitySlider" min="0" max="100" step="1" value="65" />
+                    <span class="cea-pct-pill" id="ceaGravityVal">65%</span>
+                  </div>
+                </div>
+              </div>
+
+              <!-- Weapon / Shield / Backpack Body & Floor Collision -->
+              <div class="cea-collision-box" id="ceaCollisionBox">
+                <div class="cea-collision-head">
+                  <span class="cea-collision-title">Equipment Collision</span>
+                  <span class="cea-contact-badge" id="ceaContactBadge">Clear</span>
+                </div>
+                <div class="cea-collision-row">
+                  <label class="cea-col-chk" title="Stop weapons, shields &amp; backpacks from clipping through torso, arms, head &amp; legs">
+                    <input type="checkbox" id="ceaBodyColChk" checked />
+                    <span>Body</span>
+                  </label>
+                  <label class="cea-col-chk" title="Prevent weapons, shields &amp; capes from sinking through the floor">
+                    <input type="checkbox" id="ceaFloorColChk" checked />
+                    <span>Floor</span>
+                  </label>
+                  <button type="button" class="cea-hulls-btn" id="ceaShowHullsBtn" title="Visualize character body capsules &amp; equipment collision spheres">Show Hulls</button>
                 </div>
               </div>
 
@@ -457,6 +508,10 @@ export function mount(container) {
                   <div class="cea-slider-item">
                     <div class="cea-field-label"><span>Max Angle Clamp</span><span id="ceaMaxAngVal">22°</span></div>
                     <input type="range" class="cea-slider" id="ceaMaxAngSlider" min="5" max="45" step="1" value="22" />
+                  </div>
+                  <div class="cea-slider-item">
+                    <div class="cea-field-label"><span>Collision Clearance</span><span id="ceaPadVal">15 mm</span></div>
+                    <input type="range" class="cea-slider" id="ceaPadSlider" min="0" max="60" step="2" value="15" />
                   </div>
                   <div class="cea-field-label">
                     <span>Rigging Mode</span>
@@ -561,10 +616,12 @@ export function mount(container) {
     optRig: container.querySelector('#ceaOptRig'),
     optMarker: container.querySelector('#ceaOptMarker'),
     optSkel: container.querySelector('#ceaOptSkel'),
+    optCollisions: container.querySelector('#ceaOptCollisions'),
     optGrid: container.querySelector('#ceaOptGrid'),
     frameCharBtn: container.querySelector('#ceaFrameCharBtn'),
     focusEquipBtn: container.querySelector('#ceaFocusEquipBtn'),
     vpHint: container.querySelector('#ceaVpHint'),
+    selectObjBtn: container.querySelector('#ceaSelectObjBtn'),
     handMenuBtn: container.querySelector('#ceaHandMenuBtn'),
     handPopover: container.querySelector('#ceaHandPopover'),
     handPresetList: container.querySelector('#ceaHandPresetList'),
@@ -598,6 +655,14 @@ export function mount(container) {
     bounceVal: container.querySelector('#ceaBounceVal'),
     swaySlider: container.querySelector('#ceaSwaySlider'),
     swayVal: container.querySelector('#ceaSwayVal'),
+    gravitySlider: container.querySelector('#ceaGravitySlider'),
+    gravityVal: container.querySelector('#ceaGravityVal'),
+    bodyColChk: container.querySelector('#ceaBodyColChk'),
+    floorColChk: container.querySelector('#ceaFloorColChk'),
+    showHullsBtn: container.querySelector('#ceaShowHullsBtn'),
+    contactBadge: container.querySelector('#ceaContactBadge'),
+    padSlider: container.querySelector('#ceaPadSlider'),
+    padVal: container.querySelector('#ceaPadVal'),
 
     advToggle: container.querySelector('#ceaAdvToggle'),
     advArrow: container.querySelector('#ceaAdvArrow'),
@@ -643,15 +708,56 @@ export function mount(container) {
     toastTimer = setTimeout(() => el.toast.classList.remove('is-visible'), ms);
   }
 
+  function getCollisionContext() {
+    return {
+      bodyColliders: state.bodyColliders,
+      equipProbes: state.equipProbes,
+      activeSlot: state.selectedSlot,
+    };
+  }
+
+  function rebuildCollisions() {
+    state.bodyColliders = state.characterRoot ? buildCharacterBodyColliders(state.characterRoot) : null;
+    state.equipProbes = state.equipmentRig ? buildEquipmentProbes(state.equipmentRig) : [];
+    viewport.rebuildCollisionOverlay(state.bodyColliders, state.equipProbes);
+  }
+
+  function setShowCollisions(show) {
+    state.showCollisions = Boolean(show);
+    el.showHullsBtn.classList.toggle('is-active', state.showCollisions);
+    el.showHullsBtn.textContent = state.showCollisions ? 'Hulls: ON' : 'Show Hulls';
+    el.optCollisions.checked = state.showCollisions;
+    viewport.setVisibilityOptions({ showCollisions: state.showCollisions });
+  }
+
   // Initialize 3D Viewport
   const viewport = new EquipmentViewport(el.viewportHost, el.axisCanvas, {
-    onFrame(dt) {
-      if (state.mixer && state.playing && state.activeAction) {
+    onFrame(dt, vp) {
+      const draggingObj = vp ? vp.isDraggingEquipment() : false;
+      // Hold character pose steady while user is actively dragging/repositioning the object
+      if (state.mixer && state.playing && state.activeAction && !draggingObj) {
         state.mixer.update(dt * state.playbackSpeed);
       }
-      if (state.socketGroup && state.equipmentRig && state.characterRoot && !viewport.isDraggingEquipment()) {
-        state.simulator.step(dt * state.playbackSpeed, state.socketGroup, state.equipmentRig, state.motion);
+      const colCtx = getCollisionContext();
+      if (state.socketGroup && state.equipmentRig && state.characterRoot && !draggingObj) {
+        state.simulator.step(dt * state.playbackSpeed, state.socketGroup, state.equipmentRig, state.motion, colCtx);
       }
+      const contacts = state.simulator.lastContacts || [];
+      if (state.showCollisions) {
+        vp?.updateCollisionOverlay(state.bodyColliders, state.equipmentRig, state.equipProbes, contacts, state.selectedSlot);
+      }
+      // Update live contact badge only when text changes (0 DOM churn)
+      const nextText = contacts.length
+        ? `Hit: ${contacts[0].partName}`
+        : (state.motion.bodyCollision || state.motion.floorCollision ? 'Clear' : 'Off');
+      if (nextText !== state.lastContactText && el.contactBadge) {
+        state.lastContactText = nextText;
+        el.contactBadge.textContent = nextText;
+        el.contactBadge.classList.toggle('is-hit', contacts.length > 0);
+      }
+    },
+    onObjectSelectionChanged(selected) {
+      setObjectSelected(selected, 'move');
     },
     onEquipmentGizmoChange(socketGroup) {
       if (!socketGroup) return;
@@ -675,7 +781,7 @@ export function mount(container) {
       syncTransformInputsFromState();
     },
     onEquipmentGizmoEnd() {
-      state.simulator.reset(state.socketGroup, state.equipmentRig);
+      state.simulator.reset(state.socketGroup, state.equipmentRig, getCollisionContext());
       scheduleCombinedThumbRefresh();
     },
     onRigPointAdded(localPos) {
@@ -964,25 +1070,54 @@ export function mount(container) {
     }
   }
 
+  function syncObjectSelectionUI() {
+    el.selectObjBtn.classList.toggle('is-active', state.objectSelected);
+    el.selectObjBtn.innerHTML = state.objectSelected
+      ? `${ICONS.selectObj} Object Selected`
+      : `${ICONS.selectObj} Select Object`;
+    container.querySelectorAll('[data-gizmo]').forEach((b) => {
+      b.classList.toggle('is-active', b.dataset.gizmo === state.gizmoMode);
+    });
+    const hints = {
+      rig: 'Click object to select it, or drag amber rig points',
+      move: 'Object selected — drag mesh directly or RGB arrows (W) · Esc to deselect',
+      rotate: 'Object selected — drag RGB rings to rotate (E) · Esc to deselect',
+      scale: 'Object selected — drag handles to scale (R) · Esc to deselect',
+    };
+    if (!state.addPointMode) {
+      el.vpHint.innerHTML = `${ICONS.mouse} <span>${hints[state.gizmoMode]}</span>`;
+    }
+  }
+
+  function setObjectSelected(selected, preferredMode = 'move') {
+    if (selected && !state.socketGroup) {
+      showToast('Load equipment first to select & move it');
+      return;
+    }
+    const next = !!selected;
+    state.objectSelected = next;
+    if (next) {
+      if (state.addPointMode) setAddPointMode(false);
+      state.gizmoMode = ['move', 'rotate', 'scale'].includes(preferredMode) ? preferredMode : 'move';
+    } else {
+      state.gizmoMode = 'rig';
+    }
+    viewport.setObjectSelected(next, state.gizmoMode);
+    syncObjectSelectionUI();
+    if (next) {
+      showToast('Object selected — drag directly on the object or use Move / Rotate / Scale');
+    }
+  }
+
   function setGizmoMode(mode) {
     const valid = ['rig', 'move', 'rotate', 'scale'].includes(mode) ? mode : 'rig';
     state.gizmoMode = valid;
+    state.objectSelected = valid !== 'rig' && !!state.socketGroup;
     if (valid !== 'rig' && state.addPointMode) {
       setAddPointMode(false);
     }
     viewport.setGizmoMode(valid);
-    container.querySelectorAll('[data-gizmo]').forEach((b) => {
-      b.classList.toggle('is-active', b.dataset.gizmo === valid);
-    });
-    const hints = {
-      rig: 'Drag to adjust rig points',
-      move: 'Drag RGB arrows to move object (W)',
-      rotate: 'Drag RGB rings to rotate object (E)',
-      scale: 'Drag handles to scale object (R)',
-    };
-    if (!state.addPointMode) {
-      el.vpHint.innerHTML = `${ICONS.mouse} <span>${hints[valid]}</span>`;
-    }
+    syncObjectSelectionUI();
   }
 
   function setAddPointMode(enabled) {
@@ -990,13 +1125,16 @@ export function mount(container) {
     el.addPointBtn.classList.toggle('is-active', state.addPointMode);
     el.addPointBtn.textContent = state.addPointMode ? '✓ Placing Rig Points (Done)' : '+ Add Rig Point';
     el.vpHint.classList.toggle('is-adding', state.addPointMode);
-    if (state.addPointMode && state.gizmoMode !== 'rig') {
+    if (state.addPointMode && (state.gizmoMode !== 'rig' || state.objectSelected)) {
+      state.objectSelected = false;
       state.gizmoMode = 'rig';
       container.querySelectorAll('[data-gizmo]').forEach((b) => b.classList.toggle('is-active', b.dataset.gizmo === 'rig'));
+      el.selectObjBtn.classList.remove('is-active');
+      el.selectObjBtn.innerHTML = `${ICONS.selectObj} Select Object`;
     }
     el.vpHint.innerHTML = state.addPointMode
       ? `${ICONS.mouse} <span>Click on the equipment mesh to add a rig point (Esc to finish)</span>`
-      : `${ICONS.mouse} <span>Drag to adjust rig points</span>`;
+      : `${ICONS.mouse} <span>Click object to select it, or drag amber rig points</span>`;
     viewport.setAddPointMode(state.addPointMode);
     refreshRigUI();
   }
@@ -1087,6 +1225,7 @@ export function mount(container) {
     el.strengthSlider.max = od ? '400' : '100';
     el.bounceSlider.max = od ? '400' : '100';
     el.swaySlider.max = od ? '400' : '100';
+    el.gravitySlider.max = od ? '300' : '100';
     el.stiffSlider.min = od ? '1' : '4';
     el.stiffSlider.max = od ? '60' : '32';
     el.dampSlider.min = od ? '0.02' : '0.12';
@@ -1101,6 +1240,7 @@ export function mount(container) {
       state.motion.strength = Math.min(100, state.motion.strength);
       state.motion.bounce = Math.min(100, state.motion.bounce);
       state.motion.sway = Math.min(100, state.motion.sway);
+      state.motion.gravity = Math.min(100, state.motion.gravity);
       state.motion.stiffness = THREE.MathUtils.clamp(state.motion.stiffness, 4, 32);
       state.motion.damping = THREE.MathUtils.clamp(state.motion.damping, 0.12, 0.95);
       state.motion.chainFlex = Math.min(2.0, state.motion.chainFlex);
@@ -1131,6 +1271,12 @@ export function mount(container) {
     el.swayVal.classList.toggle('is-extreme', state.motion.sway > 100);
     el.swaySlider.classList.toggle('is-extreme', state.motion.sway > 100);
     setSliderFill(el.swaySlider);
+
+    el.gravitySlider.value = String(state.motion.gravity);
+    el.gravityVal.textContent = `${state.motion.gravity}%`;
+    el.gravityVal.classList.toggle('is-extreme', state.motion.gravity > 100);
+    el.gravitySlider.classList.toggle('is-extreme', state.motion.gravity > 100);
+    setSliderFill(el.gravitySlider);
 
     el.stiffSlider.value = String(state.motion.stiffness);
     el.stiffVal.textContent = `${state.motion.stiffness} Hz`;
@@ -1169,7 +1315,7 @@ export function mount(container) {
     const s = Math.max(0.02, Number(t.scale) || 1) * invScale;
     state.socketGroup.scale.setScalar(s);
     state.socketGroup.updateMatrixWorld(true);
-    state.simulator.reset(state.socketGroup, state.equipmentRig);
+    state.simulator.reset(state.socketGroup, state.equipmentRig, getCollisionContext());
     scheduleCombinedThumbRefresh();
   }
 
@@ -1217,6 +1363,9 @@ export function mount(container) {
     }
 
     viewport.syncRigPoints(state.rigPoints, state.selectedPointId);
+    state.equipProbes = buildEquipmentProbes(state.equipmentRig);
+    viewport.rebuildCollisionOverlay(state.bodyColliders, state.equipProbes);
+    state.simulator.reset(state.socketGroup, state.equipmentRig, getCollisionContext());
     refreshCombinedPreviewThumb();
     refreshPipelineAndSteps();
   }
@@ -1401,6 +1550,7 @@ export function mount(container) {
 
     viewport.setCharacter(root);
     viewport.frameTarget(root, -1.16, 0.13, 1.44);
+    rebuildCollisions();
 
     // Character card thumbnail
     state.characterThumb = thumbRenderer.renderObject(root, {
@@ -1413,14 +1563,19 @@ export function mount(container) {
 
     populateBoneDropdown();
 
-    // AnimationMixer + auto-select Run (or Idle / first clip)
+    // Dismiss initial poster overlay once a real character is loaded
+    const posterOv = container.querySelector('#ceaPosterOverlay');
+    if (posterOv) { posterOv.hidden = true; posterOv.style.display = 'none'; }
+
+    // AnimationMixer + auto-select Run (or Idle / first clip); start paused under prefers-reduced-motion
+    const prefersReduced = typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches;
     if (state.characterInfo.clipEntries.length > 0) {
       state.mixer = new THREE.AnimationMixer(root);
       const runIdx = state.characterInfo.clipEntries.findIndex((c) => c.category === 'run');
       const idleIdx = state.characterInfo.clipEntries.findIndex((c) => c.category === 'idle');
       const startIdx = runIdx >= 0 ? runIdx : (idleIdx >= 0 ? idleIdx : 0);
       renderAnimationStrip();
-      playClip(startIdx, true);
+      playClip(startIdx, !prefersReduced);
       generateClipThumbnailsAsync();
     } else {
       state.activeClipIndex = -1;
@@ -1688,9 +1843,15 @@ export function mount(container) {
   el.optRig.addEventListener('change', () => viewport.setVisibilityOptions({ showRigOverlay: el.optRig.checked }));
   el.optMarker.addEventListener('change', () => viewport.setVisibilityOptions({ showAttachmentMarker: el.optMarker.checked }));
   el.optSkel.addEventListener('change', () => viewport.setVisibilityOptions({ showCharacterSkeleton: el.optSkel.checked }));
+  el.optCollisions.addEventListener('change', () => setShowCollisions(el.optCollisions.checked));
   el.optGrid.addEventListener('change', () => viewport.setVisibilityOptions({ showGrid: el.optGrid.checked }));
   el.frameCharBtn.addEventListener('click', () => viewport.frameTarget(state.characterRoot, -1.16, 0.13, 1.44));
   el.focusEquipBtn.addEventListener('click', () => viewport.focusEquipment());
+
+  // Select ONLY the equipment object toggle button
+  el.selectObjBtn.addEventListener('click', () => {
+    setObjectSelected(!state.objectSelected, state.objectSelected ? 'rig' : 'move');
+  });
 
   // Viewport object transform buttons (Move / Rotate / Scale / Rig Points)
   container.querySelectorAll('[data-gizmo]').forEach((btn) => {
@@ -1882,7 +2043,10 @@ export function mount(container) {
       state.motion.preset = preset;
       container.querySelectorAll('.cea-preset-card').forEach((c) => c.classList.toggle('is-active', c === card));
       if (preset === 'static') {
-        state.simulator.reset(state.socketGroup, state.equipmentRig);
+        state.simulator.reset(state.socketGroup, state.equipmentRig, getCollisionContext());
+      } else if (preset === 'gravity' && state.motion.gravity < 50) {
+        state.motion.gravity = 85;
+        syncMotionSlidersUI();
       }
       refreshPipelineAndSteps();
       showToast(`Movement preset: ${preset.toUpperCase()}`);
@@ -1904,6 +2068,21 @@ export function mount(container) {
   bindPctSlider(el.strengthSlider, el.strengthVal, 'strength');
   bindPctSlider(el.bounceSlider, el.bounceVal, 'bounce');
   bindPctSlider(el.swaySlider, el.swayVal, 'sway');
+  bindPctSlider(el.gravitySlider, el.gravityVal, 'gravity');
+
+  // Equipment collision toggles & debug hulls visualizer
+  el.bodyColChk.addEventListener('change', () => {
+    state.motion.bodyCollision = el.bodyColChk.checked;
+    showToast(state.motion.bodyCollision ? 'Body collision ON — gear bounces off torso, arms & legs' : 'Body collision OFF');
+  });
+  el.floorColChk.addEventListener('change', () => {
+    state.motion.floorCollision = el.floorColChk.checked;
+    showToast(state.motion.floorCollision ? 'Floor collision ON — gear stays above ground' : 'Floor collision OFF');
+  });
+  el.showHullsBtn.addEventListener('click', () => {
+    setShowCollisions(!state.showCollisions);
+    showToast(state.showCollisions ? 'Showing body capsules (green) & equipment colliders (amber)' : 'Collision hulls hidden');
+  });
 
   // Collapsible Advanced Settings
   el.advToggle.addEventListener('click', () => {
@@ -1926,6 +2105,13 @@ export function mount(container) {
   bindAdvSlider(el.dampSlider, el.dampVal, 'damping', (v) => v.toFixed(2));
   bindAdvSlider(el.flexSlider, el.flexVal, 'chainFlex', (v) => `${v.toFixed(1)}x`);
   bindAdvSlider(el.maxAngSlider, el.maxAngVal, 'maxAngleDeg', (v) => `${v}°`);
+  setSliderFill(el.padSlider);
+  el.padSlider.addEventListener('input', () => {
+    const mm = Number(el.padSlider.value) || 0;
+    state.motion.collisionPadding = mm / 1000;
+    el.padVal.textContent = `${mm} mm`;
+    setSliderFill(el.padSlider);
+  });
 
   el.rigModeSelect.addEventListener('change', () => {
     state.rigMode = el.rigModeSelect.value;
@@ -2011,6 +2197,7 @@ export function mount(container) {
         equipmentRig: state.equipmentRig,
         selectedClips,
         motionParams: state.motion,
+        activeSlot: state.selectedSlot,
         onProgress: (msg) => {
           el.exportStatus.innerHTML = `<span class="cea-export-status__icon is-busy">…</span><span>${escapeHtml(msg)}</span>`;
         },
@@ -2090,6 +2277,7 @@ export function mount(container) {
     if (e.key === 'Escape') {
       if (!el.aboutModal.hidden) el.aboutModal.hidden = true;
       else if (state.addPointMode) setAddPointMode(false);
+      else if (state.objectSelected) setObjectSelected(false);
       else if (!el.handPopover.hidden) {
         el.handPopover.hidden = true;
         el.handMenuBtn.classList.remove('is-active');
@@ -2101,7 +2289,8 @@ export function mount(container) {
     }
     if (inInput || e.ctrlKey || e.metaKey || e.altKey) return;
     const k = e.key.toLowerCase();
-    if (k === 'w' && state.socketGroup) setGizmoMode('move');
+    if (k === 'q' && state.socketGroup) setObjectSelected(!state.objectSelected, 'move');
+    else if (k === 'w' && state.socketGroup) setGizmoMode('move');
     else if (k === 'e' && state.socketGroup) setGizmoMode('rotate');
     else if (k === 'r' && state.socketGroup) setGizmoMode('scale');
     else if (k === 'g') setGizmoMode('rig');
@@ -2127,22 +2316,37 @@ export function mount(container) {
   refreshRigUI();
   setStep(2);
 
-  // Boot with real sample character (AssetBench Robot) + real unrigged sample backpack GLB
-  (async () => {
+  // Load demo character (AssetBench Robot) + sample backpack GLB on user click (0 GLBs on initial page load)
+  const posterOverlay = container.querySelector('#ceaPosterOverlay');
+  const loadDemoBtn = container.querySelector('#ceaLoadDemoBtn');
+  loadDemoBtn?.addEventListener('click', async () => {
+    if (loadDemoBtn.disabled) return;
+    loadDemoBtn.disabled = true;
+    loadDemoBtn.textContent = 'Loading demo models…';
     try {
       const [charLoaded, equipLoaded] = await Promise.all([
         loadModelFromUrl(SAMPLE_CHARACTER_URL, SAMPLE_CHARACTER_NAME),
         loadModelFromUrl(SAMPLE_EQUIPMENT_URL, SAMPLE_EQUIPMENT_NAME),
       ]);
       if (state.disposed) return;
+      if (posterOverlay) { posterOverlay.hidden = true; posterOverlay.style.display = 'none'; }
       setCharacter(charLoaded, SAMPLE_CHARACTER_NAME);
       setEquipment(equipLoaded, SAMPLE_EQUIPMENT_NAME, { autoGenerate: true });
+      // Default demo to Gravity preset with Body Collision ON so backpack gravity & collision are immediately visible
+      state.motion.preset = 'gravity';
+      state.motion.gravity = 80;
+      container.querySelectorAll('.cea-preset-card').forEach((c) => {
+        c.classList.toggle('is-active', c.dataset.preset === 'gravity');
+      });
+      syncMotionSlidersUI();
       setStep(2);
     } catch (err) {
       console.warn('[EquipmentAnimator] Could not load default samples:', err);
+      loadDemoBtn.disabled = false;
+      loadDemoBtn.textContent = '▶ Load Demo Robot & Backpack';
       refreshPipelineAndSteps();
     }
-  })();
+  });
 
   // Expose lightweight debug/test hook for Playwright verification
   container.__ceaDebug = {
@@ -2156,9 +2360,16 @@ export function mount(container) {
       equipBoneCount: state.equipmentRig?.bones?.length ?? 0,
       rigMode: state.equipmentRig?.mode ?? null,
       gizmoMode: state.gizmoMode,
+      objectSelected: state.objectSelected,
       selectedSlot: state.selectedSlot,
       attachmentTransform: { ...state.attachmentTransform },
       preset: state.motion.preset,
+      gravity: state.motion.gravity,
+      bodyCollision: state.motion.bodyCollision,
+      floorCollision: state.motion.floorCollision,
+      bodyCapsuleCount: state.bodyColliders?.capsules?.length ?? 0,
+      equipProbeCount: state.equipProbes?.length ?? 0,
+      contactsCount: state.simulator.lastContacts?.length ?? 0,
       lastExportVerify: state.lastExportVerify
         ? {
             ok: state.lastExportVerify.ok,
@@ -2173,6 +2384,19 @@ export function mount(container) {
     }),
     addRigPointAt: (x, y, z) => {
       viewport.callbacks.onRigPointAdded?.(new THREE.Vector3(x, y, z));
+    },
+    getEquipmentScreenPos: () => {
+      if (!state.equipmentRig?.container) return null;
+      state.equipmentRig.container.updateMatrixWorld(true);
+      const box = new THREE.Box3().setFromObject(state.equipmentRig.container);
+      const c = box.getCenter(new THREE.Vector3());
+      const ndc = c.clone().project(viewport.camera);
+      const rect = viewport.renderer.domElement.getBoundingClientRect();
+      return {
+        x: rect.left + (ndc.x * 0.5 + 0.5) * rect.width,
+        y: rect.top + (-ndc.y * 0.5 + 0.5) * rect.height,
+        axis: viewport.transformControls.axis,
+      };
     },
   };
 

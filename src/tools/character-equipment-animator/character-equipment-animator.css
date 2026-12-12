@@ -111,13 +111,32 @@
   letter-spacing: 0.04em;
   text-transform: uppercase;
   white-space: nowrap;
+  text-decoration: none;
 }
 
 .cea-logo__cube {
-  width: 28px;
-  height: 28px;
+  width: 30px;
+  height: 30px;
+  object-fit: contain;
   flex-shrink: 0;
   filter: drop-shadow(0 0 9px rgba(245, 176, 37, 0.4));
+}
+
+.cea-vp-brand {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 11px;
+  font-weight: 800;
+  letter-spacing: 0.08em;
+  color: #f8fafc;
+  opacity: 0.9;
+}
+.cea-vp-brand img {
+  width: 16px;
+  height: 16px;
+  object-fit: contain;
+  display: block;
 }
 
 .cea-logo__asset {
@@ -940,13 +959,13 @@
 .cea-vp-transform-bar {
   position: absolute;
   top: 12px;
-  left: 50%;
+  left: 46%;
   transform: translateX(-50%);
   z-index: 9;
   display: inline-flex;
   align-items: center;
-  gap: 4px;
-  padding: 4px 6px;
+  gap: 3px;
+  padding: 4px 5px;
   border-radius: 11px;
   background: rgba(11, 15, 25, 0.88);
   border: 1px solid rgba(255, 240, 214, 0.16);
@@ -957,14 +976,14 @@
 .cea-tbar-btn {
   display: inline-flex;
   align-items: center;
-  gap: 5px;
-  padding: 5px 9px;
+  gap: 4px;
+  padding: 5px 7px;
   border-radius: 7px;
   border: 1px solid transparent;
   background: transparent;
   color: #cbd5e7;
   font: inherit;
-  font-size: 11.5px;
+  font-size: 11px;
   font-weight: 700;
   cursor: pointer;
   white-space: nowrap;
@@ -981,6 +1000,19 @@
   background: linear-gradient(180deg, rgba(245, 176, 37, 0.24) 0%, rgba(245, 176, 37, 0.1) 100%);
   color: var(--cea-amber-bright);
   box-shadow: 0 0 14px rgba(245, 176, 37, 0.25);
+}
+
+.cea-tbar-btn--select {
+  border-color: rgba(255, 240, 214, 0.22);
+  background: rgba(255, 255, 255, 0.05);
+  color: #eef3fc;
+}
+
+.cea-tbar-btn--select.is-active {
+  border-color: #ffd15c;
+  background: linear-gradient(180deg, #ffbf3c 0%, #ea980c 100%);
+  color: #111318;
+  box-shadow: 0 0 16px rgba(245, 176, 37, 0.48);
 }
 
 .cea-tbar-btn--hand {
@@ -1439,8 +1471,8 @@
 
 .cea-presets {
   display: grid;
-  grid-template-columns: repeat(3, 1fr);
-  gap: 7px;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 6px;
   margin-bottom: 12px;
 }
 
@@ -1449,17 +1481,110 @@
   flex-direction: column;
   align-items: center;
   justify-content: center;
-  gap: 5px;
-  padding: 10px 6px;
+  gap: 4px;
+  padding: 9px 4px;
   border-radius: 10px;
   border: 1px solid rgba(255, 255, 255, 0.1);
   background: #1c2230;
   color: #cbd5e7;
   font: inherit;
-  font-size: 12px;
+  font-size: 11px;
   font-weight: 700;
   cursor: pointer;
   transition: all 150ms ease;
+}
+
+/* Body & floor collision controls strip */
+.cea-collision-box {
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+  padding: 8px 9px;
+  margin-bottom: 10px;
+  border-radius: 9px;
+  border: 1px solid rgba(61, 220, 132, 0.22);
+  background: rgba(12, 20, 32, 0.72);
+}
+
+.cea-collision-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+}
+
+.cea-collision-title {
+  font-size: 11px;
+  font-weight: 800;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: #cbd5e7;
+}
+
+.cea-contact-badge {
+  padding: 2px 7px;
+  border-radius: 999px;
+  font-size: 10px;
+  font-weight: 700;
+  background: rgba(61, 220, 132, 0.12);
+  color: #6ee7b7;
+  border: 1px solid rgba(61, 220, 132, 0.3);
+  white-space: nowrap;
+}
+
+.cea-contact-badge.is-hit {
+  background: rgba(245, 176, 37, 0.2);
+  color: #fde68a;
+  border-color: rgba(245, 176, 37, 0.65);
+  box-shadow: 0 0 10px rgba(245, 176, 37, 0.28);
+}
+
+.cea-collision-row {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.cea-col-chk {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 11.5px;
+  font-weight: 600;
+  color: #dce3f0;
+  cursor: pointer;
+}
+
+.cea-col-chk input {
+  accent-color: #3ddc84;
+  cursor: pointer;
+  margin: 0;
+}
+
+.cea-hulls-btn {
+  margin-left: auto;
+  padding: 3px 8px;
+  border-radius: 6px;
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  background: #202736;
+  color: #cbd5e7;
+  font: inherit;
+  font-size: 10.5px;
+  font-weight: 700;
+  cursor: pointer;
+  transition: all 130ms ease;
+}
+
+.cea-hulls-btn:hover {
+  border-color: rgba(61, 220, 132, 0.55);
+  color: #fff;
+}
+
+.cea-hulls-btn.is-active {
+  background: rgba(61, 220, 132, 0.18);
+  border-color: #3ddc84;
+  color: #a7f3d0;
 }
 
 .cea-preset-card:hover {

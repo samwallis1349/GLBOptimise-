@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { GLTFExporter } from 'three/examples/jsm/exporters/GLTFExporter.js';
 import * as SkeletonUtils from 'three/examples/jsm/utils/SkeletonUtils.js';
 import { SecondaryMotionSimulator } from './physics.js';
+import { buildCharacterBodyColliders, buildEquipmentProbes } from './collisions.js';
 import { loadModelFromArrayBuffer } from './loaders.js';
 
 /**
@@ -72,14 +73,14 @@ function locateClonedEquipment(exportClone, sourceRig) {
  * Preserves all original character tracks and appends baked position & quaternion
  * keyframe tracks for every animated equipment bone.
  */
-function bakeClipWithSecondaryMotion(exportClone, clonedEquip, clip, motionParams, baseSnapshot) {
+function bakeClipWithSecondaryMotion(exportClone, clonedEquip, clip, motionParams, baseSnapshot, activeSlot = '') {
   const originalTracks = clip.tracks.map((tr) => tr.clone());
   const duration = Math.max(0.05, clip.duration || 0);
 
   const shouldBakePhysics = clonedEquip
     && clonedEquip.rig.bones.length > 0
     && motionParams.preset !== 'static'
-    && (Number(motionParams.strength) || 0) > 0.5;
+    && ((Number(motionParams.strength) || 0) > 0.5 || (motionParams.preset === 'gravity' && (Number(motionParams.gravity) || 0) > 0.5));
 
   if (!shouldBakePhysics) {
     return {
@@ -95,19 +96,25 @@ function bakeClipWithSecondaryMotion(exportClone, clonedEquip, clip, motionParam
   restoreNodeTransforms(baseSnapshot);
   exportClone.updateMatrixWorld(true);
 
+  const cloneCollisionCtx = {
+    bodyColliders: buildCharacterBodyColliders(exportClone),
+    equipProbes: buildEquipmentProbes(clonedEquip.rig),
+    activeSlot,
+  };
+
   const mixer = new THREE.AnimationMixer(exportClone);
   const action = mixer.clipAction(clip);
   action.play();
 
   const sim = new SecondaryMotionSimulator();
-  sim.reset(clonedEquip.socket, clonedEquip.rig);
+  sim.reset(clonedEquip.socket, clonedEquip.rig, cloneCollisionCtx);
 
   // Warm-up pass (1 full cycle) so looping animations enter t=0 at steady-state momentum
   for (let s = 0; s <= numSteps; s++) {
     const t = Math.min(duration, s * dt);
     mixer.setTime(t);
     exportClone.updateMatrixWorld(true);
-    sim.step(dt, clonedEquip.socket, clonedEquip.rig, motionParams);
+    sim.step(dt, clonedEquip.socket, clonedEquip.rig, motionParams, cloneCollisionCtx);
   }
 
   // Record pass
@@ -122,7 +129,7 @@ function bakeClipWithSecondaryMotion(exportClone, clonedEquip, clip, motionParam
     mixer.setTime(t);
     exportClone.updateMatrixWorld(true);
     if (s > 0) {
-      sim.step(dt, clonedEquip.socket, clonedEquip.rig, motionParams);
+      sim.step(dt, clonedEquip.socket, clonedEquip.rig, motionParams, cloneCollisionCtx);
     }
 
     for (let b = 0; b < bones.length; b++) {
@@ -210,6 +217,7 @@ export async function exportCombinedAnimatedGlb({
   equipmentRig,
   selectedClips = [],
   motionParams,
+  activeSlot = '',
   onProgress = null,
 }) {
   if (!characterRoot) throw new Error('No character loaded.');
@@ -269,6 +277,7 @@ export async function exportCombinedAnimatedGlb({
       clip,
       motionParams,
       cloneBaseSnapshot,
+      activeSlot,
     );
     bakedClips.push(bakedClip);
     totalBakedTracks += bakedTrackCount;
