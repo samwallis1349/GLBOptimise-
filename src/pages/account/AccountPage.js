@@ -2,12 +2,27 @@ import '../../shared/components/signIn.css';
 import { APP_NAME } from '../../shared/config/app.js';
 import { getToolById } from '../../shared/config/tools.js';
 import { openSignIn } from '../../shared/components/SignInModal.js';
-import { billingLink, claimKey, deleteAccount, getAccount, onAccountChange, signOut } from '../../services/AccountService.js';
+import { billingLink, buyPlan, claimKey, confirmPlan, deleteAccount, getAccount, loadUser, onAccountChange, plansOnSale, signOut } from '../../services/AccountService.js';
 
 /** /account: plan, licence keys, billing, shop orders, delete (25 Dec 2026; server: worker/account.js). */
 const esc = (v) => String(v ?? '').replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
+const day = (ms) => new Date(ms).toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric' });
 const licenceName = (l) => (l.tool ? `${l.name}: ${getToolById(l.tool)?.name ?? l.tool}` : l.name);
 const STATUS = { queued_for_habitat: 'Queued', in_production: 'Being made', quality_check: 'Being checked', delivered: 'Ready to download', failed: 'Delayed' };
+
+function planText(p) {
+  if (p.id === 'free') return p.tools.length ? `Free, plus unlimited exports from ${p.tools.map((t) => getToolById(t)?.name ?? t).join(', ')}.` : 'Free.';
+  if (p.id === 'pass') return `7-day pass: unlimited exports until ${new Date(p.until).toLocaleString('en-GB', { day: 'numeric', month: 'long', hour: '2-digit', minute: '2-digit' })}. It won’t renew.`;
+  if (p.id === 'pro') return `${p.name}: unlimited exports. ${p.renews ? `Renews on ${day(p.until)}` : `Cancelled, and works until ${day(p.until)}`}.`;
+  return `${p.name}: unlimited exports.`;
+}
+/** What this account can buy now. Pro members change their plan in Stripe's billing page instead. */
+function planButtons(p, sale) {
+  if (!sale.on || p.id === 'pro' || p.id === 'licence') return '';
+  const button = (id, text) => `<button type="button" class="btn ${id === 'pro-month' ? 'btn--primary' : 'btn--secondary'}" data-buy="${id}">${text}</button>`;
+  return `<div class="account__plans">${button('pass', p.id === 'pass' ? 'Add 7 days, £4.99' : '7-day pass, £4.99 once')}${button('pro-month', 'Pro, £9 a month')}${button('pro-year', sale.founderLeft ? 'Pro founder, £59 a year' : 'Pro, £79 a year')}</div>
+    <p class="text-secondary">Every plan has unlimited exports. The pass doesn’t renew. Pro renews until you cancel.${sale.founderLeft ? ` The founder price is for the first 50 yearly members and stays yours while you’re subscribed. Places left: ${Number(sale.founderLeft)}.` : ''}</p>`;
+}
 
 export function render(container) {
   container.innerHTML = '';
@@ -23,13 +38,18 @@ export function render(container) {
     section.querySelector('[data-in]').addEventListener('click', () => openSignIn({ reason: 'Use Google or a link sent to your email. No password needed.' }));
   };
 
+  let sale = { on: false };
+  let notice = '';
   const show = (a) => {
-    const active = a.licences.filter((l) => l.active);
     section.innerHTML = `${head}<div class="panel info-page">
       <p>Signed in as <strong>${esc(a.email)}</strong></p>
       <p><button type="button" class="btn btn--secondary" data-out>Sign out</button></p>
       <h2>Plan</h2>
-      <p>${active.length ? esc([...new Set(active.map(licenceName))].join(', ')) : 'Free'}</p>
+      <p data-plan-msg role="status" aria-live="polite">${esc(notice)}</p>
+      <p>${esc(planText(a.plan))}</p>
+      ${a.plan.paymentProblem ? '<p><strong>Your last Pro payment didn’t go through.</strong> Update your card in Manage billing to keep Pro.</p>' : ''}
+      ${planButtons(a.plan, sale)}
+      ${a.billing ? '<p><button type="button" class="btn btn--secondary" data-billing="">Manage billing</button></p>' : ''}
       <h2>Licence keys</h2>
       ${a.licences.length ? `<ul class="account__list">${a.licences.map((l) => `<li><span><strong>${esc(licenceName(l))}</strong><br>Key ending ${esc(l.last4)}${l.active ? '' : ' (not active)'}</span>${l.billing ? `<button type="button" class="btn btn--secondary" data-billing="${esc(l.id)}">Manage billing</button>` : ''}</li>`).join('')}</ul>` : '<p>No keys on this account yet.</p>'}
       <form data-claim><label class="visually-hidden" for="claim-key">Licence key</label><input id="claim-key" name="key" required autocomplete="off" autocapitalize="characters" spellcheck="false" maxlength="60" placeholder="Paste a licence key"><button type="submit" class="btn btn--primary">Add key</button></form>
@@ -38,11 +58,18 @@ export function render(container) {
       <h2>Orders</h2>
       ${a.orders.length ? `<ul class="account__list">${a.orders.map((o) => `<li><span><strong>${esc(o.productName)}</strong><br>${esc(new Date(o.createdAt).toLocaleDateString('en-GB'))} · ${esc(STATUS[o.status] || 'Received')}</span><a class="btn btn--secondary" href="${esc(o.viewUrl)}">View order</a></li>`).join('')}</ul>` : `<p>No shop orders for this email. Bought with another address? <a href="/keys">Find your keys and orders</a>.</p>`}
       <h2>Delete account</h2>
-      <p>This removes your account, sign-ins and key links. Your keys and purchases stay valid, and any subscription carries on until you cancel it.</p>
+      <p>This removes your account, sign-ins and key links. Your keys and shop orders stay valid. Time left on a pass is lost, and Pro must be cancelled first. A subscription on a licence key carries on until you cancel it.</p>
       <form data-delete><label class="visually-hidden" for="delete-word">Type DELETE to confirm</label><input id="delete-word" name="word" required autocomplete="off" placeholder="Type DELETE to confirm"><button type="submit" class="btn btn--secondary">Delete account</button></form>
       <p data-delete-msg role="status" aria-live="polite"></p>
     </div>`;
     const msg = section.querySelector('[data-msg]');
+    const planMsg = section.querySelector('[data-plan-msg]');
+    section.querySelectorAll('[data-buy]').forEach((b) => b.addEventListener('click', async () => {
+      const all = section.querySelectorAll('[data-buy]');
+      all.forEach((x) => { x.disabled = true; });
+      planMsg.textContent = 'Opening the checkout…';
+      try { location.href = (await buyPlan(b.dataset.buy)).url; } catch (err) { planMsg.textContent = err.message; all.forEach((x) => { x.disabled = false; }); }
+    }));
     section.querySelector('[data-out]').addEventListener('click', () => signOut().catch((e) => { msg.textContent = e.message; }));
     section.querySelector('[data-claim]').addEventListener('submit', async (e) => {
       e.preventDefault();
@@ -54,7 +81,7 @@ export function render(container) {
     });
     section.querySelectorAll('[data-billing]').forEach((b) => b.addEventListener('click', async () => {
       b.disabled = true;
-      try { location.href = (await billingLink(b.dataset.billing)).url; } catch (err) { msg.textContent = err.message; b.disabled = false; }
+      try { location.href = (await billingLink(b.dataset.billing)).url; } catch (err) { (b.dataset.billing ? msg : planMsg).textContent = err.message; b.disabled = false; }
     }));
     section.querySelector('[data-delete]').addEventListener('submit', async (e) => {
       e.preventDefault();
@@ -67,7 +94,17 @@ export function render(container) {
 
   const load = async () => {
     if (deleted) { deleted = false; signedOut('Your account has been deleted.'); return; }
-    try { show(await getAccount()); } catch (e) {
+    try {
+      const back = new URLSearchParams(location.search).get('checkout');
+      if (back) {
+        history.replaceState(history.state, '', location.pathname);
+        notice = (await confirmPlan(back).catch(() => ({}))).paid ? 'Thank you. Your plan is ready.' : 'We haven’t had the payment yet. If you’ve paid, refresh this page in a minute.';
+        loadUser({ force: true });
+      }
+      const [account, onSale] = await Promise.all([getAccount(), plansOnSale().catch(() => ({ on: false }))]);
+      sale = onSale;
+      show(account);
+    } catch (e) {
       if (e.status === 401) signedOut(); else section.innerHTML = `${head}<div class="panel info-page"><p>Your account can’t be loaded right now. Please try again later.</p></div>`;
     }
   };

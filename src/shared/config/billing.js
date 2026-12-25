@@ -1,4 +1,5 @@
 import { hasStoredLicense, hasToolLicense } from '../../services/LicenseService.js';
+import { accountUnlocks } from '../../services/AccountService.js';
 import { FREE_USES, FREE_USES_PER_TOOL, usesLeft } from '../../services/UsesService.js';
 import { getToolById } from './tools.js';
 
@@ -102,7 +103,7 @@ export const STRIPE_PORTAL_URL = '';
 export function isUnlocked(toolId) {
   if (toolId != null && getToolById(toolId)?.free) return true; // tools marked `free` in tools.js are never gated
   if (toolId != null && hasToolLicense(toolId)) return true; // Individual tool key unlocks this tool unlimited
-  return ALL_TOOLS_FREE || hasStoredLicense();
+  return ALL_TOOLS_FREE || hasStoredLicense() || accountUnlocks(toolId); // the account's pass, Pro or claimed key
 }
 
 /**

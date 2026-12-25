@@ -18,6 +18,7 @@
  * Settings: SITE_URL, GOOGLE_CLIENT_ID, AUTH_TURNSTILE_SITE_KEY, AUTH_MAIL_FROM (public); GOOGLE_CLIENT_SECRET,
  * AUTH_TURNSTILE_SECRET_KEY, AUTH_RESEND_API_KEY, AUTH_SECRET (secret); DB (D1).
  */
+import { planOf } from './accountPlans.js';
 import { parseEmail } from './authEmail.js';
 
 const SITE = 'https://www.assetbench.co.uk';
@@ -385,7 +386,7 @@ export async function handleAuth(request, env) {
       return reply({ google: Boolean(cfg.google), email: Boolean(cfg.send), turnstileSiteKey: cfg.send ? cfg.turnstile.siteKey : null });
     case 'GET /me': {
       const session = await currentSession(request, env, cfg);
-      return withCookies(reply({ user: session ? { email: session.user.email, name: session.user.name } : null }), session ? session.renew : cfg.ready ? clearSessionCookies(cfg) : []);
+      return withCookies(reply({ user: session ? { email: session.user.email, name: session.user.name, plan: await planOf(env, session.user.id) } : null }), session ? session.renew : cfg.ready ? clearSessionCookies(cfg) : []);
     }
     case 'GET /google/start': return googleStart(request, env, cfg);
     case 'GET /google/callback': return googleCallback(request, env, cfg);

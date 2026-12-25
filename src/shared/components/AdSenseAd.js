@@ -1,3 +1,4 @@
+import { accountUnlocks } from '../../services/AccountService.js';
 import { ADSENSE_CLIENT_ID, adSlotFor } from '../config/ads.js';
 import { SITE_URL } from '../config/seo.js';
 import { hasStoredLicense, hasToolLicense } from '../../services/LicenseService.js';
@@ -54,7 +55,7 @@ export function AdSenseAd({ placement, toolId } = {}) {
   // Advertising consent is required before any Google code loads. In the UK/EEA,
   // AdSense also expects Google's certified consent message (see config/ads.js).
   if (!slot || !isAdHost() || !hasConsent('advertising')) return null;
-  if (hasStoredLicense() || (toolId && hasToolLicense(toolId))) return null;
+  if (accountUnlocks(toolId) || hasStoredLicense() || (toolId && hasToolLicense(toolId))) return null;
 
   const aside = document.createElement('aside');
   aside.className = `ad-slot ad-slot--${placement} container`;

@@ -1,3 +1,4 @@
+import { accountUnlocks } from '../../services/AccountService.js';
 import { ALL_TOOLS_FREE, FREE_USES_PER_TOOL, FULL_ACCESS_PRICE_LABEL, PRICE_LABEL } from '../config/billing.js';
 import { TOOL_PRICE_LABEL, toolProduct } from '../config/toolProducts.js';
 import { TOOLS } from '../config/tools.js';
@@ -15,7 +16,7 @@ function isDismissed() {
 
 /** Slim top-of-page banner for visitors without a full licence: how the free downloads work. */
 export function TrialBanner() {
-  if (ALL_TOOLS_FREE || hasStoredLicense() || isDismissed()) return document.createDocumentFragment();
+  if (ALL_TOOLS_FREE || accountUnlocks() || hasStoredLicense() || isDismissed()) return document.createDocumentFragment();
 
   const bar = document.createElement('div');
   bar.className = 'trial-banner';

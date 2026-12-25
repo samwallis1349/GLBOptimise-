@@ -1,12 +1,16 @@
 /**
  * The signed-in visitor's account (sign-in itself is worker/auth.js).
- *   GET  /api/account           licences, shop orders made with the account's email
+ *   GET  /api/account           plan, licences, shop orders made with the account's email
+ *   GET  /api/account/plans     what's on sale (no sign-in needed)
+ *   POST /api/account/checkout  { plan: 'pass' | 'pro-month' | 'pro-year' }: { url } of a Stripe checkout
+ *   POST /api/account/confirm   { session }: back from Stripe, perhaps before its event
  *   POST /api/account/claim     { key }: ties a licence key to this account. Each key belongs to one account; it keeps
  *                               working in the browsers that already use it either way
- *   POST /api/account/billing   { licence }: Stripe's billing portal for a claimed subscription
+ *   POST /api/account/billing   { licence? }: Stripe's billing portal for this account, or for a claimed key's subscription
  *   POST /api/account/delete    { confirm: 'DELETE' }
  */
 import { allowed, clearSessionCookies, currentSession, fromOurSite, reply, settings, withCookies } from './auth.js';
+import { confirmCheckout, forgetPlans, planOf, plansOnSale, renewingSubscription, startCheckout } from './accountPlans.js';
 import { STRIPE_PLANS, sha256, stripe } from './stripe.js';
 import { shopOrdersForEmail } from './shopOrders.js';
 
@@ -20,16 +24,30 @@ async function licencesOf(env, userId) {
 
 export async function handleAccount(request, env) {
   const cfg = settings(request, env);
+  const route = `${request.method} ${new URL(request.url).pathname}`;
+  if (route === 'GET /api/account/plans') return reply({ ok: true, ...await plansOnSale(env) });
   const session = await currentSession(request, env, cfg);
   if (!session) return reply({ ok: false, error: 'Please sign in first.' }, 401);
   const { user } = session;
-  const route = `${request.method} ${new URL(request.url).pathname}`;
   if (request.method !== 'GET' && !fromOurSite(request, cfg)) return reply({ ok: false, error: 'Please use the account page.' }, 403);
   const body = request.method === 'POST' ? await request.json().catch(() => ({})) : {};
 
   if (route === 'GET /api/account') {
-    const [licences, orders] = await Promise.all([licencesOf(env, user.id), shopOrdersForEmail(env, user.email)]);
-    return withCookies(reply({ ok: true, email: user.email, name: user.name, licences, orders }), session.renew);
+    const [plan, licences, orders, customer] = await Promise.all([
+      planOf(env, user.id), licencesOf(env, user.id), shopOrdersForEmail(env, user.email),
+      env.DB.prepare('SELECT 1 AS yes FROM billing_customers WHERE user_id = ?1').bind(user.id).first(),
+    ]);
+    return withCookies(reply({ ok: true, email: user.email, name: user.name, plan, billing: Boolean(customer), licences, orders }), session.renew);
+  }
+  if (route === 'POST /api/account/checkout') {
+    if (!await allowed(env, cfg, 'checkout', user.id, 20, 3600_000)) return reply({ ok: false, error: 'Too many tries. Please wait an hour and try again.' }, 429);
+    const r = await startCheckout(env, user, String(body?.plan ?? ''), { origin: cfg.origin });
+    return r.url ? reply({ ok: true, url: r.url, founder: r.founder }) : reply({ ok: false, error: r.error }, r.status);
+  }
+  if (route === 'POST /api/account/confirm') {
+    if (!await allowed(env, cfg, 'confirm-plan', user.id, 60, 3600_000)) return reply({ ok: false, error: 'Please wait a while and try again.' }, 429);
+    const paid = await confirmCheckout(env, user, String(body?.session ?? ''));
+    return reply({ ok: true, paid, plan: await planOf(env, user.id) });
   }
   if (route === 'POST /api/account/claim') {
     if (!await allowed(env, cfg, 'claim', user.id, 10, 3600_000)) return reply({ ok: false, error: 'Too many tries. Please wait an hour and try again.' }, 429);
@@ -45,13 +63,14 @@ export async function handleAccount(request, env) {
     return reply({ ok: true, licences: await licencesOf(env, user.id) });
   }
   if (route === 'POST /api/account/billing') {
+    const own = body?.licence ? null : await env.DB.prepare('SELECT customer_id FROM billing_customers WHERE user_id = ?1').bind(user.id).first('customer_id');
     const id = String(body?.licence ?? '');
     const claim = await env.DB.prepare('SELECT 1 AS mine FROM licence_claims WHERE key_hash = ?1 AND user_id = ?2').bind(id, user.id).first();
-    const rec = claim ? await env.TRIALS.get(`lic:${id}`, 'json') : null;
-    if (!rec?.subscription) return reply({ ok: false, error: 'There’s no subscription on that licence.' }, 404);
+    const rec = !own && claim ? await env.TRIALS.get(`lic:${id}`, 'json') : null;
+    if (!own && !rec?.subscription) return reply({ ok: false, error: 'There’s no subscription on that licence.' }, 404);
     try {
-      const sub = await stripe(env, 'GET', `/subscriptions/${encodeURIComponent(rec.subscription)}`);
-      const portal = await stripe(env, 'POST', '/billing_portal/sessions', { customer: typeof sub.customer === 'string' ? sub.customer : sub.customer.id, return_url: `${cfg.origin}/account` });
+      const sub = own ? null : await stripe(env, 'GET', `/subscriptions/${encodeURIComponent(rec.subscription)}`);
+      const portal = await stripe(env, 'POST', '/billing_portal/sessions', { customer: own ?? (typeof sub.customer === 'string' ? sub.customer : sub.customer.id), return_url: `${cfg.origin}/account` });
       return reply({ ok: true, url: portal.url });
     } catch (e) {
       console.error('billing portal failed:', e.message);
@@ -60,6 +79,9 @@ export async function handleAccount(request, env) {
   }
   if (route === 'POST /api/account/delete') {
     if (body?.confirm !== 'DELETE') return reply({ ok: false, error: 'Type DELETE to confirm.' }, 400);
+    const pro = await renewingSubscription(env, user.id);
+    if (pro && !pro.ends_at) return reply({ ok: false, error: 'You have Pro. Cancel it with Manage billing first, so you aren’t charged again.' }, 409);
+    if (!await forgetPlans(env, user.id)) return reply({ ok: false, error: 'You’ve just bought Pro. Cancel it with Manage billing first.' }, 409);
     await env.DB.batch([
       env.DB.prepare('DELETE FROM sessions WHERE user_id = ?1').bind(user.id),
       env.DB.prepare('DELETE FROM identities WHERE user_id = ?1').bind(user.id),

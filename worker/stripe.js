@@ -37,6 +37,7 @@
  */
 
 import { bump } from './api/stats.js';
+import { newPlansOn, planEvent } from './accountPlans.js';
 import { claimEvent, failEvent, finishEvent } from './stripeEvents.js';
 
 const STRIPE_API = 'https://api.stripe.com/v1';
@@ -434,6 +435,8 @@ export async function handleCheckout(request, env, toolIds = null) {
   const planId = resolvePlanId(url.searchParams.get('plan'));
   const plan = planId ? STRIPE_PLANS[planId] : null;
   if (!plan) return back('unknown-plan');
+  // replaced by the pass and Pro (accountPlans.js); keys already bought keep working
+  if (newPlansOn(env) && ['tool', 'fullaccess', 'allaccess', 'sitepack'].includes(plan.id)) return Response.redirect(`${origin}/account?plans=1`, 303);
   const needsTool = plan.id === 'tool' || plan.id === 'desktop';
   const tool = needsTool ? url.searchParams.get('tool') : null;
   if (needsTool && (!tool || (toolIds && !toolIds.has(tool)))) return back('pick-a-tool');
@@ -566,6 +569,7 @@ export async function handleStripeWebhook(request, env, deliver = {}) {
 
 /** Does what one verified event asks for. Throws if it couldn't, and is safe to run again after that. */
 async function deliverStripeEvent(env, event, { onShopOrderPaid, onGameSubmissionPaid, onPipelinePassPaid }) {
+  if (await planEvent(env, event)) return { ok: true, action: 'account_plan' }; // passes and Pro belong to accounts, not keys
   const o = event.data?.object ?? {};
   const at = Number(event.created) || null;
   const invoiceSub = () => idOf(o.subscription) ?? idOf(o.parent?.subscription_details?.subscription);

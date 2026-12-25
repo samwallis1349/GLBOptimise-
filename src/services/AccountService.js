@@ -20,11 +20,20 @@ async function call(path, body) {
 
 function setUser(next) {
   const changed = next?.email !== user?.email;
+  const unlocks = JSON.stringify(next?.plan ?? null) !== JSON.stringify(user?.plan ?? null);
   user = next;
   if (changed) window.dispatchEvent(new CustomEvent(CHANGED));
+  if (unlocks) window.dispatchEvent(new CustomEvent('assetbench:uses')); // tools, frames and banners look again
 }
 
 export const currentUser = () => user;
+/** True while the signed-in account's plan, or a key claimed by it, covers this tool (or every tool, with no id). */
+export function accountUnlocks(toolId = null) {
+  const plan = user?.plan;
+  if (!plan) return false;
+  if (plan.unlimited) return !plan.until || plan.renews || plan.until > Date.now();
+  return toolId != null && plan.tools.includes(toolId);
+}
 export function onAccountChange(fn) {
   window.addEventListener(CHANGED, fn);
   return () => window.removeEventListener(CHANGED, fn);
@@ -54,8 +63,11 @@ export async function signOut() {
 }
 
 export const getAccount = () => call('/api/account');
+export const plansOnSale = () => call('/api/account/plans');
+export const buyPlan = (plan) => call('/api/account/checkout', { plan });
+export const confirmPlan = (session) => call('/api/account/confirm', { session });
 export const claimKey = (key) => call('/api/account/claim', { key });
-export const billingLink = (licence) => call('/api/account/billing', { licence });
+export const billingLink = (licence) => call('/api/account/billing', licence ? { licence } : {});
 export async function deleteAccount() {
   await call('/api/account/delete', { confirm: 'DELETE' });
   setUser(null);

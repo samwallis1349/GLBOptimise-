@@ -15,7 +15,15 @@
     "run_worker_first": ["/dev/*", "/api/*", "/sitemap.xml", "/banner-media", "/banners-feed.json", "/go/*", "/dl/*", "/games", "/games/*", "/checkout", "/vault/*", "/shop/*", "/news", "/news/*", "/rss.xml"]
   },
   // public; the stand-in Google is used until GOOGLE_CLIENT_SECRET is in .dev.vars
-  "vars": { "GOOGLE_CLIENT_ID": "446106058477-5611lpncp0034ools3m35o5nno8og8q9.apps.googleusercontent.com" },
+  "vars": {
+    "GOOGLE_CLIENT_ID": "446106058477-5611lpncp0034ools3m35o5nno8og8q9.apps.googleusercontent.com",
+    // Stripe TEST MODE prices (scripts/stripe-test-plans.mjs)
+    "NEW_PLANS": "on",
+    "PRICE_PASS_7DAY": "price_1Uqgg9DI4yFTZUk4rGjFO68g",
+    "PRICE_PRO_MONTHLY": "price_1UqggADI4yFTZUk4DjTfRQmg",
+    "PRICE_PRO_YEARLY": "price_1UqggADI4yFTZUk4bxs553o1",
+    "PRICE_FOUNDER_YEARLY": "price_1UqggBDI4yFTZUk4dfZLLLx8"
+  },
   "kv_namespaces": [{ "binding": "TRIALS", "id": "local" }],
   "r2_buckets": [{ "binding": "PACKS", "bucket_name": "local" }],
   "d1_databases": [{ "binding": "DB", "database_name": "assetbench-local", "database_id": "local", "migrations_dir": "migrations" }],
