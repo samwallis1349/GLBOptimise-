@@ -71,7 +71,7 @@ export class ArrangerViewer {
     this.groundPlane = new THREE.Plane(new THREE.Vector3(0, 1, 0), 0);
     this.groundTextureId = 'none';
     this.groundVisible = true;
-    this.gridVisible = true;
+    this.gridVisible = false;
     this.setPlaneSize(ARRANGER_CONFIG.defaultPlaneSize);
 
     this.selectionHelpers = new Map();
@@ -160,7 +160,7 @@ export class ArrangerViewer {
       this.grid.geometry.dispose();
       this.grid.material.dispose();
     }
-    this.grid = new THREE.GridHelper(size, Math.max(8, Math.round(size * 2)), 0x5a4a32, 0x2c2a27);
+    this.grid = new THREE.GridHelper(size, Math.min(200, Math.max(8, Math.round(size * 2))), 0x5a4a32, 0x2c2a27);
     this.grid.material.transparent = true;
     this.grid.material.opacity = 0.7;
     this.grid.material.depthWrite = false;
@@ -169,8 +169,12 @@ export class ArrangerViewer {
     this.grid.renderOrder = 1;
     this.scene.add(this.grid);
     const half = size / 2 + 2;
-    Object.assign(this.sun.shadow.camera, { left: -half, right: half, top: half, bottom: -half, near: 0.5, far: 80 });
+    Object.assign(this.sun.shadow.camera, { left: -half, right: half, top: half, bottom: -half, near: 0.5, far: Math.max(80, size * 2.2) });
     this.sun.shadow.camera.updateProjectionMatrix();
+    if (this.scene.fog) {
+      this.scene.fog.near = Math.max(60, size * 1.4);
+      this.scene.fog.far = Math.max(260, size * 4.5);
+    }
     this.updateGroundRepeat();
     this.invalidate();
   }
@@ -473,7 +477,7 @@ export class ArrangerViewer {
     this.invalidate();
   }
 
-  frameObjects(objects) {
+  frameObjects(objects, fit = 1.55) {
     const box = new THREE.Box3();
     for (const object of objects) box.union(worldBox(object, false));
     if (box.isEmpty()) {
@@ -482,7 +486,7 @@ export class ArrangerViewer {
     }
     const sphere = box.getBoundingSphere(new THREE.Sphere());
     const radius = Math.max(sphere.radius, 0.25);
-    const distance = (radius / Math.sin(THREE.MathUtils.degToRad(this.camera.fov / 2))) * 1.55;
+    const distance = (radius / Math.sin(THREE.MathUtils.degToRad(this.camera.fov / 2))) * fit;
     const direction = this.camera.position.clone().sub(this.controls.target).normalize();
     this.controls.target.copy(sphere.center);
     this.camera.position.copy(sphere.center).add(direction.multiplyScalar(distance));

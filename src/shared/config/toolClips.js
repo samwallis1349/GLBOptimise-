@@ -4,10 +4,11 @@
  * here once its clip is in that folder; tools without one show no video.
  */
 const CLIP_IDS = new Set([
+  'character-factory',
+  'small-physics-engine',
   'character-equipment-animator',
   'retopolab',
   '3d-model-viewer', // 4 Dec 2026: AssetBench Robot clip (poster /media/clips/3d-model-viewer.webp)
-  'variant-forge',
   'texture-rewrapper',
   'fbx-retarget-animation',
   'merch-studio',
@@ -18,13 +19,14 @@ const CLIP_IDS = new Set([
   'inspect-glb', 'iso-scene-builder', 'ktx2-texture-encoder', 'line-studio', 'model-to-iso-sprites',
   'mobile-ready-checker', 'model-splitter', 'motion-forge', 'optimise-glb', 'pack-pbr', 'palm-bake',
   'reduce-polys', 'rig-inspector', 'strip-animations', 'texture-resizer', 'thumbnail-maker',
-  'xcassets-generator',
+  'xcassets-generator', 'ai-game-ready-optimiser',
 ]);
 
 const CUSTOM_POSTERS = new Set([
+  'character-factory',
+  'small-physics-engine',
   'character-equipment-animator',
   'retopolab',
-  'variant-forge',
   'texture-rewrapper',
   'fbx-retarget-animation',
   'merch-studio',

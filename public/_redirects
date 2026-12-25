@@ -13,3 +13,23 @@
 # 4 Dec 2026: ColouringStudio moved from /line-studio to /colouring-studio.
 /line-studio /colouring-studio 301
 /line-studio/ /colouring-studio 301
+# 14 Dec 2026: Variant Forge removed; redirect legacy links to Texture Rewrapper.
+/variant-forge /texture-rewrapper 301
+/variant-forge/ /texture-rewrapper 301
+# 15 Dec 2026: Newsroom category restructure (game-development & indie-dev -> game-dev, browser-threejs -> web-games).
+/news/category/game-development /news/category/game-dev 301
+/news/category/game-development/ /news/category/game-dev 301
+/news/category/indie-dev /news/category/game-dev 301
+/news/category/indie-dev/ /news/category/game-dev 301
+/news/category/browser-threejs /news/category/web-games 301
+/news/category/browser-threejs/ /news/category/web-games 301
+/news/game-development /news/category/game-dev 301
+/news/game-development/ /news/category/game-dev 301
+/news/indie-dev /news/category/game-dev 301
+/news/indie-dev/ /news/category/game-dev 301
+/news/browser-threejs /news/category/web-games 301
+/news/browser-threejs/ /news/category/web-games 301
+# 25 Dec 2026: Character Factory is off the site for now (temporary, so 302).
+/character-factory /tools 302
+/character-factory/ /tools 302
+/tools/character-factory/* /tools 302

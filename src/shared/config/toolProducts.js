@@ -51,10 +51,12 @@ export const TOOL_PRODUCTS = {
   'palm-bake': { productId: null, checkoutUrl: null },
   'texture-rewrapper': { productId: null, checkoutUrl: null },
   'merch-studio': { productId: null, checkoutUrl: null }, // free (21 Nov)
+  'character-factory': { productId: null, checkoutUrl: null }, // free (25 Dec 2026)
   retopolab: { productId: null, checkoutUrl: null }, // free (4 Dec 2026)
   'fbx-retarget-animation': { productId: null, checkoutUrl: null },
-  'variant-forge': { productId: null, checkoutUrl: null },
   'character-equipment-animator': { productId: null, checkoutUrl: null },
+  'small-physics-engine': { productId: null, checkoutUrl: null },
+  'ai-game-ready-optimiser': { productId: null, checkoutUrl: null },
 };
 
 export const SINGLE_TOOL_PRODUCT_ID = 'tool'; // licence API product_id (worker/stripe.js)

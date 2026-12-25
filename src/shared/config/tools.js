@@ -165,8 +165,8 @@ export const TOOLS = [
     // 23 Nov 2026: Model to Isometric merged in (its /model-to-isometric address redirects here, public/_redirects).
     name: 'Model → Isometric Sprites',
     route: '/model-to-iso-sprites',
-    description: 'Turn a 3D model (GLB, glTF, FBX, OBJ or DAE) into isometric animation frames or a single isometric PNG: 8, 4 or 1 directions, sheet + JSON + ZIP.',
-    keywords: ['isometric', 'iso sprites', 'sprite sheet', '2:1', 'eight directions', 'animation frames', 'pixel art', 'base point', 'pivot', 'atlas json', 'glb to sprites', 'fbx to sprites', 'model to isometric', 'isometric render', 'orthographic', 'single image', 'obj', 'obj to sprites'],
+    description: 'Turn a rigged character into game-ready sprites: rig inspector, 25 animation slots with Mixamo FBX/GLB retargeting, isometric or front/side/4/8-direction orthographic views, and a one-click Character Pack (sheets, atlas, GIFs, Unity/Godot/Phaser/Unreal files).',
+    keywords: ['character pack', 'mixamo', 'retarget', 'rig inspector', 'godot spriteframes', 'unity sprites', 'phaser atlas', 'paper2d', 'gif preview', 'isometric', 'iso sprites', 'sprite sheet', '2:1', 'eight directions', 'animation frames', 'pixel art', 'base point', 'pivot', 'atlas json', 'glb to sprites', 'fbx to sprites', 'model to isometric', 'isometric render', 'orthographic', 'single image', 'obj', 'obj to sprites'],
     icon: 'grid',
     thumbnail: '/thumbnails/model-to-iso-sprites.webp',
     seo: {
@@ -175,13 +175,55 @@ export const TOOLS = [
         'Render a GLB, glTF, FBX, OBJ or DAE model as isometric animation frames or one clean isometric PNG with 8/4/1 directions, transparent or solid background, sprite sheet + JSON + ZIP.',
     },
     features: [
-      { icon: 'camera', label: '8 views' },
-      { icon: 'play-circle', label: 'Clips' },
-      { icon: 'grid', label: 'Sheet + JSON' },
+      { icon: 'camera', label: 'Iso + ortho' },
+      { icon: 'play-circle', label: '25 slots' },
+      { icon: 'grid', label: 'Character Pack' },
     ],
     status: 'beta',
     category: 'build',
     bento: { order: 9 },
+  },
+  {
+    id: 'isometric-world-animator',
+    name: 'Isometric World Animator',
+    ownSample: true,
+    route: '/isometric-world-animator',
+    description: 'Bring static 30° isometric game maps to life with live WebGL water, waterfalls, foliage sway, glowing lanterns, day/night cycles, smart masking & GIF/WebP/WebM/PNG exports.',
+    keywords: ['walking sprite', 'animated gif sprite', 'walk path', 
+      'isometric world animator',
+      'isometric map animator',
+      'map maker',
+      'animate game map',
+      '30 degree isometric',
+      'webgl map shader',
+      'animated water',
+      'waterfall shader',
+      'day night cycle',
+      'smart mask',
+      'particles',
+      'fireflies',
+      'lantern glow',
+      'gif export',
+      'webp export',
+      'sprite sheet',
+      '2.5d',
+    ],
+    icon: 'sparkles',
+    thumbnail: '/thumbnails/isometric-world-animator.webp',
+    seo: {
+      title: 'Isometric World Animator — Animate 30° Isometric Game Maps | Asset Bench',
+      description:
+        'Browser-based WebGL procedural animation workstation for bringing 30° isometric game maps to life with animated water, waterfalls, swaying trees, glowing lanterns, weather, day/night cycles, and GIF/WebP/WebM/ZIP exports.',
+    },
+    cardTheme: 'amber',
+    features: [
+      { icon: 'sparkles', label: 'WebGL Shaders' },
+      { icon: 'layers', label: 'Smart Masks' },
+      { icon: 'film', label: 'GIF · WebP · WebM' },
+    ],
+    status: 'available',
+    category: 'build',
+    bento: { order: 1 },
   },
   {
     id: 'iso-scene-builder',
@@ -520,6 +562,7 @@ export const TOOLS = [
       { icon: 'shield', label: 'Detail' },
       { icon: 'zap', label: 'Fast' },
     ],
+    // layout: 'v2', // shared tool page (ToolLayout.js), pilot 16 Dec 2026 - OFF on live until reviewed (switch back on for the preview)
     status: 'available',
     category: 'optimise',
     bento: { order: 10 },
@@ -555,11 +598,12 @@ export const TOOLS = [
     id: 'glb-builder',
     acceptedFormats: ['GLB', 'glTF', 'FBX', 'OBJ'],
     name: 'GLB Builder, Merger & Animator',
+    ownSample: true,
     route: '/glb-builder',
     description: 'Arrange GLB, glTF, FBX and OBJ assets on a ground plane and export one merged GLB, glTF, FBX or OBJ scene.',
     keywords: ['arranger', 'arrange', 'combine', 'join', 'assemble', 'scene build', 'layout', 'place', 'level', 'merge', 'obj', 'mtl'],
     icon: 'package-plus',
-    thumbnail: '/thumbnails/glb-builder.webp',
+    thumbnail: '/thumbnails/glb-builder.webp?v=2',
     seo: {
       title: 'Merge GLB, FBX & OBJ Files Online — Combine Models Into One | Asset Bench',
       description:
@@ -588,9 +632,9 @@ export const TOOLS = [
     lensThumbnail: '/thumbnails/texture-rewrapper-lens.webp',
     banner: '/thumbnails/texture-rewrapper-wide.webp',
     seo: {
-      title: 'Texture Rewrapper — Seamless 3D Material & PBR ZIP Changer for GLB, OBJ & FBX | Asset Bench',
+      title: 'Texture Rewrapper — 3D PBR Material Changer | Asset Bench',
       description:
-        'Change materials and wrap seamless textures, multi-map PBR sets, or .ZIP material packs (albedo, normal, roughness, metallic, AO, ORM, displacement, emissive) onto any GLB, glTF, OBJ or FBX 3D model in your browser. Auto-split parts, re-project UVs (UV, Triplanar, Cylindrical), and export a wrapped GLB or texture pack ZIP.',
+        'Wrap seamless PBR textures or material ZIPs onto GLB, OBJ & FBX 3D models in your browser. Re-project UVs and export a wrapped GLB or texture pack.',
     },
     features: [
       { icon: 'layers', label: 'Seamless Wrap' },
@@ -613,9 +657,9 @@ export const TOOLS = [
     thumbnail: '/thumbnails/motion-forge.webp',
     banner: '/thumbnails/motion-forge-wide.webp',
     seo: {
-      title: 'Animate GLB, FBX & OBJ Models Online — Spin, Bounce & Keyframes | Asset Bench',
+      title: 'GLB Spin — Animate GLB, FBX & OBJ Models | Asset Bench',
       description:
-        'Pick any part of a GLB, glTF, FBX or OBJ (+ .mtl & textures) model and add spin, bounce, pulse, sway, orbit or custom keyframes, then export an animated GLB.',
+        'Pick any part of a GLB, glTF, FBX or OBJ model and add spin, bounce, pulse, sway, orbit or custom keyframes, then export an animated GLB.',
     },
     features: [
       { icon: 'refresh-cw', label: 'Presets' },
@@ -655,6 +699,7 @@ export const TOOLS = [
     // 1 Dec 2026: the free viewer as a tool, first on the site (user: "put in the top row a viewer clearly labelled
     // GLB, OBJ, FBX rig animation and other formats viewer"). Reads files itself (FBX/OBJ/STL), so no FbxBridge flags.
     id: '3d-model-viewer',
+    free: true,
     hideFromToolsPage: true,
     acceptedFormats: ['GLB', 'glTF', 'FBX', 'OBJ', 'STL', 'ZIP'],
     name: '3D Model Viewer',
@@ -686,7 +731,7 @@ export const TOOLS = [
     name: 'Inspect GLB',
     route: '/inspect-glb',
     description: 'Explore every mesh, material, texture and byte in a GLB, glTF, FBX or OBJ model.',
-    keywords: ['inspect', 'debug', 'structure', 'validate', 'json', 'scene graph', 'hierarchy', 'wireframe', 'uv', 'check', 'fbx', 'obj', 'mtl'],
+    keywords: ['rename', 'name parts', 'tags', 'inspect', 'debug', 'structure', 'validate', 'json', 'scene graph', 'hierarchy', 'wireframe', 'uv', 'check', 'fbx', 'obj', 'mtl'],
     icon: 'search',
     thumbnail: '/thumbnails/inspect-glb.webp',
     seo: {
@@ -916,7 +961,7 @@ export const TOOLS = [
     name: 'Thumbnail Maker',
     route: '/thumbnail-maker',
     description: 'Render thumbnails, sprite sheets and catalogues from GLB, glTF, FBX and OBJ models.',
-    keywords: ['preview image', 'render', 'icon', 'snapshot', 'obj', 'mtl'],
+    keywords: ['shop listing', 'product description', 'tags', 'preview image', 'render', 'icon', 'snapshot', 'obj', 'mtl'],
     icon: 'camera',
     thumbnail: '/thumbnails/thumbnail-maker.webp',
     seo: {
@@ -945,9 +990,9 @@ export const TOOLS = [
     icon: 'bone',
     thumbnail: '/thumbnails/fbx-retarget-animation.webp',
     seo: {
-      title: 'FBX Retarget Animation — Retarget Mixamo, BVH & VRM Animations to Any Rig | Asset Bench',
+      title: 'FBX Retarget Animation — Mixamo, BVH & VRM | Asset Bench',
       description:
-        'Drop any rigged character (GLB, FBX, VRM, Collada) and any animation (FBX, GLB, BVH, VRMA, ZIP) and bake retargeted clips straight onto its existing bones in the browser.',
+        'Drop any rigged character (GLB, FBX, VRM) and animation (FBX, GLB, BVH, VRMA) to bake retargeted clips straight onto its bones in your browser.',
     },
     features: [
       { icon: 'bone', label: 'Shape + Name Mapping' },
@@ -956,33 +1001,6 @@ export const TOOLS = [
     ],
     status: 'available',
     // 3 Dec 2026: old /retarget-baker removed; latest studio baker FBX Retarget Animation is the one retarget tool.
-    category: 'build',
-    bento: { order: 1 },
-  },
-  {
-    id: 'variant-forge',
-    acceptedFormats: ['GLB', 'glTF', 'FBX', 'OBJ'],
-    fbxInput: true,
-    name: 'Variant Forge',
-    route: '/variant-forge',
-    description: 'Generate up to 50 colour & texture variations from one 3D model per part, lock materials, and batch-export GLB, glTF, OBJ+MTL and PNG renders in one ZIP.',
-    isNew: true,
-    sticker: 'New tool',
-    keywords: ['variant forge', 'variations generator', '3d variations', 'colour variations', 'recolour 3d', 'batch variants', 'material variants', 'texture pool', 'multi-part', 'auto-split', 'glb', 'gltf', 'fbx', 'obj', 'mtl', 'zip batch', 'game props'],
-    icon: 'sparkles',
-    thumbnail: '/thumbnails/variant-forge.webp',
-    seo: {
-      title: 'Variant Forge — 3D Model Colour & Texture Variation Generator | Asset Bench',
-      description:
-        'Turn one 3D model (GLB, glTF, FBX or OBJ) into up to 50 colour and texture variations per part in your browser. Lock objects, extract palettes from textures, and batch-export GLB, glTF, OBJ+MTL and PNG renders in one ZIP.',
-    },
-    cardTheme: 'amber',
-    features: [
-      { icon: 'sparkles', label: 'Up to 50 Variants' },
-      { icon: 'layers', label: 'Per-Part & Texture Pool' },
-      { icon: 'package-open', label: 'GLB · OBJ · ZIP' },
-    ],
-    status: 'available',
     category: 'build',
     bento: { order: 1 },
   },
@@ -998,11 +1016,11 @@ export const TOOLS = [
     sticker: 'New tool',
     keywords: ['character equipment animator', 'equipment rigger', 'backpack', 'sword', 'shield', 'helmet', 'cape', 'armour', 'attach equipment', 'auto rig', 'secondary motion', 'sway', 'bounce', 'bake animation', 'combined glb', 'socket'],
     icon: 'bone',
-    thumbnail: '/thumbnails/character-equipment-animator.webp',
+    thumbnail: '/thumbnails/character-equipment-animator.webp?v=2',
     seo: {
-      title: 'Character Equipment Animator — Attach, Rig, Animate & Bake Equipment GLB | Asset Bench',
+      title: 'Character Equipment Animator — Attach & Bake | Asset Bench',
       description:
-        'Combine a rigged character GLB with separate equipment (backpacks, swords, shields, helmets, capes). Place rig points, attach to character bones, add spring-driven Sway or Bounce, and export one combined animated GLB.',
+        'Attach weapons, shields, capes or backpacks to rigged GLB characters, add spring sway or bounce, and export one combined animated GLB.',
     },
     cardTheme: 'amber',
     features: [
@@ -1013,6 +1031,72 @@ export const TOOLS = [
     status: 'available',
     category: 'animation',
     bento: { order: 1 },
+  },
+  {
+    id: 'small-physics-engine',
+    acceptedFormats: ['GLB', 'glTF'],
+    ownSample: true,
+    name: 'Simple Physics',
+    route: '/small-physics-engine',
+    description: 'Browser-local 3D physics workbench for 6-DOF ragdoll colliders, weapon sweep collision testing, cannon-es rigid-body drop stacking, collider simplification, spring bones & UCX collision mesh export.',
+    isNew: true,
+    sticker: 'New tool',
+    keywords: ['simple physics', 'small physics engine', 'physics workbench', 'ragdoll', '6-dof', 'collider', 'collision mesh', 'ucx', 'convex hull', 'compound collider', 'weapon collision', 'hitbox', 'cannon-es', 'rigid body', 'drop test', 'stacking', 'spring bones', 'secondary motion', 'center of mass', 'glb physics', 'unreal ucx', 'unity collider', 'godot collider'],
+    icon: 'box',
+    thumbnail: '/thumbnails/small-physics-engine.webp?v=4',
+    seo: {
+      title: 'Simple Physics — 3D Ragdoll & Collider Studio | Asset Bench',
+      description:
+        'Build and test 3D physics in your browser: 6-DOF ragdoll colliders, convex hulls, drop stacking, spring bones, and UCX collision mesh GLB export.',
+    },
+    cardTheme: 'amber',
+    features: [
+      { icon: 'box', label: 'Ragdoll & Colliders' },
+      { icon: 'activity', label: 'Rigid-Body & Springs' },
+      { icon: 'package-open', label: 'UCX & GLB Export' },
+    ],
+    status: 'available',
+    category: 'animation',
+    bento: { order: 1 },
+  },
+  {
+    id: 'ai-game-ready-optimiser',
+    name: 'AI Game-Ready Optimiser',
+    route: '/ai-game-ready-optimiser',
+    description: 'Drop a 3D model, pick Web, Mobile, VR, Desktop, AR or custom limits, and auto-optimise geometry, textures, animations and LODs with visual quality checks.',
+    isNew: true,
+    sticker: 'New tool',
+    keywords: [
+      'ai game-ready optimiser',
+      'auto optimise glb',
+      'game ready 3d model',
+      '3d model optimiser',
+      'reduce glb size',
+      'mobile 3d budget',
+      'vr quest 3d optimiser',
+      'lod generator',
+      'mesh simplification',
+      'visual quality check',
+      'before after 3d compare',
+      'fbx to game ready glb',
+    ],
+    acceptedFormats: ['GLB', 'glTF', 'FBX', 'OBJ', 'STL', 'ZIP'],
+    icon: 'sparkles',
+    thumbnail: '/thumbnails/ai-game-ready-optimiser.webp',
+    seo: {
+      title: 'AI Game-Ready Optimiser — Auto 3D Model Pipeline | Asset Bench',
+      description:
+        'Drop a GLB, FBX, OBJ or STL, pick Web, Mobile, VR, Desktop or AR limits, and auto-optimise geometry, textures, animations and LODs in your browser.',
+    },
+    features: [
+      { icon: 'sparkles', label: '1-Click Auto Pipeline' },
+      { icon: 'shield', label: '6-Angle Quality Guard' },
+      { icon: 'layers', label: 'LOD0–LOD2 & Reports' },
+    ],
+    status: 'available',
+    category: 'optimise',
+    bento: { order: 1 },
+    api: { endpoint: 'POST /api/v1/game-ready', vsCommand: 'Send to AssetBench make game-ready' },
   },
 ];
 
@@ -1044,61 +1128,137 @@ export function getToolsByCategory(categoryId) {
  * every other tool ranks purely by live site-wide runs (UsageService.js).
  */
 export const PINNED_ORDER = [
-  'character-equipment-animator', // 1st place: Character Equipment Animator (featured top-left card)
-  '3d-model-viewer', // Live 3D viewer card on row 1 (hidden on /tools)
-  'optimise-glb',    // Right after the viewer
-  // 5 Dec 2026 (user: "move fbx retarget animation up to top grid move colouring studio down")
-  'fbx-retarget-animation', // In the top grid whatever its runs
+  'glb-builder',
+  'character-equipment-animator',
+  'optimise-glb',
+  'motion-forge',
+  'merch-studio',
+  'line-studio',
+  'model-splitter',
+  'convert-files',
+  'alpha-cutout',
+  'model-to-iso-sprites',
+  'palm-bake',
+  'rig-inspector',
+  'thumbnail-maker',
+  'reduce-polys',
+  'strip-animations',
 ];
 
 /**
  * Tools kept out of the homepage's top grid (its first 8 cards, before the first advert) however many runs they
  * have: each sits at that card index or later. 5 Dec 2026: ColouringStudio moved down below the top grid.
  */
-export const HELD_BELOW = { 'line-studio': 8 };
+export const HELD_BELOW = {};
 
 /**
- * Starting order for tool grids, used before live run counts arrive and to
- * break ties between tools with the same run count. Seeded from live
- * site-wide runs (/api/usage, 1 Dec 2026) with Optimise GLB pinned 1st.
+ * Starting order for Most Used tool grids, used before live run counts arrive
+ * and to break ties between tools with the same run count. Seeded from live
+ * site-wide runs (/api/usage).
  */
 export const POPULARITY_ORDER = [
-  'character-equipment-animator',
-  'optimise-glb',
+  'glb-builder',
+  'fbx-retarget-animation',
+  'rig-inspector',
   '3d-model-viewer',
-  'fbx-retarget-animation', // 51 runs (top grid)
-  'glb-builder',           // 44 runs (top grid)
-  'line-studio',           // 22 runs
-  'rig-inspector',         // 22 runs
-  'reduce-polys',          // 17 runs
-  'strip-animations',      // 9 runs
-  'model-to-iso-sprites',  // 8 runs
-  'image-to-vector',       // 8 runs (3rd grid)
-  'pack-pbr',              // 7 runs
-  'alpha-cutout',          // 6 runs
-  'app-icon-generator',    // 6 runs
-  'motion-forge',          // 6 runs
-  'texture-rewrapper',     // 5 runs
-  'animation-optimiser',   // 3 runs
-  'character-workshop',    // 3 runs
-  'iso-scene-builder',     // 3 runs
-  'animation-inspector',   // 2 runs
-  'compress-textures',     // 1 run
-  'inspect-glb',           // 1 run
-  'texture-resizer',       // 1 run
-  'xcassets-generator',    // 1 run
-  'merch-studio',
-  'convert-files',
-  'model-splitter',
-  'asset-compare',
-  'generate-lods',
+  'line-studio',
+  'reduce-polys',
+  'strip-animations',
+  'model-to-iso-sprites',
   'thumbnail-maker',
-  'asset-report',
-  'ktx2-texture-encoder',
+  'merch-studio',
+  'optimise-glb',
   'palm-bake',
-  'variant-forge',
-  'asset-pipeline',
+  'alpha-cutout',
+  'character-equipment-animator',
+  'image-to-vector',
+  'inspect-glb',
+  'pack-pbr',
+  'app-icon-generator',
+  'motion-forge',
+  'texture-resizer',
+  'character-workshop',
+  'texture-rewrapper',
+  'animation-inspector',
+  'animation-optimiser',
+  'asset-report',
+  'model-splitter',
+  'xcassets-generator',
+  'compress-textures',
+  'iso-scene-builder',
   'mobile-ready-checker',
+  'asset-pipeline',
+  'ai-game-ready-optimiser',
+  'asset-compare',
+  'convert-files',
+  'generate-lods',
+  'ktx2-texture-encoder',
+  'retopolab',
+  'small-physics-engine',
+  'isometric-world-animator',
+];
+
+/**
+ * Newest tools added to Asset Bench, newest first (powers Grid 2: New tools).
+ */
+export const NEW_TOOLS_ORDER = [
+  'ai-game-ready-optimiser',
+  'small-physics-engine',
+  'character-equipment-animator',
+  'retopolab',
+  'texture-rewrapper',
+  'merch-studio',
+  'image-to-vector',
+  'palm-bake',
+  'motion-forge',
+  '3d-model-viewer',
+  'fbx-retarget-animation',
+];
+
+/**
+ * Starting order for Top Views tool grids, used before live open/view counts
+ * arrive and to break ties. Seeded from live site-wide opens (/api/usage).
+ */
+export const VIEWS_ORDER = [
+  'isometric-world-animator',
+  'merch-studio',
+  'glb-builder',
+  'model-splitter',
+  'line-studio',
+  'convert-files',
+  'motion-forge',
+  'model-to-iso-sprites',
+  'rig-inspector',
+  'palm-bake',
+  'reduce-polys',
+  '3d-model-viewer',
+  'alpha-cutout',
+  'optimise-glb',
+  'fbx-retarget-animation',
+  'thumbnail-maker',
+  'strip-animations',
+  'compress-textures',
+  'mobile-ready-checker',
+  'animation-inspector',
+  'animation-optimiser',
+  'ktx2-texture-encoder',
+  'app-icon-generator',
+  'character-workshop',
+  'xcassets-generator',
+  'asset-report',
+  'pack-pbr',
+  'inspect-glb',
+  'character-equipment-animator',
+  'iso-scene-builder',
+  'texture-resizer',
+  'generate-lods',
+  'image-to-vector',
+  'retopolab',
+  'asset-compare',
+  'texture-rewrapper',
+  'asset-pipeline',
+  'small-physics-engine',
+  'ai-game-ready-optimiser',
 ];
 
 /**
@@ -1109,7 +1269,7 @@ export const POPULARITY_ORDER = [
  */
 export const DIMENSIONS = [
   { id: '3d', label: '3D', title: 'Works on 3D models' },
-  { id: '2d', label: '2D', title: 'Works on 2D images', tools: ['image-to-vector', 'merch-studio', 'alpha-cutout', 'line-studio', 'iso-scene-builder', 'texture-resizer', 'app-icon-generator', 'xcassets-generator'] },
+  { id: '2d', label: '2D', title: 'Works on 2D images', tools: ['isometric-world-animator', 'image-to-vector', 'merch-studio', 'alpha-cutout', 'line-studio', 'iso-scene-builder', 'texture-resizer', 'app-icon-generator', 'xcassets-generator'] },
   { id: '3d-2d', label: '3D → 2D', title: 'Takes a 3D model, gives back 2D images', tools: ['model-to-iso-sprites', 'thumbnail-maker'] },
 ];
 
@@ -1142,7 +1302,7 @@ export const GAME_2D_GROUPS = [
     id: 'isometric',
     label: 'Isometric game assets',
     description: 'Turn 3D models into matching 2:1 iso sprite sets, eight directions and animated, then lay them out on an isometric grid.',
-    tools: ['model-to-iso-sprites', 'iso-scene-builder'],
+    tools: ['isometric-world-animator', 'model-to-iso-sprites', 'iso-scene-builder'],
   },
   {
     id: '2d',

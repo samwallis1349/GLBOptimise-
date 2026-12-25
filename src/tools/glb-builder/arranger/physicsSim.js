@@ -4,27 +4,37 @@
  * Reuses the shared collider generator (src/shared/physics/colliders.js) so
  * Box, Sphere, Capsule and Convex Hull shapes match GLB Optimiser 1:1.
  * Rapier WASM is dynamically imported on first Drop so initial page load pays 0 KB.
+ * Engine loader + collider builder live in src/shared/physics/rapier.js (shared with gravityDrop.js).
  */
 
 import * as THREE from 'three';
 import { buildColliderWireframe, computeColliderFromObject3D } from '../../../shared/physics/colliders.js';
+import { buildRapierColliderDesc, loadRapier } from '../../../shared/physics/rapier.js';
 import { worldBox } from './bounds.js';
-
-let rapierPromise = null;
-
-async function loadRapier() {
-  if (!rapierPromise) {
-    rapierPromise = import('@dimforge/rapier3d-compat').then(async (mod) => {
-      const RAPIER = mod.default || mod;
-      if (typeof RAPIER.init === 'function') await RAPIER.init();
-      return RAPIER;
-    });
-  }
-  return rapierPromise;
-}
 
 const FIXED_DT = 1 / 60;
 const MAX_SUBSTEPS = 4;
+
+/** Every triangle of an object in world space, for a solid that never moves. */
+function worldTriangles(object) {
+  const vertices = [];
+  const indices = [];
+  const v = new THREE.Vector3();
+  object.updateMatrixWorld(true);
+  object.traverse((mesh) => {
+    const position = mesh.isMesh && mesh.geometry?.attributes.position;
+    if (!position) return;
+    const base = vertices.length / 3;
+    for (let i = 0; i < position.count; i++) {
+      v.fromBufferAttribute(position, i).applyMatrix4(mesh.matrixWorld);
+      vertices.push(v.x, v.y, v.z);
+    }
+    const index = mesh.geometry.index;
+    const count = index ? index.count : position.count;
+    for (let i = 0; i < count; i++) indices.push(base + (index ? index.getX(i) : i));
+  });
+  return { vertices: new Float32Array(vertices), indices: new Uint32Array(indices) };
+}
 
 export class PhysicsSimulator {
   constructor(viewer) {
@@ -71,7 +81,7 @@ export class PhysicsSimulator {
    */
   refreshWireframes(instances) {
     this.clearWireframes();
-    const visible = instances.filter((i) => i.object.visible);
+    const visible = instances.filter((i) => i.object.visible && !i.source?.isGround);
     for (const inst of visible) {
       const desc = computeColliderFromObject3D(inst.object, this.options.shape);
       if (!desc) continue;
@@ -99,7 +109,9 @@ export class PhysicsSimulator {
    * Snapshots pre-drop transforms on the first drop so Reset restores cleanly.
    */
   async startDrop(instances, { planeSize = 10 } = {}) {
-    const visible = instances.filter((i) => i.object.visible);
+    // a set like the opening outpost stays still and is solid, triangle by triangle; everything else falls onto it
+    const sets = instances.filter((i) => i.object.visible && i.source?.isGround);
+    const visible = instances.filter((i) => i.object.visible && !i.source?.isGround);
     if (!visible.length) return { started: false, count: 0 };
 
     const RAPIER = await loadRapier();
@@ -142,13 +154,18 @@ export class PhysicsSimulator {
 
     this.world = new RAPIER.World({ x: 0, y: Number(this.options.gravity), z: 0 });
 
-    // Thick static ground slab with top surface exactly at Y = 0.
+    // Thick static ground slab with top surface exactly at Y = 0 (or under the lowest point of a set).
     const halfGround = Math.max(planeSize * 2, 40);
-    const groundBody = this.world.createRigidBody(RAPIER.RigidBodyDesc.fixed().setTranslation(0, -0.5, 0));
+    const floorY = Math.min(0, ...sets.map((i) => worldBox(i.object).min.y));
+    const groundBody = this.world.createRigidBody(RAPIER.RigidBodyDesc.fixed().setTranslation(0, floorY - 0.5, 0));
     const groundCol = RAPIER.ColliderDesc.cuboid(halfGround, 0.5, halfGround)
       .setFriction(0.85)
       .setRestitution(Math.max(0, Math.min(0.9, Number(this.options.restitution))));
     this.world.createCollider(groundCol, groundBody);
+    for (const set of sets) {
+      const { vertices, indices } = worldTriangles(set.object);
+      if (indices.length) this.world.createCollider(RAPIER.ColliderDesc.trimesh(vertices, indices).setFriction(0.85), this.world.createRigidBody(RAPIER.RigidBodyDesc.fixed()));
+    }
 
     this.entries = [];
     const restitution = Math.max(0, Math.min(0.9, Number(this.options.restitution)));
@@ -293,29 +310,4 @@ export class PhysicsSimulator {
     this.viewer.scene.remove(this.colliderGroup);
     this.snapshots.clear();
   }
-}
-
-function buildRapierColliderDesc(RAPIER, desc) {
-  const [cx, cy, cz] = desc.center;
-  const [hx, hy, hz] = desc.halfExtents;
-
-  if (desc.shape === 'sphere' && desc.radius) {
-    return RAPIER.ColliderDesc.ball(desc.radius).setTranslation(cx, cy, cz);
-  }
-  if (desc.shape === 'capsule' && desc.radius && desc.halfHeight) {
-    const col = RAPIER.ColliderDesc.capsule(desc.halfHeight, desc.radius).setTranslation(cx, cy, cz);
-    if (desc.axis === 'x') {
-      const q = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 0, 1), -Math.PI / 2);
-      col.setRotation({ x: q.x, y: q.y, z: q.z, w: q.w });
-    } else if (desc.axis === 'z') {
-      const q = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(1, 0, 0), Math.PI / 2);
-      col.setRotation({ x: q.x, y: q.y, z: q.z, w: q.w });
-    }
-    return col;
-  }
-  if (desc.shape === 'convex' && desc.hullPoints && desc.hullPoints.length >= 12) {
-    const hull = RAPIER.ColliderDesc.convexHull(desc.hullPoints);
-    if (hull) return hull;
-  }
-  return RAPIER.ColliderDesc.cuboid(hx, hy, hz).setTranslation(cx, cy, cz);
 }

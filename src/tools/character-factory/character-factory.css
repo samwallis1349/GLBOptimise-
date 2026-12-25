@@ -1,0 +1,4 @@
+/* Character Factory's frame (src/tools/character-factory/index.js). These heights hold until the app reports its own. */
+.character-factory-page { padding-bottom: 24px; }
+.character-factory-frame { display: block; width: 100%; height: 760px; border: 0; border-radius: 16px; background: #0b0b09; }
+@media (max-width: 1023px) { .character-factory-frame { height: 1700px; } }

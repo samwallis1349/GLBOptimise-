@@ -1,0 +1,4 @@
+@import "../src/index.css";
+/* the shared components live outside this build's root, so Tailwind has to be told to read them */
+@source "../src/components";
+@source "./*.tsx";

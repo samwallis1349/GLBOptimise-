@@ -5,6 +5,38 @@
  * match. Keep answers true to what the tool actually does.
  */
 export const TOOL_GUIDES = {
+  'small-physics-engine': {
+    heading: 'How to test ragdolls, colliders, and rigid-body physics on a 3D model',
+    intro: [
+      'Simple Physics is a browser-local 3D physics workbench built for indie game developers and 3D technical artists. Drop any GLB or glTF character or prop — or start immediately with the built-in studio robot, ornate helm, and treasure chest — to test 6-DOF ragdoll colliders, melee weapon collision sweeps, convex hull and compound box simplification, centre-of-mass inertia diagnostics, cannon-es gravity drop stacking, spring bone secondary motion, and low-poly collision mesh retopology.',
+      'Every calculation runs 100% locally in your browser using Three.js and cannon-es with zero file uploads. When your colliders and physics setup look right, export a physics-ready binary GLB with Unreal UCX_, Unity, or Godot collision naming conventions.',
+    ],
+    steps: [
+      'Open Simple Physics and choose one of the 7 workbench modes on the left sidebar (Ragdoll Colliders, Weapon Collision, Collider Simplifier, Physics Diagnostics, Drop Stacking, Spring Bones, or Collision Retopo).',
+      'Test live on the built-in rigged character and props, or drag and drop your own .GLB / .glTF model straight into the 3D viewport.',
+      'Tune gravity, damping, bone collider inflation, hull vertex budgets, restitution, friction, spring stiffness, or UCX target triangles while watching real-time telemetry and contact normals.',
+      'Click Export GLB in the top studio bar to download your physics-ready binary GLB with engine-ready collision meshes.',
+    ],
+    faqs: [
+      {
+        q: 'Which physics modes are included in Simple Physics?',
+        a: 'It packs 7 interactive 3D physics modes into one workbench: 6-DOF Character Ragdoll & Hitboxes, Weapon & Shield Collision Sweep Testing, Convex Hull & Compound Box Collider Simplification, Centre-of-Mass & Open-Edge Physics Diagnostics, Real cannon-es Rigid-Body Drop Stacking, Spring Bone Secondary Motion Baking, and Collision Mesh Retopology.',
+      },
+      {
+        q: 'Can I drop my own rigged character or prop GLB into the workbench?',
+        a: 'Yes. Drag and drop any .glb or .gltf file directly onto the viewport. Character modes auto-fit bone colliders and sockets to your skeleton, while prop modes load your mesh straight into collider simplification, diagnostics, drop stacking, or collision retopology.',
+      },
+      {
+        q: 'Does it export Unreal UCX_ / Unity / Godot collision meshes?',
+        a: 'Yes. Choose your target engine naming convention in the inspector (including Unreal UCX_ prefixes) and click Export GLB to download a clean binary GLB ready for Unreal Engine, Unity, Godot, or Three.js.',
+      },
+      {
+        q: 'Are my 3D models uploaded to a server?',
+        a: 'No. All Three.js rendering, cannon-es rigid-body simulation, collider solving, and binary GLB export run 100% locally in your browser.',
+      },
+    ],
+  },
+
   'texture-rewrapper': {
     heading: 'How to change and wrap seamless PBR textures on a 3D model',
     intro: [
@@ -254,6 +286,7 @@ export const TOOL_GUIDES = {
       'Drop a .glb, .gltf or .zip file onto the page.',
       'Browse the scene tree, meshes, materials and textures.',
       'Check the size breakdown to see what is taking up space.',
+      'Open Names to replace labels like “Cube.001” with real ones, add search tags and download the renamed file.',
     ],
     faqs: [
       {
@@ -395,6 +428,33 @@ export const TOOL_GUIDES = {
       },
     ],
   },
+  'character-factory': {
+    heading: 'How to make a rigged game character for free',
+    intro: [
+      'Character Factory makes a simple rigged character in your browser. Words, a picture or the colour swatches set its colours, and six styles change its look. It is one shared body, not an AI model of your picture.',
+      'You can also play with BenchBot, the Asset Bench robot, and download him with his animations.',
+    ],
+    stepTitles: ['Make a character', 'Pick an animation', 'Download it'],
+    steps: [
+      'Describe a character, add a picture, or press Surprise me. Change any colour afterwards.',
+      'Play the eight animations. Idle, walk and run can be downloaded; the others are a preview.',
+      'Save a rigged GLB, pixel or isometric sprite sheets, a GIF, or everything in one ZIP.',
+    ],
+    faqs: [
+      {
+        q: 'Is it really free?',
+        a: 'Yes. There is no sign-in and no download limit.',
+      },
+      {
+        q: 'Is my picture uploaded?',
+        a: 'No. Its colours are read in your browser and the picture never leaves your device.',
+      },
+      {
+        q: 'What is in the GLB?',
+        a: 'A character with a real skeleton and three clips named Idle, Walk and Run, ready for Three.js, Godot, Blender or Unity and Unreal through their glTF importers.',
+      },
+    ],
+  },
   'palm-bake': {
     heading: 'How to attach props to bone sockets and bake a character GLB',
     intro: [
@@ -497,6 +557,7 @@ export const TOOL_GUIDES = {
       'Pick a tile width and a snap mode: tile centres, tile corners, half tiles or off.',
       'Drag objects onto the grid, or click one to drop it in the middle. Arrow keys nudge, F flips, and [ and ] change the layer.',
       'Check each object\'s ground point, the gold dot that sits on the tile. Detect from pixels finds it for you, or set it by hand.',
+      'Turn the view with the rotate buttons, Q and E, or by right-dragging, and set the tilt under View Angle. The exports use the angle you see.',
       'Export a PNG at 0.5× to 2×, the layout JSON, or the scene ZIP.',
     ],
     faqs: [
@@ -968,6 +1029,7 @@ export const TOOL_GUIDES = {
       'Set the camera angle, lighting, background and output size.',
       'Check the previews — re-render any that need a tweak.',
       'Download PNGs, a sprite sheet or a printable catalogue.',
+      'Selling it? Press “Write from this view” in Shop Listing Writer to draft a title, description and tags.',
     ],
     faqs: [
       {
@@ -1044,30 +1106,30 @@ export const TOOL_GUIDES = {
       },
     ],
   },
-  'variant-forge': {
-    heading: 'How to generate 3D model colour and texture variations in batches',
+  'ai-game-ready-optimiser': {
+    heading: 'How to automatically make any 3D model game-ready in one click',
     intro: [
-      'Variant Forge detects separate parts on any 3D model (GLB, glTF, FBX or OBJ) — and can automatically split merged mesh islands — so you can turn a single asset into up to 50 distinct colour and texture variations in seconds.',
-      'Lock key structural parts to keep them fixed across the batch, upload PNG/JPG/WebP textures to extract palettes and apply PBR surfaces, preview every variant in Lens or Grid mode, and export one ZIP with GLB, glTF, OBJ+MTL and PNG renders. Everything runs locally in your browser.',
+      'AI Game-Ready Optimiser analyses your 3D model’s file-size breakdown (textures, geometry, animations and draw calls), explains what makes it heavy, and runs a goal-seeking optimisation loop locally in your browser until it fits your chosen platform budget.',
+      'After every pass, the built-in 6-angle visual quality check compares silhouette and surface fidelity against the original and automatically rolls back any step that drops below your quality threshold — keeping rigs, skin weights, UVs and animations intact.',
     ],
     steps: [
-      'Start with the built-in Studio Bed (10 parts) or Lounge Chair (7 parts), or click Import 3D to load your own .glb, .gltf, .fbx or .obj model.',
-      'Click any part in the 3D stage or object list to override its colour, assign an imported texture, or lock it so it stays consistent across every generated variation.',
-      'Curate your colour swatch pool, upload texture maps to auto-extract palettes, and switch between Balanced, Accent and Shuffle strategies with 1 to 50 variants.',
-      'Download the active variation as a single GLB or PNG, or click Export All Variants (.ZIP) to package GLB, glTF, OBJ+MTL, PNG previews and a JSON manifest.',
+      'Drop a GLB, glTF (+ZIP), FBX, OBJ or STL onto the 3D viewport — or load one of the built-in sample models to try it immediately.',
+      'Choose a platform target (Web ≤10 MB, Mobile ≤5 MB, VR/Quest ≤8 MB, Desktop ≤50 MB, AR ≤8 MB, or Custom budgets) and toggle rig/animation preservation or LOD generation.',
+      'Click Generate to run the step-by-step optimisation pipeline. Watch each pass save bytes, inspect the quality score, and lock off or undo individual steps if needed.',
+      'Orbit the synced Before/After 3D comparison, verify every Pass/Over metric, and download the optimised GLB, LOD0–LOD2 ZIP pack, or HTML + JSON audit report.',
     ],
     faqs: [
       {
-        q: 'What if my 3D model is one merged mesh instead of separate sub-objects?',
-        a: 'Keep Auto-Split turned on before importing. Variant Forge analyses disconnected geometry islands inside a merged mesh and separates them into individually recolourable parts.',
+        q: 'Does my 3D model get uploaded to a server?',
+        a: 'No. Every geometry pass, texture resize, mesh simplification, 6-angle visual check and GLB/ZIP export runs 100% locally in your browser. Only compact numerical stats JSON (never meshes or files) is sent for the optional AI explanation — and ticking "Try offline" runs everything locally with identical file output.',
       },
       {
-        q: 'Can I keep certain parts (like wood frames or metal trim) the same across all variations?',
-        a: 'Yes. Click the padlock icon next to any detected object to lock its colour or texture so only the unlocked parts vary across the batch.',
+        q: 'What happens if polygon reduction makes my model look worse?',
+        a: 'Each simplification pass is rendered offscreen from 6 camera angles and scored against the original mesh. If the quality score falls below the target threshold (default 92/100) or bounding-box drift exceeds 1%, that step is automatically rolled back and retried at a gentler ratio.',
       },
       {
-        q: 'Which formats are included in the batch ZIP export?',
-        a: 'Choose any combination of binary GLB, JSON glTF, OBJ + MTL (with per-part sRGB materials) and studio PNG preview snapshots, plus a manifest.json index of every variant.',
+        q: 'Will it keep my character’s skeleton and animations?',
+        a: 'Yes. With "Keep rig and animations" checked, bones, skin weights and clips are preserved while redundant keyframes are pruned cleanly.',
       },
     ],
   },

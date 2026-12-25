@@ -69,7 +69,7 @@ function stepTitleFromText(text, index, total, toolName) {
  *
  * Returns `{ button, destroy }` or `null` if the tool already has a tutorial.
  */
-export function mountToolTutorial(tool, container) {
+export function mountToolTutorial(tool, container, { autoStart = true } = {}) {
   if (!tool || !container) return null;
   if (container.querySelector('.ab-studio-tour')) return null;
 
@@ -83,7 +83,7 @@ export function mountToolTutorial(tool, container) {
       ];
 
   const steps = rawSteps.map((body, idx) => ({
-    title: stepTitleFromText(body, idx, rawSteps.length, tool.name),
+    title: guide?.stepTitles?.[idx] ? `${idx + 1}. ${guide.stepTitles[idx]}` : stepTitleFromText(body, idx, rawSteps.length, tool.name),
     body,
     getTarget: () => pickStepTarget(container, idx, rawSteps.length),
   }));
@@ -107,7 +107,8 @@ export function mountToolTutorial(tool, container) {
   };
   window.addEventListener('keydown', onKeyDown);
 
-  const tourTimer = window.setTimeout(() => {
+  // the v2 tool layout (ToolLayout.js) keeps the tour behind a button lower down: no overlay over the tool
+  const tourTimer = autoStart && window.setTimeout(() => {
     if (!tutorial.hasCompleted() && document.body.contains(container)) {
       tutorial.start(0);
     }

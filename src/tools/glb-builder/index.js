@@ -1,8 +1,10 @@
 import * as THREE from 'three';
 import { clone as cloneSkinned } from 'three/examples/jsm/utils/SkeletonUtils.js';
 import stylesUrl from './glb-builder.css?url';
+import studioWorkbenchCssUrl from '../../styles/studio-workbench.css?url';
 import { GLBBuilderPage } from './GLBBuilderPage.js';
-import { ARRANGER_CONFIG } from './config.js';
+import { ARRANGER_CONFIG, STARTER_SCENE } from './config.js';
+import { createDecalAsset, getDecalSpec } from './arranger/decals.js';
 import { ArrangerViewer } from './arranger/ArrangerViewer.js';
 import { worldBox } from './arranger/bounds.js';
 import { adaptClip, disposeAsset, groupFiles, loadAsset, loadClipsFromFiles, renderThumbnails } from './arranger/library.js';
@@ -11,6 +13,8 @@ import { exportInstances } from './arranger/exportScene.js';
 import { cloneWalkConfig, computeWalkPreviewPoints, measureAnimationStride, summarizeWalk } from './arranger/walkTravel.js';
 import { buildCharacterSceneClip, cloneSceneAnim, computeFaceYaw, computeWalkToTargetPoint } from './arranger/sceneTimeline.js';
 import { PhysicsSimulator } from './arranger/physicsSim.js';
+import { checkCharacter, formatMetres, identifyAssets, openReadinessDialog, readinessBadge, suggestScale } from './arranger/aiAssist.js';
+import { reposeCharacter } from '../../shared/glb/characterReadiness.ts';
 import { icon } from './arranger/icons.js';
 import { downloadBlob } from '../../shared/utils/download.js';
 
@@ -30,14 +34,17 @@ let s; // session state
 let el = {};
 let viewer;
 let physics;
-let styleLink;
+let styleLinks = [];
 let cleanupFns = [];
 
 export function mount(container) {
-  styleLink = document.createElement('link');
-  styleLink.rel = 'stylesheet';
-  styleLink.href = stylesUrl;
-  document.head.appendChild(styleLink);
+  styleLinks = [studioWorkbenchCssUrl, stylesUrl].map((href) => {
+    const link = document.createElement('link');
+    link.rel = 'stylesheet';
+    link.href = href;
+    document.head.appendChild(link);
+    return link;
+  });
   container.innerHTML = '';
   container.appendChild(GLBBuilderPage());
 
@@ -54,6 +61,8 @@ export function mount(container) {
     arrangeAxis: 'x',
     format: 'glb',
     planeSize: ARRANGER_CONFIG.defaultPlaneSize,
+    nextDecalAssetId: 10000,
+    decalCount: 0,
     groundId: 'dust',
     customTexture: null,
     history: [],
@@ -85,8 +94,17 @@ export function mount(container) {
   applyGround();
   wireEvents();
   setMode('move');
+  setPlaneSizeValue(s.planeSize);
   commit();
   renderAll();
+  // Open with the starter scene (skip if arriving via ?model= handoff).
+  if (!new URLSearchParams(location.search).get('model')) {
+    const sessionRef = s;
+    queueMicrotask(async () => {
+      if (s !== sessionRef || s.instances.length) return;
+      await placeStarterScene(sessionRef);
+    });
+  }
   return unmount;
 }
 
@@ -100,7 +118,8 @@ function unmount() {
   physics = null;
   viewer?.dispose();
   disposeGroundTextures();
-  styleLink?.remove();
+  styleLinks.forEach((l) => l.remove());
+  styleLinks = [];
   viewer = null;
 }
 
@@ -111,7 +130,7 @@ function cacheElements() {
   const id = (name) => document.getElementById(`aa-${name}`);
   el = {
     app, canvas: id('canvas'), viewport: id('viewport'), library: id('library'),
-    file: id('file'), drop: id('drop'), addAssets: id('add-assets'), assetCount: id('asset-count'),
+    file: id('file'), drop: id('drop'), aiTidy: id('ai-tidy'), decals: id('decals'), addAssets: id('add-assets'), assetCount: id('asset-count'),
     assetSearch: id('asset-search'), assets: id('assets'), assetsEmpty: id('assets-empty'),
     outliner: id('outliner'), instanceCount: id('instance-count'), sceneSearch: id('scene-search'),
     selectAll: id('select-all'), clearScene: id('clear-scene'),
@@ -134,11 +153,12 @@ function cacheElements() {
     walkWpUndo: id('walk-wp-undo'), walkWpClear: id('walk-wp-clear'), walkLoop: id('walk-loop'),
     walkbar: id('walkbar'), walkbarLabel: id('walkbar-label'), walkbarInfo: id('walkbar-info'),
     wbUndo: id('wb-undo'), wbLoop: id('wb-loop'), wbClear: id('wb-clear'), wbPlay: id('wb-play'), wbDone: id('wb-done'),
-    groundTexture: id('ground-texture'), uploadTexture: id('upload-texture'), textureFile: id('texture-file'),
-    planeDown: id('plane-down'), planeUp: id('plane-up'), planeSize: id('plane-size'), planePreview: id('plane-preview'),
+    groundTexture: id('ground-texture'), addDecal: id('add-decal'), uploadTexture: id('upload-texture'), textureFile: id('texture-file'),
+    planeDown: id('plane-down'), planeUp: id('plane-up'), planePlus5: id('plane-plus5'), planeSize: id('plane-size'), planePreview: id('plane-preview'),
     gridVisible: id('grid-visible'), groundVisible: id('ground-visible'), gridToggle: id('grid-toggle'),
     gap: id('gap'), arrangeMeta: id('arrange-meta'), includeGround: id('include-ground'),
     downloadSelected: id('download-selected'), exportScene: id('export-scene'), selectedMeta: id('selected-meta'), sceneMeta: id('scene-meta'),
+    headerExport: id('header-export'), headerStatus: id('header-status'),
     exportPanel: id('export'), undo: id('undo'), redo: id('redo'), settingsBtn: id('settings-btn'), settings: id('settings'),
     snapMove: id('snap-move'), snapRotate: id('snap-rotate'), shadows: id('shadows'),
     dropOverlay: id('drop-overlay'), dropLabel: id('drop-label'), hint: id('hint'), busy: id('busy'), busyLabel: id('busy-label'),
@@ -167,6 +187,10 @@ function on(target, type, handler, options) {
 function wireEvents() {
   const pick = () => el.file.click();
   on(el.drop, 'click', pick);
+  try { el.aiTidy.checked = localStorage.getItem('aa_ai_tidy') !== 'off'; } catch { /* storage off */ }
+  on(el.aiTidy, 'change', () => {
+    try { localStorage.setItem('aa_ai_tidy', el.aiTidy.checked ? 'on' : 'off'); } catch { /* storage off */ }
+  });
   on(el.addAssets, 'click', pick);
   // Newly uploaded models (including the Runestone Guardian sample) go straight onto the stage so visitors see them immediately.
   on(el.file, 'change', () => { importFiles([...el.file.files], { place: true, isSample: !!el.file.dataset.abSample }); el.file.value = ''; });
@@ -185,6 +209,13 @@ function wireEvents() {
     importFiles([...event.dataTransfer.files], { place: true });
   });
 
+  // Floor decals: click any decal card in the sidebar to drop it cleanly onto the floor.
+  if (el.decals) {
+    on(el.decals, 'click', (event) => {
+      const button = event.target.closest('[data-decal]');
+      if (button) placeFloorDecal(button.dataset.decal);
+    });
+  }
   on(el.assetSearch, 'input', () => { s.assetSearch = el.assetSearch.value.trim().toLowerCase(); renderLibrary(); });
   el.qa('.aa-filter').forEach((button) => on(button, 'click', () => {
     s.filter = button.dataset.filter;
@@ -199,6 +230,8 @@ function wireEvents() {
     if (!asset) return;
     if (event.target.closest('[data-add]')) addInstance(asset);
     else if (event.target.closest('[data-remove]')) removeAsset(asset);
+    else if (event.target.closest('[data-ready]')) openReadiness(asset);
+    else if (event.target.closest('[data-ai-undo]')) undoAssetAi(asset);
   });
   on(el.assets, 'dblclick', (event) => {
     const card = event.target.closest('[data-asset]');
@@ -618,8 +651,18 @@ function wireEvents() {
       toast('That image could not be read.', 'error');
     }
   });
+  if (el.addDecal) {
+    on(el.addDecal, 'change', () => {
+      const decalId = el.addDecal.value;
+      if (decalId) {
+        placeFloorDecal(decalId);
+        el.addDecal.value = '';
+      }
+    });
+  }
   on(el.planeDown, 'click', () => stepPlane(-1));
   on(el.planeUp, 'click', () => stepPlane(1));
+  if (el.planePlus5) on(el.planePlus5, 'click', () => addFloorTiles(ARRANGER_CONFIG.floorTileStep));
   on(el.gridVisible, 'change', () => setGridVisible(el.gridVisible.checked));
   on(el.groundVisible, 'change', () => viewer.setGroundVisible(el.groundVisible.checked));
 
@@ -637,6 +680,7 @@ function wireEvents() {
   }));
   on(el.downloadSelected, 'click', () => exportSelection());
   on(el.exportScene, 'click', () => exportWholeScene());
+  if (el.headerExport) on(el.headerExport, 'click', () => exportWholeScene());
 
   // Top bar
   on(el.undo, 'click', undo);
@@ -645,6 +689,13 @@ function wireEvents() {
     if (button.dataset.tab === 'import') { el.file.click(); return; }
     if (button.dataset.tab === 'export') { flash(el.exportPanel); return; }
     if (button.dataset.tab === 'arrange') { flash(el.q('.aa-toolbar')); return; }
+    if (button.dataset.tab === 'physics') {
+      if (s.instances.some((i) => i.object.visible)) {
+        s.physExpanded = true;
+        updatePhysicsUi();
+      }
+      flash(el.physSection);
+    }
   }));
   on(el.settingsBtn, 'click', (event) => {
     event.stopPropagation();
@@ -740,6 +791,71 @@ function handleKey(event) {
 
 // ---------------------------------------------------------------- library
 
+/** The flat floor would cut through the outpost's dunes: hide it while the outpost is there, bring it back after. */
+function syncStarterFloor() {
+  const standing = s.instances.some((i) => i.source.isGround && i.object.visible);
+  if (standing === Boolean(s.starterFloor)) return;
+  s.starterFloor = standing;
+  viewer.setGroundVisible(!standing);
+  el.groundVisible.checked = !standing;
+}
+
+async function placeStarterScene(sessionRef) {
+  try {
+    const response = await fetch(STARTER_SCENE.url);
+    if (!response.ok || s !== sessionRef) return;
+    const blob = await response.blob();
+    if (s !== sessionRef || s.instances.length) return; // they started building while it downloaded
+    const file = new File([blob], STARTER_SCENE.filename, { type: 'model/gltf-binary' });
+    await importFiles([file], { place: true, dropPoint: new THREE.Vector3(0, 0, 0), isSample: true });
+    if (s !== sessionRef) return;
+    const scene = s.instances.find((i) => i.source?.filename === STARTER_SCENE.filename);
+    if (!scene) return;
+    scene.name = STARTER_SCENE.name;
+    setPlaneSizeValue(Math.max(s.planeSize, STARTER_SCENE.planeSize));
+    scene.source.isGround = true; // models stand on it, and Drop lands them on it
+    scene.object.position.set(0, 0, 0); // its yard is at height 0, with the dunes dipping below
+    scene.object.updateMatrixWorld(true);
+    setSelection([]);
+    s.history[s.historyIndex] = snapshot(); // Undo goes back to this, not to where the import first put it
+    viewer?.frameObjects([scene.object], 0.8);
+    renderAll();
+  } catch (error) {
+    console.warn('[Arranger] starter scene skipped:', error);
+  }
+}
+
+function placeFloorDecal(decalId) {
+  const spec = getDecalSpec(decalId);
+  if (!spec) return;
+  let asset = s.assets.find((a) => a.isDecal && a.decalId === decalId);
+  if (!asset) {
+    if (s.assets.length >= ARRANGER_CONFIG.maxAssets) {
+      toast(`The library holds ${ARRANGER_CONFIG.maxAssets} assets per session.`, 'error');
+      return;
+    }
+    asset = createDecalAsset(decalId, s.nextDecalAssetId++);
+    if (!asset) return;
+    asset.counter = 0;
+    s.assets.push(asset);
+  }
+  const idx = s.decalCount++;
+  const ring = idx === 0 ? 0 : 1.8 + Math.floor((idx - 1) / 6) * 2.2;
+  const angle = idx === 0 ? 0 : ((idx - 1) % 6) * (Math.PI / 3);
+  const pos = new THREE.Vector3(
+    idx === 0 ? 0 : Math.cos(angle) * ring,
+    0,
+    idx === 0 ? 0 : Math.sin(angle) * ring,
+  );
+  const instance = addInstance(asset, pos);
+  if (instance) {
+    instance.object.position.y = 0.012 + (idx % 12) * 0.002;
+    viewer?.invalidate();
+    renderAll();
+  }
+  toast(`${spec.name} decal placed — move, rotate or scale it on the floor.`);
+}
+
 async function importFiles(files, { place = false, dropPoint = null, isSample = false } = {}) {
   const { jobs, skipped } = groupFiles(files);
   if (!jobs.length) {
@@ -787,10 +903,14 @@ async function importFiles(files, { place = false, dropPoint = null, isSample = 
     if (loaded.length) {
       setBusy(true, 'Rendering thumbnails…');
       await renderThumbnails(loaded, () => renderLibrary());
+      // 6: is each character rigged and in a T-pose? (a badge on its card if not)
+      loaded.forEach((asset) => { asset.readiness = checkCharacter(asset); });
     }
   } finally {
     setBusy(false);
   }
+  // 4: AI names each new model and scales it to real-world size if it's far off (in the background)
+  if (loaded.length && !isSample && el.aiTidy?.checked) aiTidyAssets(loaded);
   const toPlace = place ? [...loaded, ...reused].slice(0, 10) : [];
   if (toPlace.length) {
     const placedIds = [];
@@ -802,7 +922,9 @@ async function importFiles(files, { place = false, dropPoint = null, isSample = 
     setSelection(placedIds);
     commit();
     if (wasEmpty) {
-      const frame = () => viewer?.frameObjects(s.instances.filter((i) => i.object.visible).map((i) => i.object));
+      // the starter scene's bounding sphere is mostly flat sand, so it can fill the view more tightly
+      const fit = isSample && files[0]?.name === STARTER_SCENE.filename ? 0.8 : undefined;
+      const frame = () => viewer?.frameObjects(s.instances.filter((i) => i.object.visible).map((i) => i.object), fit);
       frame();
       requestAnimationFrame(frame);
     }
@@ -815,6 +937,156 @@ async function importFiles(files, { place = false, dropPoint = null, isSample = 
     toast(`${loaded.length} asset${loaded.length === 1 ? '' : 's'} added to the library`);
   }
   renderAll();
+}
+
+// ---------------------------------------------------------------- AI: names, sizes, characters (aiAssist.js)
+
+/** Puts an instance's feet back on the floor after its model changed size or pose. */
+function regroundInstance(instance) {
+  instance.object.updateMatrixWorld(true);
+  const box = worldBox(instance.object, true);
+  if (!box.isEmpty()) instance.object.position.y -= box.min.y;
+}
+
+/** Scales a library model, and every copy of it in the scene, by `factor` (about its feet). */
+function scaleAsset(asset, factor) {
+  asset.template.scale.multiplyScalar(factor);
+  asset.template.updateMatrixWorld(true);
+  for (const instance of s.instances.filter((i) => i.source === asset)) {
+    const inner = instance.object.children[0];
+    if (!inner) continue;
+    inner.scale.multiplyScalar(factor);
+    regroundInstance(instance);
+  }
+  viewer?.refreshSelectionBoxes();
+  viewer?.invalidate();
+}
+
+function renameAsset(asset, from, to) {
+  if (!from || !to || from === to) return;
+  asset.name = to;
+  for (const instance of s.instances.filter((i) => i.source === asset)) {
+    if (instance.name === from || instance.name.startsWith(`${from} `)) {
+      instance.name = to + instance.name.slice(from.length);
+      instance.object.name = instance.name;
+    }
+  }
+}
+
+async function aiTidyAssets(assets) {
+  assets.forEach((a) => { a.ai = { thinking: true }; });
+  renderLibrary();
+  const answers = await identifyAssets(assets);
+  let named = 0;
+  const scaled = [];
+  for (const asset of assets) {
+    if (!s.assets.includes(asset)) continue;
+    const answer = answers.get(asset.id);
+    asset.ai = { thinking: false };
+    if (!answer) continue;
+    const ai = { name: answer.name, oldName: asset.name, category: answer.category, humanoid: answer.humanoid, heightM: answer.heightM, factor: 0 };
+    if (answer.name && answer.confidence >= 0.4) {
+      renameAsset(asset, asset.name, answer.name);
+      named += 1;
+    } else {
+      ai.name = null;
+    }
+    const factor = suggestScale(asset, answer);
+    if (factor !== 1) {
+      scaleAsset(asset, factor);
+      ai.factor = factor;
+      scaled.push(asset);
+    }
+    asset.ai = ai;
+    // the AI saw a person: check it as a character even if the mesh alone didn't look like one
+    if (answer.humanoid || factor !== 1) asset.readiness = checkCharacter(asset, answer.humanoid);
+  }
+  renderAll();
+  if (scaled.length) {
+    toast(scaled.length === 1
+      ? `AI scaled ${scaled[0].name} to ${formatMetres(scaled[0].ai.heightM)} tall (undo on its card)`
+      : `AI scaled ${scaled.length} models to real-world size (undo on their cards)`);
+  } else if (named) {
+    toast(`AI named ${named} model${named === 1 ? '' : 's'}`);
+  }
+}
+
+function undoAssetAi(asset) {
+  const ai = asset.ai;
+  if (!ai || ai.undone) return;
+  if (ai.factor) scaleAsset(asset, 1 / ai.factor);
+  if (ai.name) renameAsset(asset, asset.name, ai.oldName);
+  ai.undone = true;
+  asset.readiness = checkCharacter(asset, ai.humanoid);
+  renderAll();
+  toast(`${asset.name}: back to its own name and size`);
+}
+
+/** Swaps every scene copy of `from` for a fresh copy of `to`'s model, keeping where it stands. */
+function rebuildInstances(from, to = from) {
+  for (const instance of s.instances.filter((i) => i.source === from)) {
+    const wasPlaying = instance.playing;
+    stopMixer(instance);
+    const old = instance.object.children[0];
+    if (old) instance.object.remove(old);
+    instance.object.add(cloneSkinned(to.template));
+    instance.source = to;
+    instance.clipIndex = Math.min(instance.clipIndex, Math.max(0, to.clips.length - 1));
+    regroundInstance(instance);
+    if (wasPlaying && to.clips.length) playAnimation(instance);
+  }
+  viewer?.refreshSelectionBoxes();
+  viewer?.invalidate();
+}
+
+function openReadiness(asset) {
+  if (!asset.readiness) return;
+  openReadinessDialog(asset, {
+    container: document.getElementById('aa-app') || document.body,
+    escape: escapeAttr,
+    toast,
+    onRepose: async (target) => {
+      reposeCharacter(asset.template, { target, straightenLegs: false });
+      rebuildInstances(asset);
+      asset.readiness = checkCharacter(asset, asset.ai?.humanoid);
+      await renderThumbnails([asset], () => renderLibrary());
+      renderAll();
+      toast(`${asset.name} is now in a ${target}-pose, bound there as its rest pose`);
+    },
+    onRigged: async (rigged, animations) => {
+      const base = asset.filename.replace(/\.[^.]+$/, '');
+      const fresh = await loadAsset([new File([rigged], `${base}_rigged.glb`)]);
+      for (const anim of animations) {
+        try {
+          const extra = await loadAsset([new File([anim.bytes], `${base}_${anim.name}.glb`)]);
+          for (const clip of extra.clips) {
+            const fitted = adaptClip(clip, fresh.template);
+            if (fitted) {
+              fitted.name = extra.clips.length > 1 ? `${anim.label} ${fresh.clips.length + 1}` : anim.label;
+              fresh.clips.push(fitted);
+            }
+          }
+          disposeAsset(extra);
+        } catch (error) {
+          console.warn('[Arranger] Meshy animation', anim.name, error);
+        }
+      }
+      fresh.name = asset.name;
+      fresh.counter = asset.counter;
+      fresh.ai = asset.ai ? { ...asset.ai, factor: 0 } : null;
+      s.assets.splice(s.assets.indexOf(asset), 1, fresh);
+      rebuildInstances(asset, fresh);
+      disposeAsset(asset);
+      // history snapshots point at the old model; start history fresh from here (as removing an asset does)
+      s.history = [];
+      s.historyIndex = -1;
+      commit();
+      fresh.readiness = checkCharacter(fresh, true);
+      await renderThumbnails([fresh], () => renderLibrary());
+      renderAll();
+      toast(`${fresh.name} is rigged${fresh.clips.length ? ` with ${fresh.clips.map((c) => c.name).join(', ')}` : ''}: ready for walk paths`);
+    },
+  });
 }
 
 function removeAsset(asset) {
@@ -836,7 +1108,7 @@ function renderLibrary() {
   const visible = s.assets.filter((a) => {
     if (s.filter === 'models' && a.clips.length) return false;
     if (s.filter === 'animated' && !a.clips.length) return false;
-    return !s.assetSearch || a.filename.toLowerCase().includes(s.assetSearch);
+    return !s.assetSearch || a.filename.toLowerCase().includes(s.assetSearch) || a.name.toLowerCase().includes(s.assetSearch);
   });
   el.assetsEmpty.hidden = s.assets.length > 0;
   el.drop.classList.toggle('is-compact', s.assets.length > 0);
@@ -846,10 +1118,15 @@ function renderLibrary() {
     <article class="aa-card${uses ? ' is-used' : ''}" draggable="true" data-asset="${asset.id}" title="Drag into the viewport, or press +">
       <div class="aa-thumb">${asset.thumbnail ? `<img src="${asset.thumbnail}" alt="" draggable="false">` : '<span class="aa-spinner"></span>'}
         ${asset.clips.length ? `<span class="aa-badge">${icon('film')}${asset.clips.length} ${asset.clips.length === 1 ? 'clip' : 'clips'}</span>` : ''}
+        <div class="aa-thumb-tags${asset.clips.length ? ' has-clips' : ''}">
+          ${readinessBadge(asset)}
+          ${asset.ai?.thinking ? '<span class="aa-ai-chip is-thinking">AI…</span>' : ''}
+          ${asset.ai?.factor && !asset.ai.undone ? `<button class="aa-ai-chip" type="button" data-ai-undo title="AI scaled this to ${escapeAttr(formatMetres(asset.ai.heightM))} tall (×${asset.ai.factor < 0.01 || asset.ai.factor > 100 ? asset.ai.factor.toExponential(1) : +asset.ai.factor.toFixed(3)}). Click to undo.">${icon('undo')}${formatMetres(asset.ai.heightM)}</button>` : ''}
+        </div>
         ${uses ? '' : `<button class="aa-card-remove" type="button" data-remove aria-label="Remove ${escapeAttr(asset.filename)} from library">${icon('x')}</button>`}
       </div>
       <div class="aa-card-foot">
-        <span class="aa-card-name" title="${escapeAttr(asset.filename)}">${escapeHtml(asset.filename)}</span>
+        <span class="aa-card-name" title="${escapeAttr(asset.filename)}">${escapeHtml(asset.ai?.name && !asset.ai.undone ? asset.ai.name : asset.filename)}</span>
         <span class="aa-uses">×${uses}</span>
         <button class="aa-add" type="button" data-add aria-label="Add ${escapeAttr(asset.filename)} to scene">${icon('plus')}</button>
       </div>
@@ -888,21 +1165,22 @@ function createInstance(asset, { id = s.nextInstanceId++, name = nextName(asset)
 function freeSpot(asset) {
   const size = worldBox(asset.template, false).getSize(new THREE.Vector3());
   const step = Math.max(size.x, size.z, 0.5) + 0.5;
-  const boxes = s.instances.filter((i) => i.object.visible).map((i) => worldBox(i.object, false));
+  const boxes = s.instances.filter((i) => i.object.visible && !i.source.isGround).map((i) => worldBox(i.object, false));
+  const start = s.instances.some((i) => i.source.isGround) ? STARTER_SCENE.openSpot : { x: 0, z: 0 };
   const half = viewer.planeSize / 2;
   for (let ring = 0; ring < 6; ring++) {
     for (let gx = -ring; gx <= ring; gx++) {
       for (let gz = -ring; gz <= ring; gz++) {
         if (Math.max(Math.abs(gx), Math.abs(gz)) !== ring) continue;
-        const x = gx * step;
-        const z = gz * step;
+        const x = start.x + gx * step;
+        const z = start.z + gz * step;
         if (Math.abs(x) > half || Math.abs(z) > half) continue;
         const candidate = new THREE.Box3(new THREE.Vector3(x - size.x / 2, -1e3, z - size.z / 2), new THREE.Vector3(x + size.x / 2, 1e3, z + size.z / 2));
         if (!boxes.some((box) => box.intersectsBox(candidate))) return new THREE.Vector3(x, 0, z);
       }
     }
   }
-  return new THREE.Vector3();
+  return new THREE.Vector3(start.x, 0, start.z);
 }
 
 function addInstance(asset, point, { silent = false } = {}) {
@@ -1659,6 +1937,8 @@ async function runPhysicsDrop() {
           ? `Dropped ${res.count} object${res.count === 1 ? '' : 's'} with ${physics.options.shape} colliders`
           : `Simulating ${res.count} object${res.count === 1 ? '' : 's'} — press Reset or Keep Pose`
       );
+    } else if (s.instances.some((k) => k.source.isGround)) {
+      toast('The outpost is the ground. Add a model, then Drop it in.');
     }
   } catch (err) {
     console.error('[Arranger] physics', err);
@@ -2114,14 +2394,40 @@ function applyGround() {
   el.planePreview.classList.toggle('is-textured', Boolean(texture));
 }
 
-function stepPlane(direction) {
-  const sizes = ARRANGER_CONFIG.planeSizes;
-  const index = THREE.MathUtils.clamp(sizes.indexOf(s.planeSize) + direction, 0, sizes.length - 1);
-  s.planeSize = sizes[index];
+function setPlaneSizeValue(size) {
+  const min = ARRANGER_CONFIG.minPlaneSize ?? ARRANGER_CONFIG.planeSizes[0];
+  const max = ARRANGER_CONFIG.maxPlaneSize ?? ARRANGER_CONFIG.planeSizes[ARRANGER_CONFIG.planeSizes.length - 1];
+  s.planeSize = THREE.MathUtils.clamp(Math.round(size), min, max);
   viewer.setPlaneSize(s.planeSize);
   el.planeSize.textContent = `${s.planeSize}m × ${s.planeSize}m`;
-  el.planeDown.disabled = index === 0;
-  el.planeUp.disabled = index === sizes.length - 1;
+  el.planeDown.disabled = s.planeSize <= min;
+  el.planeUp.disabled = s.planeSize >= max;
+  if (el.planePlus5) el.planePlus5.disabled = s.planeSize >= max;
+  if (el.headerStatus) {
+    const visibleCount = s.instances.filter((i) => i.object.visible).length;
+    el.headerStatus.textContent = `${visibleCount} object${visibleCount === 1 ? '' : 's'} · ${s.planeSize}m × ${s.planeSize}m`;
+  }
+}
+
+function stepPlane(direction) {
+  const sizes = ARRANGER_CONFIG.planeSizes;
+  let next = s.planeSize;
+  if (direction > 0) {
+    next = sizes.find((v) => v > s.planeSize) ?? sizes[sizes.length - 1];
+  } else if (direction < 0) {
+    for (let i = sizes.length - 1; i >= 0; i -= 1) {
+      if (sizes[i] < s.planeSize) { next = sizes[i]; break; }
+    }
+  }
+  setPlaneSizeValue(next);
+}
+
+function addFloorTiles(count = ARRANGER_CONFIG.floorTileStep || 5) {
+  const before = s.planeSize;
+  setPlaneSizeValue(s.planeSize + count);
+  if (s.planeSize > before) {
+    toast(`Floor expanded by +${s.planeSize - before} tiles (${s.planeSize}m × ${s.planeSize}m).`);
+  }
 }
 
 function setGridVisible(visible) {
@@ -2168,6 +2474,7 @@ async function runExport(instances, options) {
 // ---------------------------------------------------------------- ui
 
 function renderAll() {
+  syncStarterFloor();
   // Steps light up naturally as the workflow progresses.
   const hasAssets = s.assets.length > 0;
   const hasInstances = s.instances.length > 0;
@@ -2199,6 +2506,10 @@ function updateSelectionUi() {
   el.selectedMeta.textContent = has ? `${selected.length} object${selected.length === 1 ? '' : 's'}` : 'Nothing selected';
   const visibleCount = s.instances.filter((i) => i.object.visible).length;
   el.exportScene.disabled = !visibleCount;
+  if (el.headerExport) el.headerExport.disabled = !visibleCount;
+  if (el.headerStatus) {
+    el.headerStatus.textContent = `${visibleCount} object${visibleCount === 1 ? '' : 's'} · ${s.planeSize}m × ${s.planeSize}m`;
+  }
   el.sceneMeta.textContent = visibleCount ? `${visibleCount} object${visibleCount === 1 ? '' : 's'} combined` : 'All visible objects combined';
   el.hint.hidden = s.instances.length > 0;
   updateTransformPanel();

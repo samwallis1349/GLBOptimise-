@@ -1,0 +1,6 @@
+{
+  "name": "AssetBench – Game Character Factory",
+  "description": "Studio-grade 3D game character generation, automatic rigging, animation, pixel-art and isometric sprite production, and game-ready asset packaging.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
