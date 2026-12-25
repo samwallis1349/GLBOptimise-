@@ -11,6 +11,7 @@
  */
 import { allowed, clearSessionCookies, currentSession, fromOurSite, reply, settings, withCookies } from './auth.js';
 import { confirmCheckout, forgetPlans, planOf, plansOnSale, renewingSubscription, startCheckout } from './accountPlans.js';
+import { allowance, forgetExports } from './exports.js';
 import { STRIPE_PLANS, sha256, stripe } from './stripe.js';
 import { shopOrdersForEmail } from './shopOrders.js';
 
@@ -33,11 +34,12 @@ export async function handleAccount(request, env) {
   const body = request.method === 'POST' ? await request.json().catch(() => ({})) : {};
 
   if (route === 'GET /api/account') {
-    const [plan, licences, orders, customer] = await Promise.all([
+    const [plan, licences, orders, customer, exportsLeft] = await Promise.all([
       planOf(env, user.id), licencesOf(env, user.id), shopOrdersForEmail(env, user.email),
       env.DB.prepare('SELECT 1 AS yes FROM billing_customers WHERE user_id = ?1').bind(user.id).first(),
+      allowance(env, cfg, user),
     ]);
-    return withCookies(reply({ ok: true, email: user.email, name: user.name, plan, billing: Boolean(customer), licences, orders }), session.renew);
+    return withCookies(reply({ ok: true, email: user.email, name: user.name, plan, exports: exportsLeft, billing: Boolean(customer), licences, orders }), session.renew);
   }
   if (route === 'POST /api/account/checkout') {
     if (!await allowed(env, cfg, 'checkout', user.id, 20, 3600_000)) return reply({ ok: false, error: 'Too many tries. Please wait an hour and try again.' }, 429);
@@ -82,6 +84,7 @@ export async function handleAccount(request, env) {
     const pro = await renewingSubscription(env, user.id);
     if (pro && !pro.ends_at) return reply({ ok: false, error: 'You have Pro. Cancel it with Manage billing first, so you aren’t charged again.' }, 409);
     if (!await forgetPlans(env, user.id)) return reply({ ok: false, error: 'You’ve just bought Pro. Cancel it with Manage billing first.' }, 409);
+    await forgetExports(env, cfg, user);
     await env.DB.batch([
       env.DB.prepare('DELETE FROM sessions WHERE user_id = ?1').bind(user.id),
       env.DB.prepare('DELETE FROM identities WHERE user_id = ?1').bind(user.id),

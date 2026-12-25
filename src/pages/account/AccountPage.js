@@ -47,6 +47,7 @@ export function render(container) {
       <h2>Plan</h2>
       <p data-plan-msg role="status" aria-live="polite">${esc(notice)}</p>
       <p>${esc(planText(a.plan))}</p>
+      ${sale.on && !a.plan.unlimited ? `<p><strong>${Number(a.exports.left)} of ${Number(a.exports.limit)}</strong> free exports left this month. They start again on ${esc(new Date(a.exports.resets).toLocaleDateString('en-GB', { day: 'numeric', month: 'long', timeZone: 'UTC' }))}.</p>` : ''}
       ${a.plan.paymentProblem ? '<p><strong>Your last Pro payment didn’t go through.</strong> Update your card in Manage billing to keep Pro.</p>' : ''}
       ${planButtons(a.plan, sale)}
       ${a.billing ? '<p><button type="button" class="btn btn--secondary" data-billing="">Manage billing</button></p>' : ''}

@@ -1,4 +1,5 @@
 import { TOOLS, getOrderedTools } from '../shared/config/tools.js';
+import { exportAllowance } from '../services/ExportService.js';
 import { hasAccess, isUnlocked } from '../shared/config/billing.js';
 import { FREE_ALLOWANCES } from '../shared/config/pricing.js';
 import { Paywall } from '../shared/components/Paywall.js';
@@ -74,6 +75,11 @@ async function mountTool(tool, container, params) {
       }
       const left = usesLeft(tool.id);
       usesChip.hidden = false;
+      const monthly = exportAllowance();
+      if (monthly) {
+        usesChip.textContent = !monthly.signedIn ? `${monthly.limit} free exports a month` : monthly.left ? `${monthly.left} of ${monthly.limit} free exports left this month` : 'Free exports used · See plans';
+        return;
+      }
       usesChip.textContent = left > 0
         ? `${left} of ${FREE_ALLOWANCES.toolDownloads} free downloads left`
         : 'Free downloads used · Unlock';

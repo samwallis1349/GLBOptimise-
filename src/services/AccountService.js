@@ -65,7 +65,11 @@ export async function signOut() {
 export const getAccount = () => call('/api/account');
 export const plansOnSale = () => call('/api/account/plans');
 export const buyPlan = (plan) => call('/api/account/checkout', { plan });
-export const confirmPlan = (session) => call('/api/account/confirm', { session });
+export async function confirmPlan(session) {
+  const r = await call('/api/account/confirm', { session });
+  if (r.paid) channel?.postMessage({ type: 'plan' }); // the tab with the tool open is waiting for it
+  return r;
+}
 export const claimKey = (key) => call('/api/account/claim', { key });
 export const billingLink = (licence) => call('/api/account/billing', licence ? { licence } : {});
 export async function deleteAccount() {
@@ -80,6 +84,7 @@ export function startAccount() {
     channel = new BroadcastChannel('ab-auth');
     channel.onmessage = async ({ data }) => {
       if (data?.type === 'signed-out') { setUser(null); return; }
+      if (data?.type === 'plan') { loadUser({ force: true }); return; }
       if (data?.type !== 'done') return;
       if (Date.now() < waitingUntil) channel.postMessage({ type: 'here' });
       if (data.outcome === 'ok') { waitingUntil = 0; await loadUser({ force: true }); }

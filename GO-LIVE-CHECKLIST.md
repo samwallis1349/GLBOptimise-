@@ -11,7 +11,7 @@ Names only. Never write a secret in this file. Updated as each step is built.
 - [ ] Delete the two entries on `glboptimise` that have a key as their name
 - [ ] Add the secrets: `GOOGLE_CLIENT_SECRET`, `AUTH_TURNSTILE_SECRET_KEY`, `AUTH_RESEND_API_KEY`, `AUTH_SECRET`
 - [ ] Approve the legal wording: privacy policy, terms, refunds, and immediate access to digital plans
-- [ ] Decide how new customers buy the Cloud API once Full Access and Lifetime stop being sold
+- [x] Decided 25 Dec 2026: new customers buy the Cloud API through the £50 a month plan only. Existing customers keep theirs
 
 ## Stripe, live mode (needs the owner's OK)
 - [ ] Products and prices: 7-day pass £4.99 once; Pro £9/month and £79/year; Pro (founder) £59/year
@@ -22,15 +22,16 @@ Names only. Never write a secret in this file. Updated as each step is built.
 
 ## Database
 - [ ] Create the D1 database and add it to `wrangler.jsonc` as `DB`, with `migrations_dir` set to `migrations`
-- [ ] Run the migrations (0001 to 0003 so far). They only add tables
+- [ ] Run the migrations (0001 to 0004 so far). They only add tables
 
 ## Launch
 - [ ] Publish the Google app (it's in Testing until then)
-- [ ] Set `NEW_PLANS` to `on` and deploy
+- [ ] Privacy policy: say that signed-in exports are recorded as a tool name, a random ID and a date (kept about 100 days), and that a coded form of a deleted account's email is kept until the month ends
+- [ ] Set `NEW_PLANS` to `on` and deploy. This also turns on the 10 exports a month
 - [ ] Check real Google, emailed link, Turnstile, the www redirect and one checkout page
 - [ ] Once the owner confirms the redirect works: make it permanent in Cloudflare, leaving out `/api`
 
 ## Undo
-- New plans only: set `NEW_PLANS` to `off` and deploy. The old checkouts come back; plans already bought keep working
+- New plans only: set `NEW_PLANS` to `off` and deploy. The old checkouts and 3 free downloads a tool come back; plans already bought keep working
 - Whole release: `npx wrangler rollback <version> --name glboptimise`, with the version noted just before deploying
 - **A rollback also brings back the secrets that version had.** After replacing a secret, never roll back to a version from before the change; deploy the older code again instead

@@ -3,6 +3,7 @@ import studioWorkbenchCssUrl from '../../styles/studio-workbench.css?url';
 import { pageMarkup } from './markup.js';
 import { openModal } from '../../shared/components/Modal.js';
 import { downloadBlob } from '../../shared/utils/download.js';
+import { allowBatch } from '../../services/DownloadGate.js';
 import { BUILTIN_PROFILES, applyEngine, applyMode, compose, normaliseSettings, parseProfileFile, profileFile } from './engine/settings.js';
 import { checkStageOrder } from './engine/stages.js';
 import { availableFormats } from './engine/codecs.js';
@@ -984,7 +985,7 @@ function updateBatch() {
 
 async function downloadAll() {
   const results = state.items.map((i) => i.result).filter((r) => r?.outputs);
-  if (!results.length) return;
+  if (!results.length || !await allowBatch(results.length) || !state) return;
   setStatus('Building ZIP…');
   el.btn('download').disabled = true;
   if (el.headerExport) el.headerExport.disabled = true;

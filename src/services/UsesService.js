@@ -1,9 +1,13 @@
 import { sitePackDownloadsLeft, spendSitePackDownload } from './LicenseService.js';
+import { exportAllowance, exportsOn, loadExports } from './ExportService.js';
 
 /**
  * Free downloads across the site (3 free downloads per tool, no site-wide cap). Tools always open and fully
  * function; once a visitor has used their 3 free downloads on a tool, clicking download opens the pricing popup
  * (£4.99 once to unlock that tool unlimited, £7.99/month Full Access, or £39.99 Lifetime).
+ *
+ * With the new plans on (25 Dec 2026) none of that applies: free exports are 10 a month per account, counted by the
+ * server (ExportService.js), and the per-tool counts below are only used while the plans are switched off.
  *
  * Counts live in this browser (localStorage), an HttpOnly cookie backup, and against the visitor's network on the
  * Worker (/api/uses, hashed IP), and each tool's count is always the higher of them. On live production origins,
@@ -93,7 +97,7 @@ async function sync(body) {
 /** Loads this visitor's counts from the Worker. Safe to call repeatedly. */
 export function initUses(forceRetry = false) {
   if (forceRetry) readyPromise = null;
-  readyPromise ??= sync({ counts: { ...counts } });
+  readyPromise ??= loadExports({ force: forceRetry }).then(() => (exportsOn() ? true : sync({ counts: { ...counts } })));
   return readyPromise;
 }
 
@@ -118,6 +122,8 @@ export function freeUsesLeftTotal() {
 
 /** Remaining free downloads for `toolId`: FREE_USES_PER_TOOL per tool (fails closed if /api/uses is blocked on production). */
 export function freeUsesLeft(toolId) {
+  const monthly = exportAllowance();
+  if (monthly) return monthly.left;
   if (isLiveProductionOrigin() && syncState !== 'ok') return 0;
   if (toolId == null) return FREE_USES_PER_TOOL;
   return Math.max(0, FREE_USES_PER_TOOL - usesOf(toolId));

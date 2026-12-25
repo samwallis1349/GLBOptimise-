@@ -56,10 +56,65 @@
   var spentAt = 0;
   var dlReportedAt = 0;
   var SAME_USE_MS = 1500;
+  var ask = false; // the page wants to be asked about each export, and the file is held until it answers (25 Dec 2026)
+  var early = []; // exports made before the page's first reply
+  var waiting = {};
+  var next = 0;
+  function question(type, extra) {
+    return new Promise(function (resolve) {
+      var n = ++next + '-' + Math.random().toString(36).slice(2);
+      waiting[n] = resolve;
+      parent.postMessage(Object.assign({ type: type, n: n }, extra), '*');
+    });
+  }
+  window.addEventListener('message', function (e) {
+    var d = e.data;
+    if (e.source !== parent || !d || d.type !== 'assetbench:export-answer' || !waiting[d.n]) return;
+    waiting[d.n](d.ok ? d.n : null);
+    delete waiting[d.n];
+  });
+  /** For tools that save several input files together: resolves true if that's allowed. */
+  window.abBatch = function (files) {
+    if (runsOnly || !ask || files < 2) return Promise.resolve(true);
+    return question('assetbench:batch', { files: files }).then(Boolean);
+  };
+  function hold(a) {
+    var href = a.href, name = a.getAttribute('download') || '';
+    var blob = href.indexOf('blob:') === 0 ? fetch(href).then(function (r) { return r.blob(); }).catch(function () { return null; }) : Promise.resolve(undefined);
+    var decided = function () {
+      if (!ask) { // the old rules after all
+        blob.then(function (b) { if (b !== null && allow()) save(href, name, b); });
+        return;
+      }
+      blob.then(function (b) {
+        if (b === null) return;
+        question('assetbench:export', { name: name, size: b ? b.size : 0 }).then(function (n) {
+          if (!n) return;
+          var ok = true;
+          try { save(href, name, b); } catch (err) { ok = false; console.error(err); }
+          parent.postMessage({ type: 'assetbench:export-saved', n: n, ok: ok }, '*');
+        });
+      });
+    };
+    if (left === null) { early.push(decided); parent.postMessage({ type: 'assetbench:uses?' }, '*'); } else decided();
+  }
+  function save(href, name, blob) {
+    var link = document.createElement('a');
+    link.href = blob ? URL.createObjectURL(blob) : href;
+    link.download = name;
+    link.style.display = 'none';
+    link.__abAllowed = true;
+    (document.body || document.documentElement).appendChild(link);
+    click.call(link);
+    link.remove();
+    if (blob) setTimeout(function () { URL.revokeObjectURL(link.href); }, 60000);
+  }
   if (!runsOnly) {
     window.addEventListener('message', function (e) {
       if (e.source === parent && e.data && e.data.type === 'assetbench:uses') {
         left = e.data.left;
+        ask = e.data.ask === true;
+        if (early.length) early.splice(0).forEach(function (f) { f(); });
       }
     });
     parent.postMessage({ type: 'assetbench:uses?' }, '*');
@@ -99,6 +154,7 @@
   var click = HTMLAnchorElement.prototype.click;
   HTMLAnchorElement.prototype.click = function () {
     if (isDownload(this)) {
+      if (!runsOnly && (ask || left === null)) { hold(this); return; }
       if (!allow()) return;
       this.__abAllowed = true;
     }
@@ -108,6 +164,7 @@
     var a = e.target && e.target.closest ? e.target.closest('a[download]') : null;
     if (!a) return;
     if (a.__abAllowed) { a.__abAllowed = false; return; }
+    if (!runsOnly && (ask || left === null)) { e.preventDefault(); e.stopImmediatePropagation(); hold(a); return; }
     if (!allow()) { e.preventDefault(); e.stopImmediatePropagation(); }
   }, true);
 })();

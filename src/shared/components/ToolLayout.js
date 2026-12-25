@@ -1,4 +1,5 @@
 import '../../styles/tool-tokens.css';
+import { exportAllowance } from '../../services/ExportService.js';
 import './toolLayout.css';
 import { CATEGORIES } from '../config/tools.js';
 import { FREE_ALLOWANCES } from '../config/pricing.js';
@@ -77,18 +78,19 @@ export function ToolLayout(tool, { trust = [], tips = [] } = {}) {
 /** Free-downloads meter in the hero, on the same counter as the paywall (UsesService). Hidden when free or unlocked. */
 function mountMeter(tool, box) {
   if (tool.free) return null;
-  const total = FREE_ALLOWANCES.toolDownloads;
   const product = toolProduct(tool.id);
   const render = () => {
     if (isUnlocked(tool.id)) { box.hidden = true; return; }
     const left = Math.max(0, usesLeft(tool.id));
+    const monthly = exportAllowance();
+    const total = monthly?.limit ?? FREE_ALLOWANCES.toolDownloads;
     const pct = total ? Math.min(100, Math.round((left / total) * 100)) : 0;
     box.hidden = false;
     box.innerHTML = `
-      <p class="tl-meter__label" id="tl-meter-label">Free downloads</p>
+      <p class="tl-meter__label" id="tl-meter-label">${monthly ? 'Free exports this month' : 'Free downloads'}</p>
       <p class="tl-meter__count"><strong>${left}</strong> of ${total} left</p>
       <div class="tl-meter__track" role="meter" aria-labelledby="tl-meter-label" aria-valuemin="0" aria-valuemax="${total}" aria-valuenow="${Math.min(left, total)}"><span style="width:${pct}%"></span></div>
-      ${product
+      ${product && !monthly
         ? `<a class="tl-meter__link" href="${esc(product.checkoutUrl)}" target="_blank" rel="noopener">Unlimited for ${esc(TOOL_PRICE_LABEL)} once</a>`
         : '<a class="tl-meter__link" href="/pricing">See unlimited plans</a>'}
     `;

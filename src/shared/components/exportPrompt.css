@@ -1,0 +1,10 @@
+.modal--export { width: min(720px, calc(100vw - 32px)); max-width: none; max-height: calc(100dvh - 32px); overflow-y: auto; }
+.export-ask { display: grid; gap: 14px; }
+.export-ask p { margin: 0; }
+.export-ask__plans { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 190px), 1fr)); gap: 16px; }
+.export-ask__plans > div { display: grid; gap: 8px; align-content: start; }
+.export-ask .btn { width: 100%; min-height: 48px; justify-content: center; text-align: center; }
+.export-ask summary { min-height: 44px; display: flex; align-items: center; cursor: pointer; }
+.export-ask [role='status']:empty { display: none; }
+/* above the cookie notice and the "Saved" note, which cover the buttons on a phone */
+.modal-overlay:has(.modal--export) { z-index: 10050; }

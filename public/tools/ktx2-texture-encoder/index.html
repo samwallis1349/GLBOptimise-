@@ -196,7 +196,7 @@ tr.sel td{background:rgba(245,158,11,.10)} tbody tr{cursor:pointer}
     <div class="col">
       <section class="card">
         <div class="card-h"><span class="num">03</span><div><h2>Result</h2><p id="resFor">Encode to see the saving</p></div><span class="sp"></span>
-          <div class="actions"><button class="btn primary" id="dlBtn" disabled>Download</button></div></div>
+          <div class="actions"><button class="btn" id="dlOne" hidden>Download selected</button><button class="btn primary" id="dlBtn" disabled>Download</button></div></div>
         <div class="card-b">
           <dl class="big3">
             <div class="stat hero"><dt>GPU memory</dt><dd id="sGpu">–</dd><small id="sGpuS"></small></div>
@@ -416,7 +416,7 @@ $('goBtn').addEventListener('click', async () => {
 });
 
 // ---------- results ----------
-function resetResult(){ $('sGpu').textContent = $('sFile').textContent = $('sCount').textContent = '–'; $('sGpuS').textContent = $('sFileS').textContent = $('sCountS').textContent = ''; $('rows').innerHTML = '<tr><td colspan="6" style="color:var(--dim)">Nothing encoded yet</td></tr>'; $('dlBtn').disabled = true; $('resFor').textContent = 'Encode to see the saving'; showCompare(null); }
+function resetResult(){ $('sGpu').textContent = $('sFile').textContent = $('sCount').textContent = '–'; $('sGpuS').textContent = $('sFileS').textContent = $('sCountS').textContent = ''; $('rows').innerHTML = '<tr><td colspan="6" style="color:var(--dim)">Nothing encoded yet</td></tr>'; $('dlBtn').disabled = true; $('dlOne').hidden = true; $('resFor').textContent = 'Encode to see the saving'; showCompare(null); }
 function showResult(){
   const R = output.results, g0 = R.reduce((a, r) => a + r.gpu0, 0), g1 = R.reduce((a, r) => a + r.gpu1, 0);
   const f0 = output.glb ? glb.size : R.reduce((a, r) => a + r.before, 0), f1 = output.glb ? output.glb.length : R.reduce((a, r) => a + r.after, 0);
@@ -425,7 +425,7 @@ function showResult(){
   $('sFileS').textContent = fd >= 0 ? `${fd.toFixed(0)}% smaller` : `${(-fd).toFixed(0)}% larger (UASTC trades size for quality)`; $('sFileS').style.color = fd >= 0 ? 'var(--ok)' : 'var(--warn)';
   $('sCount').textContent = R.length; $('sCountS').textContent = `${R.filter(r => r.codec === 'etc1s').length} ETC1S · ${R.filter(r => r.codec === 'uastc').length} UASTC`;
   $('resFor').textContent = output.glb ? `${glb.name} with KTX2 textures` : `${R.length} .ktx2 file${R.length === 1 ? '' : 's'}`;
-  $('dlBtn').disabled = false; $('dlBtn').textContent = output.glb ? 'Download GLB' : R.length > 1 ? 'Download .zip' : 'Download .ktx2';
+  $('dlOne').hidden = !!output.glb || R.length < 2; $('dlBtn').disabled = false; $('dlBtn').textContent = output.glb ? 'Download GLB' : R.length > 1 ? 'Download .zip' : 'Download .ktx2';
   const tb = $('rows'); tb.textContent = '';
   R.forEach((r, i) => { const tr = document.createElement('tr'); tr.innerHTML = `<td class="nm"></td><td>${TYPES[r.type].split(' (')[0]}</td><td><span class="tag${r.codec === 'uastc' ? ' u' : ''}">${r.codec.toUpperCase()}</span></td><td class="n">${r.w}×${r.h}</td><td class="n">${fmtB(r.before)} → ${fmtB(r.after)}</td><td class="n"><span class="good">${fmtB(r.gpu0)} → ${fmtB(r.gpu1)}</span></td>`;
     tr.firstChild.textContent = r.name; tr.firstChild.title = r.name; tr.addEventListener('click', () => { selected = i; showCompare(r); tb.querySelectorAll('tr').forEach((x, j) => x.classList.toggle('sel', j === i)); }); tb.appendChild(tr); });
@@ -475,15 +475,18 @@ function zipStore(entries){ const enc = new TextEncoder(), parts = [], cen = [];
   const size = cen.reduce((a, b) => a + b.length, 0), end = new DataView(new ArrayBuffer(22)); end.setUint32(0, 0x06054b50, true); end.setUint16(8, entries.length, true); end.setUint16(10, entries.length, true); end.setUint32(12, size, true); end.setUint32(16, off, true);
   return new Blob([...parts, ...cen, new Uint8Array(end.buffer)], { type: 'application/zip' }); }
 const base = n => n.replace(/\.[^.]+$/, '').replace(/[^\w\-]+/g, '_') || 'texture';
-$('dlBtn').addEventListener('click', async () => {
-  if (!output) return; let name, blob; const R = output.results;
+$('dlBtn').addEventListener('click', () => download());
+$('dlOne').addEventListener('click', () => download(selected));
+async function download(one = null){
+  if (!output) return; let name, blob; const R = one === null || !output.results[one] ? output.results : [output.results[one]];
+  if (!output.glb && R.length > 1 && window.abBatch && !await window.abBatch(R.length)) return;
   if (output.glb) { name = base(glb.name) + '_ktx2.glb'; blob = new Blob([output.glb], { type: 'model/gltf-binary' }); }
   else if (R.length === 1) { name = base(R[0].name) + '.ktx2'; blob = new Blob([R[0].data], { type: 'image/ktx2' }); }
   else { name = 'textures_ktx2.zip'; const seen = new Set(); blob = zipStore(R.map(r => { let n = base(r.name), k = n, i = 2; while (seen.has(k)) k = `${n}_${i++}`; seen.add(k); return { name: k + '.ktx2', data: r.data }; })); }
   const dl = await downloadsP;
   if (dl) { try { await dl.save({ filename: name, data: blob }); status('ok', `Saved ${name} (${fmtB(blob.size)}).`); } catch (e) { status(e && e.code === 'declined' ? '' : 'err', e && e.code === 'declined' ? 'Download cancelled.' : 'Saving isn’t available in this view.'); } }
   else { const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = name; document.body.appendChild(a); a.click(); a.remove(); status('ok', `Prepared ${name} (${fmtB(blob.size)}).`); }
-});
+}
 
 // ---------- sample: a colour texture and a normal map ----------
 async function sample(){

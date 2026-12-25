@@ -1,4 +1,5 @@
 import JSZip from 'jszip';
+import { allowBatch } from '../../services/DownloadGate.js';
 import stylesUrl from './texture-resizer.css?url';
 import studioWorkbenchCssUrl from '../../styles/studio-workbench.css?url';
 import { TextureResizerPage } from './TextureResizerPage.js';
@@ -468,7 +469,7 @@ function downloadOne(id) {
 
 async function downloadZip() {
   const ready = items.filter((item) => item.output);
-  if (!ready.length) return;
+  if (!ready.length || !await allowBatch(ready.length) || !el.downloadAll) return;
   el.downloadAll.disabled = true;
   el.downloadAll.textContent = 'Packaging…';
   if (el.headerExport) el.headerExport.disabled = true;

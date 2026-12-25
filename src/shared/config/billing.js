@@ -101,9 +101,13 @@ export const STRIPE_PORTAL_URL = '';
 
 /** True if this tool has unlimited downloads: free tool, Lifetime / Full Access / Team key, Individual tool key, or everything is free. */
 export function isUnlocked(toolId) {
+  return unlockedHere(toolId) || accountUnlocks(toolId); // the account's pass, Pro or claimed key
+}
+/** Unlocked without an account: a free tool, or a licence key in this browser. These never ask the server. */
+export function unlockedHere(toolId) {
   if (toolId != null && getToolById(toolId)?.free) return true; // tools marked `free` in tools.js are never gated
   if (toolId != null && hasToolLicense(toolId)) return true; // Individual tool key unlocks this tool unlimited
-  return ALL_TOOLS_FREE || hasStoredLicense() || accountUnlocks(toolId); // the account's pass, Pro or claimed key
+  return ALL_TOOLS_FREE || hasStoredLicense();
 }
 
 /**

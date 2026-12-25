@@ -1,8 +1,10 @@
 import { TOOLS } from '../shared/config/tools.js';
-import { FULL_ACCESS_CHECKOUT_URL, FULL_ACCESS_PRICE_LABEL, PRICE_LABEL, isUnlocked } from '../shared/config/billing.js';
+import { FULL_ACCESS_CHECKOUT_URL, FULL_ACCESS_PRICE_LABEL, PRICE_LABEL, isUnlocked, unlockedHere } from '../shared/config/billing.js';
 import { TOOL_PRICE_LABEL } from '../shared/config/toolProducts.js';
 import { freeUsesLeft, freeUsesLeftTotal, initUses, spendUse, usesLeft, usesSyncBlocked, onUsesChange } from './UsesService.js';
-import { hasSitePackLicense } from './LicenseService.js';
+import { hasSitePackLicense, sitePackDownloadsLeft, spendSitePackDownload } from './LicenseService.js';
+import { exportAllowance, exportId, exportsOn, finishExport, forgetExportId, loadExports, startExport } from './ExportService.js';
+import { accountUnlocks, loadUser } from './AccountService.js';
 import { trackFunnel, watchCheckoutClicks } from './FunnelService.js';
 import { emitSitePulse } from './SitePulseBus.js';
 import { recordItemDownload, recordToolDownload } from './UsageService.js';
@@ -17,6 +19,10 @@ import { recordItemDownload, recordToolDownload } from './UsageService.js';
  *    ('assetbench:spent') or one it stopped ('assetbench:locked').
  * A tool with none left gets the pricing block over it instead of the file. Several files saved together (a ZIP and
  * its PNGs, a set of texture maps) count as one use.
+ *
+ * With the new plans on (25 Dec 2026) an export is held instead: the file is kept in memory, the server is asked
+ * (ExportService.js), and it's saved once allowed, after signing in or buying a plan if need be. Framed tools ask the
+ * same way with 'assetbench:export' and get 'assetbench:export-answer'.
  */
 
 const SAME_USE_MS = 1500;
@@ -62,6 +68,14 @@ function recordAnchorDownload(anchor) {
 /** Decides one download from the tool on screen: true lets it through (spending a use), false shows the pricing block. */
 function allow(anchor = null) {
   const tool = currentTool();
+  if (anchor && asksServer(tool)) {
+    hold(tool, anchor);
+    return false;
+  }
+  return allowHere(tool, anchor);
+}
+/** The old rules: used while the new plans are off, and for free tools and licence keys at any time. */
+function allowHere(tool, anchor = null) {
   if (!tool) {
     recordAnchorDownload(anchor);
     return true;
@@ -101,6 +115,8 @@ let toast = null;
 let toastTimer = 0;
 function showSavedToast(tool, packKind = null) {
   if (typeof document === 'undefined') return;
+  const monthly = exportAllowance();
+  if (monthly) { say(monthly.left ? `Saved. ${monthly.left} of ${monthly.limit} free exports left this month.` : 'Saved. That was your last free export this month.'); return; }
   const left = usesLeft(tool.id);
   const tools = TOOLS.filter((t) => GATED.has(t.status)).length;
   toast?.remove();
@@ -125,6 +141,120 @@ function showSavedToast(tool, packKind = null) {
   toast.addEventListener('mouseleave', () => { toastTimer = setTimeout(hide, 6000); });
   document.body.append(toast);
   toastTimer = setTimeout(hide, 12000);
+}
+
+const asksServer = (tool) => Boolean(tool) && exportsOn() !== false && !unlockedHere(tool.id);
+
+/** Takes the file before the tool lets go of its blob: link, then saves it if the export is allowed. */
+async function hold(tool, a) {
+  const file = { href: a.href, name: a.getAttribute('download') || '' };
+  const blob = file.href.startsWith('blob:') ? fetch(file.href).then((r) => r.blob()).catch(() => null) : undefined;
+  const answer = decide(tool, file.name, (async () => (await blob)?.size ?? 0)());
+  const data = await blob;
+  if (data === null) { say('That file couldn’t be read. Please export it again.'); return; }
+  const go = await answer;
+  if (!go) return;
+  try {
+    const link = document.createElement('a');
+    link.href = data ? URL.createObjectURL(data) : file.href;
+    link.download = file.name;
+    link.style.display = 'none';
+    link.__abAllowed = true;
+    document.body.append(link);
+    announce(link);
+    nativeClick.call(link);
+    link.remove();
+    if (data) setTimeout(() => URL.revokeObjectURL(link.href), 60_000);
+    go.saved(true);
+  } catch (err) {
+    console.error('[export] not saved:', err);
+    go.saved(false);
+    say('That file couldn’t be saved. It hasn’t used an export. Please try again.');
+  }
+}
+
+let group = null; // files saved together are one export
+/** Resolves { saved } if this export may be saved, or null. */
+function decide(tool, name, size) {
+  const now = Date.now();
+  if (group && group.toolId === tool.id && ((now - group.last < SAME_USE_MS && now - group.first < 10_000) || (!group.settled && group.name === name))) {
+    group.last = now;
+    return group.answer;
+  }
+  const mine = { toolId: tool.id, name, first: now, last: now, settled: false };
+  group = mine;
+  mine.answer = size.then((bytes) => permission(tool, `${tool.id}|${name}|${bytes}`)).catch((err) => { console.error('[export]', err); say('Something went wrong. Please try that export again.'); return null; })
+    .then((r) => { mine.settled = true; mine.last = Date.now(); if (!r && group === mine) group = null; return r; });
+  return mine.answer;
+}
+
+async function permission(tool, key) {
+  if (exportsOn() === null) await loadExports();
+  if (exportsOn() === false || unlockedHere(tool.id)) return allowHere(tool) ? { saved() {} } : null;
+  const passed = (r, id = null) => {
+    recordToolDownload(tool.id);
+    emitSitePulse({ type: 'download', label: `Saved from ${tool.name}`, toolId: tool.id, category: tool.category, intensity: 1.0 });
+    if (r?.counted) { trackFunnel('free_download'); showSavedToast(tool); } else if (r?.repeat) say('Saved again. It didn’t use another export.');
+    let told = false;
+    return { saved(ok) { if (told || !id) return; told = true; if (!ok) forgetExportId(key); finishExport(id, ok); } };
+  };
+  const pack = () => (sitePackDownloadsLeft() > 0 && spendSitePackDownload() ? passed(null) : null); // an old Site Pack
+  for (let tries = 0; tries < 6; tries++) {
+    if (exportsOn() && !exportAllowance().signedIn) {
+      const fromPack = pack();
+      if (fromPack) return fromPack;
+      const { openSignIn } = await import('../shared/components/SignInModal.js');
+      if (!await openSignIn({ reason: 'Your file is ready. Sign in to save it. You get 10 free exports a month, with no card needed.' })) return null;
+      await loadExports({ force: true });
+      if (unlockedHere(tool.id)) return passed(null);
+    }
+    const id = exportId(key);
+    const r = await startExport(id, tool.id);
+    if (r.ok) return passed(r, id);
+    if (r.status === 401) { await loadUser({ force: true }); continue; }
+    if (r.status === 409) { forgetExportId(key); continue; }
+    if (r.status === 402) {
+      const fromPack = pack();
+      if (fromPack) return fromPack;
+      await loadUser({ force: true }); // a pass that has just run out no longer counts as unlimited here either
+      const { askForPlan } = await import('../shared/components/ExportPrompt.js');
+      if (!await askForPlan({ tool })) return null;
+      if (unlockedHere(tool.id)) return passed(null);
+      continue;
+    }
+    if (r.status === 429) { say(r.error); return null; }
+    if (accountUnlocks(tool.id)) return passed(null); // our fault or a lost connection: never stop someone who has paid
+    say('We couldn’t reach the site to save that. Check your connection and export it again. It won’t count twice.');
+    return null;
+  }
+  say('That export couldn’t be saved. Please try again.');
+  return null;
+}
+
+/** Saving several input files together needs the pass, Pro or a licence key. Call before building the ZIP. */
+export async function allowBatch(files) {
+  const tool = currentTool();
+  if (files < 2 || !asksServer(tool)) return true;
+  if (exportsOn() === null) await loadExports();
+  if (!exportsOn() || isUnlocked(tool.id) || sitePackDownloadsLeft() > 0) return true;
+  const { askForPlan } = await import('../shared/components/ExportPrompt.js');
+  return askForPlan({ tool, files });
+}
+
+/** A short note in the corner. */
+function say(text) {
+  if (typeof document === 'undefined') return;
+  toast?.remove();
+  clearTimeout(toastTimer);
+  toast = document.createElement('div');
+  toast.className = 'uses-toast';
+  toast.setAttribute('role', 'status');
+  toast.innerHTML = '<span class="uses-toast__text"></span><button type="button" class="uses-toast__close" aria-label="Close">×</button>';
+  toast.firstChild.textContent = text;
+  const mine = toast;
+  toast.lastChild.addEventListener('click', () => mine.remove());
+  document.body.append(toast);
+  toastTimer = setTimeout(() => mine.remove(), 12_000);
 }
 
 const isDownloadLink = (a) => a instanceof HTMLAnchorElement && a.hasAttribute('download');
@@ -172,20 +302,20 @@ function announce(a) {
   window.dispatchEvent(new CustomEvent('assetbench:file-out', { detail: { url: a.href, name: a.download } }));
 }
 
+const nativeClick = typeof HTMLAnchorElement === 'undefined' ? null : HTMLAnchorElement.prototype.click;
 export function installDownloadGate() {
   if (installed || typeof window === 'undefined') return;
   installed = true;
   watchCheckoutClicks();
 
   // Code-started downloads: link.click(), whether or not the link is on the page.
-  const click = HTMLAnchorElement.prototype.click;
   HTMLAnchorElement.prototype.click = function gatedClick() {
     if (isDownloadLink(this)) {
       if (!allow(this)) return undefined;
       announce(this);
       this.__abAllowed = true; // the click event this fires is already decided
     }
-    return click.call(this);
+    return nativeClick.call(this);
   };
   // Clicks on download links in the page.
   document.addEventListener('click', (e) => {
@@ -201,13 +331,26 @@ export function installDownloadGate() {
   const tell = (win) => {
     const tool = currentTool();
     const left = !tool || isUnlocked(tool.id) ? -1 : usesLeft(tool.id); // -1: no limit
-    win.postMessage({ type: 'assetbench:uses', left }, '*');
+    win.postMessage({ type: 'assetbench:uses', left, ask: asksServer(tool) }, '*');
   };
+  const held = new Map(); // framed exports being saved
   window.addEventListener('message', (e) => {
     const type = e.data?.type;
-    if (!['assetbench:uses?', 'assetbench:spent', 'assetbench:locked', 'assetbench:download'].includes(type)) return;
+    if (!['assetbench:uses?', 'assetbench:spent', 'assetbench:locked', 'assetbench:download', 'assetbench:export', 'assetbench:export-saved', 'assetbench:batch'].includes(type)) return;
     if (!frames().some((f) => f.contentWindow === e.source)) return;
     const tool = currentTool();
+    const answer = (ok) => e.source?.postMessage({ type: 'assetbench:export-answer', n: e.data.n, ok }, '*');
+    if (type === 'assetbench:batch') { allowBatch(Number(e.data.files) || 0).then(answer, () => answer(false)); return; }
+    if (type === 'assetbench:export') {
+      if (!tool) { answer(true); return; }
+      decide(tool, String(e.data.name ?? '').slice(0, 200), Promise.resolve(Number(e.data.size) || 0)).then((go) => { if (go) held.set(e.data.n, go); answer(Boolean(go)); });
+      return;
+    }
+    if (type === 'assetbench:export-saved') { held.get(e.data.n)?.saved(e.data.ok === true); held.delete(e.data.n); return; }
+    if (asksServer(tool) && exportsOn() && (type === 'assetbench:spent' || type === 'assetbench:locked')) { // a framed tool asking the old way
+      decide(tool, '', Promise.resolve(0)).then((go) => go?.saved(true));
+      return;
+    }
     if (type === 'assetbench:download' && tool) {
       recordToolDownload(tool.id);
       emitSitePulse({ type: 'download', label: `Saved from ${tool.name}`, toolId: tool.id, category: tool.category, intensity: 1.0 });

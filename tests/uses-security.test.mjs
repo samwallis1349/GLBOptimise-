@@ -64,6 +64,7 @@ test('run-beacon.js redirects direct top-level /tools/<slug>/index.html visits a
   assert.match(beaconSrc, /window\.parent === window/, 'checks for top-level escape');
   assert.match(beaconSrc, /window\.location\.replace/, 'redirects top-level visits to gated route');
   assert.match(beaconSrc, /if \(left === null\)[\s\S]*return false;/, 'fails closed until parent replies with uses');
+  assert.equal((beaconSrc.match(/!runsOnly && \(ask \|\| left === null\)/g) || []).length, 2, 'both ways of saving are held until the page answers');
 });
 
 test('forged localStorage license is rejected on production origin and revoked on 404 validate', async () => {

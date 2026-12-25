@@ -43,7 +43,7 @@ const b64url = (bytes) => btoa(String.fromCharCode(...new Uint8Array(bytes))).re
 const unb64url = (s) => Uint8Array.from(atob(s.replace(/-/g, '+').replace(/_/g, '/')), (c) => c.charCodeAt(0));
 const randomToken = () => b64url(crypto.getRandomValues(new Uint8Array(32)));
 const sha = async (text) => b64url(await crypto.subtle.digest('SHA-256', enc.encode(text)));
-async function mac(secret, text) {
+export async function mac(secret, text) {
   const key = await crypto.subtle.importKey('raw', enc.encode(secret), { name: 'HMAC', hash: 'SHA-256' }, false, ['sign']);
   return b64url(await crypto.subtle.sign('HMAC', key, enc.encode(text)));
 }

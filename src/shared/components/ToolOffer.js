@@ -1,4 +1,5 @@
 import { TOOL_DEVICE_LIMIT, TOOL_PRICE_LABEL, toolProduct } from '../config/toolProducts.js';
+import { exportAllowance } from '../../services/ExportService.js';
 import { refundNoticeShortHtml } from './RefundNotice.js';
 import { LicenseActivationForm } from './LicenseActivationForm.js';
 import { FREE_USES_PER_TOOL, FULL_ACCESS_CHECKOUT_URL, FULL_ACCESS_PRICE_LABEL, PRICE_LABEL, SITE_PACK_DOWNLOADS_LIMIT, isUnlocked, payMethodsHtml } from '../config/billing.js';
@@ -13,6 +14,7 @@ import { TOOLS } from '../config/tools.js';
  */
 export function ToolOffer(tool) {
   if (tool.free || isUnlocked(tool.id)) return null;
+  if (exportAllowance()) return monthlyBar(tool);
   const product = toolProduct(tool.id);
 
   const usesText = () => {
@@ -83,5 +85,21 @@ export function ToolOffer(tool) {
     toggleBtn.textContent = isHidden ? 'Close' : 'Enter key';
   });
 
+  return bar;
+}
+
+/** With the new plans on: the month's free exports, across every tool. */
+function monthlyBar(tool) {
+  const bar = document.createElement('aside');
+  bar.className = 'tool-offer tool-offer--uses';
+  bar.innerHTML = '<span class="tool-offer__text"><span class="tool-offer__trial"></span></span><div class="tool-offer__actions"><a class="btn btn--secondary" href="/account">See plans</a></div>';
+  const render = () => {
+    const a = exportAllowance();
+    if (!a) return;
+    bar.hidden = isUnlocked(tool.id);
+    bar.querySelector('.tool-offer__trial').textContent = !a.signedIn ? `${a.limit} free exports a month across every tool. Sign in when you save your first file.` : `${a.left} of ${a.limit} free exports left this month, across every tool.`;
+  };
+  render();
+  const stop = onUsesChange(() => { if (bar.isConnected) render(); else stop(); });
   return bar;
 }
