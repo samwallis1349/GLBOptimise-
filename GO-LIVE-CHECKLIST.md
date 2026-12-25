@@ -11,6 +11,11 @@ Names only. Never write a secret in this file. Updated as each step is built.
 - [ ] Delete the two entries on `glboptimise` that have a key as their name
 - [ ] Add the secrets: `GOOGLE_CLIENT_SECRET`, `AUTH_TURNSTILE_SECRET_KEY`, `AUTH_RESEND_API_KEY`, `AUTH_SECRET`
 - [ ] Approve the legal wording: privacy policy, terms, refunds, and immediate access to digital plans
+  - Terms: "all sales are final" and instant delivery, now also covering the 7-day pass and Pro; how Pro renews and is cancelled; accounts
+  - Refunds: "All sales are final" and "Your right to cancel", for the pass and for subscriptions
+  - Checkout notice (`RefundNotice.js`): the 14-day right to cancel
+  - Privacy: accounts, Google sign-in, sign-in emails (Resend), Turnstile, export records; the "free downloads" section still describes the old IP-based count
+- [ ] **Decide: browser extensions.** They sell a £4.99 unlock through the old checkout, which stops when `NEW_PLANS` is on, and the pass and Pro don't unlock them
 - [x] Decided 25 Dec 2026: new customers buy the Cloud API through the £50 a month plan only. Existing customers keep theirs
 
 ## Stripe, live mode (needs the owner's OK)
@@ -32,6 +37,7 @@ Names only. Never write a secret in this file. Updated as each step is built.
 - [ ] Once the owner confirms the redirect works: make it permanent in Cloudflare, leaving out `/api`
 
 ## Undo
-- New plans only: set `NEW_PLANS` to `off` and deploy. The old checkouts and 3 free downloads a tool come back; plans already bought keep working
+- Pause sales only: set `NEW_PLANS` to `off` and deploy. The old checkouts and 3 free downloads a tool come back, but the pages still describe the new plans, so use this only for a short time. Plans already bought keep working
+- Old prices and wording back as well: roll back the whole release (next line)
 - Whole release: `npx wrangler rollback <version> --name glboptimise`, with the version noted just before deploying
 - **A rollback also brings back the secrets that version had.** After replacing a secret, never roll back to a version from before the change; deploy the older code again instead

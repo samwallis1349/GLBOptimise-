@@ -2,7 +2,7 @@ import { StatusBadge } from './StatusBadge.js';
 import { DIMENSIONS, TOOLS, getCategoryById, getToolDimension } from '../config/tools.js';
 import { iconSvg } from '../utils/icons.js';
 import { toolClip } from '../config/toolClips.js';
-import { TOOL_PRICE_LABEL, toolProduct } from '../config/toolProducts.js';
+import { FREE_LINE } from '../config/pricing.js';
 import { isToolWidgetOpen, onToolWidgetChange, openToolWidget } from './ToolWidget.js';
 
 /**
@@ -77,7 +77,7 @@ export function ToolCard(tool, { index: displayIndex, featured = false, headline
       }
       <span class="tool-card__scan" aria-hidden="true"></span>
       ${tool.free ? '<span class="tool-card__free">Free tool</span>' : ''}
-      ${price && !tool.free && toolProduct(tool.id) ? `<span class="tool-card__price"><b>${TOOL_PRICE_LABEL}</b> · unlimited</span>` : ''}
+      ${price && !tool.free ? `<span class="tool-card__price">${FREE_LINE}</span>` : ''}
     </div>
 
     <div class="tool-card__body">

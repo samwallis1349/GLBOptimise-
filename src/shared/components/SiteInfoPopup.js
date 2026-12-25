@@ -1,5 +1,5 @@
 import { listedTools, getOrderedTools, getToolById } from '../config/tools.js';
-import { FREE_USES } from '../config/billing.js';
+import { FREE_LINE } from '../config/pricing.js';
 import { cachedUsageRuns, fetchUsageCounts, formatRunCount } from '../../services/UsageService.js';
 import { isWidgetWindowMode } from './ToolWidget.js';
 import './siteInfoPopup.css';
@@ -69,7 +69,7 @@ export function initSiteInfoPopup() {
           <button type="button" class="ab-info-rail__min" title="Dock to edge" aria-label="Dock overview to right edge">›</button>
         </div>
         <p class="ab-info-rail__site-desc">
-          Browser-local 3D &amp; 2D game asset suite: optimise GLBs, wrap seamless PBR textures, retarget rigs &amp; export sprites — ${FREE_USES} free downloads per tool.
+          Browser-local 3D &amp; 2D game asset suite: optimise GLBs, wrap seamless PBR textures, retarget rigs &amp; export sprites — ${FREE_LINE}.
         </p>
       </div>
 

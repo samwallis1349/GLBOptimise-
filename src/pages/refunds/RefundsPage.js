@@ -1,5 +1,5 @@
 import { APP_NAME, CONTACT_EMAIL, OPERATOR_NAME } from '../../shared/config/app.js';
-import { FREE_USES } from '../../shared/config/billing.js';
+import { FREE_ALLOWANCES } from '../../shared/config/pricing.js';
 
 const UPDATED = '15 December 2026';
 
@@ -19,12 +19,11 @@ export function render(container) {
       <h2>All sales are final</h2>
       <p>
         ${APP_NAME} licences are digital products, delivered instantly and
-        usable straight away. Because every tool gives you
-        ${FREE_USES} free downloads before you buy, we don't offer refunds if you change
+        usable straight away. Because you get
+        ${FREE_ALLOWANCES.exportsPerMonth} free exports a month before you buy, we don't offer refunds if you change
         your mind, no longer need the tools, or bought without trying them
-        first. This applies to Individual tool licences, Full Access monthly
-        payments, Lifetime licences, and earlier All Access, Site Pack and Team
-        payments. You can cancel Full Access (or an existing Team subscription) at
+        first. This applies to the 7-day pass, Pro payments and earlier
+        licences. You can cancel Pro (or an earlier subscription) at
         any time to stop future payments; access continues until the end of the
         billing period you've paid for, and part-months aren't refunded.
       </p>
@@ -57,7 +56,7 @@ export function render(container) {
 
       <h2>Try before you buy</h2>
       <p>
-        Please use each tool's free downloads to check that the tools work with your
+        Please use your free exports to check that the tools work with your
         files, browser and devices before purchasing.
       </p>
 

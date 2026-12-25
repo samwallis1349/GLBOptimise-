@@ -7,7 +7,7 @@ export interface DownloadGateState {
 }
 
 const STORAGE_KEY = 'assetbench_download_gate_v1';
-const FREE_LIMIT = 3;
+const FREE_LIMIT = 10;
 
 export function getDownloadGateState(): DownloadGateState {
   try {

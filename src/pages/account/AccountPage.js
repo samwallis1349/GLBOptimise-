@@ -1,6 +1,7 @@
 import '../../shared/components/signIn.css';
 import { APP_NAME } from '../../shared/config/app.js';
 import { getToolById } from '../../shared/config/tools.js';
+import { planChoicesHtml } from '../../shared/components/planChoices.js';
 import { openSignIn } from '../../shared/components/SignInModal.js';
 import { billingLink, buyPlan, claimKey, confirmPlan, deleteAccount, getAccount, loadUser, onAccountChange, plansOnSale, signOut } from '../../services/AccountService.js';
 
@@ -19,9 +20,7 @@ function planText(p) {
 /** What this account can buy now. Pro members change their plan in Stripe's billing page instead. */
 function planButtons(p, sale) {
   if (!sale.on || p.id === 'pro' || p.id === 'licence') return '';
-  const button = (id, text) => `<button type="button" class="btn ${id === 'pro-month' ? 'btn--primary' : 'btn--secondary'}" data-buy="${id}">${text}</button>`;
-  return `<div class="account__plans">${button('pass', p.id === 'pass' ? 'Add 7 days, £4.99' : '7-day pass, £4.99 once')}${button('pro-month', 'Pro, £9 a month')}${button('pro-year', sale.founderLeft ? 'Pro founder, £59 a year' : 'Pro, £79 a year')}</div>
-    <p class="text-secondary">Every plan has unlimited exports. The pass doesn’t renew. Pro renews until you cancel.${sale.founderLeft ? ` The founder price is for the first 50 yearly members and stays yours while you’re subscribed. Places left: ${Number(sale.founderLeft)}.` : ''}</p>`;
+  return planChoicesHtml(sale, { hasPass: p.id === 'pass' });
 }
 
 export function render(container) {
@@ -69,7 +68,7 @@ export function render(container) {
       const all = section.querySelectorAll('[data-buy]');
       all.forEach((x) => { x.disabled = true; });
       planMsg.textContent = 'Opening the checkout…';
-      try { location.href = (await buyPlan(b.dataset.buy)).url; } catch (err) { planMsg.textContent = err.message; all.forEach((x) => { x.disabled = false; }); }
+      try { location.href = (await buyPlan(b.dataset.buy, { expectFounder: 'founder' in b.dataset })).url; } catch (err) { if (err.founderGone) { notice = err.message; load(); return; } planMsg.textContent = err.message; all.forEach((x) => { x.disabled = false; }); }
     }));
     section.querySelector('[data-out]').addEventListener('click', () => signOut().catch((e) => { msg.textContent = e.message; }));
     section.querySelector('[data-claim]').addEventListener('submit', async (e) => {

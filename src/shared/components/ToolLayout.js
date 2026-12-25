@@ -3,7 +3,7 @@ import { exportAllowance } from '../../services/ExportService.js';
 import './toolLayout.css';
 import { CATEGORIES } from '../config/tools.js';
 import { FREE_ALLOWANCES } from '../config/pricing.js';
-import { FULL_ACCESS_CHECKOUT_URL, isUnlocked } from '../config/billing.js';
+import { isUnlocked } from '../config/billing.js';
 import { TOOL_PRICE_LABEL, toolProduct } from '../config/toolProducts.js';
 import { onUsesChange, usesLeft } from '../../services/UsesService.js';
 
@@ -35,7 +35,7 @@ export function ToolLayout(tool, { trust = [], tips = [] } = {}) {
       </ol>
       <div class="tl-bar__links">
         <a class="tl-link" href="/tools">All tools</a>
-        <a class="tl-link tl-link--accent" href="${FULL_ACCESS_CHECKOUT_URL}" target="_blank" rel="noopener">Full Access £7.99/mo</a>
+        <a class="tl-link tl-link--accent" href="/pricing">Plans from £4.99</a>
       </div>
     </nav>
 

@@ -1,4 +1,3 @@
-import './signIn.css';
 import { openModal } from './Modal.js';
 import { emailLink, expectSignIn, googleUrl, onSignInOutcome, signInOptions } from '../../services/AccountService.js';
 

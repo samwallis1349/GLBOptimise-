@@ -5,14 +5,14 @@ import { getCategoryById, getToolDimension } from '../config/tools.js';
 import { accentTitle, dimensionTag, escapeHtml, featureChips, formatsLine } from './ToolCard.js';
 import { isToolWidgetOpen, onToolWidgetChange, openToolWidget } from './ToolWidget.js';
 import { openToolApiModal } from './ToolApiModal.js';
-import { FREE_USES, isUnlocked } from '../config/billing.js';
-import { TOOL_PRICE_LABEL } from '../config/toolProducts.js';
+import { isUnlocked } from '../config/billing.js';
+import { FREE_LINE } from '../config/pricing.js';
 
 /** What it costs to use the tool, on the card itself. */
 function accessLine(tool) {
   if (tool.free) return '<b>Free</b>, no limits';
   if (isUnlocked(tool.id)) return '<b>Unlocked</b>';
-  return `<b>${FREE_USES} free</b>, then ${TOOL_PRICE_LABEL} once`;
+  return `<b>Free to try</b>, ${FREE_LINE}`;
 }
 
 const canHover = typeof matchMedia === 'function' && matchMedia('(hover: hover) and (pointer: fine)').matches;

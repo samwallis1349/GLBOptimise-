@@ -347,7 +347,9 @@ export function installDownloadGate() {
       return;
     }
     if (type === 'assetbench:export-saved') { held.get(e.data.n)?.saved(e.data.ok === true); held.delete(e.data.n); return; }
-    if (asksServer(tool) && exportsOn() && (type === 'assetbench:spent' || type === 'assetbench:locked')) { // a framed tool asking the old way
+    if (asksServer(tool) && exportsOn() && (type === 'assetbench:spent' || type === 'assetbench:locked')) {
+      if (type === 'assetbench:locked') { import('../shared/components/ExportPrompt.js').then((m) => m.askForPlan({ tool })); return; } // its own "See plans" button
+      // a framed tool asking the old way
       decide(tool, '', Promise.resolve(0)).then((go) => go?.saved(true));
       return;
     }

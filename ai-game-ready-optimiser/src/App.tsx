@@ -766,7 +766,7 @@ export default function App() {
 
   const freeRemaining = IS_EMBEDDED
     ? parentUsesLeft === null
-      ? 3
+      ? 10
       : parentUsesLeft === -1
         ? Infinity
         : parentUsesLeft
@@ -863,7 +863,7 @@ export default function App() {
               className="px-3.5 py-2 min-h-[40px] rounded-lg text-xs font-semibold text-[var(--ab-hi)] bg-[var(--ab-accent-soft)] hover:bg-[var(--ab-accent-soft-hover)] border border-[var(--ab-accent-border)] transition-colors whitespace-nowrap shrink-0 tabular-nums"
             >
               {!isUnlimited
-                ? `${freeRemaining} of ${gate.freeLimit} free downloads left`
+                ? `${freeRemaining} free exports left`
                 : 'Unlimited access'}
             </button>
           </div>
@@ -1450,8 +1450,8 @@ export default function App() {
                   <div className="space-y-2.5 text-[11px] text-[var(--ab-ink-2)] leading-relaxed">
                 <p>
                   {!isUnlimited
-                    ? `Downloading uses 1 of your 3 free downloads (${freeRemaining} left). Unlimited with this tool for £4.99, or every tool with Full Access.`
-                    : 'Unlimited downloads active on your Asset Bench licence.'}
+                    ? `Saving uses 1 of your free exports this month (${freeRemaining} left). The 7-day pass and Pro have no limit.`
+                    : 'Unlimited exports are on.'}
                 </p>
 
                 <button
@@ -1463,7 +1463,7 @@ export default function App() {
                   <span className="underline underline-offset-2">Batch-optimise a whole folder</span>
                   <ArrowRight className="w-3.5 h-3.5" />
                   <span className="text-[var(--ab-ink-muted)] font-normal no-underline">
-                    {fullAccess ? 'Unlocked' : 'Full Access'}
+                    {fullAccess ? 'Unlocked' : '7-day pass or Pro'}
                   </span>
                 </button>
                   </div>

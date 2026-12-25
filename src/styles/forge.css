@@ -283,7 +283,7 @@ html .hgw__title-wrap h2 { font-size: clamp(26px, 2.8vw, 42px); font-weight: 620
 html .hgw__eyebrow { display: none; }
 
 /* pricing strip: four plans, one line of sight */
-html .pricing-strip { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 0; }
+html .pricing-strip { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 0; }
 html .pricing-strip__item { position: relative; display: flex; flex-direction: column; gap: 6px; padding: 30px 26px 28px; border: 1px solid var(--sc-line); margin-left: -1px; background: var(--sc-bg-2); text-align: left; transition: background-color 260ms ease; }
 html .pricing-strip__item:hover { background: var(--sc-panel); border-color: var(--sc-line); }
 html .pricing-strip__item span { color: var(--sc-text-2); font-size: 16px; font-weight: 500; letter-spacing: 0; text-transform: none; }

@@ -24,7 +24,5 @@
   html .ab-header__right > :is(.ab-header__basket, .ab-header__menu-toggle), html .ab-header__right .ab-scheme__btn { padding: 0; }
 }
 @media (max-width: 374px) { html .ab-header__brand { font-size: 16px; gap: 7px; } }
-.account__plans { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 210px), 1fr)); gap: 10px; margin: 14px 0; }
-.account__plans .btn { min-height: 48px; justify-content: center; }
 .account [role='status']:empty { display: none; }
 .modal-overlay:has(.signin) { z-index: 10050; } /* above the cookie notice on a phone */

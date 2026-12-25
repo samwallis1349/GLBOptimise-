@@ -48,12 +48,12 @@ test('chibi stylizer: quantizes colours, keeps hard alpha, adds 1px dark RPG out
   assert.equal(img.data[3], 0, 'background stays transparent');
 });
 
-test('chibi UI & billing integration: viewport, button, existing checkout link, and unbranded AI route wired', () => {
+test('chibi UI & billing integration: viewport, button, plans link, and unbranded AI route wired', () => {
   const html = fs.readFileSync(path.join(ROOT, 'public/tools/model-to-iso-sprites/index.html'), 'utf8');
   assert.match(html, /CHIBI ISOMETRIC/);
   assert.match(html, /id="chibiCanvas"/);
   assert.match(html, /DOWNLOAD SPRITE PACK/);
-  assert.match(html, /\/checkout\?plan=tool&amp;tool=model-to-iso-sprites/);
+  assert.match(html, /href="\/pricing"/);
   assert.match(html, /run-beacon\.js/, 'keeps existing AssetBench download/billing gate');
 
   const workerIdx = fs.readFileSync(path.join(ROOT, 'worker/index.js'), 'utf8');

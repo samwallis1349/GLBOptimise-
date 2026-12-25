@@ -5,11 +5,12 @@
  *   POST /api/exports/finish   { id, ok }: it was saved, or it failed and the export is given back
  * Files never leave the visitor's device: this only ever hears a tool name and an ID the browser made up.
  */
+import { FREE_ALLOWANCES } from '../src/shared/config/pricing.js';
 import { TOOLS } from '../src/shared/config/tools.js';
 import { allowed, currentSession, fromOurSite, mac, reply, settings, withCookies } from './auth.js';
 import { newPlansOn, planOf } from './accountPlans.js';
 
-export const FREE_EXPORTS = 10;
+export const FREE_EXPORTS = FREE_ALLOWANCES.exportsPerMonth;
 const HOUR = 3600_000;
 const DAY = 24 * HOUR;
 const REPEAT_MS = HOUR; // the same ID is the same export for this long

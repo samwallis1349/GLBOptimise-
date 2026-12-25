@@ -41,7 +41,7 @@ export function render(container) {
       <ul>
         <li>Technical support or a problem opening, converting or exporting an asset in any browser tool</li>
         <li>Bug reports, browser compatibility issues or unexpected geometry/texture output</li>
-        <li>Individual tool, Full Access, Lifetime (or earlier All Access / Team) licence activation, device resets and payment questions</li>
+        <li>Plans, licence key activation, device resets and payment questions</li>
         <li>Cloud API integration questions, higher monthly operation limits or custom quotas</li>
         <li>Vault 3D character packs, licensing clarifications and press or partnership enquiries</li>
         <li>Ideas for new 3D, texture or 2D game-development tools you would like to see on ${APP_NAME}</li>

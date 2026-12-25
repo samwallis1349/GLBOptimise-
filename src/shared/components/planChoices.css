@@ -1,0 +1,4 @@
+.plan-choices { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 190px), 1fr)); gap: 16px; }
+.plan-choices > div { display: grid; gap: 8px; align-content: start; }
+.plan-choices p { margin: 0; }
+.plan-choices .btn { width: 100%; min-height: 48px; justify-content: center; text-align: center; }

@@ -512,10 +512,10 @@ export async function colouringPage(request, env) {
         }, 429);
       }
       const msg = pro.reason === 'wrong_tool'
-        ? 'Your single-tool licence is for a different tool. Unlock Line Studio, Full Access or Lifetime to use Pro AI (OpenAI).'
+        ? 'Your single-tool licence is for a different tool, so it doesn’t cover Pro AI here. Free AI still works.'
         : pro.reason === 'invalid'
           ? 'Licence key not recognised or no longer active. Enter a valid Asset Bench licence key to use Pro AI.'
-          : 'Pro AI (OpenAI) is a paid feature. Enter your Asset Bench licence key or unlock access on the Pricing page.';
+          : 'Pro AI (OpenAI) is a paid feature. It works with a Line Studio or all-tools licence key. Free AI is open to everyone.';
       return json({ ok: false, paywall: true, reason: pro.reason, error: msg }, 402);
     }
 

@@ -33,7 +33,7 @@ export const HOME_SEO = {
   path: '/',
   title: 'GLB Optimiser, 3D Converters & Game Asset Tools — Asset Bench',
   description:
-    `${LIVE_TOOL_COUNT} browser tools for game-ready 3D & 2D assets: optimise GLB/FBX models, cut polys, encode KTX2, bake animations & make sprites. ${FREE_ALLOWANCES.toolDownloads} free downloads per tool.`,
+    `${LIVE_TOOL_COUNT} browser tools for game-ready 3D & 2D assets: optimise GLB/FBX models, cut polys, encode KTX2, bake animations & make sprites. ${FREE_ALLOWANCES.exportsPerMonth} free exports a month.`,
 };
 
 /** Non-tool pages, in sitemap order. */
@@ -89,15 +89,15 @@ export const STATIC_PAGES = [
     name: 'About Asset Bench',
     title: `About — Browser-based 3D and game asset tools | ${SITE_NAME}`,
     description:
-      'What Asset Bench is, which tools it offers, how files are processed in your browser, and how Basic, Individual tool, Full Access and Lifetime plans work.',
+      'What Asset Bench is, which tools it offers, how files are processed in your browser, and how the free plan, 7-day pass and Pro work.',
     changefreq: 'yearly',
     priority: '0.5',
   },
   {
     path: '/pricing',
     name: 'Pricing',
-    title: `Pricing — Free, £4.99 Tool, £7.99/mo & £39.99 | ${SITE_NAME}`,
-    description: 'Start free with 3 downloads per tool. Unlock one tool for £4.99 once, Full Access for £7.99/mo, or Lifetime for £39.99 with 1,000 API ops & 50 Pro AI credits/mo.',
+    title: `Pricing — Free, 7-Day Pass £4.99 & Pro £9/mo | ${SITE_NAME}`,
+    description: 'Try every tool free with 10 exports a month, no card needed. Unlimited exports for 7 days for £4.99 once, or Pro for £9 a month or £79 a year.',
     changefreq: 'monthly',
     priority: '0.6',
   },
@@ -138,7 +138,7 @@ export const STATIC_PAGES = [
     path: '/terms',
     name: 'Terms of Use',
     title: `Terms of Use | ${SITE_NAME}`,
-    description: 'The terms for using Asset Bench: tools and results, your files, free downloads, Full Access, Lifetime, Individual tool licences, payments and acceptable use.',
+    description: 'The terms for using Asset Bench: tools and results, your files, free exports, the 7-day pass, Pro, licence keys, payments and acceptable use.',
     changefreq: 'yearly',
     priority: '0.3',
   },
@@ -154,7 +154,7 @@ export const STATIC_PAGES = [
     path: '/privacy',
     name: 'Privacy Policy',
     title: `Privacy Policy | ${SITE_NAME}`,
-    description: 'How Asset Bench handles information: your files stay in your browser, what the free downloads, licence checks and visitor statistics use, browser storage, and Google AdSense consent choices.',
+    description: 'How Asset Bench handles information: your files stay in your browser, what the free exports, licence checks and visitor statistics use, browser storage, and Google AdSense consent choices.',
     changefreq: 'yearly',
     priority: '0.3',
   },

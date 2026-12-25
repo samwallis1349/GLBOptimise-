@@ -1,7 +1,7 @@
 import './bench-hero.css';
 import { TOOLS } from '../../../shared/config/tools.js';
-import { COFFEE_CHECKOUT_URL, COFFEE_PRICE_LABEL, FREE_USES, FULL_ACCESS_CHECKOUT_URL, FULL_ACCESS_PRICE_LABEL, isUnlocked } from '../../../shared/config/billing.js';
-import { TOOL_PRICE_LABEL } from '../../../shared/config/toolProducts.js';
+import { COFFEE_CHECKOUT_URL, COFFEE_PRICE_LABEL, isUnlocked } from '../../../shared/config/billing.js';
+import { FREE_ALLOWANCES, SALE } from '../../../shared/config/pricing.js';
 import { iconSvg } from '../../../shared/utils/icons.js';
 import { openCommandPalette } from '../../../shared/effects/CommandPalette.js';
 import { openExtensionsModal, EXTENSION_ICON } from '../../../shared/components/ExtensionsModal.js';
@@ -70,11 +70,11 @@ export function BenchHero({ onAbout }) {
 
     <div class="bench-hero__base">
       <div class="container bench-hero__facts">
-        <p><b>${FREE_USES} free downloads</b><span>on every tool, no card needed</span></p>
-        <p><b>${TOOL_PRICE_LABEL} a tool</b><span>pay once, keep it for good</span></p>
+        <p><b>${FREE_ALLOWANCES.exportsPerMonth} free exports</b><span>a month from any tool, no card</span></p>
+        <p><b>${SALE.pass} for 7 days</b><span>unlimited exports, doesn’t renew</span></p>
         ${isUnlocked()
           ? `<p><b>All ${liveCount} tools</b><span>unlocked on this device</span></p>`
-          : `<a href="${FULL_ACCESS_CHECKOUT_URL}" target="_blank" rel="noopener" title="Every tool unlocked while subscribed, plus 1,000 Cloud API operations a month. Cancel any time."><b>All ${liveCount} tools</b><span>${FULL_ACCESS_PRICE_LABEL}, cancel any time <i aria-hidden="true">→</i></span></a>`}
+          : `<a href="/pricing"><b>Pro, ${SALE.month} a month</b><span>unlimited, renews until you cancel <i aria-hidden="true">→</i></span></a>`}
         <nav class="bench-hero__links" aria-label="More from Asset Bench">
           <button type="button" data-what-is>${iconSvg('info')}What is Asset Bench?</button>
           <button type="button" data-free-model>${iconSvg('package-open')}Free 3D model</button>

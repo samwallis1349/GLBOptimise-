@@ -1,6 +1,6 @@
 import { TOOLS } from '../config/tools.js';
-import { ALL_TOOLS_FREE, FREE_USES, FULL_ACCESS_CHECKOUT_URL, FULL_ACCESS_PRICE_LABEL, PRICE_LABEL } from '../config/billing.js';
-import { TOOL_PRICE_LABEL } from '../config/toolProducts.js';
+import { ALL_TOOLS_FREE } from '../config/billing.js';
+import { FREE_LINE, PLANS_LINE } from '../config/pricing.js';
 import { hasStoredLicense } from '../../services/LicenseService.js';
 import { navigate } from '../../app/router.js';
 import { iconSvg } from '../utils/icons.js';
@@ -8,8 +8,7 @@ import { openCommandPalette } from './CommandPalette.js';
 
 /**
  * "Bench Bot" — a small floating helper that points visitors at the right
- * tool and explains Basic, Individual tool (£4.99), Full Access (£7.99/mo)
- * and Lifetime (£39.99 once). Entirely rule-based: it
+ * tool and explains the free exports, 7-day pass and Pro. Entirely rule-based: it
  * matches what the visitor types against the TOOLS registry plus a few
  * canned FAQ intents, so there's no API, no cost and nothing leaves the
  * browser. Mounted once from App.js, outside the router's DOM, like the
@@ -67,7 +66,7 @@ function isLive(tool) {
 function pricePitch() {
   if (hasStoredLicense()) return "Your licence is active — every tool and the Cloud API are unlocked. Thanks for backing Asset Bench!";
   if (ALL_TOOLS_FREE) return 'Every tool is free for everyone at the moment — no trial, no key needed.';
-  return `Start free on Basic with ${FREE_USES} free downloads per tool, no card needed. After that, unlock an Individual tool forever for ${TOOL_PRICE_LABEL} once, subscribe to Full Access (${FULL_ACCESS_PRICE_LABEL}, cancel any time), or pay once for Lifetime (${PRICE_LABEL}) — both include every browser tool, every extension and 1,000 Cloud API ops/month. Browser tools never upload your files.`;
+  return `${PLANS_LINE} Browser tools never upload your files.`;
 }
 
 /** Scores tools against the message: goal hints first, then registry text overlap. */
@@ -101,7 +100,7 @@ function reply(raw) {
     return { text: 'Hey! Tell me what you need to do with your 3D asset and I\'ll point you at the right tool.', quick: true };
   }
   if (/price|cost|pay|buy|licen[cs]e|£|\$|free|trial|subscri|how much/.test(text)) {
-    return { text: pricePitch(), actions: ['buy', 'pricing'] };
+    return { text: pricePitch(), actions: ['buy'] };
   }
   if (/upload|privacy|private|safe|secure|server|data|cloud/.test(text)) {
     return { text: 'Nothing gets uploaded. Every tool runs right here in your browser, so your models stay on your device.' };
@@ -117,7 +116,7 @@ function reply(raw) {
   if (tools.length) {
     const live = tools.filter(isLive);
     const lead = live.length
-      ? `Try ${live.length === 1 ? 'this' : 'these'} — ${hasStoredLicense() || ALL_TOOLS_FREE ? 'unlocked for you' : `${FREE_USES} free downloads per tool`}:`
+      ? `Try ${live.length === 1 ? 'this' : 'these'} — ${hasStoredLicense() || ALL_TOOLS_FREE ? 'unlocked for you' : FREE_LINE}:`
       : "That one's on the way — here's what's coming:";
     return { text: lead, tools };
   }
@@ -142,7 +141,7 @@ function toolCardHtml(tool) {
 }
 
 const ACTIONS = {
-  buy: () => `<a class="promo-bot__action promo-bot__action--primary" href="${FULL_ACCESS_CHECKOUT_URL}" target="_blank" rel="noopener">Get Full Access — ${FULL_ACCESS_PRICE_LABEL}</a>`,
+  buy: () => '<button type="button" class="promo-bot__action promo-bot__action--primary" data-nav="/pricing">See plans</button>',
   pricing: () => '<button type="button" class="promo-bot__action" data-nav="/pricing">See pricing</button>',
   search: () => '<button type="button" class="promo-bot__action" data-search>Search all tools</button>',
 };
@@ -232,7 +231,7 @@ function build() {
   });
 
   addMessage('bot', {
-    text: `Hi, I'm Bench Bot. What are you trying to do with your model? ${!ALL_TOOLS_FREE && !hasStoredLicense() ? `(${FREE_USES} free downloads on every tool, no card needed.)` : ''}`.trim(),
+    text: `Hi, I'm Bench Bot. What are you trying to do with your model? ${!ALL_TOOLS_FREE && !hasStoredLicense() ? `(Every tool is free to try, with ${FREE_LINE}.)` : ''}`.trim(),
     quick: true,
   });
 }
@@ -287,7 +286,7 @@ function scheduleNudge() {
     nudge.innerHTML = `
       <button type="button" class="promo-bot__nudge-text">${escapeHtml(
         !ALL_TOOLS_FREE && !hasStoredLicense()
-          ? `${FREE_USES} free downloads on every tool — want help picking one?`
+          ? 'Every tool is free to try. Want help picking one?'
           : 'Not sure which tool you need? Ask me.',
       )}</button>
       <button type="button" class="promo-bot__nudge-close" aria-label="Dismiss">&times;</button>

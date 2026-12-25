@@ -92,7 +92,7 @@ export function ToolOffer(tool) {
 function monthlyBar(tool) {
   const bar = document.createElement('aside');
   bar.className = 'tool-offer tool-offer--uses';
-  bar.innerHTML = '<span class="tool-offer__text"><span class="tool-offer__trial"></span></span><div class="tool-offer__actions"><a class="btn btn--secondary" href="/account">See plans</a></div>';
+  bar.innerHTML = '<span class="tool-offer__text"><span class="tool-offer__trial"></span></span><div class="tool-offer__actions"><a class="btn btn--secondary" href="/pricing">See plans</a></div>';
   const render = () => {
     const a = exportAllowance();
     if (!a) return;

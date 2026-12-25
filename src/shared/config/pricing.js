@@ -4,11 +4,17 @@
  */
 
 export const FREE_ALLOWANCES = {
-  toolDownloads: 3,      // Free downloads per gated browser tool
+  exportsPerMonth: 10,   // Free exports a calendar month per account, across every tool (worker/exports.js)
+  toolDownloads: 3,      // Per tool, only while the new plans are switched off (services/UsesService.js)
   extensionUses: 10,     // Free uses per Chrome / Edge browser extension
   sandboxDownloads: 10,  // Free downloads in the Cloud API Sandbox (/docs)
   cloudApiOpsFree: 100,  // Free Cloud API operations / month on Basic
 };
+
+/** What's on sale (worker/accountPlans.js sells it; the amounts live in Stripe). */
+export const SALE = { pass: '£4.99', month: '£9', year: '£79', founder: '£59' };
+export const FREE_LINE = `${FREE_ALLOWANCES.exportsPerMonth} free exports a month`;
+export const PLANS_LINE = `Try every tool free, with ${FREE_ALLOWANCES.exportsPerMonth} exports a month and no card needed. The 7-day pass is ${SALE.pass} once and doesn’t renew. Pro is ${SALE.month} a month or ${SALE.year} a year, and renews until you cancel.`;
 
 export const PRO_AI_CREDITS = {
   allaccess: 50,

@@ -26,7 +26,7 @@ import { getToolGuide } from '../src/shared/config/toolGuides.js';
 import { toolGuideMarkup } from '../src/shared/components/ToolGuide.js';
 import { engineNotesMarkup } from '../src/shared/config/game2d.js';
 import { TRIPO_GUIDE_PATH, tripoStepsMarkup } from '../src/shared/config/tripo.js';
-import { TOOL_PRICE_LABEL } from '../src/shared/config/toolProducts.js';
+import { PLANS_LINE } from '../src/shared/config/pricing.js';
 import { setVaultModels } from '../src/shared/config/seo.js';
 import { ASSETS, MERCH, PACKS, CATEGORIES as VAULT_CATEGORIES } from '../src/pages/vault/vaultCatalog.js';
 import { SHOP_PRODUCTS } from '../src/shared/config/shopProducts.js';
@@ -259,7 +259,7 @@ function renderGuidesHtml(path) {
             `<li><h2><a href="/guides/${esc(g.slug)}">${esc(g.title)}</a></h2><p>${esc(g.description)}</p><p>${esc(g.summary)}</p></li>`,
         ).join('')}
       </ul>
-      <p><a href="/tools">Browse all Asset Bench browser tools</a> · <a href="/pricing">Pricing — Full Access &amp; Lifetime</a></p>
+      <p><a href="/tools">Browse all Asset Bench browser tools</a> · <a href="/pricing">Pricing</a></p>
     </section>`;
   }
   const guide = getGuideBySlug(path.slice('/guides/'.length));
@@ -465,15 +465,15 @@ export function renderPage(indexHtml, path, preRendered = null) {
           <h2>Why Asset Bench</h2>
           <ul>
             <li>Nothing is uploaded — every tool processes files on your device, so unreleased work stays private.</li>
-            <li>No account or install — open a tool and drop a file in.</li>
-            <li>Start free on Basic (3 free downloads on every tool), then £4.99 once unlocks an Individual tool unlimited, Full Access (£7.99/month) unlocks every tool + Cloud API while subscribed, or Lifetime (£39.99 once) unlocks every current and future tool forever.</li>
+            <li>Nothing to install — open a tool and drop a file in. You sign in when you save.</li>
+            <li>${esc(PLANS_LINE)}</li>
             <li>A free Cloud API for checks, plus paid API operations for pipeline automation.</li>
           </ul>
           <h2>Start here</h2>
           <ul>
             <li><a href="/tools">All ${TOOLS.filter((t) => LIVE.has(t.status)).length} tools</a></li>
             <li><a href="/guides">3D &amp; game asset guides</a></li>
-            <li><a href="/pricing">Pricing — Basic, Individual tool, Full Access &amp; Lifetime</a></li>
+            <li><a href="/pricing">Pricing — Free, 7-day pass and Pro</a></li>
           </ul>
         </main>
       </div>`
@@ -483,7 +483,7 @@ export function renderPage(indexHtml, path, preRendered = null) {
           <p>${esc(seo.description)}</p>
           ${tool?.features?.length ? `<ul>${tool.features.map((f) => `<li>${esc(f.label)}</li>`).join('')}</ul>` : ''}
           ${tool && getToolGuide(tool.id) ? toolGuideMarkup(getToolGuide(tool.id)) : ''}
-          ${path === '/2d-games' ? `<p>${esc(TOOL_PRICE_LABEL)} per tool, paid once, or every tool with Full Access (£7.99/month) or Lifetime (£39.99 once).</p>
+          ${path === '/2d-games' ? `<p>${esc(PLANS_LINE)}</p>
           <h2>Ready for your engine</h2>${engineNotesMarkup(esc)}` : ''}
           ${path === TRIPO_GUIDE_PATH ? tripoStepsMarkup(esc) : ''}
           <p><a href="/tools">All ${SITE_NAME} tools</a></p>

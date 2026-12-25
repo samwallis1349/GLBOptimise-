@@ -25,41 +25,29 @@ export function PricingModal({ open, onClose, gate, onUpgrade }: PricingModalPro
   }> = [
     {
       tier: 'individual',
-      title: 'Individual Tool',
-      audience: 'For solo creators optimising web & indie assets',
+      title: '7-day pass',
+      audience: 'For a short project',
       price: '£4.99',
-      cadence: 'one-time unlock',
-      features: [
-        'Unlimited GLB & LOD pack downloads',
-        'All 6 platform presets + Custom budgets',
-        'HTML & JSON quality audit reports',
-      ],
+      cadence: 'once, doesn’t renew',
+      features: ['Unlimited exports from every tool', 'Batch-optimise whole folders (ZIP + CSV)'],
       accent: false,
     },
     {
       tier: 'full-access',
-      title: 'Full Access',
-      audience: 'For studios shipping game & 3D pipelines',
-      price: '£7.99',
-      cadence: 'per month',
-      features: [
-        'Unlimited downloads across every browser tool',
-        'Batch-optimise entire folders (ZIP + CSV)',
-        '1,000 Cloud API ops/month + 50 AI credits/mo',
-      ],
+      title: 'Pro',
+      audience: 'For regular work',
+      price: '£9',
+      cadence: 'a month, renews until you cancel',
+      features: ['Unlimited exports from every tool', 'Batch-optimise whole folders (ZIP + CSV)'],
       accent: true,
     },
     {
       tier: 'lifetime',
-      title: 'Lifetime',
-      audience: 'For teams wanting permanent local browser tooling',
-      price: '£39.99',
-      cadence: 'one-time payment',
-      features: [
-        'Every current and future Asset Bench tool forever',
-        'Unlimited batch processing & report exports',
-        '1,000 Cloud API ops/month + all extensions',
-      ],
+      title: 'Pro yearly',
+      audience: 'For all year',
+      price: '£79',
+      cadence: 'a year, renews until you cancel',
+      features: ['Unlimited exports from every tool', 'Batch-optimise whole folders (ZIP + CSV)'],
       accent: false,
     },
   ];
@@ -79,7 +67,7 @@ export function PricingModal({ open, onClose, gate, onUpgrade }: PricingModalPro
             </h2>
             <p className="text-xs text-[var(--ab-ink-2)] mt-0.5">
               {gate.tier === 'free'
-                ? `Free tier includes 3 downloads (${Math.max(0, gate.freeLimit - gate.downloadsUsed)} remaining).`
+                ? `Free exports (${Math.max(0, gate.freeLimit - gate.downloadsUsed)} remaining).`
                 : `Active plan: ${gate.tier.replace('-', ' ')}`}
             </p>
           </div>

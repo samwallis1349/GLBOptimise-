@@ -19,6 +19,7 @@ export function render(container) {
     </div></div>
     <div class="panel info-page">
       <h2>Find your licence key</h2>
+      <p>Bought the 7-day pass or Pro? There’s no key: it’s on <a href="/account">your account</a>.</p>
       <p>Your key is printed on the receipt Stripe emailed you when you bought, under <strong>Licence key</strong>. Search your inbox for <strong>${APP_NAME}</strong> or <strong>Stripe</strong> (check spam too). Full Access and Team keys are on every monthly invoice as well.</p>
       ${KEY_EMAILS ? `
       <h2>Email me my keys</h2>

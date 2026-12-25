@@ -1,4 +1,4 @@
-import { FREE_ALLOWANCES, PLANS as CANONICAL_PLANS } from '../config/pricing.js';
+import { FREE_ALLOWANCES } from '../config/pricing.js';
 
 // v3: the three-product API with the poster; visitors who closed v2 see it once more.
 const DISMISSED_KEY = 'assetbench_api_launch_v3';
@@ -12,9 +12,8 @@ const PRODUCTS = [
 
 /** worker/api/plans.js */
 const PLANS = [
-  { name: 'Basic', price: CANONICAL_PLANS.basic.label, ops: `${FREE_ALLOWANCES.toolDownloads} free downloads/tool · ${FREE_ALLOWANCES.sandboxDownloads} API sandbox · ${FREE_ALLOWANCES.cloudApiOpsFree} API ops/mo`, note: 'No card needed.' },
-  { name: 'Full Access', price: '£7.99/mo', ops: 'Unlimited downloads · 1,000 API ops/mo · 50 Pro AI/mo', note: 'Every website tool & extension. Cancel any time.', featured: true },
-  { name: 'Lifetime', price: '£39.99 once', ops: 'Unlimited downloads · 1,000 API ops/mo · 50 Pro AI/mo', note: 'Pay once. Every current & future tool forever.' },
+  { name: 'Free', price: '£0', ops: `${FREE_ALLOWANCES.cloudApiOpsFree} API ops/mo · ${FREE_ALLOWANCES.sandboxDownloads} sandbox downloads`, note: 'No card needed.' },
+  { name: 'Cloud API', price: '£50/mo', ops: '5,000 API ops/mo', note: 'Renews monthly until you cancel.', featured: true },
 ];
 
 function seen(key) {
@@ -64,7 +63,7 @@ export function openApiLaunchModal() {
         </figure>
         <div class="api-launch__body">
           <h2 class="api-launch__title" id="api-launch-title">Shrink 3D models with your <em>AI</em> or Sandbox</h2>
-          <p class="api-launch__lede">Drop a model into the Cloud API sandbox (${FREE_ALLOWANCES.sandboxDownloads} free sandbox downloads; browser tools include ${FREE_ALLOWANCES.toolDownloads} free downloads each), or type <b>&ldquo;Reduce model.glb with AssetBench&rdquo;</b> into Claude, Cursor or VS Code.</p>
+          <p class="api-launch__lede">Drop a model into the Cloud API sandbox (${FREE_ALLOWANCES.sandboxDownloads} free sandbox downloads), or type <b>&ldquo;Reduce model.glb with AssetBench&rdquo;</b> into Claude, Cursor or VS Code.</p>
           <ul class="api-launch__products">
             ${PRODUCTS.map((p) => `<li><span class="api-launch__product-head"><b>${p.name}</b>${p.tag ? `<span class="api-launch__tag">${p.tag}</span>` : ''}</span><span>${p.what}</span></li>`).join('')}
           </ul>
@@ -73,7 +72,7 @@ export function openApiLaunchModal() {
           </ul>
           <div class="api-launch__actions">
             <a class="api-launch__cta" href="/docs/">Open AI &amp; Sandbox →</a>
-            <a class="api-launch__plans-link" href="/pricing">Compare plans</a>
+            <a class="api-launch__plans-link" href="/docs/#plans-h">API pricing</a>
             <button class="api-launch__later" type="button">Maybe later</button>
           </div>
         </div>

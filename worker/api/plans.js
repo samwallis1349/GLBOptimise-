@@ -99,7 +99,9 @@ export const ADVANCED_ENDPOINTS = [
  */
 const CHECKOUT_PLAN = { fullaccess: 'fullaccess', allaccess: 'allaccess', all: 'team' };
 export function publicPlans(env = {}) {
-  return Object.values(PLANS).filter((p) => !p.legacy).map(({ id, name, price, quota, period, engines, maxUploadMB, batchMaxMB, summary, bestValue }) => ({
+  // with the new site plans on, Full Access and Lifetime are no longer sold: the £50 plan is the paid API
+  const listed = env.NEW_PLANS === 'on' ? [PLANS.trial, { ...PLANS.all, name: 'Cloud API', summary: '5,000 operations a month for your own code. Renews monthly until you cancel.' }] : Object.values(PLANS).filter((p) => !p.legacy);
+  return listed.map(({ id, name, price, quota, period, engines, maxUploadMB, batchMaxMB, summary, bestValue }) => ({
     id, name, price, quota, period, engines, maxUploadMB, batchMaxMB, summary, bestValue: Boolean(bestValue),
     checkoutUrl: CHECKOUT_PLAN[id] ? `${env.SITE_URL || 'https://www.assetbench.co.uk'}/checkout?plan=${CHECKOUT_PLAN[id]}` : null,
   }));

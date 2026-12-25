@@ -1,6 +1,6 @@
 import { APP_NAME, OPERATOR_NAME } from '../../shared/config/app.js';
-import { ALL_TOOLS_FREE, FREE_USES, FULL_ACCESS_PRICE_LABEL, PRICE_LABEL, LICENSE_MACHINE_LIMIT } from '../../shared/config/billing.js';
-import { SINGLE_TOOL_PRODUCT_ID, TOOL_DEVICE_LIMIT, TOOL_PRICE_LABEL, TOOL_PRODUCTS } from '../../shared/config/toolProducts.js';
+import { ALL_TOOLS_FREE } from '../../shared/config/billing.js';
+import { FREE_ALLOWANCES, SALE } from '../../shared/config/pricing.js';
 
 const UPDATED = '15 December 2026';
 
@@ -8,7 +8,6 @@ export function render(container) {
   container.innerHTML = '';
 
   // Single-tool packs are described whenever single-tool checkout is active.
-  const singleToolKeys = Boolean(SINGLE_TOOL_PRODUCT_ID) || Object.values(TOOL_PRODUCTS).some((p) => p.productId && p.checkoutUrl);
 
   const section = document.createElement('section');
   section.className = 'section container';
@@ -49,34 +48,26 @@ export function render(container) {
         <a href="/privacy">privacy page</a>.
       </p>
 
-      <h2>Free downloads and licences</h2>
+      <h2>Free exports, plans and licences</h2>
       <p>
-        Every tool remains open and usable without requiring a payment card, account, or registration.
-        Visitors get ${FREE_USES} free downloads per tool;
-        files saved together count as one. Free downloads are counted per visitor and are not reset by
-        clearing your browser. Once a tool's free downloads are used,
-        tools remain usable and clicking download opens the pricing popup to purchase a licence or download pack.
-        ${ALL_TOOLS_FREE ? 'At the moment, every tool is temporarily unlocked for everyone; this may end at any time, after which the free download and licence rules apply.' : ''}
+        You can open any tool, load files and preview the result without an account. Saving a file needs you to sign in,
+        except in tools marked as free without limits or with a licence key.
+        Each account gets ${FREE_ALLOWANCES.exportsPerMonth} free exports a calendar month in total across all tools;
+        files saved together count as one.
+        ${ALL_TOOLS_FREE ? 'At the moment, every tool is temporarily unlocked for everyone; this may end at any time, after which the free export and licence rules apply.' : ''}
       </p>
       <p>
-        <strong>Full Access</strong> is a monthly subscription (${FULL_ACCESS_PRICE_LABEL}) that renews monthly until you cancel.
-        While active, its licence key unlocks every ${APP_NAME} browser tool on up to ${LICENSE_MACHINE_LIMIT} machines,
-        every browser extension, and the Cloud API (1,000 operations per month). If your subscription is cancelled or ends,
-        your key stops unlocking tools at the end of the paid period.
+        The <strong>7-day pass</strong> is a one-time payment of ${SALE.pass} for unlimited exports and batch processing for 7 days
+        from payment. It does not renew. Buying another adds 7 days.
       </p>
       <p>
-        <strong>Lifetime</strong> is a one-time payment of ${PRICE_LABEL.replace(' once', '')}, not a subscription.
-        Its licence key unlocks every current and future ${APP_NAME} tool in
-        the browser on up to ${LICENSE_MACHINE_LIMIT} machines, every browser extension, plus the Cloud
-        API (1,000 operations per month), with no account needed, for as long
-        as ${APP_NAME} is operated. Earlier All Access licences, Site Packs and active Team subscriptions
-        continue to be honoured on their original terms.
+        <strong>Pro</strong> is a subscription at ${SALE.month} a month or ${SALE.year} a year for unlimited exports and batch processing.
+        It renews until you cancel. If you cancel, it keeps working until the end of the period you’ve paid for.
       </p>
-      ${
-        singleToolKeys
-          ? `<p><strong>Individual tool</strong> licences are sold for ${TOOL_PRICE_LABEL} as a one-time payment (unlimited downloads on that tool forever, up to ${TOOL_DEVICE_LIMIT} devices).</p>`
-          : ''
-      }
+      <p>
+        Licence keys bought before these plans (single-tool, Full Access, Lifetime, All Access, Site Pack and Team) are no longer sold to new
+        customers through the pricing page and continue to be honoured on their original terms.
+      </p>
       <p>
         Licence keys are checked with our payment provider from time to time.
         A key that is refunded or disabled may stop unlocking tools, and a key

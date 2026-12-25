@@ -1,3 +1,4 @@
+import { publicPlans } from '../worker/api/plans.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import JSZip from 'jszip';
@@ -43,6 +44,7 @@ test('pricing, targets and intent are public', async () => {
   const { call } = setup();
   const pricing = await (await call('/api/v1/pricing')).json();
   assert.deepEqual(pricing.plans.map((p) => [p.id, p.price.amount, p.quota]), [['trial', 0, 100], ['fullaccess', 7.99, 1000], ['allaccess', 39.99, 1000]], 'retired plans are never listed');
+  assert.deepEqual(publicPlans({ NEW_PLANS: 'on' }).map((p) => [p.name, p.price.amount, p.quota]), [['Free', 0, 100], ['Cloud API', 50, 5000]], 'with the new plans on, only the £50 plan is sold');
   assert.deepEqual(pricing.products.map((p) => p.id), ['check', 'game-ready', 'app-assets']);
   assert.ok(pricing.advanced.includes('POST /api/v1/3d/reduce'));
   assert.ok((await (await call('/api/v1/targets')).json()).targets.prop);
