@@ -6,6 +6,62 @@
 
 export const GUIDES = [
   {
+    slug: 'auto-optimise-3d-models-for-web-mobile-vr',
+    title: 'How to auto-optimise any 3D model for Web, Mobile, VR & AR in one click',
+    description:
+      'Use AI Game-Ready Optimiser in your browser to inspect what makes a GLB, FBX, OBJ or STL heavy, run goal-seeking geometry/texture/animation passes with 6-angle quality rollback, and export LOD0–LOD2 packs.',
+    category: 'Optimisation · New',
+    readTime: '6 min read',
+    updated: '14 December 2026',
+    image: '/thumbnails/ai-game-ready-optimiser.webp',
+    imageAlt: 'AI Game-Ready Optimiser transforming a dense wireframe BenchBot into a clean game-ready PBR model',
+    gallery: [
+      { src: '/thumbnails/optimise-glb.webp', caption: 'Pair one-click auto-optimisation with fine-grained GLB compression and KTX2 texture encoding.' },
+      { src: '/thumbnails/mobile-ready-checker.webp', caption: 'Verify final triangle, VRAM and draw-call budgets across mobile, Quest VR and web targets.' },
+    ],
+    summary:
+      'Instead of guessing polygon ratios and texture sizes across four separate tools, AI Game-Ready Optimiser analyses your file-size breakdown, runs each optimisation pass in cheapest-quality-loss order, checks the silhouette from 6 angles after every step, and rolls back any pass that hurts quality.',
+    tools: ['ai-game-ready-optimiser', 'optimise-glb', 'mobile-ready-checker', 'generate-lods', 'ktx2-texture-encoder'],
+    sections: [
+      {
+        heading: 'Pick a target budget before touching geometry',
+        paragraphs: [
+          'Every real-time platform has different bottlenecks. A 48 MB character with nine 4K textures stalls mobile Safari before the GPU even renders a single frame, whereas a desktop Steam prop can afford higher triangle counts as long as materials and draw calls stay tidy.',
+          'Open AI Game-Ready Optimiser (/ai-game-ready-optimiser) and drop any GLB, glTF (+ZIP), FBX, OBJ or STL directly onto the viewport. Everything runs 100% locally in your browser — your 3D files never leave your device.',
+        ],
+        table: {
+          headers: ['Target Preset', 'File Size', 'Triangles', 'Max Texture', 'Best For'],
+          rows: [
+            ['Web', '≤ 10 MB', '≤ 100k', '2K (2048 px)', 'Three.js, Babylon.js, PlayCanvas & web configurators'],
+            ['Mobile Game', '≤ 5 MB', '≤ 50k', '1K (1024 px)', 'iOS & Android Unity / Godot games'],
+            ['VR / Quest', '≤ 8 MB', '≤ 75k', '1K–2K + LODs', 'Meta Quest standalone VR & WebXR'],
+            ['Desktop / Steam', '≤ 50 MB', '≤ 300k', '4K (4096 px)', 'PC & console hero assets with clean LOD chains'],
+            ['AR (iOS / Android)', '≤ 8 MB', '≤ 100k', '2K (2048 px)', 'Android Scene Viewer & USDZ conversion for Quick Look'],
+          ],
+        },
+      },
+      {
+        heading: 'Cheapest-quality-loss pipeline with automatic rollback',
+        paragraphs: [
+          'The optimiser never starts by aggressively decimating your mesh. It inspects the "What makes it big" breakdown first and executes passes in order of lowest visual impact: cleaning duplicate materials and unused nodes, pruning redundant animation keyframes, scaling oversized textures, compacting vertex buffers, and only reducing polygons when the triangle or file-size budget is still exceeded.',
+          'After each step, the built-in 6-angle visual guard renders the candidate offscreen from six directions and compares silhouette and surface fidelity against the original. If the quality score drops below your threshold (default 92 / 100) or bounding-box drift exceeds 1%, that pass is automatically rolled back and retried gently.',
+        ],
+        bullets: [
+          'Keep rig & animations ticked to preserve skeletons, skin weights and clips while trimming bloated keyframes.',
+          'Need untouched hero topology on a specific pass? Click "Lock off" on any step in the timeline and hit Re-run.',
+          'Click "Undo last step" at any time to step back through the optimisation history.',
+        ],
+      },
+      {
+        heading: 'Compare side by side and export GLB, LOD0–LOD2 & audit reports',
+        paragraphs: [
+          'Once the pipeline completes, orbit the synced Before/After 3D comparison (in Textured or Wireframe mode) and check every Pass/Over row in the metrics table — file size, triangles, textures, VRAM, draw calls, animations, UV bounds and skin weights.',
+          'Download the finished optimised GLB, grab a ready-to-import LOD0–LOD2 ZIP pack, or export the HTML + JSON quality report for your studio pipeline. With Full Access or Lifetime, you can also batch-optimise an entire folder of models in one go.',
+        ],
+      },
+    ],
+  },
+  {
     slug: 'quad-retopology-for-ai-and-sculpted-3d-models',
     title: 'Automatic quad retopology for AI & sculpted 3D models',
     description:
@@ -208,7 +264,7 @@ export const GUIDES = [
     slug: 'swap-pbr-textures-and-build-3d-variants-in-browser',
     title: 'Swapping PBR texture packs & creating 3D variants in the browser',
     description:
-      'Wrap new seamless PBR material sets onto any 3D GLB/FBX model with Texture Rewrapper, pack ORM maps cleanly, and generate colour & material variants with Variant Forge.',
+      'Wrap new seamless PBR material sets onto any 3D GLB/FBX model with Texture Rewrapper and pack ORM maps cleanly with Pack PBR.',
     category: 'Materials & PBR · New',
     readTime: '6 min read',
     updated: '6 December 2026',
@@ -220,13 +276,13 @@ export const GUIDES = [
     ],
     summary:
       'One good 3D mesh can power ten different props, enemy tiers or biome variations when you swap its PBR materials cleanly — without ever opening Blender or Substance.',
-    tools: ['texture-rewrapper', 'variant-forge', 'pack-pbr', 'compress-textures', 'optimise-glb'],
+    tools: ['texture-rewrapper', 'pack-pbr', 'compress-textures', 'optimise-glb'],
     sections: [
       {
         heading: 'Why material swapping beats re-modelling every prop',
         paragraphs: [
           'In real game production, reusing a clean low-poly mesh across multiple factions, rarity tiers or biomes saves both art hours and memory. A single knight helmet or sci-fi crate can become bronze, weathered iron, mossy stone or neon cyber-chrome simply by swapping or tinting its PBR maps.',
-          'Asset Bench’s browser material tools — Texture Rewrapper (/texture-rewrapper), Variant Forge (/variant-forge) and Pack PBR (/pack-pbr) — let you re-skin GLB and FBX models live in 3D and export engine-ready files in seconds.',
+          'Asset Bench’s browser material tools — Texture Rewrapper (/texture-rewrapper) and Pack PBR (/pack-pbr) — let you re-skin GLB and FBX models live in 3D and export engine-ready files in seconds.',
         ],
       },
       {
@@ -238,7 +294,7 @@ export const GUIDES = [
       {
         heading: 'Step 2: Generate faction skins & material variants',
         paragraphs: [
-          'Need five colourways or rarity tiers (common iron, rare gold, epic obsidian, ice, toxic) from one hero asset? Open Variant Forge (/variant-forge) to tweak base-colour palettes, roughness, metallic sheen and emissive accents per material slot, previewing each variant under realtime PBR lighting before exporting.',
+          'Need five colourways or rarity tiers (common iron, rare gold, epic obsidian, ice, toxic) from one hero asset? Swap PBR material sets in Texture Rewrapper (/texture-rewrapper), previewing each look under realtime PBR lighting before exporting.',
         ],
         bullets: [
           'Use Pack PBR (/pack-pbr) whenever separate AO, Roughness and Metallic PNGs need to be channel-packed into one glTF/Unity/Unreal ORM texture.',

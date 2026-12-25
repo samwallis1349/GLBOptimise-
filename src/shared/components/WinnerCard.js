@@ -22,7 +22,7 @@ const reduceMotion = typeof matchMedia === 'function' && matchMedia('(prefers-re
 export function WinnerCard(tool, { badge = 'Most used tool', lazy = false } = {}) {
   const category = getCategoryById(tool.category);
   const clip = toolClip(tool.id);
-  const still = clip?.poster ?? tool.banner ?? tool.thumbnail;
+  const still = tool.thumbnail ?? tool.banner ?? clip?.poster; // artwork first, as in BentoCard.js
 
   const card = document.createElement('article');
   card.className = 'winner-card';

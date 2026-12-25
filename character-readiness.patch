@@ -1,0 +1,2098 @@
+diff --git a/ai-game-ready-optimiser/src/App.tsx b/ai-game-ready-optimiser/src/App.tsx
+index 54f134f..d927385 100644
+--- a/ai-game-ready-optimiser/src/App.tsx
++++ b/ai-game-ready-optimiser/src/App.tsx
+@@ -1,4 +1,5 @@
+ import { useCallback, useEffect, useMemo, useRef, useState, type DragEvent } from 'react';
++import type * as THREE from 'three';
+ import {
+   AlertTriangle,
+   ArrowRight,
+@@ -56,11 +57,20 @@ import {
+ } from './shared/services/downloadGate';
+ import {
+   buildLoadedAssetFromScene,
++  cloneSceneDeep,
+   disposeObject3D,
+   loadModelFromFiles,
+   loadModelFromUrl,
+ } from './shared/glb/loaderAndAnalyser';
+ import { inspectModelRig } from './shared/glb/rigInspector';
++import {
++  assessCharacterReadiness,
++  faceForward,
++  groundOnly,
++  reposeCharacter,
++  setHeight,
++} from './shared/glb/characterReadiness';
++import { CharacterReadinessCard, type ReadinessFix } from './components/CharacterReadinessCard';
+ import {
+   createSampleModel,
+   SAMPLE_MODELS,
+@@ -590,6 +600,101 @@ export default function App() {
+     [asset],
+   );
+ 
++  // Character readiness (user, 23 Dec 2026: "it isn't game ready if it isn't in a T-pose or rigged"): pose, rig,
++  // facing, height and origin, with fixes that swap in a fixed copy and keep the one before it for Undo.
++  const [forceCharacter, setForceCharacter] = useState(false);
++  const [readinessUndo, setReadinessUndo] = useState<LoadedAsset | null>(null);
++  const readinessIdsRef = useRef(new Set<string>());
++  const readiness = useMemo(
++    () => (asset ? assessCharacterReadiness(asset.scene, { forceCharacter }) : null),
++    [asset, forceCharacter],
++  );
++  useEffect(() => {
++    // a model loaded some other way (not one of our fixes): forget the undo copy and the "it's a character" tick
++    if (!asset || readinessIdsRef.current.has(asset.id)) return;
++    readinessIdsRef.current.clear();
++    setForceCharacter(false);
++    setReadinessUndo((prev) => {
++      if (prev) disposeObject3D(prev.scene);
++      return null;
++    });
++  }, [asset]);
++
++  const swapInFixedAsset = (next: LoadedAsset) => {
++    readinessIdsRef.current.add(next.id);
++    setRunResult((prev) => {
++      disposePreviousRun(prev);
++      return null;
++    });
++    setProgressInfo(null);
++    setActiveHistoryIndex(null);
++    // keep only the model as it was before the first fix, for Undo; fixes in between are let go
++    if (!readinessUndo) setReadinessUndo(asset);
++    else if (asset && asset !== readinessUndo) disposeObject3D(asset.scene);
++    setAsset(next);
++  };
++
++  const handleReadinessFix = async (fix: ReadinessFix) => {
++    if (!asset || !readiness) return;
++    const copy = cloneSceneDeep(asset.scene);
++    let note = '';
++    if (fix.kind === 'repose') {
++      const res = reposeCharacter(copy, { target: fix.target, straightenLegs: fix.straightenLegs });
++      note = `Now in a ${fix.target}-pose (${res.changed.join(', ')}), bound there as the rest pose`;
++    } else if (fix.kind === 'face-forward') {
++      faceForward(copy, readiness.facing);
++      note = 'Turned to face +Z';
++    } else if (fix.kind === 'height') {
++      setHeight(copy, fix.metres);
++      note = `Scaled to ${fix.metres.toFixed(2)} m tall`;
++    } else {
++      groundOnly(copy);
++      note = 'Standing on the ground, origin between the feet';
++    }
++    const next = await buildLoadedAssetFromScene(copy, asset.animations, asset.fileName, asset.sourceFormat);
++    swapInFixedAsset(next);
++    showToast(note);
++  };
++
++  const handleReadinessUndo = () => {
++    if (!readinessUndo) return;
++    const back = readinessUndo;
++    readinessIdsRef.current.add(back.id);
++    setRunResult((prev) => {
++      disposePreviousRun(prev);
++      return null;
++    });
++    setProgressInfo(null);
++    setActiveHistoryIndex(null);
++    setReadinessUndo(null);
++    setAsset((prev) => {
++      if (prev && prev !== back) disposeObject3D(prev.scene);
++      return back;
++    });
++    showToast('Back to the model as it was');
++  };
++
++  const handleAutoRigged = async (rigged: ArrayBuffer, animations: { label: string; bytes: ArrayBuffer }[]) => {
++    if (!asset) return;
++    const base = asset.fileName.replace(/\.[^/.]+$/, '');
++    const loaded = await loadModelFromFiles([new File([rigged], `${base}_rigged.glb`)]);
++    const clips: THREE.AnimationClip[] = [...loaded.animations];
++    for (const a of animations) {
++      try {
++        const anim = await loadModelFromFiles([new File([a.bytes], `${base}_${a.label}.glb`)]);
++        anim.animations.forEach((clip, i) => {
++          clip.name = anim.animations.length > 1 ? `${a.label} ${i + 1}` : a.label;
++          clips.push(clip);
++        });
++        disposeObject3D(anim.scene);
++      } catch {
++        /* skip an animation that won't load */
++      }
++    }
++    const next = await buildLoadedAssetFromScene(loaded.scene, clips, `${base}_rigged.glb`, 'GLB');
++    swapInFixedAsset(next);
++  };
++
+   // Share model & rig context with the parent page's AI Tool Suggestion strip
+   useEffect(() => {
+     if (!IS_EMBEDDED || !asset || !rigInfo) return;
+@@ -1105,6 +1210,22 @@ export default function App() {
+                 )}
+               </div>
+             )}
++
++            {asset && readiness && (
++              <CharacterReadinessCard
++                asset={asset}
++                readiness={readiness}
++                forceCharacter={forceCharacter}
++                onForceCharacter={setForceCharacter}
++                onFix={handleReadinessFix}
++                canUndo={!!readinessUndo}
++                onUndo={handleReadinessUndo}
++                onAutoRigged={handleAutoRigged}
++                onLoadFiles={(files) => processUploadedFiles(files)}
++                onChainToTool={(id) => handleChainToTool(id)}
++                showToast={showToast}
++              />
++            )}
+             </aside>
+ 
+             <main
+@@ -1299,7 +1420,7 @@ export default function App() {
+               <button
+                 type="button"
+                 onClick={() =>
+-                  downloadOptimizationReport(asset.stats, runResult, effectivePreset).then(() =>
++                  downloadOptimizationReport(asset.stats, runResult, effectivePreset, readiness).then(() =>
+                     showToast('Downloaded HTML + JSON report.'),
+                   )
+                 }
+diff --git a/ai-game-ready-optimiser/src/components/CharacterReadinessCard.tsx b/ai-game-ready-optimiser/src/components/CharacterReadinessCard.tsx
+new file mode 100644
+index 0000000..196b270
+--- /dev/null
++++ b/ai-game-ready-optimiser/src/components/CharacterReadinessCard.tsx
+@@ -0,0 +1,434 @@
++import { useEffect, useRef, useState, type ChangeEvent } from 'react';
++import { ArrowRight, Copy, Download, ExternalLink, PersonStanding, RotateCcw, Upload, Wand2, X } from 'lucide-react';
++import type { CharacterReadiness, CheckState } from '../shared/glb/characterReadiness';
++import {
++  AutoRigError,
++  buildMixamoPack,
++  fetchAutoRigInfo,
++  getStoredLicenceKey,
++  runAutoRig,
++  type AutoRigInfo,
++  type AutoRigProgress,
++} from '../shared/services/autoRigClient';
++import type { LoadedAsset } from '../types/optimiser';
++
++/**
++ * "Character readiness" (user, 23 Dec 2026): a model isn't game-ready unless it's rigged and in a T-pose.
++ * Shows what the check found and the next step for this model:
++ *   rigged, wrong pose      -> free T-pose / A-pose fix in the browser (re-binds the skin)
++ *   unrigged, arms out      -> auto-rig through the site's Worker (Pro AI credits), else the free Mixamo route
++ *   unrigged, arms down     -> regenerate in a T-pose (prompt to copy), or try anyway
++ * plus face-forward, real-world height and stand-on-the-ground fixes.
++ */
++
++export type ReadinessFix =
++  | { kind: 'repose'; target: 'T' | 'A'; straightenLegs: boolean }
++  | { kind: 'face-forward' }
++  | { kind: 'height'; metres: number }
++  | { kind: 'ground' };
++
++interface Props {
++  asset: LoadedAsset;
++  readiness: CharacterReadiness;
++  forceCharacter: boolean;
++  onForceCharacter: (v: boolean) => void;
++  /** runs a fix on a copy of the model and swaps it in; resolves with a short note for the toast */
++  onFix: (fix: ReadinessFix) => Promise<void>;
++  canUndo: boolean;
++  onUndo: () => void;
++  /** a rigged GLB (and any animation GLBs) from the auto-rigger */
++  onAutoRigged: (rigged: ArrayBuffer, animations: { label: string; bytes: ArrayBuffer }[]) => Promise<void>;
++  /** files dropped back in after Mixamo: the optimiser's normal loader */
++  onLoadFiles: (files: File[]) => void;
++  onChainToTool: (toolId: string) => void;
++  showToast: (msg: string) => void;
++}
++
++const PILL: Record<CheckState, string> = {
++  ok: 'bg-[var(--ab-ok-bg)] border-[var(--ab-ok-border)] text-[var(--ab-ok-ink)]',
++  warn: 'bg-[var(--ab-warn-bg)] border-[var(--ab-warn-border)] text-[var(--ab-warn-ink)]',
++  bad: 'bg-[var(--ab-err-bg)] border-[var(--ab-err-border)] text-[var(--ab-err-ink)]',
++};
++
++const T_POSE_PROMPT =
++  'full body, T-pose, arms straight out to the sides at shoulder height, palms down, legs straight and slightly apart, facing the camera, standing upright, neutral expression, no props in the hands';
++
++const PHASE_LABEL: Record<AutoRigProgress['phase'], string> = {
++  uploading: 'Sending the model',
++  remeshing: 'Remeshing (too many triangles to rig)',
++  rigging: 'Rigging',
++  downloading: 'Downloading the rigged model',
++  done: 'Done',
++  failed: 'Failed',
++};
++
++export function CharacterReadinessCard(props: Props) {
++  const { asset, readiness: r } = props;
++  const [busy, setBusy] = useState<string | null>(null);
++  const [straightenLegs, setStraightenLegs] = useState(false);
++  const [heightInput, setHeightInput] = useState('1.80');
++  const [rigInfo, setRigInfo] = useState<AutoRigInfo | null | undefined>(undefined);
++  const [licence, setLicence] = useState<string | null>(null);
++  const [rigProgress, setRigProgress] = useState<AutoRigProgress | null>(null);
++  const [rigError, setRigError] = useState<string | null>(null);
++  const [showMixamo, setShowMixamo] = useState(false);
++  const abortRef = useRef<AbortController | null>(null);
++  const fileRef = useRef<HTMLInputElement>(null);
++
++  const needsRig = r.kind === 'character' && (!r.rigged || !r.humanoidRig);
++
++  useEffect(() => {
++    if (!needsRig || rigInfo !== undefined) return;
++    const ac = new AbortController();
++    fetchAutoRigInfo(ac.signal).then(setRigInfo);
++    return () => ac.abort();
++  }, [needsRig, rigInfo]);
++
++  useEffect(() => {
++    // the licence can be entered on the site (or in another tab) at any time: read it again for each model and on focus
++    const read = () => setLicence(getStoredLicenceKey());
++    read();
++    window.addEventListener('focus', read);
++    window.addEventListener('storage', read);
++    return () => {
++      window.removeEventListener('focus', read);
++      window.removeEventListener('storage', read);
++    };
++  }, [asset.id]);
++
++  useEffect(() => () => abortRef.current?.abort(), []);
++
++  useEffect(() => {
++    // a height suggestion that fits the model: its own height when that is realistic, else a typical adult
++    setHeightInput(r.heightM >= 0.3 && r.heightM <= 3.2 ? r.heightM.toFixed(2) : '1.80');
++    setRigError(null);
++    setRigProgress(null);
++  }, [asset.id]); // eslint-disable-line react-hooks/exhaustive-deps
++
++  const run = async (label: string, fn: () => Promise<void>) => {
++    setBusy(label);
++    try {
++      await fn();
++    } catch (err) {
++      props.showToast(err instanceof Error ? err.message : String(err));
++    } finally {
++      setBusy(null);
++    }
++  };
++
++  const heightM = () => {
++    const v = Number(heightInput);
++    return Number.isFinite(v) && v >= 0.3 && v <= 3 ? v : 1.8;
++  };
++
++  const startAutoRig = async () => {
++    if (!licence) return;
++    setRigError(null);
++    const ac = new AbortController();
++    abortRef.current = ac;
++    setBusy('autorig');
++    try {
++      const res = await runAutoRig(asset.scene, {
++        licenceKey: licence,
++        heightM: heightM(),
++        triangles: asset.stats.triangles,
++        signal: ac.signal,
++        onProgress: setRigProgress,
++      });
++      await props.onAutoRigged(res.rigged, res.animations);
++      props.showToast(
++        `Rigged${res.remeshed ? ' (remeshed first)' : ''}${res.animations.length ? ` with ${res.animations.map((a) => a.label).join(' and ')}` : ''}`,
++      );
++      setRigProgress(null);
++    } catch (err) {
++      if (err instanceof AutoRigError && err.code === 'cancelled') {
++        setRigProgress(null);
++      } else {
++        setRigError(err instanceof Error ? err.message : String(err));
++        setRigProgress(null);
++        if (err instanceof AutoRigError && ['licence_needed', 'credits_used', 'busy', 'not_configured'].includes(err.code)) setShowMixamo(true);
++      }
++    } finally {
++      abortRef.current = null;
++      setBusy(null);
++    }
++  };
++
++  const downloadMixamoPack = () =>
++    run('mixamo', async () => {
++      const base = asset.fileName.replace(/\.[^/.]+$/, '').replace(/[^\w-]+/g, '_') || 'character';
++      const blob = await buildMixamoPack(asset.scene, base);
++      const a = document.createElement('a');
++      a.href = URL.createObjectURL(blob);
++      a.download = `${base}_for_mixamo.zip`;
++      a.click();
++      window.setTimeout(() => URL.revokeObjectURL(a.href), 4000);
++    });
++
++  const onPickRigged = (e: ChangeEvent<HTMLInputElement>) => {
++    const files = Array.from(e.target.files ?? []);
++    e.target.value = '';
++    if (files.length) props.onLoadFiles(files);
++  };
++
++  const badge = r.kind === 'prop' ? { text: 'Prop', cls: PILL.ok } : r.gameReady ? { text: 'Game-ready', cls: PILL.ok } : { text: 'Needs work', cls: PILL.bad };
++  const facing = r.checks.find((c) => c.id === 'facing');
++  const height = r.checks.find((c) => c.id === 'height');
++  const ground = r.checks.find((c) => c.id === 'ground');
++  const riggedHumanoid = r.rigged && r.humanoidRig;
++  const autoRigReady = rigInfo?.configured === true;
++  const rigCost = rigInfo ? rigInfo.cost + (asset.stats.triangles > rigInfo.triLimit ? rigInfo.remeshCost : 0) : 0;
++
++  return (
++    <div className="ab-wb__card" aria-label="Character readiness">
++      <div className="flex flex-wrap items-center justify-between gap-2">
++        <div className="flex items-center gap-2 min-w-0">
++          <PersonStanding className="w-4 h-4 text-[var(--ab-hi)] shrink-0" />
++          <h2 className="ab-wb__card-title">Character readiness</h2>
++          <span className={`px-2 py-0.5 rounded-md text-[11px] font-semibold border whitespace-nowrap ${badge.cls}`}>{badge.text}</span>
++        </div>
++        {props.canUndo && (
++          <button
++            type="button"
++            onClick={props.onUndo}
++            disabled={!!busy}
++            className="inline-flex items-center gap-1 text-[11px] font-semibold text-[var(--ab-hi)] hover:underline underline-offset-2"
++          >
++            <RotateCcw className="w-3 h-3" />
++            <span>Undo fix</span>
++          </button>
++        )}
++      </div>
++
++      <p className="text-xs text-[var(--ab-ink-2)] leading-relaxed">{r.verdict}</p>
++
++      <dl className="grid grid-cols-[auto_1fr] gap-x-3 gap-y-1 text-[11px]">
++        {r.checks.map((c) => (
++          <div key={c.id} className="contents">
++            <dt className="text-[var(--ab-ink-muted)] py-0.5">{c.label}</dt>
++            <dd className="flex flex-wrap items-center gap-1.5 min-w-0">
++              <span className={`px-1.5 py-0.5 rounded border font-medium ${PILL[c.state]}`}>{c.value}</span>
++              {c.hint && <span className="text-[var(--ab-ink-muted)]">{c.hint}</span>}
++            </dd>
++          </div>
++        ))}
++      </dl>
++
++      {/* a prop that might be a character: let the person say so */}
++      {!riggedHumanoid && (r.kind === 'prop' || r.kindSource === 'override') && (
++        <label className="flex items-center gap-2 text-[11px] text-[var(--ab-ink-2)] cursor-pointer">
++          <input type="checkbox" checked={props.forceCharacter} onChange={(e) => props.onForceCharacter(e.target.checked)} />
++          <span>It's a character (check it for rigging and pose)</span>
++        </label>
++      )}
++
++      {/* rigged: free re-pose */}
++      {riggedHumanoid && (r.pose !== 'T' || r.route === 'repose') && (
++        <div className="space-y-2 pt-1 border-t border-[var(--ab-divider)]">
++          <p className="text-[11px] text-[var(--ab-ink-2)]">
++            Free, in your browser: turns the arms{straightenLegs ? ' and legs' : ''} and makes that the rest pose. Clips it already has keep working.
++          </p>
++          <div className="ab-wb__btn-row flex flex-wrap gap-2">
++            <button
++              type="button"
++              className="ab-wb__btn ab-wb__btn--amber"
++              disabled={!!busy}
++              onClick={() => run('repose', () => props.onFix({ kind: 'repose', target: 'T', straightenLegs }))}
++            >
++              <Wand2 />
++              <span>{busy === 'repose' ? 'Posing…' : 'Fix to T-pose'}</span>
++            </button>
++            {r.pose !== 'A' && (
++              <button
++                type="button"
++                className="ab-wb__btn"
++                disabled={!!busy}
++                onClick={() => run('repose', () => props.onFix({ kind: 'repose', target: 'A', straightenLegs }))}
++              >
++                <span>A-pose instead</span>
++              </button>
++            )}
++          </div>
++          <label className="flex items-center gap-2 text-[11px] text-[var(--ab-ink-2)] cursor-pointer">
++            <input type="checkbox" checked={straightenLegs} onChange={(e) => setStraightenLegs(e.target.checked)} />
++            <span>Straighten the legs too</span>
++          </label>
++        </div>
++      )}
++
++      {/* placement fixes */}
++      {r.kind === 'character' && (facing?.state === 'bad' || height?.state === 'bad' || ground?.state !== 'ok') && (
++        <div className="flex flex-wrap items-center gap-2 pt-1 border-t border-[var(--ab-divider)]">
++          {facing?.state === 'bad' && (
++            <button type="button" className="ab-wb__btn" disabled={!!busy} onClick={() => run('face', () => props.onFix({ kind: 'face-forward' }))}>
++              <span>Face forward (+Z)</span>
++            </button>
++          )}
++          {ground && ground.state !== 'ok' && (
++            <button type="button" className="ab-wb__btn" disabled={!!busy} onClick={() => run('ground', () => props.onFix({ kind: 'ground' }))}>
++              <span>Stand on the ground</span>
++            </button>
++          )}
++          {height?.state === 'bad' && (
++            <span className="inline-flex items-center gap-1.5">
++              <button type="button" className="ab-wb__btn" disabled={!!busy} onClick={() => run('height', () => props.onFix({ kind: 'height', metres: heightM() }))}>
++                <span>Set height</span>
++              </button>
++              <input
++                aria-label="Height in metres"
++                className="w-16 px-1.5 py-1 rounded border border-[var(--ab-border)] bg-[var(--ab-surface)] text-[11px] font-mono"
++                value={heightInput}
++                onChange={(e) => setHeightInput(e.target.value)}
++                inputMode="decimal"
++              />
++              <span className="text-[11px] text-[var(--ab-ink-muted)]">m</span>
++            </span>
++          )}
++        </div>
++      )}
++
++      {/* unrigged (or not a humanoid rig): auto-rig first, Mixamo free route, or regenerate */}
++      {needsRig && (
++        <div className="space-y-2 pt-1 border-t border-[var(--ab-divider)]">
++          {r.route === 'regenerate' && (
++            <div className="space-y-1.5">
++              <p className="text-[11px] text-[var(--ab-ink-2)]">
++                Best fix: make it again in a T-pose. Add this to your image or 3D prompt:
++              </p>
++              <div className="flex items-start gap-2">
++                <code className="flex-1 text-[11px] leading-snug p-2 rounded bg-[var(--ab-surface-subtle)] border border-[var(--ab-border)] text-[var(--ab-ink-2)]">
++                  {T_POSE_PROMPT}
++                </code>
++                <button
++                  type="button"
++                  className="ab-wb__btn"
++                  aria-label="Copy prompt"
++                  onClick={() => {
++                    navigator.clipboard?.writeText(T_POSE_PROMPT).then(
++                      () => props.showToast('Prompt copied'),
++                      () => props.showToast('Could not copy: select the text instead'),
++                    );
++                  }}
++                >
++                  <Copy />
++                </button>
++              </div>
++              <p className="text-[11px] text-[var(--ab-ink-muted)]">Or try rigging it as it is below: arms may come out fused to the body.</p>
++            </div>
++          )}
++
++          {/* API first */}
++          {rigInfo === undefined && <p className="text-[11px] text-[var(--ab-ink-muted)]">Checking the auto-rigger…</p>}
++          {autoRigReady && (
++            <div className="space-y-1.5">
++              <div className="flex flex-wrap items-center gap-2">
++                <button
++                  type="button"
++                  className={`ab-wb__btn ${r.route === 'auto-rig' ? 'ab-wb__btn--amber' : ''}`}
++                  disabled={!!busy || !licence}
++                  onClick={startAutoRig}
++                >
++                  <Wand2 />
++                  <span>{busy === 'autorig' ? 'Auto-rigging…' : `Auto-rig (${rigCost} AI credits)`}</span>
++                </button>
++                <span className="inline-flex items-center gap-1.5 text-[11px] text-[var(--ab-ink-2)]">
++                  Height
++                  <input
++                    aria-label="Character height in metres"
++                    className="w-14 px-1.5 py-1 rounded border border-[var(--ab-border)] bg-[var(--ab-surface)] font-mono"
++                    value={heightInput}
++                    onChange={(e) => setHeightInput(e.target.value)}
++                    inputMode="decimal"
++                    disabled={!!busy}
++                  />
++                  m
++                </span>
++              </div>
++              {!licence && (
++                <p className="text-[11px] text-[var(--ab-ink-2)]">
++                  Auto-rig uses the Pro AI credits that come with an Asset Bench licence.{' '}
++                  <a href="/pricing" target="_top" className="font-semibold text-[var(--ab-hi)] hover:underline">
++                    See plans
++                  </a>{' '}
++                  or rig it free with Mixamo below.
++                </p>
++              )}
++              {rigProgress && (
++                <div className="space-y-1">
++                  <div className="flex items-center justify-between text-[11px] text-[var(--ab-ink-2)]">
++                    <span>
++                      {PHASE_LABEL[rigProgress.phase]}
++                      {rigProgress.phase === 'rigging' || rigProgress.phase === 'remeshing' ? ` · ${rigProgress.progress}%` : '…'}
++                    </span>
++                    <button type="button" className="inline-flex items-center gap-1 hover:underline" onClick={() => abortRef.current?.abort()}>
++                      <X className="w-3 h-3" />
++                      Stop watching
++                    </button>
++                  </div>
++                  <div className="h-1.5 rounded bg-[var(--ab-surface-subtle)] overflow-hidden">
++                    <div className="h-full bg-[var(--ab-accent)] transition-all" style={{ width: `${Math.max(4, rigProgress.progress)}%` }} />
++                  </div>
++                  <p className="text-[11px] text-[var(--ab-ink-muted)]">Usually 1 to 3 minutes. Your model is sent to Meshy to be rigged.</p>
++                </div>
++              )}
++              {rigError && <p className="text-[11px] text-[var(--ab-err-ink)]">{rigError}</p>}
++            </div>
++          )}
++
++          {/* free route */}
++          {rigInfo !== undefined && (
++            <div className="space-y-1.5">
++              {autoRigReady && !showMixamo ? (
++                <button
++                  type="button"
++                  className="text-[11px] font-semibold text-[var(--ab-hi)] hover:underline underline-offset-2"
++                  onClick={() => setShowMixamo(true)}
++                >
++                  Or rig it free with Mixamo
++                </button>
++              ) : (
++                <>
++                  <p className="text-[11px] font-semibold text-[var(--ab-ink)]">Rig it free with Mixamo</p>
++                  <ol className="list-decimal pl-4 space-y-0.5 text-[11px] text-[var(--ab-ink-2)]">
++                    <li>Download the Mixamo pack (model + textures).</li>
++                    <li>At mixamo.com (free Adobe account), Upload Character and choose the zip.</li>
++                    <li>Place the markers: chin, wrists, elbows, knees and groin. Keep Standard Skeleton.</li>
++                    <li>Download it as FBX Binary, With Skin, T-pose.</li>
++                    <li>Bring the FBX back here: it's checked again and ready to optimise.</li>
++                  </ol>
++                  <div className="flex flex-wrap gap-2">
++                    <button type="button" className="ab-wb__btn" disabled={!!busy} onClick={downloadMixamoPack}>
++                      <Download />
++                      <span>{busy === 'mixamo' ? 'Packing…' : 'Mixamo pack (.zip)'}</span>
++                    </button>
++                    <a className="ab-wb__btn" href="https://www.mixamo.com/" target="_blank" rel="noopener noreferrer">
++                      <ExternalLink />
++                      <span>Open Mixamo</span>
++                    </a>
++                    <button type="button" className="ab-wb__btn" disabled={!!busy} onClick={() => fileRef.current?.click()}>
++                      <Upload />
++                      <span>I've rigged it: load FBX</span>
++                    </button>
++                    <input ref={fileRef} type="file" accept=".fbx,.glb,.gltf,.zip" className="hidden" onChange={onPickRigged} />
++                  </div>
++                </>
++              )}
++            </div>
++          )}
++        </div>
++      )}
++
++      {/* ready: next step */}
++      {riggedHumanoid && (r.pose === 'T' || r.pose === 'A') && (
++        <button
++          type="button"
++          onClick={() => props.onChainToTool('retarget-baker')}
++          className="inline-flex items-center gap-1 text-[11px] font-semibold text-[var(--ab-hi)] hover:underline underline-offset-2"
++        >
++          <span>Add idle, walk and run in Retarget Baker</span>
++          <ArrowRight className="w-3 h-3" />
++        </button>
++      )}
++    </div>
++  );
++}
+diff --git a/ai-game-ready-optimiser/src/shared/glb/characterReadiness.ts b/ai-game-ready-optimiser/src/shared/glb/characterReadiness.ts
+new file mode 100644
+index 0000000..e744f33
+--- /dev/null
++++ b/ai-game-ready-optimiser/src/shared/glb/characterReadiness.ts
+@@ -0,0 +1,868 @@
++import * as THREE from 'three';
++
++/**
++ * Character readiness (user, 23 Dec 2026: "it isn't game ready if it isn't in a T-pose or rigged for animation").
++ *
++ * assessCharacterReadiness() answers, for the loaded model:
++ *   - is it a character (humanoid) or a prop?
++ *   - is it rigged, and is the rig a humanoid we can read (arms, legs)?
++ *   - what pose is it bound in: T-pose, A-pose, arms down, or something else?
++ *   - does it face forward (+Z, the glTF convention), stand on the ground, and have a real-world height?
++ *
++ * repose() is the free fix for a rigged character in the wrong pose: it turns the arms (and, if asked, the legs) to a
++ * T-pose or A-pose, bakes the mesh in that shape and re-binds the skin there, so the new pose is the rest pose that
++ * retargeting tools and engines read. The clips the model already has keep working.
++ *
++ * Unrigged models are read from the mesh alone (two legs at the bottom, how far and at what angle the arms stick out),
++ * which is what an auto-rigger needs to know: arms away from the body rig well, arms down or folded don't.
++ */
++
++export type PoseKind = 'T' | 'A' | 'arms-down' | 'other' | 'unknown';
++export type ModelKind = 'character' | 'prop';
++export type CheckState = 'ok' | 'warn' | 'bad';
++
++export interface ReadinessCheck {
++  id: 'kind' | 'rig' | 'pose' | 'facing' | 'ground' | 'height';
++  label: string;
++  value: string;
++  state: CheckState;
++  hint?: string;
++}
++
++export interface ArmReading {
++  side: 'left' | 'right';
++  /** degrees above (+) or below (-) horizontal, shoulder to wrist */
++  elevation: number;
++  /** degrees the elbow is bent (0 = straight) */
++  elbowBend: number;
++  /** false when the arm points forwards or across the body rather than out to the side */
++  outward: boolean;
++}
++
++export interface CharacterReadiness {
++  kind: ModelKind;
++  /** how the kind was decided, so the UI can offer "it's a character" when we guessed prop */
++  kindSource: 'rig' | 'shape' | 'override';
++  rigged: boolean;
++  humanoidRig: boolean;
++  pose: PoseKind;
++  arms: ArmReading[];
++  /** for unrigged meshes: arm-span / height, how far the arms reach out */
++  spanRatio: number | null;
++  /** for unrigged meshes: the arms' angle read from the outline (degrees, - is below horizontal) */
++  shapeArmAngle: number | null;
++  legsApart: boolean | null;
++  facing: '+Z' | '-Z' | '+X' | '-X' | 'unknown';
++  heightM: number;
++  groundOffsetM: number;
++  centredOffsetM: number;
++  /** what to do next */
++  route: 'ready' | 'repose' | 'auto-rig' | 'auto-rig-risky' | 'regenerate' | 'prop';
++  verdict: string;
++  checks: ReadinessCheck[];
++  gameReady: boolean;
++}
++
++// ───────────────────────────── bone finding ─────────────────────────────
++
++type Role =
++  | 'hips'
++  | 'head'
++  | 'upperArm'
++  | 'lowerArm'
++  | 'hand'
++  | 'upperLeg'
++  | 'lowerLeg'
++  | 'foot';
++
++const ROLE_CORES: Record<Role, string[]> = {
++  hips: ['hips', 'hip', 'pelvis', 'root'],
++  head: ['head'],
++  upperArm: ['upperarm', 'arm', 'uparm', 'armupper'],
++  lowerArm: ['forearm', 'lowerarm', 'loarm', 'elbow', 'armlower'],
++  hand: ['hand', 'wrist'],
++  upperLeg: ['upleg', 'upperleg', 'thigh', 'legupper'],
++  lowerLeg: ['leg', 'lowerleg', 'calf', 'shin', 'knee', 'leglower'],
++  foot: ['foot', 'ankle'],
++};
++const SIDED: Role[] = ['upperArm', 'lowerArm', 'hand', 'upperLeg', 'lowerLeg', 'foot'];
++const HELPER = /twist|roll|ik|ctrl|control|pole|target|mch|helper|nub|end$|_end|share|correct|adjust|bend/i;
++const PREFIXES = ['mixamorig', 'ccbase', 'jbip', 'bip', 'def', 'org', 'jnt', 'bone', 'b'];
++
++function sideOf(name: string): 'L' | 'R' | null {
++  if (/left/i.test(name)) return 'L';
++  if (/right/i.test(name)) return 'R';
++  if (/(^|[^a-z])l([^a-z]|$)/i.test(name)) return 'L';
++  if (/(^|[^a-z])r([^a-z]|$)/i.test(name)) return 'R';
++  return null;
++}
++
++function coreOf(name: string): string {
++  let n = name.toLowerCase().replace(/^.*[:|]/, '');
++  n = n.replace(/left|right/g, ' ').replace(/(^|[^a-z])[lr](?=[^a-z]|$)/g, '$1 ');
++  let letters = n.replace(/[^a-z]/g, '');
++  for (const p of PREFIXES) {
++    if (letters.startsWith(p) && letters.length > p.length + 2) {
++      letters = letters.slice(p.length);
++      break;
++    }
++  }
++  return letters;
++}
++
++export interface HumanoidBones {
++  hips?: THREE.Bone;
++  head?: THREE.Bone;
++  left: Partial<Record<Role, THREE.Bone>>;
++  right: Partial<Record<Role, THREE.Bone>>;
++}
++
++export function findHumanoidBones(bones: THREE.Bone[]): HumanoidBones {
++  const found: HumanoidBones = { left: {}, right: {} };
++  for (const bone of bones) {
++    const raw = bone.name || '';
++    if (!raw || HELPER.test(raw)) continue;
++    const core = coreOf(raw);
++    const side = sideOf(raw);
++    for (const role of Object.keys(ROLE_CORES) as Role[]) {
++      if (!ROLE_CORES[role].includes(core)) continue;
++      if (SIDED.includes(role)) {
++        if (!side) continue;
++        const slot = side === 'L' ? found.left : found.right;
++        if (!slot[role]) slot[role] = bone; // first in parent-first order wins (skips .001 twist copies)
++      } else if (role === 'hips' && !found.hips) found.hips = bone;
++      else if (role === 'head' && !found.head) found.head = bone;
++    }
++  }
++  return found;
++}
++
++// ───────────────────────────── scene helpers ─────────────────────────────
++
++function skinnedMeshes(root: THREE.Object3D): THREE.SkinnedMesh[] {
++  const out: THREE.SkinnedMesh[] = [];
++  root.traverse((o) => {
++    const s = o as THREE.SkinnedMesh;
++    if (s.isSkinnedMesh && s.skeleton) out.push(s);
++  });
++  return out;
++}
++
++function allBones(root: THREE.Object3D): THREE.Bone[] {
++  const out: THREE.Bone[] = [];
++  const seen = new Set<THREE.Bone>();
++  root.traverse((o) => {
++    const b = o as THREE.Bone;
++    if (b.isBone && !seen.has(b)) {
++      seen.add(b);
++      out.push(b);
++    }
++  });
++  for (const m of skinnedMeshes(root)) {
++    for (const b of m.skeleton.bones) {
++      if (b && !seen.has(b)) {
++        seen.add(b);
++        out.push(b);
++      }
++    }
++  }
++  return out;
++}
++
++/**
++ * The world matrix each bone had when the skin was bound (from the inverse bind matrices), mapped into the scene's
++ * current world. This is the shape the mesh is actually in, whatever pose the bones were left in.
++ */
++function bindWorldMatrices(root: THREE.Object3D): Map<THREE.Bone, THREE.Matrix4> {
++  root.updateMatrixWorld(true);
++  const out = new Map<THREE.Bone, THREE.Matrix4>();
++  for (const mesh of skinnedMeshes(root)) {
++    // Three skins as boneWorld · boneInverse · bindMatrix · v, so the bind pose is inverse(boneInverse) in the frame
++    // the skin was bound in. Anything above the skeleton may have moved since (the loader grounds and scales the
++    // model), so map that frame into today's world through the skeleton's root bone, which keeps its place.
++    const set = new Set(mesh.skeleton.bones);
++    const depthOf = (o: THREE.Object3D) => {
++      let d = 0;
++      for (let p = o.parent; p; p = p.parent) d += 1;
++      return d;
++    };
++    let rootIdx = -1;
++    mesh.skeleton.bones.forEach((b, i) => {
++      if (!b || set.has(b.parent as THREE.Bone)) return;
++      if (rootIdx < 0 || depthOf(b) < depthOf(mesh.skeleton.bones[rootIdx])) rootIdx = i;
++    });
++    if (rootIdx < 0) continue;
++    const toWorld = mesh.skeleton.bones[rootIdx].matrixWorld.clone().multiply(mesh.skeleton.boneInverses[rootIdx]);
++    mesh.skeleton.bones.forEach((bone, i) => {
++      if (!bone || out.has(bone)) return;
++      const inv = mesh.skeleton.boneInverses[i];
++      if (!inv) return;
++      out.set(bone, toWorld.clone().multiply(inv.clone().invert()));
++    });
++  }
++  return out;
++}
++
++function posOf(m: THREE.Matrix4 | undefined, bone: THREE.Bone | undefined): THREE.Vector3 | null {
++  if (m) return new THREE.Vector3().setFromMatrixPosition(m);
++  if (bone) return bone.getWorldPosition(new THREE.Vector3());
++  return null;
++}
++
++const UP = new THREE.Vector3(0, 1, 0);
++const deg = (r: number) => (r * 180) / Math.PI;
++
++function horizontal(v: THREE.Vector3): THREE.Vector3 {
++  return new THREE.Vector3(v.x, 0, v.z);
++}
++
++function classifyArm(elevation: number, outward: boolean): PoseKind {
++  if (!outward) return elevation <= -62 ? 'arms-down' : 'other';
++  if (elevation > 20) return 'other';
++  if (elevation >= -15) return 'T';
++  if (elevation > -62) return 'A';
++  return 'arms-down';
++}
++
++function combinePose(a: PoseKind, b: PoseKind): PoseKind {
++  if (a === b) return a;
++  if (a === 'unknown') return b;
++  if (b === 'unknown') return a;
++  return 'other';
++}
++
++function facingFrom(forward: THREE.Vector3): CharacterReadiness['facing'] {
++  const f = horizontal(forward);
++  if (f.lengthSq() < 1e-8) return 'unknown';
++  f.normalize();
++  if (Math.abs(f.z) >= Math.abs(f.x)) return f.z > 0 ? '+Z' : '-Z';
++  return f.x > 0 ? '+X' : '-X';
++}
++
++// ───────────────────────────── mesh-only reading (unrigged) ─────────────────────────────
++
++interface ShapeReading {
++  humanoid: boolean;
++  legsApart: boolean;
++  spanRatio: number;
++  pose: PoseKind;
++  armAngle: number | null;
++}
++
++function sampleWorldVertices(root: THREE.Object3D, maxPoints = 60000): THREE.Vector3[] {
++  root.updateMatrixWorld(true);
++  const meshes: THREE.Mesh[] = [];
++  let total = 0;
++  root.traverse((o) => {
++    const m = o as THREE.Mesh;
++    if (m.isMesh && m.geometry?.attributes?.position && m.visible !== false) {
++      meshes.push(m);
++      total += m.geometry.attributes.position.count;
++    }
++  });
++  if (!total) return [];
++  // world positions of every vertex, then points spread over the triangles by area: vertices alone bunch up
++  // on detailed parts and leave false gaps on big flat ones
++  const tris: { a: THREE.Vector3; b: THREE.Vector3; c: THREE.Vector3; area: number }[] = [];
++  let totalArea = 0;
++  const v = new THREE.Vector3();
++  for (const m of meshes) {
++    const pos = m.geometry.attributes.position as THREE.BufferAttribute;
++    const skinned = (m as THREE.SkinnedMesh).isSkinnedMesh ? (m as THREE.SkinnedMesh) : null;
++    const world: THREE.Vector3[] = new Array(pos.count);
++    for (let i = 0; i < pos.count; i++) {
++      v.fromBufferAttribute(pos, i);
++      if (skinned) skinned.applyBoneTransform(i, v);
++      world[i] = v.clone().applyMatrix4(m.matrixWorld);
++    }
++    const index = m.geometry.index;
++    const n = index ? index.count : pos.count;
++    for (let t = 0; t + 2 < n; t += 3) {
++      const ia = index ? index.getX(t) : t;
++      const ib = index ? index.getX(t + 1) : t + 1;
++      const ic = index ? index.getX(t + 2) : t + 2;
++      const a = world[ia];
++      const b = world[ib];
++      const c = world[ic];
++      if (!a || !b || !c) continue;
++      const area = new THREE.Vector3().subVectors(b, a).cross(new THREE.Vector3().subVectors(c, a)).length() / 2;
++      if (area > 0) {
++        tris.push({ a, b, c, area });
++        totalArea += area;
++      }
++    }
++  }
++  if (!tris.length || totalArea <= 0) return [];
++  let seed = 1234567;
++  const rand = () => {
++    seed = (seed * 1103515245 + 12345) & 0x7fffffff;
++    return seed / 0x7fffffff;
++  };
++  const pts: THREE.Vector3[] = [];
++  let carry = 0;
++  for (const t of tris) {
++    carry += (t.area / totalArea) * maxPoints;
++    while (carry >= 1) {
++      carry -= 1;
++      let r1 = rand();
++      let r2 = rand();
++      if (r1 + r2 > 1) {
++        r1 = 1 - r1;
++        r2 = 1 - r2;
++      }
++      pts.push(
++        t.a
++          .clone()
++          .addScaledVector(new THREE.Vector3().subVectors(t.b, t.a), r1)
++          .addScaledVector(new THREE.Vector3().subVectors(t.c, t.a), r2),
++      );
++    }
++  }
++  return pts;
++}
++
++function readShape(root: THREE.Object3D): ShapeReading {
++  const pts = sampleWorldVertices(root, 40000);
++  const none: ShapeReading = { humanoid: false, legsApart: false, spanRatio: 0, pose: 'unknown', armAngle: null };
++  if (pts.length < 50) return none;
++  const box = new THREE.Box3().setFromPoints(pts);
++  const size = box.getSize(new THREE.Vector3());
++  const H = size.y;
++  if (H <= 0) return none;
++  const y0 = box.min.y;
++  const centre = box.getCenter(new THREE.Vector3());
++
++  // side to side is the wider horizontal axis over the upper body
++  const ext = (k: 'x' | 'z', test: (p: THREE.Vector3) => boolean) => {
++    let lo = Infinity;
++    let hi = -Infinity;
++    for (const p of pts) {
++      if (!test(p)) continue;
++      lo = Math.min(lo, p[k]);
++      hi = Math.max(hi, p[k]);
++    }
++    return hi > lo ? hi - lo : 0;
++  };
++  const upperTest = (p: THREE.Vector3) => p.y > y0 + 0.3 * H;
++  const lat: 'x' | 'z' = ext('x', upperTest) >= ext('z', upperTest) ? 'x' : 'z';
++  const dep: 'x' | 'z' = lat === 'x' ? 'z' : 'x';
++
++  // two legs: slicing across the bottom fifth leaves a clear gap in the middle
++  const low = pts.filter((p) => p.y > y0 + 0.04 * H && p.y < y0 + 0.2 * H);
++  let legsApart = false;
++  if (low.length > 40) {
++    let lo = Infinity;
++    let hi = -Infinity;
++    for (const p of low) {
++      lo = Math.min(lo, p[lat]);
++      hi = Math.max(hi, p[lat]);
++    }
++    const NB = 40;
++    const bins = new Array(NB).fill(0);
++    for (const p of low) bins[Math.min(NB - 1, Math.floor(((p[lat] - lo) / Math.max(hi - lo, 1e-6)) * NB))] += 1;
++    const peak = Math.max(...bins);
++    for (let i = Math.floor(NB * 0.3); i <= Math.ceil(NB * 0.7); i++) {
++      if (bins[i] <= peak * 0.03) {
++        const leftSide = bins.slice(0, i).some((b) => b > peak * 0.25);
++        const rightSide = bins.slice(i + 1).some((b) => b > peak * 0.25);
++        if (leftSide && rightSide) {
++          legsApart = true;
++          break;
++        }
++      }
++    }
++  }
++  const upright = H >= size[dep] * 1.4;
++  const humanoid = legsApart && upright;
++
++  // the outline seen from the front: how far each side reaches, slice by slice up the body
++  const S = 50;
++  const dy = H / S;
++  const reachL = new Array(S).fill(0);
++  const reachR = new Array(S).fill(0);
++  const c = centre[lat];
++  for (const p of pts) {
++    const k = Math.min(S - 1, Math.floor((p.y - y0) / dy));
++    const d = p[lat] - c;
++    if (d > reachL[k]) reachL[k] = d;
++    if (-d > reachR[k]) reachR[k] = -d;
++  }
++  const yOf = (k: number) => y0 + (k + 0.5) * dy;
++  const ks = (a: number, b: number) => {
++    const out: number[] = [];
++    for (let k = Math.floor(a * S); k < Math.min(S, Math.ceil(b * S)); k++) out.push(k);
++    return out;
++  };
++  const median = (arr: number[]) => {
++    const s2 = [...arr].sort((a, b) => a - b);
++    return s2.length ? s2[Math.floor(s2.length / 2)] : 0;
++  };
++  // the hips' half-width stands in for the body's: arms out reach well past it
++  const hipK = ks(0.08, 0.3);
++  const body = median(hipK.map((k) => (reachL[k] + reachR[k]) / 2));
++
++  const armK = ks(0.2, 0.9);
++  const readSide = (reach: number[]) => {
++    let kh = armK[0];
++    for (const k of armK) if (reach[k] > reach[kh]) kh = k;
++    const wh = reach[kh];
++    if (wh < body * 1.35 + 0.04 * H) return { out: false, angle: -90, reach: wh };
++    // follow the arm up and in from the hand until the outline pulls back in: that is where it meets the shoulder
++    const limit = Math.min(S - 1, kh + Math.ceil(0.5 * S));
++    const cut = body + 0.35 * (wh - body);
++    let ks2 = -1;
++    for (let k = kh + 1; k <= limit; k++) {
++      if (reach[k] <= cut) {
++        ks2 = k;
++        break;
++      }
++    }
++    if (ks2 < 0) return { out: true, angle: -75, reach: wh };
++    const dx = Math.max(wh - reach[ks2], 1e-6);
++    // the last slice still on the arm, not the first one past it: arm thickness otherwise tips T-poses downwards
++    const angle = deg(Math.atan2(yOf(kh) - yOf(Math.max(kh, ks2 - 1)), dx));
++    return { out: true, angle, reach: wh };
++  };
++  const L = readSide(reachL);
++  const R = readSide(reachR);
++  const spanRatio = (L.reach + R.reach) / H;
++  let pose: PoseKind;
++  let armAngle: number | null = null;
++  if (!L.out && !R.out) {
++    pose = humanoid ? 'arms-down' : 'unknown';
++  } else {
++    armAngle = (L.angle + R.angle) / 2;
++    pose = combinePose(classifyArm(L.angle, L.out), classifyArm(R.angle, R.out));
++    if (!L.out || !R.out) pose = 'other';
++  }
++  return { humanoid, legsApart, spanRatio, pose, armAngle };
++}
++
++// ───────────────────────────── the assessment ─────────────────────────────
++
++export function assessCharacterReadiness(
++  scene: THREE.Group,
++  options: { forceCharacter?: boolean; isRigged?: boolean } = {},
++): CharacterReadiness {
++  scene.updateMatrixWorld(true);
++  const meshes = skinnedMeshes(scene);
++  const bones = allBones(scene);
++  const rigged = meshes.length > 0 && bones.length > 0;
++  const hb = findHumanoidBones(bones);
++  const humanoidRig = Boolean(
++    hb.left.upperArm && hb.left.hand && hb.right.upperArm && hb.right.hand && (hb.left.upperLeg || hb.right.upperLeg),
++  );
++
++  const box = new THREE.Box3().setFromObject(scene, true);
++  const size = box.isEmpty() ? new THREE.Vector3() : box.getSize(new THREE.Vector3());
++  const centre = box.isEmpty() ? new THREE.Vector3() : box.getCenter(new THREE.Vector3());
++  const heightM = size.y;
++  const groundOffsetM = box.isEmpty() ? 0 : box.min.y;
++  const centredOffsetM = Math.hypot(centre.x, centre.z);
++
++  let kind: ModelKind = 'prop';
++  let kindSource: CharacterReadiness['kindSource'] = 'shape';
++  let pose: PoseKind = 'unknown';
++  const arms: ArmReading[] = [];
++  let facing: CharacterReadiness['facing'] = 'unknown';
++  let spanRatio: number | null = null;
++  let legsApart: boolean | null = null;
++  let shapeArmAngle: number | null = null;
++
++  if (rigged && humanoidRig) {
++    kind = 'character';
++    kindSource = 'rig';
++    const bind = bindWorldMatrices(scene);
++    const p = (b?: THREE.Bone) => (b ? posOf(bind.get(b), b) : null);
++    const lS = p(hb.left.upperArm);
++    const rS = p(hb.right.upperArm);
++    const across = lS && rS ? lS.clone().sub(rS) : null; // character's right -> left
++    for (const side of ['left', 'right'] as const) {
++      const set = side === 'left' ? hb.left : hb.right;
++      const S = p(set.upperArm);
++      const E = p(set.lowerArm);
++      const W = p(set.hand);
++      if (!S || !W) continue;
++      const dir = W.clone().sub(S);
++      if (dir.lengthSq() < 1e-10) continue;
++      dir.normalize();
++      const elevation = deg(Math.asin(THREE.MathUtils.clamp(dir.dot(UP), -1, 1)));
++      let outward = true;
++      if (across) {
++        const out = horizontal(across).normalize().multiplyScalar(side === 'left' ? 1 : -1);
++        const h = horizontal(dir);
++        // arms hanging straight down have almost no horizontal part; only judge direction when there is one
++        if (h.length() > 0.35) outward = h.normalize().dot(out) > 0.5;
++      }
++      let elbowBend = 0;
++      if (E) {
++        const a = E.clone().sub(S).normalize();
++        const b = W.clone().sub(E).normalize();
++        elbowBend = deg(Math.acos(THREE.MathUtils.clamp(a.dot(b), -1, 1)));
++      }
++      arms.push({ side, elevation: Math.round(elevation), elbowBend: Math.round(elbowBend), outward });
++      pose = combinePose(pose, classifyArm(elevation, outward));
++    }
++    if (across) facing = facingFrom(across.clone().cross(UP));
++  } else {
++    const shape = readShape(scene);
++    spanRatio = Number(shape.spanRatio.toFixed(2));
++    legsApart = shape.legsApart;
++    shapeArmAngle = shape.armAngle;
++    if (shape.humanoid) kind = 'character';
++    pose = shape.pose;
++  }
++  if (options.forceCharacter && kind !== 'character') {
++    kind = 'character';
++    kindSource = 'override';
++  }
++
++  // ── what to do next ──
++  let route: CharacterReadiness['route'];
++  let verdict: string;
++  if (kind === 'prop') {
++    route = 'prop';
++    verdict = rigged
++      ? 'Rigged, but not a humanoid we can read: treated as a prop. Pose checks are for characters.'
++      : 'Looks like a prop (no rig, no legs): no pose or rig needed.';
++  } else if (rigged && humanoidRig) {
++    if (pose === 'T') {
++      route = 'ready';
++      verdict = 'Rigged and bound in a T-pose: ready to retarget and animate.';
++    } else if (pose === 'A') {
++      route = 'ready';
++      verdict = 'Rigged and bound in an A-pose. Most engines take it; turn it to a T-pose if your retargeter expects one.';
++    } else {
++      route = 'repose';
++      verdict =
++        pose === 'arms-down'
++          ? 'Rigged, but bound with the arms down: retargeted animations will pull the shoulders. Fix it to a T-pose (free, in your browser).'
++          : 'Rigged, but not bound in a T- or A-pose. Fix it to a T-pose (free, in your browser).';
++    }
++  } else if (rigged) {
++    route = 'auto-rig-risky';
++    verdict = 'It has bones, but not a humanoid skeleton we can read. Re-rig it as a humanoid to use standard animations.';
++  } else if (pose === 'T' || pose === 'A') {
++    route = 'auto-rig';
++    verdict = `Not rigged. Arms are out (${pose}-pose), so it can be auto-rigged.`;
++  } else if (pose === 'arms-down') {
++    route = 'regenerate';
++    verdict =
++      'Not rigged, and the arms are down by the sides. Auto-riggers fuse arms to the body in this pose: regenerate it in a T-pose for a clean rig.';
++  } else {
++    route = 'auto-rig-risky';
++    verdict = 'Not rigged, and the pose is hard to read. Auto-rigging may work; a T-pose gives the best result.';
++  }
++
++  // ── the table ──
++  const checks: ReadinessCheck[] = [];
++  checks.push({
++    id: 'kind',
++    label: 'Type',
++    value: kind === 'character' ? (kindSource === 'override' ? 'Character (you said)' : 'Character') : 'Prop',
++    state: 'ok',
++  });
++  if (kind === 'character') {
++    checks.push({
++      id: 'rig',
++      label: 'Rig',
++      value: rigged ? (humanoidRig ? 'Humanoid rig' : 'Bones, not humanoid') : 'Not rigged',
++      state: rigged && humanoidRig ? 'ok' : 'bad',
++      hint: rigged && humanoidRig ? undefined : 'Needs a humanoid rig to play animations',
++    });
++    const poseLabel: Record<PoseKind, string> = {
++      T: 'T-pose',
++      A: 'A-pose',
++      'arms-down': 'Arms down',
++      other: 'Other pose',
++      unknown: 'Unknown',
++    };
++    const armText = arms.length
++      ? ` (arms ${arms.map((a) => `${a.elevation > 0 ? '+' : ''}${a.elevation}°`).join(' / ')})`
++      : shapeArmAngle != null
++        ? ` (arms about ${Math.round(shapeArmAngle)}°)`
++        : '';
++    checks.push({
++      id: 'pose',
++      label: 'Pose',
++      value: poseLabel[pose] + armText,
++      state: pose === 'T' ? 'ok' : pose === 'A' ? 'warn' : 'bad',
++      hint: pose === 'T' ? undefined : pose === 'A' ? 'Fine for most engines; T-pose for Mixamo-style retargeting' : 'Retargeting expects a T- or A-pose',
++    });
++    if (rigged && humanoidRig) {
++      checks.push({
++        id: 'facing',
++        label: 'Facing',
++        value: facing === 'unknown' ? 'Unknown' : `Faces ${facing}`,
++        state: facing === '+Z' ? 'ok' : facing === 'unknown' ? 'warn' : 'bad',
++        hint: facing === '+Z' ? undefined : 'glTF characters face +Z; engines flip it for you on import',
++      });
++    }
++    const realistic = heightM >= 0.3 && heightM <= 3.2;
++    checks.push({
++      id: 'height',
++      label: 'Height',
++      value: `${heightM.toFixed(2)} m`,
++      state: realistic ? 'ok' : 'bad',
++      hint: realistic ? undefined : 'Not a real-world height: check the units (1 unit = 1 metre)',
++    });
++  }
++  const grounded = Math.abs(groundOffsetM) <= Math.max(0.01, heightM * 0.01) && centredOffsetM <= Math.max(0.02, heightM * 0.05);
++  checks.push({
++    id: 'ground',
++    label: 'Origin',
++    value: grounded ? 'At the feet, centred' : `Off by ${Math.max(Math.abs(groundOffsetM), centredOffsetM).toFixed(2)} m`,
++    state: grounded ? 'ok' : 'warn',
++    hint: grounded ? undefined : 'The model should stand on 0 with its origin between the feet',
++  });
++
++  const gameReady = route === 'prop' || (route === 'ready' && checks.every((c) => c.state !== 'bad'));
++
++  return {
++    kind,
++    kindSource,
++    rigged,
++    humanoidRig,
++    pose,
++    arms,
++    spanRatio,
++    shapeArmAngle,
++    legsApart,
++    facing,
++    heightM,
++    groundOffsetM,
++    centredOffsetM,
++    route,
++    verdict,
++    checks,
++    gameReady,
++  };
++}
++
++// ───────────────────────────── the fixes ─────────────────────────────
++
++/** Puts every bone back where it was when the skin was bound (three's Skeleton.pose() ignores non-bone parents). */
++function poseToBind(root: THREE.Object3D): void {
++  const bind = bindWorldMatrices(root);
++  const depth = (o: THREE.Object3D) => {
++    let d = 0;
++    for (let p = o.parent; p; p = p.parent) d += 1;
++    return d;
++  };
++  const ordered = [...bind.keys()].sort((a, b) => depth(a) - depth(b));
++  for (const bone of ordered) {
++    const target = bind.get(bone)!;
++    bone.parent?.updateWorldMatrix(true, false);
++    const local = bone.parent ? bone.parent.matrixWorld.clone().invert().multiply(target) : target.clone();
++    local.decompose(bone.position, bone.quaternion, bone.scale);
++    bone.updateMatrixWorld(true);
++  }
++}
++
++/** Turns a bone in world space so the direction from its head to `tipOf` points along `target`. */
++function aimBone(bone: THREE.Bone, tip: THREE.Object3D, target: THREE.Vector3): void {
++  bone.updateWorldMatrix(true, true);
++  const from = bone.getWorldPosition(new THREE.Vector3());
++  const to = tip.getWorldPosition(new THREE.Vector3());
++  const cur = to.sub(from);
++  if (cur.lengthSq() < 1e-12) return;
++  cur.normalize();
++  const delta = new THREE.Quaternion().setFromUnitVectors(cur, target.clone().normalize());
++  const world = bone.getWorldQuaternion(new THREE.Quaternion());
++  const parentWorld = bone.parent ? bone.parent.getWorldQuaternion(new THREE.Quaternion()) : new THREE.Quaternion();
++  bone.quaternion.copy(parentWorld.invert().multiply(delta.multiply(world)));
++  bone.updateMatrixWorld(true);
++}
++
++/** Bakes each skinned mesh into the bones' current pose, then makes that pose the new bind (rest) pose. */
++function bakeAndRebind(root: THREE.Object3D): void {
++  root.updateMatrixWorld(true);
++  const meshes = skinnedMeshes(root);
++  const m4 = new THREE.Matrix4();
++  const blended = new THREE.Matrix4();
++  const n3 = new THREE.Matrix3();
++  const v = new THREE.Vector3();
++  const si = new THREE.Vector4();
++  const sw = new THREE.Vector4();
++
++  for (const mesh of meshes) {
++    const g = mesh.geometry;
++    const pos = g.attributes.position as THREE.BufferAttribute;
++    const nor = g.attributes.normal as THREE.BufferAttribute | undefined;
++    const skinIndex = g.attributes.skinIndex as THREE.BufferAttribute;
++    const skinWeight = g.attributes.skinWeight as THREE.BufferAttribute;
++    if (!pos || !skinIndex || !skinWeight) continue;
++    const morphs = (g.morphAttributes.position ?? []) as THREE.BufferAttribute[];
++    const morphNormals = (g.morphAttributes.normal ?? []) as THREE.BufferAttribute[];
++    const newPos = new Float32Array(pos.count * 3);
++    const newNor = nor ? new Float32Array(nor.count * 3) : null;
++    const newMorph = morphs.map((m) => new Float32Array(m.count * 3));
++    const newMorphN = morphNormals.map((m) => new Float32Array(m.count * 3));
++    const bones = mesh.skeleton.bones;
++    const inverses = mesh.skeleton.boneInverses;
++    // skinned (mesh-local) = inverse(W) * Σ w·(boneWorld·boneInverse) * bindMatrix * v
++    const pre = mesh.bindMatrix;
++    const post = mesh.matrixWorld.clone().invert();
++
++    for (let i = 0; i < pos.count; i++) {
++      si.fromBufferAttribute(skinIndex, i);
++      sw.fromBufferAttribute(skinWeight, i);
++      const wsum = sw.x + sw.y + sw.z + sw.w || 1;
++      const e = blended.elements;
++      e.fill(0);
++      for (let k = 0; k < 4; k++) {
++        const w = sw.getComponent(k) / wsum;
++        if (!w) continue;
++        const bi = si.getComponent(k);
++        const bone = bones[bi];
++        if (!bone) continue;
++        m4.multiplyMatrices(bone.matrixWorld, inverses[bi]);
++        for (let j = 0; j < 16; j++) e[j] += m4.elements[j] * w;
++      }
++      const full = m4.multiplyMatrices(post, blended).multiply(pre);
++      v.fromBufferAttribute(pos, i).applyMatrix4(full);
++      newPos.set([v.x, v.y, v.z], i * 3);
++      n3.setFromMatrix4(full); // rotation (and uniform scale) part, for normals and morph deltas
++      if (nor && newNor) {
++        v.fromBufferAttribute(nor, i).applyMatrix3(n3).normalize();
++        newNor.set([v.x, v.y, v.z], i * 3);
++      }
++      morphs.forEach((m, k) => {
++        v.fromBufferAttribute(m, i);
++        if (!g.morphTargetsRelative) v.applyMatrix4(full);
++        else v.applyMatrix3(n3);
++        newMorph[k].set([v.x, v.y, v.z], i * 3);
++      });
++      morphNormals.forEach((m, k) => {
++        v.fromBufferAttribute(m, i).applyMatrix3(n3);
++        if (!g.morphTargetsRelative) v.normalize();
++        newMorphN[k].set([v.x, v.y, v.z], i * 3);
++      });
++    }
++    g.setAttribute('position', new THREE.BufferAttribute(newPos, 3));
++    if (newNor) g.setAttribute('normal', new THREE.BufferAttribute(newNor, 3));
++    if (morphs.length) g.morphAttributes.position = newMorph.map((a) => new THREE.BufferAttribute(a, 3));
++    if (morphNormals.length) g.morphAttributes.normal = newMorphN.map((a) => new THREE.BufferAttribute(a, 3));
++    if (g.attributes.tangent && g.index && g.attributes.uv) {
++      try {
++        g.computeTangents();
++      } catch {
++        g.deleteAttribute('tangent');
++      }
++    } else if (g.attributes.tangent) {
++      g.deleteAttribute('tangent');
++    }
++    g.computeBoundingBox();
++    g.computeBoundingSphere();
++  }
++  // every mesh baked against the old binding first, then all re-bound to the pose they were baked in.
++  // Skeleton.clone() (and so SkeletonUtils.clone) shares the boneInverses array with the original, and
++  // calculateInverses() refills it in place: give each skeleton its own array so the original model stays intact.
++  const fresh = new Set<THREE.Skeleton>();
++  for (const mesh of meshes) {
++    if (!fresh.has(mesh.skeleton)) {
++      mesh.skeleton.boneInverses = mesh.skeleton.boneInverses.map((m) => m.clone());
++      fresh.add(mesh.skeleton);
++    }
++  }
++  for (const mesh of meshes) {
++    mesh.skeleton.calculateInverses();
++    mesh.bind(mesh.skeleton, mesh.matrixWorld.clone());
++    mesh.computeBoundingBox();
++    mesh.computeBoundingSphere();
++  }
++}
++
++export interface ReposeOptions {
++  target: 'T' | 'A';
++  straightenLegs: boolean;
++}
++
++export interface ReposeResult {
++  changed: string[];
++}
++
++/**
++ * Turns the character (a clone you pass in: it is changed in place) to a T- or A-pose and re-binds it there.
++ * Arms go straight out to the sides (T) or 45° down (A); with straightenLegs, legs go straight down, slightly apart.
++ */
++export function reposeCharacter(scene: THREE.Group, opts: ReposeOptions): ReposeResult {
++  const bones = allBones(scene);
++  const hb = findHumanoidBones(bones);
++  if (!hb.left.upperArm || !hb.right.upperArm || !hb.left.hand || !hb.right.hand) {
++    throw new Error('No humanoid arms found in this rig');
++  }
++  poseToBind(scene);
++  scene.updateMatrixWorld(true);
++
++  const lS = hb.left.upperArm.getWorldPosition(new THREE.Vector3());
++  const rS = hb.right.upperArm.getWorldPosition(new THREE.Vector3());
++  const acrossH = horizontal(lS.clone().sub(rS));
++  if (acrossH.lengthSq() < 1e-10) throw new Error('Could not tell left from right in this rig');
++  acrossH.normalize();
++  const changed: string[] = [];
++
++  const down = new THREE.Vector3(0, -1, 0);
++  for (const side of ['left', 'right'] as const) {
++    const set = side === 'left' ? hb.left : hb.right;
++    const out = acrossH.clone().multiplyScalar(side === 'left' ? 1 : -1);
++    const aim = opts.target === 'T' ? out : out.clone().multiplyScalar(Math.SQRT1_2).add(down.clone().multiplyScalar(Math.SQRT1_2));
++    const upper = set.upperArm!;
++    const lower = set.lowerArm;
++    const hand = set.hand!;
++    if (lower) {
++      aimBone(upper, lower, aim);
++      aimBone(lower, hand, aim);
++    } else {
++      aimBone(upper, hand, aim);
++    }
++    changed.push(`${side} arm`);
++
++    if (opts.straightenLegs && set.upperLeg && set.foot) {
++      const legAim = down.clone().add(out.clone().multiplyScalar(Math.tan(THREE.MathUtils.degToRad(4)))).normalize();
++      if (set.lowerLeg) {
++        aimBone(set.upperLeg, set.lowerLeg, legAim);
++        aimBone(set.lowerLeg, set.foot, legAim);
++      } else {
++        aimBone(set.upperLeg, set.foot, legAim);
++      }
++      changed.push(`${side} leg`);
++    }
++  }
++
++  bakeAndRebind(scene);
++  groundOnly(scene);
++  return { changed };
++}
++
++/** Stands the model on y = 0 with its origin between the feet (no scaling). */
++export function groundOnly(group: THREE.Object3D): void {
++  group.updateMatrixWorld(true);
++  const box = new THREE.Box3().setFromObject(group, true);
++  if (box.isEmpty()) return;
++  const c = box.getCenter(new THREE.Vector3());
++  group.position.x -= c.x;
++  group.position.z -= c.z;
++  group.position.y -= box.min.y;
++  group.updateMatrixWorld(true);
++}
++
++/** Scales the whole model to a real-world height in metres, then re-grounds it. */
++export function setHeight(group: THREE.Group, metres: number): void {
++  group.updateMatrixWorld(true);
++  const box = new THREE.Box3().setFromObject(group, true);
++  const h = box.getSize(new THREE.Vector3()).y;
++  if (!(h > 0) || !(metres > 0)) return;
++  group.scale.multiplyScalar(metres / h);
++  groundOnly(group);
++}
++
++/** Turns the whole model about Y so the face points +Z. */
++export function faceForward(group: THREE.Group, facing: CharacterReadiness['facing']): void {
++  const turn: Record<string, number> = { '+Z': 0, '-Z': Math.PI, '+X': -Math.PI / 2, '-X': Math.PI / 2 };
++  const a = turn[facing];
++  if (!a) return;
++  group.rotateOnWorldAxis(UP, a);
++  groundOnly(group);
++}
++
+diff --git a/ai-game-ready-optimiser/src/shared/services/autoRigClient.ts b/ai-game-ready-optimiser/src/shared/services/autoRigClient.ts
+new file mode 100644
+index 0000000..c1f207c
+--- /dev/null
++++ b/ai-game-ready-optimiser/src/shared/services/autoRigClient.ts
+@@ -0,0 +1,226 @@
++import * as THREE from 'three';
++import JSZip from 'jszip';
++import { OBJExporter } from 'three/examples/jsm/exporters/OBJExporter.js';
++import { exportSceneToGLB } from '../glb/loaderAndAnalyser';
++
++/**
++ * Auto-rig for unrigged characters, API first (user, 23 Dec 2026: "yes private host, use APIs first, if there").
++ *
++ *  - Paid route: the site's Worker (/api/ai/autorig, worker/api/autorig.js) rigs it with Meshy. The Meshy key is a
++ *    Worker secret; the page sends the visitor's Asset Bench licence key and the Worker spends their Pro AI credits.
++ *  - Free route: a Mixamo pack (OBJ + MTL + textures in a zip) to upload at mixamo.com, then the rigged FBX comes
++ *    back in through the optimiser's normal drop zone.
++ */
++
++export interface AutoRigInfo {
++  configured: boolean;
++  cost: number;
++  remeshCost: number;
++  triLimit: number;
++  maxBytes: number;
++}
++
++export interface AutoRigFile {
++  name: string;
++  label: string;
++}
++
++export type AutoRigPhase = 'uploading' | 'remeshing' | 'rigging' | 'downloading' | 'done' | 'failed';
++
++export interface AutoRigProgress {
++  phase: AutoRigPhase;
++  progress: number;
++  message?: string;
++}
++
++export class AutoRigError extends Error {
++  code: string;
++  constructor(code: string, message: string) {
++    super(message);
++    this.code = code;
++  }
++}
++
++const LICENCE_STORAGE_KEY = 'assetbench_license_v1'; // src/services/LicenseService.js on the main site
++
++/** The visitor's Asset Bench licence key, if they have one in this browser (the frame shares the site's origin). */
++export function getStoredLicenceKey(): string | null {
++  try {
++    const raw = window.localStorage.getItem(LICENCE_STORAGE_KEY);
++    if (!raw) return null;
++    const data = JSON.parse(raw) as { key?: string };
++    return typeof data?.key === 'string' && data.key.trim() ? data.key.trim() : null;
++  } catch {
++    return null;
++  }
++}
++
++export async function fetchAutoRigInfo(signal?: AbortSignal): Promise<AutoRigInfo | null> {
++  try {
++    const r = await fetch('/api/ai/autorig', { signal, headers: { Accept: 'application/json' } });
++    if (!r.ok) return null;
++    const j = await r.json();
++    if (!j || typeof j.configured !== 'boolean') return null;
++    return j as AutoRigInfo;
++  } catch {
++    return null;
++  }
++}
++
++const MESSAGES: Record<string, string> = {
++  licence_needed: 'Auto-rig needs an Asset Bench licence (it uses your monthly Pro AI credits).',
++  credits_used: "You've used this month's Pro AI credits.",
++  busy: 'The auto-rigger has hit its daily limit. Try again tomorrow, or use the free Mixamo route.',
++  too_big: 'This model is too big to send for auto-rigging. Optimise it first, then try again.',
++  not_glb: 'The model could not be sent as a GLB.',
++  not_configured: 'Auto-rig is not switched on for this site yet.',
++  not_found: 'That auto-rig job has expired.',
++};
++
++async function errorFrom(r: Response): Promise<AutoRigError> {
++  const j = await r.json().catch(() => ({}) as Record<string, unknown>);
++  const code = String((j as { error?: string }).error || `http_${r.status}`);
++  const detail = (j as { message?: string }).message;
++  return new AutoRigError(code, MESSAGES[code] || detail || `Auto-rig failed (${r.status})`);
++}
++
++const sleep = (ms: number, signal?: AbortSignal) =>
++  new Promise<void>((resolve, reject) => {
++    const t = window.setTimeout(resolve, ms);
++    signal?.addEventListener('abort', () => {
++      window.clearTimeout(t);
++      reject(new AutoRigError('cancelled', 'Cancelled'));
++    });
++  });
++
++/**
++ * Sends the model to the Worker, waits for Meshy, and returns the rigged GLB plus any basic animation GLBs.
++ * Polls every 6 s, for up to 30 minutes.
++ */
++export async function runAutoRig(
++  scene: THREE.Object3D,
++  opts: { licenceKey: string; heightM: number; triangles: number; signal?: AbortSignal; onProgress?: (p: AutoRigProgress) => void },
++): Promise<{ rigged: ArrayBuffer; animations: { name: string; label: string; bytes: ArrayBuffer }[]; remeshed: boolean }> {
++  const { licenceKey, signal, onProgress } = opts;
++  const auth = { Authorization: `Bearer ${licenceKey}` };
++  onProgress?.({ phase: 'uploading', progress: 0 });
++  const bytes = await exportSceneToGLB(scene, []);
++  const qs = new URLSearchParams({ height: opts.heightM.toFixed(2), tris: String(Math.round(opts.triangles)) });
++  const start = await fetch(`/api/ai/autorig?${qs}`, {
++    method: 'POST',
++    headers: { ...auth, 'Content-Type': 'model/gltf-binary' },
++    body: new Blob([bytes as BlobPart], { type: 'model/gltf-binary' }),
++    signal,
++  });
++  if (!start.ok) throw await errorFrom(start);
++  const { id } = (await start.json()) as { id: string };
++
++  let files: AutoRigFile[] = [];
++  let remeshed = false;
++  for (let i = 0; i < 300; i++) {
++    await sleep(i === 0 ? 2500 : 6000, signal);
++    const r = await fetch(`/api/ai/autorig/${id}`, { headers: auth, signal });
++    if (!r.ok) throw await errorFrom(r);
++    const s = (await r.json()) as { status: AutoRigPhase; progress?: number; error?: string; files?: AutoRigFile[]; remeshed?: boolean; refunded?: boolean };
++    if (s.status === 'failed') {
++      throw new AutoRigError('failed', `The auto-rigger couldn't rig it: ${s.error || 'unknown reason'}.${s.refunded ? ' Your credits were given back.' : ''}`);
++    }
++    if (s.status === 'done') {
++      files = s.files ?? [];
++      remeshed = Boolean(s.remeshed);
++      break;
++    }
++    onProgress?.({ phase: s.status, progress: Math.max(0, Math.min(99, s.progress ?? 0)) });
++  }
++  if (!files.length) throw new AutoRigError('timeout', 'The auto-rigger is taking longer than 30 minutes. Try again later.');
++
++  onProgress?.({ phase: 'downloading', progress: 0 });
++  const get = async (name: string) => {
++    const r = await fetch(`/api/ai/autorig/${id}/file/${name}`, { headers: auth, signal });
++    if (!r.ok) throw await errorFrom(r);
++    return r.arrayBuffer();
++  };
++  const rigged = await get('rigged');
++  const animations: { name: string; label: string; bytes: ArrayBuffer }[] = [];
++  for (const f of files) {
++    if (f.name === 'rigged') continue;
++    try {
++      animations.push({ ...f, bytes: await get(f.name) });
++    } catch {
++      /* an animation that won't download is skipped; the rig is what matters */
++    }
++  }
++  onProgress?.({ phase: 'done', progress: 100 });
++  return { rigged, animations, remeshed };
++}
++
++// ───────────────────────────── free route: Mixamo pack ─────────────────────────────
++
++function textureToPng(tex: THREE.Texture): Promise<Blob | null> {
++  const img = tex.image as (CanvasImageSource & { width?: number; height?: number }) | undefined;
++  const w = Number(img?.width) || 0;
++  const h = Number(img?.height) || 0;
++  if (!img || !w || !h) return Promise.resolve(null);
++  const size = Math.min(2048, Math.max(w, h));
++  const scale = size / Math.max(w, h);
++  const canvas = document.createElement('canvas');
++  canvas.width = Math.round(w * scale);
++  canvas.height = Math.round(h * scale);
++  const ctx = canvas.getContext('2d');
++  if (!ctx) return Promise.resolve(null);
++  try {
++    // glTF textures are stored top-down (flipY = false); OBJ readers expect them bottom-up
++    if (tex.flipY === false) {
++      ctx.translate(0, canvas.height);
++      ctx.scale(1, -1);
++    }
++    ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
++  } catch {
++    return Promise.resolve(null);
++  }
++  return new Promise((resolve) => canvas.toBlob((b) => resolve(b), 'image/png'));
++}
++
++/**
++ * A zip Mixamo takes (OBJ + MTL + base-colour textures): upload it at mixamo.com, place the markers, then download
++ * the rigged character as FBX ("With Skin", T-pose) and drop it back into the optimiser.
++ */
++export async function buildMixamoPack(scene: THREE.Object3D, baseName: string): Promise<Blob> {
++  const copy = scene.clone(true);
++  copy.updateMatrixWorld(true);
++  const mats = new Map<THREE.Material, string>();
++  const entries: { name: string; color: THREE.Color; map: THREE.Texture | null }[] = [];
++  copy.traverse((o) => {
++    const mesh = o as THREE.Mesh;
++    if (!mesh.isMesh) return;
++    const source = Array.isArray(mesh.material) ? mesh.material[0] : mesh.material;
++    if (!source) return;
++    let name = mats.get(source);
++    if (!name) {
++      name = `mat${mats.size + 1}`;
++      mats.set(source, name);
++      const m = source as THREE.MeshStandardMaterial;
++      entries.push({ name, color: m.color ? m.color.clone() : new THREE.Color(0.8, 0.8, 0.8), map: m.map ?? null });
++    }
++    // OBJExporter writes "usemtl <material.name>": give each mesh a copy carrying the MTL name
++    const named = source.clone();
++    named.name = name;
++    mesh.material = named;
++  });
++  const zip = new JSZip();
++  const lines: string[] = [];
++  for (const e of entries) {
++    const c = e.color;
++    lines.push(`newmtl ${e.name}`, `Kd ${c.r.toFixed(4)} ${c.g.toFixed(4)} ${c.b.toFixed(4)}`, 'Ka 0 0 0', 'Ks 0 0 0', 'd 1', 'illum 1');
++    const blob = e.map ? await textureToPng(e.map) : null;
++    if (blob) {
++      const file = `${e.name}_basecolor.png`;
++      zip.file(file, blob);
++      lines.push(`map_Kd ${file}`);
++    }
++    lines.push('');
++  }
++  zip.file(`${baseName}.obj`, `mtllib ${baseName}.mtl\n${new OBJExporter().parse(copy)}`);
++  zip.file(`${baseName}.mtl`, lines.join('\n'));
++  return zip.generateAsync({ type: 'blob', compression: 'DEFLATE' });
++}
+diff --git a/ai-game-ready-optimiser/src/tools/ai-optimiser/exporters.ts b/ai-game-ready-optimiser/src/tools/ai-optimiser/exporters.ts
+index a8a84d7..d10e73f 100644
+--- a/ai-game-ready-optimiser/src/tools/ai-optimiser/exporters.ts
++++ b/ai-game-ready-optimiser/src/tools/ai-optimiser/exporters.ts
+@@ -7,6 +7,7 @@ import type {
+   TargetPreset,
+ } from '../../types/optimiser';
+ import { formatBytes, formatCompactNumber } from '../../shared/config/presets';
++import type { CharacterReadiness } from '../../shared/glb/characterReadiness';
+ 
+ function triggerDownload(blob: Blob, fileName: string): void {
+   const url = URL.createObjectURL(blob);
+@@ -65,6 +66,7 @@ export async function downloadOptimizationReport(
+   originalStats: ModelStats,
+   runResult: PipelineRunResult,
+   preset: TargetPreset,
++  readiness?: CharacterReadiness | null,
+ ): Promise<void> {
+   const after = runResult.bestCandidate.stats;
+   const quality = runResult.bestCandidate.quality;
+@@ -87,7 +89,38 @@ export async function downloadOptimizationReport(
+     before: originalStats,
+     after,
+     steps: runResult.steps,
++    characterReadiness: readiness
++      ? {
++          kind: readiness.kind,
++          gameReady: readiness.gameReady,
++          rigged: readiness.rigged,
++          humanoidRig: readiness.humanoidRig,
++          pose: readiness.pose,
++          facing: readiness.facing,
++          heightM: Number(readiness.heightM.toFixed(3)),
++          verdict: readiness.verdict,
++          checks: readiness.checks,
++        }
++      : null,
+   };
++  const stateClass = { ok: 'pass', warn: 'warn', bad: 'over' } as const;
++  const stateText = { ok: 'Pass', warn: 'Check', bad: 'Fix' } as const;
++  const readinessHtml = readiness
++    ? `
++    <h3>Character readiness · ${readiness.gameReady ? '<span class="pass">Game-ready</span>' : readiness.kind === 'prop' ? 'Prop' : '<span class="over">Needs work</span>'}</h3>
++    <div class="sub">${escapeHtml(readiness.verdict)}</div>
++    <table>
++      <thead><tr><th>Check</th><th>Result</th><th>Status</th><th>Note</th></tr></thead>
++      <tbody>
++        ${readiness.checks
++          .map(
++            (c) =>
++              `<tr><td>${escapeHtml(c.label)}</td><td>${escapeHtml(c.value)}</td><td class="${stateClass[c.state]}">${stateText[c.state]}</td><td>${escapeHtml(c.hint ?? '')}</td></tr>`,
++          )
++          .join('')}
++      </tbody>
++    </table>`
++    : '';
+ 
+   const html = `<!doctype html>
+ <html lang="en">
+@@ -104,6 +137,7 @@ export async function downloadOptimizationReport(
+   th { color: #5C5668; font-weight: 600; }
+   .pass { color: #1E5234; font-weight: 600; }
+   .over { color: #8A2337; font-weight: 600; }
++  .warn { color: #7A5310; font-weight: 600; }
+   .step { padding: 10px 12px; border: 1px solid #ECE7DF; border-radius: 10px; margin-bottom: 8px; display: flex; justify-content: space-between; font-size: 13px; }
+ </style>
+ </head>
+@@ -121,6 +155,7 @@ export async function downloadOptimizationReport(
+         <tr><td>Animations</td><td>${originalStats.animations} clips</td><td>${after.animations} clips</td><td>Configured</td><td class="pass">Verified</td></tr>
+       </tbody>
+     </table>
++    ${readinessHtml}
+     <h3>Pipeline Steps</h3>
+     ${runResult.steps
+       .map(
+diff --git a/worker/api/ai.js b/worker/api/ai.js
+index 354b255..cf3aa92 100644
+--- a/worker/api/ai.js
++++ b/worker/api/ai.js
+@@ -163,7 +163,7 @@ async function isAdminKey(request, env, form = null) {
+   return false;
+ }
+ 
+-async function verifyProLicense(request, env, rawKey) {
++export async function verifyProLicense(request, env, rawKey) {
+   const key = String(rawKey || '').trim();
+   if (!key) return { allowed: false, reason: 'missing' };
+ 
+diff --git a/worker/api/autorig.js b/worker/api/autorig.js
+new file mode 100644
+index 0000000..34b8965
+--- /dev/null
++++ b/worker/api/autorig.js
+@@ -0,0 +1,265 @@
++/**
++ * Auto-rig for the AI Game-Ready Optimiser (user, 23 Dec 2026: "yes private host, use APIs first, if there").
++ *
++ * The optimiser runs in the visitor's browser, so the Meshy key lives here, as a Worker secret, and never reaches
++ * the page: npx wrangler secret put MESHY_API_KEY. Without it, GET /api/ai/autorig says { configured: false } and
++ * the optimiser shows the free Mixamo route instead.
++ *
++ * Each rig spends the visitor's Pro AI credits (verifyProLicense, the same monthly allowance as the other Pro AI
++ * tools) and counts towards a site-wide daily ceiling, so the Meshy balance can't be drained. A failed rig gives the
++ * credits back.
++ *
++ *   GET  /api/ai/autorig                       -> { configured, cost, remeshCost, triLimit }
++ *   POST /api/ai/autorig?height=1.8&tris=N     <- the model as GLB bytes, Authorization: Bearer <licence key>
++ *        -> { ok, id, stage: 'remesh' | 'rig', remaining }
++ *   GET  /api/ai/autorig/<id>                  -> { ok, status: 'remeshing' | 'rigging' | 'done' | 'failed', progress,
++ *                                                   files: [{ name, label }], error }
++ *   GET  /api/ai/autorig/<id>/file/<name>      -> the GLB (rigged, or one of Meshy's basic animations), proxied
++ *
++ * Meshy calls as proven in Habitat (server/characterFactory.js): POST /v1/rigging { model_url | input_task_id,
++ * height_meters }, poll /v1/rigging/<id>; over RIG_TRI_LIMIT triangles, quad-remesh first (/v1/remesh) and rig the
++ * remesh task (or its GLB if Meshy won't take the task id).
++ */
++import { verifyProLicense } from './ai.js';
++
++const MESHY = 'https://api.meshy.ai/openapi';
++const RIG_TRI_LIMIT = 300000; // Meshy rigs up to 380,000; 300,000 or less is what it asks for
++const REMESH_QUADS = 50000;
++const MAX_UPLOAD_BYTES = 25 * 1024 * 1024; // sent on to Meshy as a base64 data URL inside JSON
++export const AUTORIG_CREDIT_COST = 5; // Pro AI credits per rig (Full Access has 50 a month: 10 rigs)
++export const AUTORIG_REMESH_COST = 5; // extra when the model has to be remeshed first
++const SITE_DAILY_CAP = 40; // rigs per day across the whole site (cost ceiling on the Meshy balance)
++const TASK_TTL = 3 * 86400;
++
++const HEADERS = {
++  'Content-Type': 'application/json',
++  'Cache-Control': 'no-store',
++  'Access-Control-Allow-Origin': '*',
++  'Access-Control-Allow-Methods': 'GET, POST, OPTIONS',
++  'Access-Control-Allow-Headers': 'Content-Type, Authorization',
++};
++const json = (body, status = 200) => new Response(JSON.stringify(body), { status, headers: HEADERS });
++const sha = async (text) =>
++  [...new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(text)))]
++    .map((b) => b.toString(16).padStart(2, '0'))
++    .join('');
++const bearer = (request) => (request.headers.get('Authorization') || '').replace(/^Bearer\s+/i, '').trim();
++const ownerOf = async (key) => (await sha(key.toUpperCase())).slice(0, 24);
++
++function base64(bytes) {
++  let out = '';
++  const CHUNK = 0x8000;
++  for (let i = 0; i < bytes.length; i += CHUNK) out += String.fromCharCode.apply(null, bytes.subarray(i, i + CHUNK));
++  return btoa(out);
++}
++
++async function meshy(env, method, route, body) {
++  const r = await fetch(`${MESHY}${route}`, {
++    method,
++    headers: { Authorization: `Bearer ${env.MESHY_API_KEY}`, ...(body ? { 'Content-Type': 'application/json' } : {}) },
++    body: body ? JSON.stringify(body) : undefined,
++  });
++  const j = await r.json().catch(() => ({}));
++  if (!r.ok) {
++    const e = new Error(`Meshy: ${j.message ?? j.error ?? `HTTP ${r.status}`}`);
++    e.status = r.status;
++    throw e;
++  }
++  return j;
++}
++
++async function spend(env, pro, n) {
++  if (!pro.creditKey || pro.admin || !env.TRIALS) return;
++  const used = (Number(await env.TRIALS.get(pro.creditKey)) || 0) + n;
++  await env.TRIALS.put(pro.creditKey, String(Math.max(0, used)), { expirationTtl: 40 * 86400 });
++}
++
++async function siteCount(env, add = 0) {
++  if (!env.TRIALS) return 0;
++  const key = `autorig:site:${new Date().toISOString().slice(0, 10)}`;
++  const n = Number(await env.TRIALS.get(key)) || 0;
++  if (add) await env.TRIALS.put(key, String(n + add), { expirationTtl: 2 * 86400 });
++  return n;
++}
++
++const getTask = (env, id) => (env.TRIALS ? env.TRIALS.get(`autorig:task:${id}`, 'json') : null);
++const putTask = (env, id, t) => env.TRIALS?.put(`autorig:task:${id}`, JSON.stringify(t), { expirationTtl: TASK_TTL });
++
++async function refund(env, task) {
++  if (task.refunded || !task.creditKey || !env.TRIALS) return;
++  const used = (Number(await env.TRIALS.get(task.creditKey)) || 0) - task.charged;
++  await env.TRIALS.put(task.creditKey, String(Math.max(0, used)), { expirationTtl: 40 * 86400 });
++  task.refunded = true;
++}
++
++async function startRig(env, task) {
++  const body = (src) => ({ ...src, height_meters: task.height });
++  let r;
++  if (task.remeshId) {
++    try {
++      r = await meshy(env, 'POST', '/v1/rigging', body({ input_task_id: task.remeshId }));
++    } catch (e) {
++      if (e.status !== 400 || !task.remeshUrl) throw e;
++      r = await meshy(env, 'POST', '/v1/rigging', body({ model_url: task.remeshUrl })); // remesh task id not taken: its file instead
++    }
++  } else {
++    r = await meshy(env, 'POST', '/v1/rigging', body({ model_url: task.dataUrl }));
++  }
++  return r.result;
++}
++
++const LABELS = { rigged: 'Rigged character', walking: 'Walk', running: 'Run' };
++
++function filesOf(res) {
++  const files = [];
++  if (res.rigged_character_glb_url) files.push({ name: 'rigged', label: LABELS.rigged, url: res.rigged_character_glb_url });
++  for (const [k, url] of Object.entries(res.basic_animations ?? {})) {
++    const m = /^(\w+?)_glb_url$/.exec(k);
++    if (m && url && !/armature/.test(k)) files.push({ name: m[1], label: LABELS[m[1]] ?? m[1].replace(/_/g, ' '), url });
++  }
++  return files;
++}
++
++/** GET /api/ai/autorig */
++export async function autorigInfo(request, env) {
++  return json({
++    ok: true,
++    configured: Boolean(env.MESHY_API_KEY),
++    cost: AUTORIG_CREDIT_COST,
++    remeshCost: AUTORIG_REMESH_COST,
++    triLimit: RIG_TRI_LIMIT,
++    maxBytes: MAX_UPLOAD_BYTES,
++  });
++}
++
++/** POST /api/ai/autorig */
++export async function autorigStart(request, env) {
++  if (!env.MESHY_API_KEY) return json({ ok: false, error: 'not_configured' }, 503);
++  const key = bearer(request);
++  const pro = await verifyProLicense(request, env, key);
++  if (!pro.allowed) return json({ ok: false, error: pro.reason === 'exhausted' ? 'credits_used' : 'licence_needed', reason: pro.reason }, pro.reason === 'exhausted' ? 402 : 403);
++
++  const url = new URL(request.url);
++  const tris = Math.max(0, Number(url.searchParams.get('tris')) || 0);
++  const height = Math.min(3, Math.max(0.3, Number(url.searchParams.get('height')) || 1.8));
++  const needsRemesh = tris > RIG_TRI_LIMIT;
++  const cost = AUTORIG_CREDIT_COST + (needsRemesh ? AUTORIG_REMESH_COST : 0);
++  if (!pro.admin && pro.remaining < cost) return json({ ok: false, error: 'credits_used', remaining: pro.remaining, cost }, 402);
++  if (!pro.admin && (await siteCount(env)) >= SITE_DAILY_CAP) return json({ ok: false, error: 'busy' }, 429);
++
++  const len = Number(request.headers.get('Content-Length')) || 0;
++  if (len > MAX_UPLOAD_BYTES) return json({ ok: false, error: 'too_big', maxBytes: MAX_UPLOAD_BYTES }, 413);
++  const bytes = new Uint8Array(await request.arrayBuffer());
++  if (bytes.length > MAX_UPLOAD_BYTES) return json({ ok: false, error: 'too_big', maxBytes: MAX_UPLOAD_BYTES }, 413);
++  // a GLB starts with "glTF"
++  if (bytes.length < 20 || bytes[0] !== 0x67 || bytes[1] !== 0x6c || bytes[2] !== 0x54 || bytes[3] !== 0x46) {
++    return json({ ok: false, error: 'not_glb' }, 400);
++  }
++  const dataUrl = `data:model/gltf-binary;base64,${base64(bytes)}`;
++
++  const id = crypto.randomUUID();
++  const task = {
++    owner: await ownerOf(key),
++    height,
++    created: Date.now(),
++    charged: pro.admin ? 0 : cost,
++    creditKey: pro.admin ? null : pro.creditKey,
++    stage: needsRemesh ? 'remesh' : 'rig',
++  };
++  try {
++    if (needsRemesh) {
++      const r = await meshy(env, 'POST', '/v1/remesh', { model_url: dataUrl, target_formats: ['glb'], topology: 'quad', target_polycount: REMESH_QUADS });
++      task.remeshId = r.result;
++    } else {
++      task.meshyId = await startRig(env, { ...task, dataUrl });
++    }
++  } catch (e) {
++    // Meshy said it has too many triangles after all: remesh, as Habitat does
++    if (!needsRemesh && /triangle/i.test(e.message)) {
++      try {
++        const r = await meshy(env, 'POST', '/v1/remesh', { model_url: dataUrl, target_formats: ['glb'], topology: 'quad', target_polycount: REMESH_QUADS });
++        task.remeshId = r.result;
++        task.stage = 'remesh';
++      } catch (e2) {
++        return json({ ok: false, error: 'meshy', message: e2.message }, 502);
++      }
++    } else {
++      return json({ ok: false, error: 'meshy', message: e.message }, e.status === 400 ? 400 : 502);
++    }
++  }
++  await spend(env, pro, task.charged);
++  await siteCount(env, 1);
++  await putTask(env, id, task);
++  return json({ ok: true, id, stage: task.stage, cost: task.charged, remaining: pro.admin ? null : pro.remaining - task.charged });
++}
++
++async function ownedTask(request, env, id) {
++  if (!/^[0-9a-f-]{36}$/i.test(id)) return { error: json({ ok: false, error: 'not_found' }, 404) };
++  const key = bearer(request);
++  if (!key) return { error: json({ ok: false, error: 'licence_needed' }, 403) };
++  const task = await getTask(env, id);
++  if (!task || task.owner !== (await ownerOf(key))) return { error: json({ ok: false, error: 'not_found' }, 404) };
++  return { task };
++}
++
++/** GET /api/ai/autorig/<id> - one look at Meshy per call; the page calls again every few seconds */
++export async function autorigStatus(request, env, id) {
++  if (!env.MESHY_API_KEY) return json({ ok: false, error: 'not_configured' }, 503);
++  const { task, error } = await ownedTask(request, env, id);
++  if (error) return error;
++  if (task.failed) return json({ ok: true, status: 'failed', error: task.failed });
++
++  try {
++    if (task.stage === 'remesh') {
++      const t = await meshy(env, 'GET', `/v1/remesh/${task.remeshId}`);
++      if (t.status === 'SUCCEEDED') {
++        task.remeshUrl = t.model_urls?.glb || null;
++        task.meshyId = await startRig(env, task);
++        task.stage = 'rig';
++        await putTask(env, id, task);
++        return json({ ok: true, status: 'rigging', progress: 0, remeshed: true });
++      }
++      if (['FAILED', 'CANCELED', 'EXPIRED'].includes(t.status)) throw new Error(`remesh ${t.task_error?.message || t.status.toLowerCase()}`);
++      return json({ ok: true, status: 'remeshing', progress: t.progress ?? 0 });
++    }
++    const t = await meshy(env, 'GET', `/v1/rigging/${task.meshyId}`);
++    if (t.status === 'SUCCEEDED') {
++      const files = filesOf(t.result ?? t);
++      if (!files.some((f) => f.name === 'rigged')) throw new Error('Meshy rigged it but sent no GLB');
++      return json({ ok: true, status: 'done', progress: 100, remeshed: Boolean(task.remeshId), files: files.map(({ name, label }) => ({ name, label })) });
++    }
++    if (['FAILED', 'CANCELED', 'EXPIRED'].includes(t.status)) throw new Error(t.task_error?.message || t.status.toLowerCase());
++    return json({ ok: true, status: 'rigging', progress: t.progress ?? 0 });
++  } catch (e) {
++    if (e.status && e.status >= 500) return json({ ok: true, status: task.stage === 'remesh' ? 'remeshing' : 'rigging', progress: 0, retrying: true });
++    task.failed = String(e.message || e).replace(/^Meshy:\s*/, '').slice(0, 300);
++    await refund(env, task);
++    await putTask(env, id, task);
++    return json({ ok: true, status: 'failed', error: task.failed, refunded: task.refunded === true });
++  }
++}
++
++/** GET /api/ai/autorig/<id>/file/<name> - Meshy's file, passed through so the page never needs Meshy's links */
++export async function autorigFile(request, env, id, name) {
++  if (!env.MESHY_API_KEY) return json({ ok: false, error: 'not_configured' }, 503);
++  if (!/^[a-z_]{1,32}$/.test(name)) return json({ ok: false, error: 'not_found' }, 404);
++  const { task, error } = await ownedTask(request, env, id);
++  if (error) return error;
++  if (task.stage !== 'rig' || !task.meshyId) return json({ ok: false, error: 'not_ready' }, 409);
++  const t = await meshy(env, 'GET', `/v1/rigging/${task.meshyId}`);
++  if (t.status !== 'SUCCEEDED') return json({ ok: false, error: 'not_ready' }, 409);
++  const file = filesOf(t.result ?? t).find((f) => f.name === name);
++  if (!file) return json({ ok: false, error: 'not_found' }, 404);
++  // the link comes from Meshy's own answer, never from the visitor; still, only plain https
++  if (!/^https:\/\//i.test(file.url)) return json({ ok: false, error: 'bad_source' }, 502);
++  const r = await fetch(file.url);
++  if (!r.ok || !r.body) return json({ ok: false, error: 'download_failed' }, 502);
++  return new Response(r.body, {
++    headers: {
++      'Content-Type': 'model/gltf-binary',
++      'Content-Disposition': `attachment; filename="${name}.glb"`,
++      'Cache-Control': 'private, no-store',
++      'Access-Control-Allow-Origin': '*',
++    },
++  });
++}
+diff --git a/worker/index.js b/worker/index.js
+index 29741da..7769a3b 100644
+--- a/worker/index.js
++++ b/worker/index.js
+@@ -31,6 +31,7 @@ import { homeSections, advertPlaces, advertName } from '../src/shared/config/hom
+ import { TRIPO_URL } from '../src/shared/config/tripo.js';
+ import { bump } from './api/stats.js';
+ import { fixPlan, optimiserAdvice, routeQuery, colouringPage, colouringPipeline, pipelineConfig, pbrTexture, boneMap, iconGenerate, screenshotCopy, bookCover, chibiPromoArt, aiSegment } from './api/ai.js';
++import { autorigInfo, autorigStart, autorigStatus, autorigFile } from './api/autorig.js';
+ import { handleApiV1 } from './api/index.js';
+ import { handleCheckout, handleCheckoutResult, handleStripeWebhook, handleLicenses, handleResendKeys, sha256 as sha256Hex2 } from './stripe.js';
+ import { handleBasketApi } from './basketCheckout.js';
+@@ -1200,8 +1201,14 @@ async function route(request, env, ctx) {
+   }
+   // Cheap AI (worker/api/ai.js): fix plan, plain-English tool search, ColouringStudio, and free pipeline AI addons
+   if ((pathname.startsWith('/api/ai/') || pathname === '/api/ai-segment') && request.method === 'OPTIONS') {
+-    return new Response(null, { status: 204, headers: { 'Access-Control-Allow-Origin': '*', 'Access-Control-Allow-Methods': 'POST, OPTIONS', 'Access-Control-Allow-Headers': 'Content-Type, Authorization' } });
++    return new Response(null, { status: 204, headers: { 'Access-Control-Allow-Origin': '*', 'Access-Control-Allow-Methods': 'GET, POST, OPTIONS', 'Access-Control-Allow-Headers': 'Content-Type, Authorization' } });
+   }
++  // Auto-rig through Meshy for the AI Game-Ready Optimiser (worker/api/autorig.js): key is the MESHY_API_KEY secret
++  if (pathname === '/api/ai/autorig') {
++    if (request.method === 'GET') return autorigInfo(request, env);
++    if (request.method === 'POST') return autorigStart(request, env);
++  }
++  { const m = pathname.match(/^\/api\/ai\/autorig\/([0-9a-f-]{36})(?:\/file\/([a-z_]{1,32}))?$/i); if (m && request.method === 'GET') return m[2] ? autorigFile(request, env, m[1], m[2]) : autorigStatus(request, env, m[1]); }
+   if (pathname === '/api/ai-segment' && request.method === 'POST') return aiSegment(request, env);
+   if (pathname === '/api/ai/fixplan' && request.method === 'POST') return fixPlan(request, env);
+   if (pathname === '/api/ai/optimiser-advice' && request.method === 'POST') return optimiserAdvice(request, env);

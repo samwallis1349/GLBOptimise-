@@ -482,7 +482,7 @@
   grid-area: 1 / 1;
   position: relative;
   overflow: hidden;
-  background: #060a13;
+  background: #0a0a0c;
   border: 1px solid var(--color-border);
   border-radius: var(--radius-md);
 }
@@ -590,7 +590,7 @@
   margin: -11px 0 0 -11px;
   border-radius: 50%;
   background: var(--color-accent);
-  border: 2px solid #060a13;
+  border: 2px solid #0a0a0c;
 }
 
 /* ---------- Heads-up stats ---------- */
@@ -1194,7 +1194,7 @@
 
 .sa-check.is-blocked .sa-check-mark,
 .sa-check.is-error .sa-check-mark {
-  color: #060a13;
+  color: #0a0a0c;
   background: var(--color-white);
   border-color: var(--color-white);
 }
@@ -1281,7 +1281,7 @@
 }
 
 .sa-validation-head.is-fail {
-  color: #060a13;
+  color: #0a0a0c;
   background: var(--color-white);
 }
 
@@ -1346,7 +1346,7 @@
 .sa-table th {
   position: sticky;
   top: 0;
-  background: #060a13;
+  background: #0a0a0c;
   text-align: left;
   font-size: 12.67px;
   font-weight: 700;
@@ -1400,7 +1400,486 @@
 }
 
 .sa-status.is-failed {
-  color: #060a13;
+  color: #0a0a0c;
   background: var(--color-white);
   border-color: var(--color-white);
+}
+
+
+/* ==========================================================================
+   Studio Workbench (Simple Physics 3-column) overrides for Strip Animations
+   ========================================================================== */
+.ab-wb.sa-page {
+  --color-bg: #0e0e10;
+  --color-bg-elevated: #161618;
+  --color-panel: #1b1b1d;
+  --color-panel-alt: #1d1d1f;
+  --color-surface: #1d1d1f;
+  --color-border: #2c2c30;
+  --color-border-strong: #303034;
+  --color-accent: #f59e0b;
+  --color-accent-strong: #fbbf24;
+  --color-accent-hover: #fbbf24;
+  --color-accent-dim: rgba(245, 158, 11, 0.16);
+  --color-accent-soft: rgba(245, 158, 11, 0.16);
+  --color-accent-border: rgba(245, 158, 11, 0.45);
+  --color-text-primary: #e6edf3;
+  --color-text-secondary: #cbd5e1;
+  --color-text-muted: #94a3b8;
+  --color-success: #34d399;
+  --color-success-dim: rgba(52, 211, 153, 0.16);
+  --color-warning: #fbbf24;
+  --color-warning-dim: rgba(245, 158, 11, 0.16);
+  --color-danger: #f87171;
+  --color-danger-dim: rgba(248, 113, 113, 0.16);
+}
+
+.ab-wb.sa-page .sa-stage-panel {
+  position: relative;
+  top: auto;
+}
+
+.ab-wb.sa-page .sa-dropzone {
+  min-height: 0;
+}
+
+.ab-wb.sa-page .sa-stage {
+  position: relative;
+  flex: 1 1 auto;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  height: 100%;
+  gap: 0;
+  background: transparent;
+  border: 0;
+  border-radius: 0;
+  padding: 0;
+}
+
+.ab-wb.sa-page #sa-stage.drag-active {
+  outline: 2px dashed #f59e0b;
+  outline-offset: -6px;
+}
+
+.ab-wb.sa-page .sa-viewports {
+  position: relative;
+  flex: 1 1 auto;
+  width: 100%;
+  height: 100%;
+  aspect-ratio: auto;
+  min-height: 440px;
+  border-radius: 0;
+  border: 0;
+  background: transparent;
+}
+
+.ab-wb.sa-page .sa-viewport {
+  min-height: 440px;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+}
+
+.ab-wb.sa-page .sa-seg-inline {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+}
+
+.ab-wb.sa-page .sa-seg-btn {
+  padding: 5px 9px;
+  border-radius: 5px;
+  font-size: 11px;
+}
+
+.ab-wb.sa-page .sa-hud {
+  position: absolute;
+  top: 56px;
+  right: 12px;
+  z-index: 15;
+  min-width: 148px;
+  padding: 8px 10px;
+  border-radius: 7px;
+  background: rgba(22, 22, 24, 0.92);
+  border: 1px solid #303034;
+  box-shadow: 0 8px 22px rgba(0, 0, 0, 0.4);
+  pointer-events: none;
+}
+
+.ab-wb.sa-page .sa-hud-title {
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  color: #fbbf24;
+  margin-bottom: 5px;
+}
+
+.ab-wb.sa-page .sa-hud-stats {
+  gap: 3px;
+}
+
+.ab-wb.sa-page .sa-hud-row {
+  font-size: 11px;
+  gap: 10px;
+}
+
+.ab-wb.sa-page .sa-hud-row dt {
+  color: #94a3b8;
+  font-size: 10.5px;
+}
+
+.ab-wb.sa-page .sa-hud-row dd {
+  font-family: var(--wb-mono);
+  font-size: 11px;
+  font-weight: 600;
+  color: #f8fafc;
+}
+
+.ab-wb.sa-page .sa-vfoot {
+  width: calc(100% - 24px);
+  max-width: 780px;
+  padding: 6px 10px;
+}
+
+.ab-wb.sa-page .sa-transport {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: nowrap;
+}
+
+.ab-wb.sa-page .sa-icon-btn {
+  width: 28px;
+  height: 28px;
+  padding: 0;
+  justify-content: center;
+  border-radius: 5px;
+  background: #1d1d1f;
+  border: 1px solid #303034;
+  color: #cbd5e1;
+  flex-shrink: 0;
+}
+
+.ab-wb.sa-page .sa-icon-btn:hover:not(:disabled) {
+  color: #ffffff;
+  border-color: #475569;
+}
+
+.ab-wb.sa-page .sa-icon-btn.is-active {
+  background: rgba(245, 158, 11, 0.18);
+  border-color: rgba(245, 158, 11, 0.55);
+  color: #fcd34d;
+}
+
+.ab-wb.sa-page .sa-icon-btn:disabled {
+  opacity: 0.4;
+  cursor: not-allowed;
+}
+
+.ab-wb.sa-page .sa-icon-btn svg {
+  width: 13px;
+  height: 13px;
+}
+
+.ab-wb.sa-page .sa-speed-select {
+  width: 62px;
+  flex-shrink: 0;
+  padding: 4px 6px;
+  font-size: 11px;
+}
+
+.ab-wb.sa-page .sa-timeline {
+  flex: 1 1 auto;
+  min-width: 120px;
+  margin-top: 0;
+}
+
+.ab-wb.sa-page .sa-timeline-track {
+  height: 22px;
+  background: #111113;
+  border-color: #2c2c30;
+}
+
+.ab-wb.sa-page .sa-timeline-density {
+  width: 100%;
+  height: 100%;
+  opacity: 0.7;
+}
+
+.ab-wb.sa-page .sa-timeline-labels {
+  margin-top: 2px;
+  font-size: 9.5px;
+  font-family: var(--wb-mono);
+  color: #64748b;
+}
+
+.ab-wb.sa-page .sa-transport-time {
+  font-family: var(--wb-mono);
+  font-size: 10.5px;
+  color: #cbd5e1;
+  margin-left: 0;
+  flex-shrink: 0;
+}
+
+.ab-wb.sa-page .sa-cta {
+  margin-top: 0;
+}
+
+.ab-wb.sa-page .sa-quick-actions {
+  margin-bottom: 0;
+}
+
+.ab-wb.sa-page .sa-summary {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  margin-bottom: 0;
+  padding: 6px 0 0;
+  border: 0;
+  border-top: 1px solid #262629;
+  border-radius: 0;
+  background: transparent;
+}
+
+.ab-wb.sa-page .sa-summary-col {
+  flex-direction: row;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.ab-wb.sa-page .sa-search {
+  margin-bottom: 0;
+}
+
+.ab-wb.sa-page .sa-search input {
+  padding: 6px 8px 6px 28px;
+  font-size: 11.5px;
+  background: #111113;
+  border: 1px solid #2f2f33;
+  color: #e6edf3;
+}
+
+.ab-wb.sa-page .sa-search svg {
+  left: 8px;
+  width: 13px;
+  height: 13px;
+  color: #64748b;
+}
+
+.ab-wb.sa-page .sa-filters {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 6px;
+  margin-bottom: 0;
+}
+
+.ab-wb.sa-page .sa-filters .sa-seg-btn.is-active {
+  background: rgba(245, 158, 11, 0.16);
+  border-color: #f59e0b;
+  color: #fcd34d;
+}
+
+.ab-wb.sa-page .sa-clip-list {
+  max-height: 320px;
+  gap: 6px;
+  margin-bottom: 0;
+}
+
+.ab-wb.sa-page .sa-clip-row {
+  padding: 7px 8px;
+  gap: 7px;
+  border-radius: 6px;
+  background: #1d1d1f;
+  border: 1px solid #2c2c30;
+}
+
+.ab-wb.sa-page .sa-clip-row.is-selected {
+  border-color: #f59e0b;
+  background: rgba(245, 158, 11, 0.1);
+}
+
+.ab-wb.sa-page .sa-clip-row.is-marked-remove {
+  border-color: rgba(248, 113, 113, 0.45);
+}
+
+.ab-wb.sa-page .sa-clip-play {
+  width: 26px;
+  height: 26px;
+  background: #111113;
+  border-color: #303034;
+}
+
+.ab-wb.sa-page .sa-clip-play svg {
+  width: 11px;
+  height: 11px;
+}
+
+.ab-wb.sa-page .sa-clip-name {
+  font-size: 11.5px;
+  font-weight: 700;
+  color: #f1f5f9;
+}
+
+.ab-wb.sa-page .sa-clip-meta {
+  gap: 6px;
+  font-size: 10px;
+  font-family: var(--wb-mono);
+  color: #94a3b8;
+}
+
+.ab-wb.sa-page .sa-clip-flag {
+  font-size: 9px;
+  padding: 1px 5px;
+}
+
+.ab-wb.sa-page .sa-clip-toggle {
+  padding: 2px;
+  background: #111113;
+  border-color: #2c2c30;
+}
+
+.ab-wb.sa-page .sa-clip-toggle-btn {
+  padding: 3px 7px;
+  font-size: 9.5px;
+}
+
+.ab-wb.sa-page .sa-clip-empty {
+  padding: 14px 8px;
+  font-size: 11.5px;
+  margin: 0;
+}
+
+.ab-wb.sa-page .sa-details-grid {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 6px;
+}
+
+.ab-wb.sa-page .sa-details-item {
+  background: #111113;
+  border: 1px solid #2c2c30;
+  border-radius: 5px;
+  padding: 6px 8px;
+}
+
+.ab-wb.sa-page .sa-details-cap {
+  font-size: 9.5px;
+  color: #94a3b8;
+}
+
+.ab-wb.sa-page .sa-details-val {
+  font-family: var(--wb-mono);
+  font-size: 11.5px;
+  font-weight: 700;
+  color: #e6edf3;
+}
+
+.ab-wb.sa-page .sa-check-list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+
+.ab-wb.sa-page .sa-check {
+  font-size: 11px;
+  line-height: 1.4;
+  padding: 5px 8px;
+  border-radius: 5px;
+  background: #1d1d1f;
+  border: 1px solid #2c2c30;
+  color: #cbd5e1;
+  gap: 6px;
+}
+
+.ab-wb.sa-page .sa-check-mark {
+  width: 16px;
+  height: 16px;
+  font-size: 10px;
+}
+
+.ab-wb.sa-page .sa-check.is-ok .sa-check-mark {
+  color: #34d399;
+  border-color: rgba(52, 211, 153, 0.4);
+  background: rgba(52, 211, 153, 0.14);
+}
+
+.ab-wb.sa-page .sa-check.is-warn .sa-check-mark {
+  color: #0e0e10;
+  background: #f59e0b;
+  border-color: #f59e0b;
+}
+
+.ab-wb.sa-page .sa-model-info {
+  grid-template-columns: 1fr;
+  gap: 4px;
+  font-size: 11px;
+}
+
+.ab-wb.sa-page .sa-model-filename {
+  font-size: 11px;
+  color: #fbbf24;
+  margin-bottom: 2px;
+}
+
+.ab-wb.sa-page .sa-model-info-row {
+  padding: 3px 0;
+  border-bottom: 1px solid #262629;
+}
+
+.ab-wb.sa-page .sa-result-row {
+  display: flex;
+  justify-content: space-between;
+  padding: 4px 0;
+  border-bottom: 1px solid #262629;
+  font-size: 11px;
+}
+
+.ab-wb.sa-page .sa-result-row strong {
+  font-family: var(--wb-mono);
+  font-size: 11px;
+}
+
+.ab-wb.sa-page .sa-result-row.is-strong strong {
+  color: #34d399;
+  font-size: 11.5px;
+}
+
+.ab-wb.sa-page .sa-result-row:last-child {
+  border-bottom: 0;
+}
+
+.ab-wb.sa-page .sa-pill-list {
+  gap: 4px;
+  margin-top: 2px;
+}
+
+.ab-wb.sa-page .sa-pill {
+  font-size: 10px;
+  padding: 2px 7px;
+}
+
+.ab-wb.sa-page .sa-validation {
+  margin-top: 4px;
+}
+
+.ab-wb.sa-page .sa-validation-head {
+  font-size: 10.5px;
+  padding: 3px 8px;
+}
+
+.ab-wb.sa-page .sa-validation-head.is-ok {
+  color: #34d399;
+  background: rgba(52, 211, 153, 0.14);
+  border-color: rgba(52, 211, 153, 0.4);
+}
+
+.ab-wb.sa-page .sa-validation-note,
+.ab-wb.sa-page .sa-validation-list {
+  font-size: 11px;
+  line-height: 1.45;
 }

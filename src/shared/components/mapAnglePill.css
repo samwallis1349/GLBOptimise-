@@ -1,0 +1,45 @@
+/* The camera-angle pill on map pictures. A pill on purpose, even where the page's other corners are square. */
+.ab-angle-pill {
+  position: absolute;
+  right: 9px;
+  top: 9px;
+  z-index: 4;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  min-height: 24px;
+  padding: 2px 9px;
+  border: 1px solid rgba(245, 158, 11, 0.6);
+  border-radius: 999px !important;
+  background: rgba(14, 14, 16, 0.88);
+  color: #fcd34d;
+  font: 700 11.5px/1.2 ui-monospace, 'JetBrains Mono', Consolas, monospace;
+  font-variant-numeric: tabular-nums;
+  text-transform: none;
+  letter-spacing: 0;
+  white-space: nowrap;
+  cursor: pointer;
+}
+.ab-angle-pill:hover,
+.ab-angle-pill[aria-expanded='true'] { background: #2a2110; border-color: #f59e0b; }
+.ab-angle-pill:focus-visible { outline: 2px solid #f59e0b; outline-offset: 2px; }
+@media (pointer: coarse) { .ab-angle-pill { min-height: 32px; padding-inline: 11px; } }
+
+.ab-angle-bubble {
+  position: fixed;
+  z-index: 9999;
+  width: min(270px, calc(100vw - 16px));
+  padding: 10px 12px;
+  border: 1px solid rgba(245, 158, 11, 0.5);
+  background: #161618;
+  color: #d4d4d8;
+  font-size: 12.5px;
+  line-height: 1.45;
+  box-shadow: 0 14px 40px rgba(0, 0, 0, 0.55);
+}
+.ab-angle-bubble strong { color: #fcd34d; font-size: 13px; }
+.ab-angle-bubble p { margin: 5px 0 0; }
+
+/* Pictures that aren't already a positioning box. */
+.shp-item__single:has(> .ab-angle-pill),
+.shp-hero-banner:has(> .ab-angle-pill) { position: relative; }

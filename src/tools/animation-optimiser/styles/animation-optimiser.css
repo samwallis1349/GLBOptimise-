@@ -408,7 +408,7 @@
   grid-area: 1 / 1;
   position: relative;
   overflow: hidden;
-  background: #060a13;
+  background: #0a0a0c;
   border: 1px solid var(--color-border);
   border-radius: var(--radius-md);
 }
@@ -708,7 +708,7 @@
 }
 
 .ao-check.is-error .ao-check-mark {
-  color: #060a13;
+  color: #0a0a0c;
   background: var(--color-white);
   border-color: var(--color-white);
 }
@@ -1090,4 +1090,437 @@
 
 .ao-download-btn {
   margin-bottom: var(--space-2);
+}
+
+
+/* ==========================================================================
+   Studio Workbench (Simple Physics 3-column) overrides for Animation Optimiser
+   ========================================================================== */
+.ab-wb.ao-page {
+  --color-bg: #0e0e10;
+  --color-bg-elevated: #161618;
+  --color-panel: #1b1b1d;
+  --color-panel-alt: #1d1d1f;
+  --color-surface: #1d1d1f;
+  --color-border: #2c2c30;
+  --color-border-strong: #303034;
+  --color-accent: #f59e0b;
+  --color-accent-strong: #fbbf24;
+  --color-accent-hover: #fbbf24;
+  --color-accent-dim: rgba(245, 158, 11, 0.16);
+  --color-accent-soft: rgba(245, 158, 11, 0.16);
+  --color-accent-border: rgba(245, 158, 11, 0.45);
+  --color-on-accent: #0e0e10;
+  --color-text-primary: #e6edf3;
+  --color-text-secondary: #cbd5e1;
+  --color-text-muted: #94a3b8;
+  --color-success: #34d399;
+  --color-success-dim: rgba(52, 211, 153, 0.16);
+  --color-warning: #fbbf24;
+  --color-warning-dim: rgba(245, 158, 11, 0.16);
+  --color-danger: #f87171;
+  --color-danger-dim: rgba(248, 113, 113, 0.16);
+}
+
+.ab-wb.ao-page .ao-dropzone {
+  min-height: 0;
+}
+
+.ab-wb.ao-page .ao-stage {
+  position: relative;
+  flex: 1 1 auto;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  height: 100%;
+  gap: 0;
+  background: transparent;
+  border: 0;
+  border-radius: 0;
+  padding: 0;
+}
+
+.ab-wb.ao-page #ao-stage.drag-active {
+  outline: 2px dashed #f59e0b;
+  outline-offset: -6px;
+}
+
+.ab-wb.ao-page .ao-viewports {
+  position: relative;
+  flex: 1 1 auto;
+  width: 100%;
+  height: 100%;
+  aspect-ratio: auto;
+  min-height: 440px;
+  border-radius: 0;
+  border: 0;
+  background: transparent;
+}
+
+.ab-wb.ao-page .ao-viewport {
+  min-height: 440px;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+}
+
+.ab-wb.ao-page .ao-ab {
+  position: static;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  backdrop-filter: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+}
+
+.ab-wb.ao-page .ao-ab-btn {
+  padding: 5px 9px;
+  border-radius: 5px;
+  font-size: 11px;
+  letter-spacing: 0.01em;
+}
+
+.ab-wb.ao-page .ao-ab-btn.is-active {
+  background: rgba(245, 158, 11, 0.18);
+  border-color: rgba(245, 158, 11, 0.55);
+  color: #fcd34d;
+}
+
+.ab-wb.ao-page .ao-hud {
+  position: absolute;
+  top: 56px;
+  right: 12px;
+  z-index: 15;
+  margin: 0;
+  min-width: 148px;
+  padding: 8px 10px;
+  border-radius: 7px;
+  background: rgba(22, 22, 24, 0.92);
+  border: 1px solid #303034;
+  box-shadow: 0 8px 22px rgba(0, 0, 0, 0.4);
+  pointer-events: none;
+}
+
+.ab-wb.ao-page .ao-hud-title {
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  color: #fbbf24;
+  margin-bottom: 5px;
+}
+
+.ab-wb.ao-page .ao-hud-stats {
+  gap: 3px;
+}
+
+.ab-wb.ao-page .ao-hud-row {
+  font-size: 11px;
+  gap: 10px;
+}
+
+.ab-wb.ao-page .ao-hud-row dt {
+  color: #94a3b8;
+  font-size: 10.5px;
+}
+
+.ab-wb.ao-page .ao-hud-row dd {
+  font-family: var(--wb-mono);
+  font-size: 11px;
+  font-weight: 600;
+  color: #f8fafc;
+}
+
+.ab-wb.ao-page .ao-vfoot {
+  width: calc(100% - 24px);
+  max-width: 780px;
+  padding: 7px 10px;
+  flex-direction: column;
+  gap: 5px;
+}
+
+.ab-wb.ao-page .ao-transport {
+  width: 100%;
+  gap: 6px 10px;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+}
+
+.ab-wb.ao-page .ao-transport-buttons {
+  gap: 4px;
+}
+
+.ab-wb.ao-page .ao-icon-btn {
+  width: 28px;
+  height: 28px;
+  padding: 0;
+  justify-content: center;
+  border-radius: 5px;
+  background: #1d1d1f;
+  border: 1px solid #303034;
+  color: #cbd5e1;
+}
+
+.ab-wb.ao-page .ao-icon-btn:hover {
+  color: #ffffff;
+  border-color: #475569;
+}
+
+.ab-wb.ao-page .ao-icon-btn svg {
+  width: 13px;
+  height: 13px;
+}
+
+.ab-wb.ao-page .ao-play-btn {
+  width: 30px;
+  height: 30px;
+  background: #f59e0b;
+  border-color: #f59e0b;
+  color: #0e0e10;
+}
+
+.ab-wb.ao-page .ao-play-btn:hover {
+  background: #fbbf24;
+  border-color: #fbbf24;
+  color: #0e0e10;
+}
+
+.ab-wb.ao-page .ao-transport-readout {
+  font-family: var(--wb-mono);
+  font-size: 11px;
+}
+
+.ab-wb.ao-page .ao-transport-options {
+  gap: 10px;
+  padding-top: 2px;
+}
+
+.ab-wb.ao-page .ao-clip-field {
+  font-size: 11px;
+  gap: 6px;
+}
+
+.ab-wb.ao-page .ao-clip-field .ao-select {
+  width: auto;
+  max-width: 220px;
+  padding: 4px 24px 4px 8px;
+  font-size: 11px;
+}
+
+.ab-wb.ao-page .ao-ab-hint {
+  width: 100%;
+  font-size: 10.5px;
+  line-height: 1.35;
+  color: #94a3b8;
+  text-align: center;
+}
+
+.ab-wb.ao-page .ao-run-btn {
+  margin-top: 0;
+}
+
+.ab-wb.ao-page .ao-preset-group {
+  gap: 6px;
+  margin: 0;
+}
+
+.ab-wb.ao-page .ao-preset {
+  align-items: flex-start;
+  text-align: left;
+  padding: 7px 9px;
+  border-radius: 6px;
+  background: #1d1d1f;
+  border: 1px solid #2f2f33;
+}
+
+.ab-wb.ao-page .ao-preset.is-active {
+  background: rgba(245, 158, 11, 0.16);
+  border-color: #f59e0b;
+}
+
+.ab-wb.ao-page .ao-preset-label {
+  font-size: 11.5px;
+  font-weight: 700;
+  color: #e6edf3;
+}
+
+.ab-wb.ao-page .ao-preset.is-active .ao-preset-label {
+  color: #fcd34d;
+}
+
+.ab-wb.ao-page .ao-preset-desc {
+  font-size: 10px;
+  line-height: 1.35;
+  color: #94a3b8;
+}
+
+.ab-wb.ao-page #ao-info-panel {
+  flex: 0 0 auto;
+}
+
+.ab-wb.ao-page .ao-steps {
+  margin: 0;
+  gap: 7px;
+}
+
+.ab-wb.ao-page .ao-steps li {
+  font-size: 11.5px;
+  line-height: 1.4;
+  gap: 8px;
+}
+
+.ab-wb.ao-page .ao-step-num {
+  width: 18px;
+  height: 18px;
+  font-size: 10px;
+  color: #0e0e10;
+  background: #f59e0b;
+}
+
+.ab-wb.ao-page .ao-info-list {
+  margin: 0;
+  gap: 5px;
+}
+
+.ab-wb.ao-page .ao-info-list li {
+  font-size: 11px;
+  line-height: 1.4;
+  padding-left: 12px;
+}
+
+.ab-wb.ao-page .ao-info-list li::before {
+  top: 6px;
+  width: 4px;
+  height: 4px;
+}
+
+.ab-wb.ao-page .ao-field-row {
+  margin-bottom: 0;
+}
+
+.ab-wb.ao-page .ao-field-label {
+  font-size: 11.5px;
+}
+
+.ab-wb.ao-page .ao-field-row .ao-select {
+  width: auto;
+  min-width: 132px;
+  padding: 5px 24px 5px 8px;
+  font-size: 11px;
+}
+
+.ab-wb.ao-page .ao-switch-row {
+  gap: 7px;
+  margin-bottom: 0;
+  padding-top: 2px;
+}
+
+.ab-wb.ao-page .ao-toggle {
+  font-size: 11.5px;
+  font-weight: 500;
+  color: #cbd5e1;
+}
+
+.ab-wb.ao-page .ao-stat-grid {
+  margin: 0;
+  gap: 6px;
+}
+
+.ab-wb.ao-page .ao-stat-tile {
+  padding: 7px 8px;
+  border-radius: 6px;
+  background: #111113;
+  border: 1px solid #2c2c30;
+}
+
+.ab-wb.ao-page .ao-stat-value {
+  font-family: var(--wb-mono);
+  font-size: 14px;
+  font-weight: 700;
+}
+
+.ab-wb.ao-page .ao-stat-tile.is-good .ao-stat-value {
+  color: #34d399;
+}
+
+.ab-wb.ao-page .ao-stat-tile.is-warn .ao-stat-value {
+  color: #fbbf24;
+}
+
+.ab-wb.ao-page .ao-stat-label {
+  font-size: 9.5px;
+}
+
+.ab-wb.ao-page .ao-stat-sub {
+  font-size: 10px;
+}
+
+.ab-wb.ao-page .ao-download-btn {
+  margin-bottom: 0;
+}
+
+.ab-wb.ao-page .ao-clip-table {
+  margin-bottom: 0;
+  max-height: 220px;
+}
+
+.ab-wb.ao-page .ao-clip-row {
+  font-size: 10.5px;
+  padding: 4px 6px;
+  gap: 6px;
+}
+
+.ab-wb.ao-page .ao-clip-row--head {
+  font-size: 9.5px;
+}
+
+.ab-wb.ao-page .ao-clip-name {
+  font-size: 11px;
+}
+
+.ab-wb.ao-page .ao-saved {
+  color: #34d399;
+}
+
+.ab-wb.ao-page .ao-check-list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  gap: 5px;
+  max-height: 240px;
+}
+
+.ab-wb.ao-page .ao-check {
+  font-size: 11px;
+  line-height: 1.4;
+  padding: 5px 8px;
+  border-radius: 5px;
+  background: #1d1d1f;
+  border: 1px solid #2c2c30;
+  color: #cbd5e1;
+  gap: 6px;
+}
+
+.ab-wb.ao-page .ao-check-mark {
+  width: 16px;
+  height: 16px;
+  font-size: 10px;
+}
+
+.ab-wb.ao-page .ao-check.is-ok .ao-check-mark {
+  color: #34d399;
+  border-color: rgba(52, 211, 153, 0.4);
+  background: rgba(52, 211, 153, 0.14);
+}
+
+.ab-wb.ao-page .ao-check.is-warn .ao-check-mark {
+  color: #0e0e10;
+  background: #f59e0b;
+  border-color: #f59e0b;
 }

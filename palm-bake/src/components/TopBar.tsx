@@ -34,7 +34,7 @@ export function TopBar({
   onOpenHelp,
 }: TopBarProps) {
   return (
-    <header className="fixed top-0 left-0 right-0 z-20 flex h-14 items-center justify-between gap-2 sm:gap-4 border-b border-white/[0.08] bg-[#060A13]/95 px-3 sm:px-5">
+    <header className="fixed top-0 left-0 right-0 z-20 flex h-14 items-center justify-between gap-2 sm:gap-4 border-b border-white/[0.08] bg-[#0b0e15]/95 px-3 sm:px-5">
       {/* Zone 1: Brand wordmark */}
       <a
         href="#top"
@@ -42,9 +42,9 @@ export function TopBar({
           e.preventDefault();
           onSelectTab('files');
         }}
-        className="flex items-center gap-2 min-w-0 shrink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-red-500 rounded-md"
+        className="flex items-center gap-2 min-w-0 shrink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-500 rounded-md"
       >
-        <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-red-500/15 border border-red-500/30 text-red-400">
+        <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-amber-500/15 border border-amber-500/30 text-amber-400">
           <Layers className="h-3.5 w-3.5" aria-hidden="true" />
         </span>
         <span className="font-display text-sm sm:text-base font-bold tracking-tight text-white truncate">
@@ -65,7 +65,7 @@ export function TopBar({
               key={tab.id}
               type="button"
               onClick={() => onSelectTab(tab.id)}
-              className={`px-3 py-1 text-xs font-medium rounded-md transition-all whitespace-nowrap shrink-0 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-red-500 ${
+              className={`px-3 py-1 text-xs font-medium rounded-md transition-all whitespace-nowrap shrink-0 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-500 ${
                 isActive
                   ? 'bg-white/[0.10] text-white shadow-sm'
                   : 'text-slate-400 hover:text-slate-100 hover:bg-white/[0.04]'
@@ -84,7 +84,7 @@ export function TopBar({
           onClick={onOpenHelp}
           aria-label="How to use Weapon Bake"
           title="How to use Weapon Bake"
-          className="inline-flex h-8 w-8 items-center justify-center rounded-lg border border-white/10 text-slate-300 hover:bg-white/10 hover:text-white cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-red-500"
+          className="inline-flex h-8 w-8 items-center justify-center rounded-lg border border-white/10 text-slate-300 hover:bg-white/10 hover:text-white cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-500"
         >
           <CircleHelp className="h-4 w-4" aria-hidden="true" />
         </button>
@@ -100,7 +100,7 @@ export function TopBar({
           className={`inline-flex items-center gap-1.5 rounded-lg border px-2.5 sm:px-3 py-1.5 text-xs font-semibold transition-all disabled:opacity-50 whitespace-nowrap shrink-0 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-red-400 ${
             isTempBaked
               ? 'border-emerald-400/50 bg-emerald-500/15 text-emerald-200 hover:bg-emerald-500/25'
-              : 'border-red-500/35 bg-red-500/10 text-red-300 hover:bg-red-500/20 hover:border-red-400/50'
+              : 'border-amber-500/35 bg-amber-500/10 text-amber-300 hover:bg-amber-400/20 hover:border-red-400/50'
           }`}
         >
           {isTempBaking ? (
@@ -123,7 +123,7 @@ export function TopBar({
           type="button"
           onClick={onExportGLB}
           disabled={isExporting || isTempBaking}
-          className="inline-flex items-center gap-1.5 rounded-lg bg-red-500 px-2.5 sm:px-3.5 py-1.5 text-xs font-semibold text-white shadow-sm shadow-red-500/20 transition-colors hover:bg-red-400 disabled:opacity-50 whitespace-nowrap shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-red-300 cursor-pointer"
+          className="inline-flex items-center gap-1.5 rounded-lg bg-amber-500 text-[#0b0e15] px-2.5 sm:px-3.5 py-1.5 text-xs font-semibold text-white shadow-sm shadow-amber-500/20 transition-colors hover:bg-amber-400 disabled:opacity-50 whitespace-nowrap shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-red-300 cursor-pointer"
         >
           <Download className="h-3.5 w-3.5" aria-hidden="true" />
           <span className="hidden sm:inline">{isExporting ? 'Baking GLB...' : 'Export GLB'}</span>

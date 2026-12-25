@@ -1,7 +1,7 @@
 import variablesCssUrl from './styles/variables.css?url';
 import layoutCssUrl from './styles/layout.css?url';
 import componentsCssUrl from './styles/components.css?url';
-import toolIdentityCssUrl from '../../shared/components/toolIdentity.css?url';
+import studioWorkbenchCssUrl from '../../styles/studio-workbench.css?url';
 
 import { store, nextModelId } from './app/state.js';
 import { analyseGlb } from './glb/analyse.js';
@@ -18,24 +18,16 @@ import { initAdvancedPanel } from './ui/AdvancedPanel.js';
 import { initPipelineView } from './ui/PipelineView.js';
 import { initResultsPanel } from './ui/ResultsPanel.js';
 import { initModelCheck } from './ui/ModelCheck.js';
-import { renderToolIdentity } from '../../shared/components/ToolIdentity.js';
 
 /**
  * Mounts Optimise GLB into `container`, running the full AssetBench Environment
  * Pipeline (Geometry -> Material -> Texture/KTX2 -> LODs -> Performance Check).
  */
 export function mount(container) {
-  const stylesheets = [variablesCssUrl, layoutCssUrl, componentsCssUrl, toolIdentityCssUrl].map(injectStylesheet);
+  const stylesheets = [variablesCssUrl, layoutCssUrl, componentsCssUrl, studioWorkbenchCssUrl].map(injectStylesheet);
 
   container.innerHTML = '';
   container.appendChild(OptimiseGLBPage());
-  renderToolIdentity(document.getElementById('tool-identity'), {
-    mark: 'glb-cube',
-    eyebrow: 'Make your assets game ready',
-    title: 'Optimise',
-    accentTitle: 'GLB',
-    description: 'Decimate, repack to KTX2, merge materials, build LODs & check performance — right in your browser.',
-  });
 
   const downloadGlb = () => {
     const state = store.get();
@@ -91,6 +83,7 @@ export function mount(container) {
     initModelCheck(),
     initOptimiseButton(),
     initDownloadButtons(downloadGlb, downloadModularPack),
+    initWorkbenchChrome(downloadGlb),
   ].filter(Boolean);
 
   initUploadPanel({ onFilesSelected: addFiles, onValidationIssues: reportIssues });
@@ -362,5 +355,56 @@ function initDownloadButtons(downloadGlb, downloadModularPack) {
     btn.removeEventListener('click', downloadGlb);
     packBtn?.removeEventListener('click', downloadModularPack);
     unsubscribe();
+  };
+}
+
+
+function initWorkbenchChrome(downloadGlb) {
+  const headerExport = document.getElementById('og-header-export');
+  const bottomExport = document.getElementById('og-bottom-export');
+  const bottomReady = document.getElementById('og-bottom-ready');
+  const bottomMeta = document.getElementById('og-bottom-meta');
+  const fileCheck = document.getElementById('og-file-check');
+
+  headerExport?.addEventListener('click', downloadGlb);
+  bottomExport?.addEventListener('click', downloadGlb);
+
+  const bottomBtns = [...document.querySelectorAll('[data-og-bottom-preset]')];
+  bottomBtns.forEach((btn) => {
+    btn.addEventListener('click', () => {
+      const target = document.querySelector(`#preset-options [data-preset="${btn.dataset.ogBottomPreset}"]`);
+      target?.click();
+    });
+  });
+
+  const unsub = store.subscribe((state) => {
+    const model = state.models.find((m) => m.id === state.selectedModelId) || null;
+    const preset = model?.presetOverride || state.globalPreset || 'environment';
+    const hasOut = Boolean(model?.optimisedBuffer);
+    if (headerExport) headerExport.disabled = !hasOut;
+    if (bottomExport) bottomExport.disabled = !hasOut;
+    if (fileCheck) fileCheck.hidden = !model;
+    if (bottomReady) {
+      bottomReady.textContent = hasOut
+        ? '✓ Ready to export!'
+        : model
+          ? 'Ready to optimise'
+          : 'Load a model to begin';
+    }
+    if (bottomMeta) {
+      bottomMeta.textContent = model ? `${model.name} · ${preset}` : `${preset} preset`;
+    }
+    bottomBtns.forEach((b) => b.classList.toggle('is-active', b.dataset.ogBottomPreset === preset));
+    document.querySelectorAll('#og-workbench [data-og-step]').forEach((b) => {
+      const step = b.dataset.ogStep;
+      const active = hasOut ? step === 'output' : model ? step === 'geometry' : step === 'source';
+      b.classList.toggle('is-active', active);
+    });
+  });
+
+  return () => {
+    headerExport?.removeEventListener('click', downloadGlb);
+    bottomExport?.removeEventListener('click', downloadGlb);
+    unsub();
   };
 }

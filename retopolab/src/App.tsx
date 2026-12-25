@@ -372,9 +372,9 @@ export default function App() {
   };
 
   return (
-    <div className="min-h-screen w-full bg-[#060a13] text-[#e6edf7] p-2.5 sm:p-4 flex items-center justify-center">
+    <div className="min-h-screen w-full bg-[#0b0e15] text-[#e6edf7] p-2.5 sm:p-4 flex items-center justify-center">
       {/* Main Asset Bench Optimise GLB Container */}
-      <div className="w-full max-w-[1440px] bg-[#0a1120] border border-[#94a3b8]/[0.18] shadow-[0_24px_80px_rgba(0,0,0,0.75)] overflow-hidden relative bg-[radial-gradient(ellipse_55%_24%_at_16%_0%,rgba(239,68,68,0.11),transparent_70%),radial-gradient(ellipse_48%_22%_at_84%_0%,rgba(56,189,248,0.08),transparent_70%)]">
+      <div className="w-full max-w-[1440px] bg-[#0f131d] border border-[#94a3b8]/[0.18] shadow-[0_24px_80px_rgba(0,0,0,0.75)] overflow-hidden relative bg-[radial-gradient(ellipse_55%_24%_at_16%_0%,rgba(245, 158, 11,0.11),transparent_70%),radial-gradient(ellipse_48%_22%_at_84%_0%,rgba(56,189,248,0.08),transparent_70%)]">
         {/* Top Studio Bar */}
         <TopBar
           asset={asset}
@@ -446,10 +446,10 @@ export default function App() {
           </div>
 
           {/* Bottom Policy / Engine Metrics Strip */}
-          <div className="ab-panel-reticle border border-[#94a3b8]/[0.16] bg-[#0d1628] px-4 py-3.5 grid grid-cols-1 lg:grid-cols-[1fr_1.15fr] gap-4 items-center">
+          <div className="ab-panel-reticle border border-[#94a3b8]/[0.16] bg-[#111622] px-4 py-3.5 grid grid-cols-1 lg:grid-cols-[1fr_1.15fr] gap-4 items-center">
             <div className="space-y-1.5">
               <div className="flex items-center gap-2 text-[11px] font-bold tracking-[0.08em] uppercase">
-                <Cpu className="w-3.5 h-3.5 text-[#ef4444]" />
+                <Cpu className="w-3.5 h-3.5 text-[#f59e0b]" />
                 <span className="text-[#e6edf7]">
                   {result ? 'TOPOLOGY VALIDATION' : 'ASSET BENCH LOCAL ENGINE'}
                 </span>
@@ -467,7 +467,7 @@ export default function App() {
                 <button
                   type="button"
                   onClick={() => setQualityDrawerOpen(true)}
-                  className="inline-flex items-center gap-1.5 text-[11px] font-mono text-[#38bdf8] hover:text-[#ef4444] transition-colors cursor-pointer pt-0.5"
+                  className="inline-flex items-center gap-1.5 text-[11px] font-mono text-[#38bdf8] hover:text-[#f59e0b] transition-colors cursor-pointer pt-0.5"
                 >
                   <ClipboardCheck className="w-3 h-3" />
                   <span>Open full 10-check quality report</span>
@@ -476,10 +476,10 @@ export default function App() {
             </div>
 
             {/* 2-Row Stage Diff Comparison Table (Cyan Previous vs Emerald Post) */}
-            <div className="border border-[#94a3b8]/[0.16] bg-[#060a13] overflow-hidden">
+            <div className="border border-[#94a3b8]/[0.16] bg-[#0b0e15] overflow-hidden">
               <table className="w-full text-[11px] border-collapse">
                 <thead>
-                  <tr className="border-b border-[#94a3b8]/[0.14] text-[10px] font-mono uppercase tracking-wider text-[#6b7c94] bg-[#0a1120]">
+                  <tr className="border-b border-[#94a3b8]/[0.14] text-[10px] font-mono uppercase tracking-wider text-[#6b7c94] bg-[#0f131d]">
                     <th className="text-left font-medium px-3.5 py-2">MESH STAGE</th>
                     <th className="text-left font-medium px-3.5 py-2">QUADS / VERTICES</th>
                     <th className="text-right font-medium px-3.5 py-2">TRIANGLES</th>
@@ -517,12 +517,12 @@ export default function App() {
         </div>
 
         {/* Bottom Branded Footer Bar */}
-        <footer className="px-5 py-2.5 border-t border-[#94a3b8]/[0.16] bg-[#060a13] flex flex-wrap items-center justify-between gap-3 text-[11px] text-[#a5b4c8] select-none">
+        <footer className="px-5 py-2.5 border-t border-[#94a3b8]/[0.16] bg-[#0b0e15] flex flex-wrap items-center justify-between gap-3 text-[11px] text-[#a5b4c8] select-none">
           <div className="flex flex-wrap items-center gap-4">
             <span className="inline-flex items-center gap-2 font-semibold text-[#e6edf7]">
               <AssetBenchLogo size="sm" />
               <span>
-                Asset <span className="text-[#ef4444]">Bench</span>
+                Asset <span className="text-[#f59e0b]">Bench</span>
               </span>
             </span>
             <span className="text-[#334155]">|</span>
@@ -543,7 +543,7 @@ export default function App() {
           <div className="font-mono text-[10px] tracking-wider uppercase">
             <span className="text-[#38bdf8]">ASSETBENCH.CO.UK</span>
             <span className="text-[#475569] mx-1.5">·</span>
-            <span className="text-[#ef4444] font-semibold">RETOPO LAB</span>
+            <span className="text-[#f59e0b] font-semibold">RETOPO LAB</span>
           </div>
         </footer>
       </div>
@@ -577,7 +577,7 @@ export default function App() {
       <GuideModal open={guideModalOpen} onClose={() => setGuideModalOpen(false)} />
 
       {toastMessage && (
-        <div className="fixed bottom-4 right-4 z-50 px-4 py-2 bg-[#0d1628] border border-[#34d399]/75 text-[11px] font-medium text-[#e6edf7] shadow-[0_8px_28px_rgba(0,0,0,0.65)] pointer-events-none">
+        <div className="fixed bottom-4 right-4 z-50 px-4 py-2 bg-[#111622] border border-[#34d399]/75 text-[11px] font-medium text-[#e6edf7] shadow-[0_8px_28px_rgba(0,0,0,0.65)] pointer-events-none">
           {toastMessage}
         </div>
       )}

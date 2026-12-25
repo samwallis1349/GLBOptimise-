@@ -1,6 +1,16 @@
-import { ASSETS, MERCH, ANIMATION_PACKS, isModel } from './vaultCatalog.js';
+import { listedMapAngle, mapAnglePillHtml } from '../../shared/components/MapAnglePill.js';
+import { ASSETS, MERCH, ANIMATION_PACKS, isModel, isNewsArtPack } from './vaultCatalog.js';
 import { buyLink, PACK_PRICE } from './liveListings.js';
 import { SHOP_CATEGORIES, SHOP_PRODUCTS } from '../../shared/config/shopProducts.js';
+import { IMAGE_PACKS, imagePackPriceLabel } from '../../shared/config/imagePacks.js';
+import {
+  DESKTOP_EDITIONS,
+  DESKTOP_PRICE_GBP,
+  DESKTOP_PRICE_LABEL,
+  DESKTOP_COMPAT,
+  desktopCheckoutUrl,
+  isAvailableDesktopEdition,
+} from '../../shared/config/desktopCatalog.js';
 import { TRIPO_GUIDE_PATH, TRIPO_LINK_ATTRS } from '../../shared/config/tripo.js';
 import { trackApiEvent } from '../../shared/components/ApiLaunchModal.js';
 import { mountViewer, disposeActiveViewer, versionedUrl, VAULT_ASSET_VERSION } from './modelViewer.js';
@@ -23,10 +33,13 @@ const CAMERA_ANGLES = [
 
 const SHOP_TABS = [
   { id: 'all', label: 'All' },
+  { id: 'maps', label: 'Maps' },
+  { id: 'desktop', label: 'Windows Apps' },
   { id: 'colouring', label: 'Colouring Pages' },
   { id: 'animations', label: 'Animations' },
   { id: 'characters', label: '3D Characters' },
   { id: 'models', label: '3D Props & Models' },
+  { id: 'images', label: 'AI Art Packs' },
   { id: 'studio', label: 'Studio Orders' },
   { id: 'merch', label: 'Merch' },
 ];
@@ -53,6 +66,39 @@ function buildAllCatalogItems(studioLiveMap) {
   const items = [];
   let order = 100;
 
+  // 0. Local Windows Desktop Editions (one-time £9.99 offline Windows installers — only built & verified editions)
+  for (const ed of DESKTOP_EDITIONS) {
+    if (!isAvailableDesktopEdition(ed)) continue;
+    const checkoutHref = desktopCheckoutUrl(ed.toolId);
+    items.push({
+      id: `desktop-${ed.toolId}`,
+      slug: `desktop-${ed.toolId}`,
+      tab: 'desktop',
+      category: 'Windows Desktop App',
+      categoryLabel: `Windows App · ${ed.downloadSize} · Local Offline`,
+      name: ed.editionTitle,
+      shortDesc: `${ed.shortDesc} ${DESKTOP_COMPAT} · One-time purchase, no subscription.`,
+      longDesc: `${ed.shortDesc} Runs 100% locally on your Windows PC (${ed.downloadSize}, v${ed.version}) with zero compulsory uploads, native project saving, and offline activation on up to 2 PCs.`,
+      priceNum: DESKTOP_PRICE_GBP,
+      priceLabel: DESKTOP_PRICE_LABEL,
+      poster: versionedUrl(ed.preview),
+      posterHq: versionedUrl(ed.preview),
+      is3D: false,
+      isDesktopApp: true,
+      directCheckoutHref: checkoutHref,
+      ver: VAULT_ASSET_VERSION,
+      cameras: ['Isometric', 'Top-down', 'Side-on', '3/4 view'],
+      coverFit: true,
+      popularity: 260,
+      releaseOrder: 260,
+      viewHref: '/desktop',
+      actionHref: checkoutHref,
+      actionLabel: `Buy · ${DESKTOP_PRICE_LABEL}`,
+      download: '',
+      single: true,
+    });
+  }
+
   // 1. Real Colouring Pages FIRST on Shop (excluding Testing)
   for (const a of ASSETS) {
     if (a.sub !== 'colouring-pages' || isTestingItem(a)) continue;
@@ -72,6 +118,7 @@ function buildAllCatalogItems(studioLiveMap) {
       priceLabel: 'Free',
       poster,
       is3D: false,
+      aiGenerated: true,
       ver,
       cameras: ['Side-on', '3/4 view'],
       coverFit: false,
@@ -112,41 +159,149 @@ function buildAllCatalogItems(studioLiveMap) {
     });
   });
 
-  // 2. Real 3D Characters & Static 3D Models (built-in + live, excluding Testing)
+  // 2. Real 3D Characters, Character Kits & Static 3D Models (built-in + live, excluding Testing)
   for (const a of ASSETS) {
-    if (!isModel(a) || isTestingItem(a)) continue;
+    const isKit = a.kind === 'character-kit';
+    if ((!isModel(a) && !isKit) || isTestingItem(a)) continue;
     const ver = a.live || VAULT_ASSET_VERSION;
-    const isRigged = a.sub === 'rigged' || Boolean(a.clips?.length);
+    const isRigged = isKit || a.sub === 'rigged' || Boolean(a.clips?.length);
     const isFree = (a.price ?? 0) === 0;
-    const priceNum = isFree ? 0 : PACK_PRICE;
-    const priceLabel = isFree ? 'Free' : `£${PACK_PRICE}`;
-    const buy = buyLink(a);
-    const clipInfo = a.clips?.length ? `${a.clips.length} clips` : 'Static GLB';
+    const priceNum = isFree ? 0 : (Number(a.price) > 0 ? Number(a.price) : PACK_PRICE);
+    const priceLabel = isFree ? 'Free' : `£${priceNum}`;
+    const buy = !isKit && priceNum === PACK_PRICE ? buyLink(a) : '';
+    const clipInfo = isKit
+      ? `${a.shortBadge || `${a.heroes?.length || 4} Heroes`} · ${a.clips?.length || 5} anims · FBX & GLB`
+      : (a.clips?.length ? `${a.clips.length} clips` : 'Static GLB');
     items.push({
       id: a.id,
       slug: a.id,
       tab: isRigged ? 'characters' : 'models',
       category: isRigged ? '3D Characters' : '3D Props & Models',
-      categoryLabel: isRigged ? `3D Character · ${clipInfo}` : 'Static 3D Model',
+      categoryLabel: isKit ? `3D Character Kit · ${clipInfo}` : (isRigged ? `3D Character · ${clipInfo}` : 'Static 3D Model'),
       name: a.name,
       shortDesc: a.tagline || a.description || (isRigged ? 'Rigged & animated game-ready 3D character.' : 'Game-ready static GLB model.'),
       longDesc: a.description || a.hook || a.tagline || 'Game-ready GLB model optimised for Unity, Unreal Engine, Godot, Blender and Three.js.',
       priceNum,
       priceLabel,
       poster: img(a.id, true, ver),
-      is3D: true,
-      modelUrl: a.model,
+      is3D: Boolean(a.model),
+      aiGenerated: true,
+      modelUrl: a.model || '',
       ver,
       cameras: camerasForAsset(a, true),
       coverFit: false,
-      popularity: isRigged ? 90 + (a.clips?.length || 0) : 70,
-      releaseOrder: a.live ? 200 : order--,
+      popularity: isKit ? 225 : (isRigged ? 90 + (a.clips?.length || 0) : 70),
+      releaseOrder: isKit ? 240 : (a.live ? 200 : order--),
       viewHref: `/shop/${encodeURIComponent(a.id)}`,
-      actionHref: isFree ? a.model : (buy || `/shop/${encodeURIComponent(a.id)}`),
-      actionLabel: isFree ? 'Download GLB' : (buy ? `Buy · ${priceLabel}` : 'View'),
-      download: isFree ? `${a.id}.glb` : '',
+      actionHref: isFree && a.model ? a.model : (buy || `/shop/${encodeURIComponent(a.id)}`),
+      actionLabel: isFree && a.model ? 'Download GLB' : `Buy · ${priceLabel}`,
+      download: isFree && a.model ? `${a.id}.glb` : '',
+      ...(isKit ? { single: true } : {}),
     });
   }
+
+  // 2a. 🗺 Isometric maps (16 Dec 2026: published by Habitat's Shop Agent from the Elite Digital Artist's Map Maker).
+  // Only maps that can actually be had are listed: a free ZIP, or a price for the paid pack.
+  for (const a of ASSETS) {
+    if (a.cat !== 'maps' || a.sub !== 'maps' || isTestingItem(a)) continue;
+    const priceNum = Number(a.price);
+    const isFree = priceNum === 0 && Boolean(a.downloadZip);
+    if (!isFree && !(priceNum > 0)) continue;
+    const ver = a.live || VAULT_ASSET_VERSION;
+    const priceLabel = isFree ? 'Free' : `£${priceNum.toFixed(2).replace(/\.00$/, '')}`;
+    items.push({
+      id: a.id,
+      slug: a.id,
+      tab: 'maps',
+      category: 'Maps',
+      categoryLabel: 'Isometric Map',
+      name: a.name,
+      shortDesc: a.tagline || 'Empty isometric game map.',
+      longDesc: a.description || a.tagline || 'Empty isometric game map.',
+      priceNum: isFree ? 0 : priceNum,
+      priceLabel,
+      poster: img(a.id, false, ver),
+      posterHq: img(a.id, false, ver),
+      is3D: false,
+      isWideMap: true,
+      mapAngle: listedMapAngle(a),
+      aiGenerated: true,
+      ver,
+      cameras: camerasForAsset(a, false),
+      coverFit: true,
+      popularity: 175,
+      releaseOrder: a.live ? 225 : order--,
+      viewHref: `/shop/${encodeURIComponent(a.id)}`,
+      actionHref: isFree ? a.downloadZip : `/shop/${encodeURIComponent(a.id)}`,
+      actionLabel: isFree ? 'Download' : `Buy · ${priceLabel}`,
+      download: isFree ? `${a.id}-pack.zip` : '',
+      ...(isFree ? {} : { single: true }),
+    });
+  }
+
+  // 2a2. 📰 News art packs (18 Dec 2026: published by Habitat's Shop Agent, 25 AI news pictures per paid ZIP)
+  for (const a of ASSETS) {
+    if (!isNewsArtPack(a) || isTestingItem(a)) continue;
+    const priceNum = Number(a.price);
+    if (!(priceNum > 0)) continue;
+    const ver = a.live || VAULT_ASSET_VERSION;
+    const count = Array.isArray(a.gallery) && a.gallery.length ? a.gallery.length : Number(a.specs?.images) || 25;
+    items.push({
+      id: a.id,
+      slug: a.id,
+      tab: 'images',
+      category: 'AI Image Packs',
+      categoryLabel: `AI News Art Pack · ${count} images`,
+      name: a.name,
+      shortDesc: a.tagline || 'AI-generated news pictures.',
+      longDesc: a.description || a.tagline || 'AI-generated news pictures.',
+      priceNum,
+      priceLabel: `£${priceNum.toFixed(2).replace(/\.00$/, '')}`,
+      poster: img(a.id, true, ver),
+      is3D: false,
+      aiGenerated: true,
+      ver,
+      cameras: camerasForAsset(a, false),
+      coverFit: false,
+      popularity: 70,
+      releaseOrder: a.live ? 206 : order--,
+      viewHref: `/shop/${encodeURIComponent(a.id)}`,
+      actionHref: `/shop/${encodeURIComponent(a.id)}`,
+      actionLabel: `Buy · £${priceNum.toFixed(2).replace(/\.00$/, '')}`,
+      download: '',
+      single: true,
+    });
+  }
+
+  // 2b. AI Image Packs (paid ZIPs, instant download after basket checkout)
+  IMAGE_PACKS.forEach((p, idx) => {
+    const priceLabel = imagePackPriceLabel(p);
+    items.push({
+      id: p.id,
+      slug: p.id,
+      tab: 'images',
+      category: 'AI Image Packs',
+      categoryLabel: `AI Image Pack · ${p.count} images`,
+      name: p.name,
+      shortDesc: p.tagline,
+      longDesc: `${p.count} hand-checked AI-generated images. Commercial use, instant download.`,
+      priceNum: Number(p.priceGbp),
+      priceLabel,
+      poster: versionedUrl(p.cover, '20261213'),
+      is3D: false,
+      aiGenerated: true,
+      ver: VAULT_ASSET_VERSION,
+      cameras: ['Isometric', 'Top-down', 'Side-on', '3/4 view'],
+      coverFit: false,
+      popularity: 80 - idx,
+      releaseOrder: 230 - idx,
+      viewHref: `/shop/${encodeURIComponent(p.id)}`,
+      actionHref: `/shop/${encodeURIComponent(p.id)}`,
+      actionLabel: `Buy · ${priceLabel}`,
+      download: '',
+      single: true,
+    });
+  });
 
   // 3. Real Studio Orders (excluding any marked Testing / liveEnabled: false)
   for (const p of SHOP_PRODUCTS) {
@@ -163,7 +318,9 @@ function buildAllCatalogItems(studioLiveMap) {
       longDesc: p.description,
       priceNum: p.priceGbp,
       priceLabel: `£${p.priceGbp}`,
-      poster: versionedUrl(p.image),
+      // 16 Dec 2026: services get their own amber "made to order" picture (scripts/make-studio-thumbs.mjs) so they
+      // stand out from the tools, which use the plain art
+      poster: versionedUrl(`/thumbnails/studio/${p.id}.webp`),
       is3D: false,
       ver: VAULT_ASSET_VERSION,
       cameras: ['Isometric', 'Top-down', 'Side-on', '3/4 view'],
@@ -200,6 +357,7 @@ function buildAllCatalogItems(studioLiveMap) {
       priceLabel,
       poster,
       is3D: false,
+      aiGenerated: true,
       ver: VAULT_ASSET_VERSION,
       cameras: ['3/4 view', 'Side-on'],
       coverFit: false,
@@ -215,13 +373,28 @@ function buildAllCatalogItems(studioLiveMap) {
   return items;
 }
 
+const BASKET_ICON_SVG = `<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="9" cy="20" r="1.5"/><circle cx="18" cy="20" r="1.5"/><path d="M2 3h3l2.4 12.2a2 2 0 0 0 2 1.6h8.9a2 2 0 0 0 2-1.6L22 7H6"/></svg>`;
+
 function productCardHtml(item) {
+  const cardClasses = [
+    'ab-pcard',
+    item.coverFit ? 'ab-pcard--cover' : '',
+    item.isWideMap ? 'ab-pcard--wide' : '',
+    item.isDesktopApp ? 'ab-pcard--desktop' : '',
+  ].filter(Boolean).join(' ');
+  const actsHtml = item.isDesktopApp
+    ? `<a class="ab-pcard__add ab-pcard__buy" href="${esc(item.directCheckoutHref)}">⬇ Buy ${esc(item.priceLabel)}</a>
+       <a class="ab-pcard__view" href="${esc(item.viewHref)}">Details</a>`
+    : `<button type="button" class="ab-pcard__add" data-basket-add="${esc(item.id)}" aria-label="Add ${esc(item.name)} to basket" title="Add to basket">${BASKET_ICON_SVG}<span>Add</span></button>
+       <a class="ab-pcard__view" href="${esc(item.viewHref)}">View</a>`;
   return `
-    <article class="ab-pcard${item.coverFit ? ' ab-pcard--cover' : ''}" data-card-id="${esc(item.id)}"${item.is3D ? ` data-model-url="${esc(item.modelUrl)}" data-poster-url="${esc(item.poster)}" data-model-ver="${esc(item.ver)}"` : ''}>
+    <article class="${cardClasses}" data-card-id="${esc(item.id)}"${item.is3D ? ` data-model-url="${esc(item.modelUrl)}" data-poster-url="${esc(item.poster)}" data-model-ver="${esc(item.ver)}"` : ''}>
       <div class="ab-pcard__media" data-card-stage>
         <a class="ab-pcard__img-link" href="${esc(item.viewHref)}" aria-label="View ${esc(item.name)}">
-          <img class="ab-pcard__poster" src="${esc(item.poster)}" alt="${esc(item.name)}" loading="lazy" decoding="async" width="480" height="480" />
+          <img class="ab-pcard__poster" src="${esc(item.poster)}" alt="${esc(item.name)}" loading="lazy" decoding="async" width="${item.isWideMap ? 768 : 480}" height="${item.isWideMap ? 512 : 480}" />
         </a>
+        ${item.isDesktopApp ? `<span class="ab-pcard__ai ab-pcard__ai--win">Windows 10/11 · Offline</span>` : (item.aiGenerated ? `<span class="ab-pcard__ai" aria-label="AI generated asset">AI generated</span>` : '')}
+        ${mapAnglePillHtml(item.mapAngle)}
         ${item.is3D ? `<button type="button" class="ab-pcard__3d" data-card-spin aria-label="Spin ${esc(item.name)} in 3D">⟳ 3D</button>` : ''}
       </div>
       <div class="ab-pcard__body">
@@ -231,8 +404,7 @@ function productCardHtml(item) {
         <div class="ab-pcard__foot">
           <span class="ab-pcard__price${item.priceNum === 0 ? ' is-free' : ''}">${esc(item.priceLabel)}</span>
           <div class="ab-pcard__acts">
-            <button type="button" class="ab-pcard__add" data-basket-add="${esc(item.id)}">Add to basket</button>
-            <a class="ab-pcard__view" href="${esc(item.viewHref)}">View</a>
+            ${actsHtml}
           </div>
         </div>
       </div>
@@ -297,7 +469,7 @@ export function render(container) {
 
   const studioLiveMap = Object.fromEntries(SHOP_PRODUCTS.map((p) => [p.id, Boolean(p.defaultLiveEnabled)]));
   const urlTab = new URLSearchParams(window.location.search).get('tab');
-  let selectedTab = SHOP_TABS.some((t) => t.id === urlTab) ? urlTab : 'all';
+  let selectedTab = SHOP_TABS.some((t) => t.id === urlTab) ? urlTab : 'animations';
   let selectedCamera = null;
   let sortBy = 'popular';
   let browserIndex = 0;
@@ -316,7 +488,7 @@ export function render(container) {
       <div class="ab-shop-hero__glow" aria-hidden="true"></div>
       <div class="container ab-shop-hero__inner">
         <div>
-          <p class="ab-shop-hero__eyebrow">Asset Bench UK Studio · assetbench.co.uk</p>
+          <p class="ab-shop-hero__eyebrow">Asset Bench UK Studio · assetbench.co.uk · Includes AI generated content</p>
           <h1>Pick your camera. Get assets drawn for it.</h1>
           <p class="ab-shop-hero__lead">Rigged 3D characters, static GLB props, printable colouring packs, Studio production orders and merch — crafted for real game cameras.</p>
 
@@ -364,14 +536,14 @@ export function render(container) {
               Asset Bench Browser
               <span>— pick a shop category to scroll those packs</span>
             </div>
-            <span class="ab-browser__browsing" data-browsing-lbl>Browsing: All</span>
+            <span class="ab-browser__browsing" data-browsing-lbl>Browsing: Animations</span>
           </div>
           <div class="ab-browser__cats" role="tablist" aria-label="Shop categories" data-browser-cats>
             ${SHOP_TABS.map((t) => `<button type="button" role="tab" class="ab-browser__cat" data-shop-tab="${esc(t.id)}" aria-selected="false"><span>${esc(t.label)}</span><small data-tab-count="${esc(t.id)}">0</small></button>`).join('')}
           </div>
         </div>
 
-        <div class="ab-browser__grid">
+        <div class="ab-browser__grid" data-browser-grid>
           <div class="ab-coverflow">
             <button type="button" class="ab-coverflow__nav" data-cf-prev aria-label="Previous item">‹</button>
             <div class="ab-coverflow__stage" data-cf-stage></div>
@@ -432,9 +604,22 @@ export function render(container) {
       </div>
     </section>
 
-    <!-- 6. Two Feature Banners linking to Standalone Robot Lair & Merch Studio -->
-    <section class="ab-banners" aria-label="Interactive studios">
-      <div class="container ab-banners__grid">
+    <!-- 6. Feature Banners: Local Windows Downloads, Robot Lair & Merch Studio -->
+    <section class="ab-banners" aria-label="Desktop downloads and interactive studios">
+      <div class="container ab-banners__grid ab-banners__grid--3">
+        <a class="ab-fbanner ab-fbanner--desktop" href="/desktop">
+          <div class="ab-shop__rim-top" aria-hidden="true"></div>
+          <div class="ab-fbanner__art" aria-hidden="true">
+            <img src="${versionedUrl('/thumbnails/iso-scene-builder.webp')}" alt="" loading="lazy" decoding="async" width="600" height="400" />
+          </div>
+          <div class="ab-fbanner__content">
+            <p class="ab-fbanner__eyebrow">Local Windows Download · £9.99 One-Time</p>
+            <h2>AssetBench Desktop — Windows Editions</h2>
+            <p>Install Isometric World Animator directly on Windows 10 &amp; 11 (90.6 MB). 100% local offline processing, native project saving, no monthly subscription.</p>
+          </div>
+          <span class="ab-btn ab-btn--primary ab-fbanner__cta">Browse Windows Apps →</span>
+        </a>
+
         <a class="ab-fbanner" href="/robot-lair">
           <div class="ab-shop__rim-top" aria-hidden="true"></div>
           <div class="ab-fbanner__art" aria-hidden="true">
@@ -503,6 +688,7 @@ export function render(container) {
   const camHintEl = root.querySelector('[data-cam-hint]');
   const camCountEl = root.querySelector('[data-cam-count]');
   const browsingLbl = root.querySelector('[data-browsing-lbl]');
+  const browserGrid = root.querySelector('[data-browser-grid]');
   const cfStage = root.querySelector('[data-cf-stage]');
   const spotlightEl = root.querySelector('[data-spotlight]');
   const gridHeading = root.querySelector('[data-grid-heading]');
@@ -555,19 +741,32 @@ export function render(container) {
     const active = scoped[browserIndex];
     const prev = scoped[(browserIndex - 1 + total) % total];
     const next = scoped[(browserIndex + 1) % total];
+    const isWide = Boolean(active.isWideMap || selectedTab === 'maps');
+    if (browserGrid) browserGrid.classList.toggle('ab-browser__grid--wide', isWide);
+
+    const activeSrc = active.posterHq || active.poster;
+    const prevSrc = prev.posterHq || prev.poster;
+    const nextSrc = next.posterHq || next.poster;
 
     cfStage.innerHTML = `
       <div class="ab-coverflow__plinth" aria-hidden="true"></div>
-      ${total >= 3 ? `<button type="button" class="ab-coverflow__peek ab-coverflow__peek--prev${prev.coverFit ? ' is-cover' : ''}" data-cf-prev aria-label="Previous: ${esc(prev.name)}"><img src="${esc(prev.poster)}" alt="" loading="lazy" decoding="async" width="240" height="240" /></button>` : ''}
-      ${total >= 2 ? `<button type="button" class="ab-coverflow__peek ab-coverflow__peek--next${next.coverFit ? ' is-cover' : ''}" data-cf-next aria-label="Next: ${esc(next.name)}"><img src="${esc(next.poster)}" alt="" loading="lazy" decoding="async" width="240" height="240" /></button>` : ''}
-      <a class="ab-coverflow__main${active.coverFit ? ' is-cover' : ''}" href="${esc(active.viewHref)}" aria-label="Open ${esc(active.name)}">
+      ${total >= 3 ? `<button type="button" class="ab-coverflow__peek ab-coverflow__peek--prev${prev.coverFit ? ' is-cover' : ''}${isWide ? ' is-wide' : ''}" data-cf-prev aria-label="Previous: ${esc(prev.name)}"><img src="${esc(prevSrc)}" alt="" loading="lazy" decoding="async" width="${isWide ? 480 : 240}" height="${isWide ? 320 : 240}" /></button>` : ''}
+      ${total >= 2 ? `<button type="button" class="ab-coverflow__peek ab-coverflow__peek--next${next.coverFit ? ' is-cover' : ''}${isWide ? ' is-wide' : ''}" data-cf-next aria-label="Next: ${esc(next.name)}"><img src="${esc(nextSrc)}" alt="" loading="lazy" decoding="async" width="${isWide ? 480 : 240}" height="${isWide ? 320 : 240}" /></button>` : ''}
+      <a class="ab-coverflow__main${active.coverFit ? ' is-cover' : ''}${isWide ? ' is-wide' : ''}" href="${esc(active.viewHref)}" aria-label="Open ${esc(active.name)}">
         <div class="ab-shop__rim-top" aria-hidden="true"></div>
-        <img src="${esc(active.poster)}" alt="${esc(active.name)}" loading="lazy" decoding="async" width="480" height="480" />
+        <img src="${esc(activeSrc)}" alt="${esc(active.name)}" loading="eager" decoding="async" width="${isWide ? 1024 : 560}" height="${isWide ? 683 : 560}" />
+        ${mapAnglePillHtml(active.mapAngle)}
         ${active.is3D ? '<span class="ab-coverflow__badge">3D</span>' : ''}
+        ${active.isDesktopApp ? '<span class="ab-coverflow__badge">WINDOWS .EXE</span>' : ''}
       </a>
     `;
 
     const counter = `${String(browserIndex + 1).padStart(2, '0')} / ${String(total).padStart(2, '0')}`;
+    const primaryActionHtml = active.isDesktopApp
+      ? `<a class="ab-btn ab-btn--primary" href="${esc(active.directCheckoutHref)}">⬇ Buy Windows Edition · ${esc(active.priceLabel)}</a>
+         <a class="ab-btn ab-btn--surface" href="${esc(active.viewHref)}">View Desktop Details →</a>`
+      : `<a class="ab-btn ab-btn--primary" href="${esc(active.viewHref)}">Open ${esc(active.name)} →</a>
+         <button type="button" class="ab-btn ab-btn--surface" data-basket-add="${esc(active.id)}">🛒 Add · ${esc(active.priceLabel)}</button>`;
     spotlightEl.innerHTML = `
       <div class="ab-spotlight__meta">
         <span class="ab-spotlight__cat">${esc(active.category)}</span>
@@ -577,8 +776,7 @@ export function render(container) {
       <h2>${esc(active.name)}</h2>
       <p class="ab-spotlight__desc">${esc(active.longDesc)}</p>
       <div class="ab-spotlight__acts">
-        <a class="ab-btn ab-btn--primary" href="${esc(active.viewHref)}">Open ${esc(active.name)} →</a>
-        <button type="button" class="ab-btn ab-btn--surface" data-basket-add="${esc(active.id)}">🛒 Add · ${esc(active.priceLabel)}</button>
+        ${primaryActionHtml}
         <button type="button" class="ab-btn ab-btn--gold-outline" data-cf-surprise ${total <= 1 ? 'disabled' : ''}>🔀 Surprise me</button>
       </div>
       <select class="ab-spotlight__jump" data-cf-jump aria-label="Jump directly to product">
@@ -592,6 +790,7 @@ export function render(container) {
     const studioItems = allItems.filter((x) => x.tab === 'studio');
     studioTrack.innerHTML = studioItems.map((s) => `
       <article class="ab-studio-card">
+        <a class="ab-studio-card__pic" href="${esc(s.viewHref)}" tabindex="-1" aria-hidden="true"><img src="${esc(s.poster)}" alt="" width="1024" height="1024" loading="lazy" decoding="async" /></a>
         <div>
           <div class="ab-studio-card__top">
             <span class="ab-studio-card__ico" aria-hidden="true">${s.icon || '🏭'}</span>
@@ -603,7 +802,10 @@ export function render(container) {
         </div>
         <div class="ab-studio-card__foot">
           <span class="ab-studio-card__eta">⏱ ${esc(s.eta || '1–24 hr')}</span>
-          <a class="ab-studio-card__cta" href="${esc(s.viewHref)}">Order →</a>
+          <div class="ab-studio-card__acts">
+            <button type="button" class="ab-studio-card__cart" data-basket-add="${esc(s.id)}" aria-label="Add ${esc(s.name)} to basket" title="Add to basket">${BASKET_ICON_SVG}</button>
+            <a class="ab-studio-card__cta" href="${esc(s.viewHref)}">Order →</a>
+          </div>
         </div>
       </article>
     `).join('');
@@ -649,6 +851,7 @@ export function render(container) {
     camClearBtn.hidden = !selectedCamera;
     if (selectedCamera) camClearBtn.textContent = `Camera: ${selectedCamera} ×`;
 
+    prodGrid.classList.toggle('ab-prod-grid--maps', selectedTab === 'maps');
     prodGrid.innerHTML = gridItems.length
       ? gridItems.map(productCardHtml).join('')
       : '<p class="vlt-empty">No matching items for this filter yet.</p>';
@@ -679,7 +882,7 @@ export function render(container) {
         browserIndex = 0;
         try {
           const u = new URL(window.location.href);
-          if (next === 'all') u.searchParams.delete('tab');
+          if (next === 'animations') u.searchParams.delete('tab');
           else u.searchParams.set('tab', next);
           window.history.replaceState(null, '', u.pathname + u.search);
         } catch {}
@@ -725,11 +928,11 @@ export function render(container) {
       const item = itemById.get(addBtn.dataset.basketAdd);
       if (item) {
         addToBasket(item);
-        const prev = addBtn.textContent;
-        addBtn.textContent = '✓ Added';
+        const prev = addBtn.innerHTML;
+        addBtn.textContent = addBtn.classList.contains('ab-studio-card__cart') ? '✓' : '✓ Added';
         addBtn.classList.add('is-added');
         setTimeout(() => {
-          addBtn.textContent = prev;
+          addBtn.innerHTML = prev;
           addBtn.classList.remove('is-added');
         }, 1200);
       }
@@ -797,6 +1000,12 @@ export function render(container) {
   root.querySelector('[data-tripo-banner]')?.addEventListener('click', () => trackApiEvent('tripo_banner_click'));
 
   renderAll();
+  if (urlTab && SHOP_TABS.some((t) => t.id === urlTab)) {
+    requestAnimationFrame(() => {
+      const target = root.querySelector('[data-browser]') || root.querySelector('[data-prod-grid]');
+      target?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    });
+  }
   if (new URLSearchParams(location.search).get('basket') === '1') {
     basket.open();
   }

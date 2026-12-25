@@ -1,13 +1,7 @@
 import './app-icon-generator.css';
+import studioWorkbenchCssUrl from '../../styles/studio-workbench.css?url';
+import { wbHeader, wbPipeline, wbIcon, WB_ICONS } from '../../shared/components/StudioWorkbench.js';
 import {
-  createStudioPage,
-  createStudioCard,
-  createModeTabs,
-  createStudioWorkspace,
-  createStudioStage,
-  createDockButton,
-  createDockSeparator,
-  createStudioPanel,
   createStudioSection,
   createSegmentedToggle,
   createChipGroup,
@@ -16,7 +10,6 @@ import {
   createToggleRow,
   createKeyValue,
   createPrimaryButton,
-  createInfoStrip,
   createStudioModal,
   bindStudioShortcuts,
   createFisheyeLensOrb,
@@ -49,6 +42,14 @@ import {
   slugifyName,
 } from './exporter.js';
 import { SAMPLE_2D_IMAGE_LABEL, SAMPLE_2D_IMAGE_URL } from '../../shared/config/sampleImage.js';
+
+function injectStylesheet(href) {
+  const link = document.createElement('link');
+  link.rel = 'stylesheet';
+  link.href = href;
+  document.head.appendChild(link);
+  return link;
+}
 
 const ICON_SVG = {
   examples:
@@ -145,6 +146,8 @@ const PACK_EXPORT_PRESETS = EXPORT_SIZE_PRESETS.filter(
 );
 
 export function mount(container) {
+  const workbenchLink = injectStylesheet(studioWorkbenchCssUrl);
+
   const state = {
     modeTab: 'examples',
     inputTab: 'examples',
@@ -180,59 +183,222 @@ export function mount(container) {
     config: { ...DEFAULT_ICON_CONFIG },
   };
 
-  // ==================== PAGE & STUDIO CARD ====================
-  const page = createStudioPage({ toolId: 'app-icon-generator' });
-  const card = createStudioCard({ ariaLabel: 'Icon Generator Studio' });
+  // ==================== WORKBENCH SHELL (.ab-wb) ====================
+  const pageWrap = document.createElement('div');
+  pageWrap.className = 'aig-page-wrap';
+  pageWrap.dataset.toolId = 'app-icon-generator';
 
-  const modeTabs = createModeTabs({
-    tabs: [
-      { id: 'examples', label: 'Icon Examples' },
-      { id: 'upload', label: 'Upload & Prompt' },
-      { id: 'effects', label: 'Effects & Export' },
-    ],
-    activeId: state.modeTab,
-    onChange: (id) => handleModeTabChange(id),
-  });
+  const workbench = document.createElement('section');
+  workbench.className = 'aig-wb ab-wb';
+  workbench.id = 'aig-workbench';
+  workbench.setAttribute('aria-label', 'Icon Generator Studio');
 
-  const topbarMeta = document.createElement('div');
-  topbarMeta.className = 'ab-studio-topbar__meta';
+  workbench.innerHTML = `
+    ${wbHeader({
+      title: 'ICON GENERATOR',
+      subtitle: 'ASSETBENCH.CO.UK · ALPHA CUTOUT · AI PROMPT · APPLE SPEC · XCODE & ANDROID',
+      actionId: 'aig-header-export',
+      actionLabel: 'Export Icon',
+      statusId: 'aig-header-spec',
+      statusText: 'APPLE SPEC · 22.5%',
+    })}
+
+    ${wbPipeline(
+      [
+        { num: 1, label: 'Icon Examples', active: true, attrs: 'data-wb-step="examples" data-tab-id="examples"' },
+        { num: 2, label: 'Upload & Prompt', attrs: 'data-wb-step="upload" data-tab-id="upload"' },
+        { num: 3, label: 'Alpha Cutout', attrs: 'data-wb-step="cutout"' },
+        { num: 4, label: 'Style & FX', attrs: 'data-wb-step="effects" data-tab-id="effects"' },
+        { num: 5, label: 'Export Pack', attrs: 'data-wb-step="export"' },
+      ],
+      'Icon Generator workflow pipeline',
+    )}
+
+    <div class="ab-wb__body">
+      <aside class="ab-wb__rail ab-wb__rail--left ab-wb__scroll" id="aig-rail-left" aria-label="Source artwork and AI prompt">
+        <div class="ab-wb__card" id="aig-source-card">
+          <div class="ab-wb__card-head">
+            <span class="ab-wb__card-title">${wbIcon(WB_ICONS.image)} Starting Point</span>
+            <span class="ab-wb__val-badge" id="aig-inputs-spec">${EXAMPLES.length} EXAMPLES</span>
+          </div>
+          <div class="aig-card-body" id="aig-source-body"></div>
+        </div>
+
+        <div class="ab-wb__card ab-wb__card--amber" id="aig-prompt-card">
+          <div class="ab-wb__card-head">
+            <span class="ab-wb__card-title ab-wb__card-title--amber">${wbIcon(WB_ICONS.sparkles)} AI Prompt Crafter</span>
+            <span class="ab-wb__val-badge" id="aig-prompt-spec">AUTO-ANALYSED</span>
+          </div>
+          <div class="aig-card-body" id="aig-prompt-body"></div>
+        </div>
+      </aside>
+
+      <main class="ab-wb__stage aig-stage" id="aig-stage-main" aria-label="Live icon preview stage">
+        <div class="ab-wb__vbar" id="aig-vbar" role="toolbar" aria-label="Stage view modes and actions"></div>
+        <div class="aig-stage__viewport" id="aig-stage-viewport" data-bg="dark"></div>
+        <div class="aig-stage__drop" id="aig-stage-drop">
+          <span class="aig-stage__drop-title">Drop an image here</span>
+          <span class="aig-stage__drop-sub">PNG · JPG · WebP · SVG · Or drag any example onto Stage</span>
+        </div>
+        <div class="ab-wb__vfoot aig-vfoot" id="aig-vfoot">
+          <span class="ab-wb__vfoot-brand">ASSETBENCH</span>
+          <span class="ab-wb__val-badge" id="aig-stage-title">${state.itemName}</span>
+          <span class="ab-wb__vfoot-hint ab-wb__mono" id="aig-stage-size">1024 × 1024 px · 100%</span>
+          <span class="aig-stage-badge" id="aig-stage-badge">
+            <span class="aig-stage-badge__dot" id="aig-stage-badge-dot" aria-hidden="true"></span>
+            <span id="aig-stage-badge-text">LIVE + IPHONE</span>
+          </span>
+          <span class="ab-wb__vsep" aria-hidden="true"></span>
+          <div class="aig-vfoot-scale" id="aig-vfoot-scale"></div>
+        </div>
+      </main>
+
+      <aside class="ab-wb__rail ab-wb__rail--right ab-wb__scroll" id="aig-rail-right" aria-label="Alpha Cutout, styles and export">
+        <div class="ab-wb__card" id="aig-cutout-card">
+          <div class="ab-wb__card-head">
+            <span class="ab-wb__card-title">${wbIcon(WB_ICONS.sparkles)} Background Remover</span>
+            <span class="ab-wb__val-badge ab-wb__kv-v--emerald">ALPHA CUTOUT</span>
+          </div>
+          <div class="aig-card-body" id="aig-cutout-body"></div>
+        </div>
+
+        <div class="ab-wb__card" id="aig-config-card">
+          <div class="ab-wb__card-head">
+            <span class="ab-wb__card-title ab-wb__card-title--amber">${wbIcon(WB_ICONS.sliders)} Style &amp; Export</span>
+            <span class="ab-wb__val-badge" id="aig-config-spec">LIVE RENDER</span>
+          </div>
+          <div class="aig-card-body" id="aig-config-body"></div>
+        </div>
+
+        <div class="ab-wb__card ab-wb__card--amber" id="aig-export-card">
+          <div class="ab-wb__card-head">
+            <span class="ab-wb__card-title ab-wb__card-title--amber">${wbIcon(WB_ICONS.download)} Icon Set &amp; Export</span>
+          </div>
+          <div class="aig-card-body" id="aig-export-body"></div>
+        </div>
+      </aside>
+    </div>
+
+    <footer class="ab-wb__bottom">
+      <div class="ab-wb__bottom-left">
+        <span class="ab-wb__bottom-label">Export Packs &amp; Specs</span>
+        <span class="ab-wb__bottom-sub" id="aig-bottom-output">180 × 180 px · PNG</span>
+      </div>
+
+      <div class="ab-wb__strip ab-wb__scroll" id="aig-bottom-strip" role="group" aria-label="Quick export presets">
+        <button type="button" class="ab-wb__strip-card is-active" data-bottom-pack="custom">
+          <span class="ab-wb__strip-title">Single Icon</span>
+          <span class="ab-wb__strip-meta">PNG · WebP · ICO · SVG</span>
+        </button>
+        ${PACK_EXPORT_PRESETS.map(
+          (p) => `
+          <button type="button" class="ab-wb__strip-card" data-bottom-pack="${p.id}" title="${p.summary}">
+            <span class="ab-wb__strip-title">${p.label}</span>
+            <span class="ab-wb__strip-meta">${p.summary}</span>
+          </button>`
+        ).join('')}
+      </div>
+
+      <div class="ab-wb__bottom-right">
+        <div class="ab-wb__ready-stack">
+          <button type="button" class="ab-wb__btn ab-wb__btn--amber" id="aig-bottom-export">
+            ${wbIcon(WB_ICONS.download)}
+            <span id="aig-bottom-export-label">Export Icon</span>
+          </button>
+          <span class="ab-wb__ready-tag" id="aig-bottom-ready">Space: Raw · Ctrl+S: Export</span>
+        </div>
+      </div>
+    </footer>
+  `;
+
+  // Header utility buttons (? How to Use, All Sizes Sheet) + Export CTA
+  const headerRight = workbench.querySelector('.ab-wb__header-right');
+  const headerExportBtn = workbench.querySelector('#aig-header-export');
+  const statusSpec = workbench.querySelector('#aig-header-spec');
+
   const tutorialBtn = document.createElement('button');
   tutorialBtn.type = 'button';
-  tutorialBtn.className = 'ab-studio-btn';
+  tutorialBtn.className = 'ab-wb__btn';
   tutorialBtn.textContent = '? How to Use';
+
   const inspectAllBtn = document.createElement('button');
   inspectAllBtn.type = 'button';
-  inspectAllBtn.className = 'ab-studio-btn';
+  inspectAllBtn.className = 'ab-wb__btn';
   inspectAllBtn.textContent = 'All Sizes Sheet';
-  const statusSpec = document.createElement('span');
-  statusSpec.className = 'ab-studio-spec';
-  statusSpec.textContent = 'APPLE SPEC · 22.5%';
-  topbarMeta.append(statusSpec, tutorialBtn, inspectAllBtn);
 
-  card.topbar.append(modeTabs.el, topbarMeta);
+  headerRight.insertBefore(tutorialBtn, headerExportBtn);
+  headerRight.insertBefore(inspectAllBtn, headerExportBtn);
 
-  const workspace = createStudioWorkspace();
+  const railLeft = workbench.querySelector('#aig-rail-left');
+  const railRight = workbench.querySelector('#aig-rail-right');
+  const sourceBody = workbench.querySelector('#aig-source-body');
+  const promptBody = workbench.querySelector('#aig-prompt-body');
+  const inputsSpecEl = workbench.querySelector('#aig-inputs-spec');
+  const promptSpecEl = workbench.querySelector('#aig-prompt-spec');
+  const cutoutCard = workbench.querySelector('#aig-cutout-card');
+  const cutoutBody = workbench.querySelector('#aig-cutout-body');
+  const configBody = workbench.querySelector('#aig-config-body');
+  const exportBody = workbench.querySelector('#aig-export-body');
+  const bottomOutputEl = workbench.querySelector('#aig-bottom-output');
+  const bottomExportBtn = workbench.querySelector('#aig-bottom-export');
+  const bottomExportLabel = workbench.querySelector('#aig-bottom-export-label');
+  const stageMainEl = workbench.querySelector('#aig-stage-main');
+  const stageVbar = workbench.querySelector('#aig-vbar');
+  const stageViewport = workbench.querySelector('#aig-stage-viewport');
+  const stageTitleEl = workbench.querySelector('#aig-stage-title');
+  const stageSizeEl = workbench.querySelector('#aig-stage-size');
+  const stageBadgeDot = workbench.querySelector('#aig-stage-badge-dot');
+  const stageBadgeText = workbench.querySelector('#aig-stage-badge-text');
+  const vfootScaleHost = workbench.querySelector('#aig-vfoot-scale');
 
-  // ==================== COLUMN 1: STAGE (40%) ====================
-  const stage = createStudioStage({
-    title: state.itemName,
-    size: '1024 × 1024 px · 100%',
-    badge: 'LIVE + IPHONE',
-    dropTitle: 'Drop an image here',
-    dropSub: 'PNG · JPG · WebP · SVG · Or drag any example onto Stage',
-    onFileDrop: (file) => handleImageFile(file),
+  function setWbStep(step) {
+    workbench.querySelectorAll('[data-wb-step]').forEach((b) => {
+      b.classList.toggle('is-active', b.dataset.wbStep === step);
+    });
+  }
+
+  // Stage wrapper object matching all stage methods
+  const stage = {
+    el: stageMainEl,
+    viewport: stageViewport,
+    setTitle: (text) => { stageTitleEl.textContent = text; },
+    setSize: (text) => { stageSizeEl.textContent = text; },
+    setBadge: (text, active = true) => {
+      stageBadgeText.textContent = text;
+      stageBadgeDot.style.opacity = active ? '1' : '0.35';
+    },
+    setBackground: (mode) => { stageViewport.dataset.bg = mode; },
+  };
+
+  // Drag & drop files or internal examples directly onto Stage
+  let stageDragDepth = 0;
+  stage.el.addEventListener('dragenter', (e) => {
+    e.preventDefault();
+    stageDragDepth += 1;
+    stage.el.classList.add('is-dragover');
   });
-
-  // Also accept dragged internal examples onto Stage viewport
+  stage.el.addEventListener('dragover', (e) => {
+    e.preventDefault();
+  });
+  stage.el.addEventListener('dragleave', (e) => {
+    e.preventDefault();
+    stageDragDepth = Math.max(0, stageDragDepth - 1);
+    if (stageDragDepth === 0) stage.el.classList.remove('is-dragover');
+  });
   stage.el.addEventListener('drop', (e) => {
+    e.preventDefault();
+    stageDragDepth = 0;
+    stage.el.classList.remove('is-dragover');
     const exId = e.dataTransfer?.getData('text/x-aig-example');
     if (exId) {
-      e.preventDefault();
       selectExample(exId);
+      return;
     }
+    const file = e.dataTransfer?.files?.[0];
+    if (file) handleImageFile(file);
   });
 
-  // Live split container: Hero interactive canvas (left) + live iPhone mockup (right)
+  // ==================== CENTER STAGE CONTENT ====================
   const liveSplit = document.createElement('div');
   liveSplit.className = 'aig-live-split';
 
@@ -266,40 +432,82 @@ export function mount(container) {
 
   stage.viewport.append(liveSplit, simWrap);
 
-  // Interactive Remove BG + Scale toolbar right below the live icon preview
-  const scaleBar = document.createElement('div');
-  scaleBar.className = 'ab-studio-stage__scalebar';
+  // Floating Top Toolbar (.ab-wb__vbar): View modes + BG cycle + Snapshot + Quick Remove BG
+  const viewButtons = new Map();
+  for (const vm of VIEW_MODES) {
+    const btn = document.createElement('button');
+    btn.type = 'button';
+    btn.className = `ab-wb__vbtn${vm.id === state.viewMode ? ' is-active' : ''}`;
+    btn.textContent = vm.label;
+    btn.addEventListener('click', () => {
+      state.viewMode = vm.id;
+      for (const [id, b] of viewButtons) b.classList.toggle('is-active', id === vm.id);
+      renderStage();
+    });
+    viewButtons.set(vm.id, btn);
+    stageVbar.appendChild(btn);
+  }
+
+  const sep1 = document.createElement('span');
+  sep1.className = 'ab-wb__vsep';
+  sep1.setAttribute('aria-hidden', 'true');
+  stageVbar.appendChild(sep1);
+
+  const bgToggleBtn = document.createElement('button');
+  bgToggleBtn.type = 'button';
+  bgToggleBtn.className = 'ab-wb__vbtn';
+  bgToggleBtn.title = 'Cycle stage background (Dark / Light / Grid)';
+  bgToggleBtn.innerHTML = `${ICON_SVG.bg}<span>Dark</span>`;
+  bgToggleBtn.addEventListener('click', () => {
+    state.stageBgIndex = (state.stageBgIndex + 1) % BG_MODES.length;
+    const mode = BG_MODES[state.stageBgIndex];
+    stage.setBackground(mode.id);
+    bgToggleBtn.querySelector('span').textContent = mode.label;
+  });
+
+  const snapBtn = document.createElement('button');
+  snapBtn.type = 'button';
+  snapBtn.className = 'ab-wb__vbtn';
+  snapBtn.title = 'Download 1024px PNG snapshot';
+  snapBtn.innerHTML = `${ICON_SVG.camera}<span>Snap</span>`;
+  snapBtn.addEventListener('click', () => handleSnapshot());
+
+  const sep2 = document.createElement('span');
+  sep2.className = 'ab-wb__vsep';
+  sep2.setAttribute('aria-hidden', 'true');
 
   const stageRemoveBgBtn = document.createElement('button');
   stageRemoveBgBtn.type = 'button';
   stageRemoveBgBtn.id = 'aig-stage-removebg';
-  stageRemoveBgBtn.className = 'ab-studio-stage__bgbtn';
+  stageRemoveBgBtn.className = 'ab-wb__vbtn ab-wb__vbtn--emerald';
   stageRemoveBgBtn.setAttribute('aria-pressed', 'false');
   stageRemoveBgBtn.title = 'Remove background live using AssetBench Alpha Cutout';
   stageRemoveBgBtn.innerHTML = `${ICON_SVG.scissors}<span>Remove BG</span>`;
 
+  stageVbar.append(bgToggleBtn, snapBtn, sep2, stageRemoveBgBtn);
+
+  // Inline Scale Slider inside Bottom Floating Pill (.ab-wb__vfoot)
   const scaleLbl = document.createElement('span');
-  scaleLbl.className = 'ab-studio-stage__scalebar-lbl';
+  scaleLbl.className = 'ab-wb__vfoot-hint';
   scaleLbl.textContent = 'Scale';
   const scaleInput = document.createElement('input');
   scaleInput.type = 'range';
   scaleInput.id = 'aig-preview-scale';
-  scaleInput.className = 'ab-studio-slider';
+  scaleInput.className = 'aig-vfoot-slider';
   scaleInput.min = '50';
   scaleInput.max = '180';
   scaleInput.step = '2';
   scaleInput.value = '100';
   scaleInput.setAttribute('aria-label', 'Scale graphic on preview');
   const scaleVal = document.createElement('span');
-  scaleVal.className = 'ab-studio-stage__scalebar-val';
+  scaleVal.className = 'ab-wb__val-badge';
   scaleVal.textContent = '100%';
   const scaleReset = document.createElement('button');
   scaleReset.type = 'button';
-  scaleReset.className = 'ab-studio-stage__scalebar-reset';
+  scaleReset.className = 'ab-wb__vbtn';
   scaleReset.title = 'Reset scale & pan (100%)';
   scaleReset.textContent = '1:1';
-  scaleBar.append(stageRemoveBgBtn, scaleLbl, scaleInput, scaleVal, scaleReset);
-  stage.el.appendChild(scaleBar);
+  vfootScaleHost.append(scaleLbl, scaleInput, scaleVal, scaleReset);
 
   function setPreviewScale(pct) {
     const clamped = Math.max(50, Math.min(180, Math.round(pct)));
@@ -334,7 +542,6 @@ export function mount(container) {
     if (e.button !== 0) return;
     if (state.removeBg && state.cutoutSpotMode) {
       const rect = previewCanvas.getBoundingClientRect();
-      // Map stage canvas pointer back into normalized source coordinates accounting for pad/scale/pan
       const padFrac = state.config.shadow ? 0.06 : 0;
       const u = ((e.clientX - rect.left) / Math.max(1, rect.width) - padFrac) / (1 - padFrac * 2);
       const v = ((e.clientY - rect.top) / Math.max(1, rect.height) - padFrac) / (1 - padFrac * 2);
@@ -376,50 +583,7 @@ export function mount(container) {
   previewCanvas.addEventListener('pointerup', endPan);
   previewCanvas.addEventListener('pointercancel', endPan);
 
-  const viewButtons = new Map();
-  for (const vm of VIEW_MODES) {
-    const btn = createDockButton({
-      label: vm.label,
-      active: vm.id === state.viewMode,
-      onClick: () => {
-        state.viewMode = vm.id;
-        for (const [id, b] of viewButtons) b.classList.toggle('is-active', id === vm.id);
-        renderStage();
-      },
-    });
-    viewButtons.set(vm.id, btn);
-    stage.dock.appendChild(btn);
-  }
-
-  stage.dock.appendChild(createDockSeparator());
-
-  const bgToggleBtn = createDockButton({
-    label: 'Dark',
-    iconSvg: ICON_SVG.bg,
-    title: 'Cycle stage background (Dark / Light / Grid)',
-    onClick: () => {
-      state.stageBgIndex = (state.stageBgIndex + 1) % BG_MODES.length;
-      const mode = BG_MODES[state.stageBgIndex];
-      stage.setBackground(mode.id);
-      bgToggleBtn.querySelector('span').textContent = mode.label;
-    },
-  });
-
-  const snapBtn = createDockButton({
-    label: 'Snap',
-    iconSvg: ICON_SVG.camera,
-    title: 'Download 1024px PNG snapshot',
-    onClick: () => handleSnapshot(),
-  });
-
-  stage.dock.append(bgToggleBtn, snapBtn);
-
-  // ==================== COLUMN 2: INPUTS (30%) ====================
-  const inputsPanel = createStudioPanel({
-    title: 'Your Starting Point',
-    spec: `${EXAMPLES.length} EXAMPLES`,
-  });
-
+  // ==================== LEFT RAIL: EXAMPLES, UPLOAD & AI PROMPT ====================
   const inputSwitch = createSegmentedToggle({
     ariaLabel: 'Source input mode',
     value: state.inputTab,
@@ -429,8 +593,6 @@ export function mount(container) {
     ],
     onChange: (val) => setInputTab(val),
   });
-
-  inputsPanel.body.appendChild(inputSwitch.el);
 
   // --- Examples Section with Interactive Fisheye Lens Orb + Thumbnail Grid Toggle ---
   const examplesBox = createStudioSection({ label: 'Icon Examples', spec: '1/8' });
@@ -457,7 +619,6 @@ export function mount(container) {
   });
   browserHeader.append(catReadout, viewToggle.el);
 
-  // Exact port of /merch-studio's WebGL Optical FisheyeLensOrb (zero square bounding box)
   const exampleCanvasCache = new Map();
   const getExampleThumbCanvas = (id) => {
     if (!exampleCanvasCache.has(id)) {
@@ -482,7 +643,6 @@ export function mount(container) {
   });
   const lensWrap = fisheyeOrb.el;
 
-  // Compact 4-column thumbnail grid (alternative to Fisheye Lens Orb, all draggable to Stage)
   const gridWrap = document.createElement('div');
   gridWrap.className = 'aig-thumb-grid';
   gridWrap.hidden = true;
@@ -529,7 +689,7 @@ export function mount(container) {
   dropzone.tabIndex = 0;
   dropzone.innerHTML = `
     ${ICON_SVG.upload}
-    <span class="ab-studio-dropzone__title">Drop an image here or click to browse</span>
+    <span class="ab-studio-dropzone__title">Drop an image or click to browse</span>
     <span class="ab-studio-dropzone__sub">PNG · JPG · WebP · SVG · Auto-analyses prompt</span>
   `;
 
@@ -560,9 +720,15 @@ export function mount(container) {
   uploadBox.el.append(dropzone, fileInput);
   uploadBox.el.hidden = true;
 
-  // --- AI Auto-Analysis & Editable Prompt Section ---
-  const promptSection = createStudioSection({ label: 'AI Prompt Crafter', spec: 'AUTO-ANALYSED' });
+  const metaLine = document.createElement('div');
+  metaLine.className = 'ab-studio-meta';
+  const metaDims = document.createElement('span');
+  const metaFmt = document.createElement('span');
+  metaLine.append(metaDims, metaFmt);
 
+  sourceBody.append(inputSwitch.el, examplesBox.el, uploadBox.el, metaLine);
+
+  // --- AI Auto-Analysis & Editable Prompt Section ---
   const engineChips = createChipGroup({
     ariaLabel: 'Target AI image generator',
     options: AI_ENGINES,
@@ -590,37 +756,9 @@ export function mount(container) {
   promptTextarea.setAttribute('aria-label', 'Editable AI icon prompt');
   promptTextarea.placeholder = 'Upload an image or pick an example to auto-generate a tailored prompt...';
 
-  const promptActions = document.createElement('div');
-  promptActions.className = 'ab-studio-btn-row';
-
-  const regenBtn = document.createElement('button');
-  regenBtn.type = 'button';
-  regenBtn.className = 'ab-studio-btn';
-  regenBtn.innerHTML = `${ICON_SVG.refresh}<span>Regenerate Prompt</span>`;
-  regenBtn.addEventListener('click', () => {
-    state.promptVariant += 1;
-    refreshPrompt();
-  });
-
-  const copyBtn = document.createElement('button');
-  copyBtn.type = 'button';
-  copyBtn.className = 'ab-studio-btn';
-  copyBtn.innerHTML = `${ICON_SVG.copy}<span>Copy</span>`;
-  copyBtn.addEventListener('click', async () => {
-    try {
-      await navigator.clipboard.writeText(promptTextarea.value);
-      copyBtn.querySelector('span').textContent = 'Copied';
-      setTimeout(() => {
-        copyBtn.querySelector('span').textContent = 'Copy';
-      }, 1400);
-    } catch {
-      promptTextarea.select();
-    }
-  });
-
   const aiGenIconBtn = document.createElement('button');
   aiGenIconBtn.type = 'button';
-  aiGenIconBtn.className = 'ab-studio-btn ab-studio-btn--primary';
+  aiGenIconBtn.className = 'ab-wb__btn ab-wb__btn--amber ab-wb__btn--block';
   aiGenIconBtn.innerHTML = '<span>✨ Generate Icon (Free AI)</span>';
   aiGenIconBtn.addEventListener('click', async () => {
     const prompt = promptTextarea.value.trim();
@@ -650,29 +788,39 @@ export function mount(container) {
     }
   });
 
-  promptActions.append(aiGenIconBtn, regenBtn, copyBtn);
-  promptSection.el.append(engineChips.el, styleSelect.el, promptTextarea, promptActions);
+  const promptActions = document.createElement('div');
+  promptActions.className = 'ab-wb__btn-row';
 
-  // --- Meta line: dimensions & format ---
-  const metaLine = document.createElement('div');
-  metaLine.className = 'ab-studio-meta';
-  const metaDims = document.createElement('span');
-  const metaFmt = document.createElement('span');
-  metaLine.append(metaDims, metaFmt);
-
-  inputsPanel.body.append(examplesBox.el, uploadBox.el, promptSection.el, metaLine);
-
-  // ==================== COLUMN 3: CONFIGURE & EXPORT (30%) ====================
-  const configPanel = createStudioPanel({
-    title: 'Style & Export',
-    spec: 'LIVE RENDER',
-    withFooter: true,
-    stickyFooter: true,
+  const regenBtn = document.createElement('button');
+  regenBtn.type = 'button';
+  regenBtn.className = 'ab-wb__btn';
+  regenBtn.innerHTML = `${ICON_SVG.refresh}<span>Regenerate</span>`;
+  regenBtn.addEventListener('click', () => {
+    state.promptVariant += 1;
+    refreshPrompt();
   });
 
-  // 0. Prominent Live Background Remover (Alpha Cutout) — #1 front-and-center control
-  const cutoutSection = createStudioSection({ label: 'Background Remover', spec: 'ALPHA CUTOUT' });
+  const copyBtn = document.createElement('button');
+  copyBtn.type = 'button';
+  copyBtn.className = 'ab-wb__btn';
+  copyBtn.innerHTML = `${ICON_SVG.copy}<span>Copy</span>`;
+  copyBtn.addEventListener('click', async () => {
+    try {
+      await navigator.clipboard.writeText(promptTextarea.value);
+      copyBtn.querySelector('span').textContent = 'Copied';
+      setTimeout(() => {
+        copyBtn.querySelector('span').textContent = 'Copy';
+      }, 1400);
+    } catch {
+      promptTextarea.select();
+    }
+  });
 
+  promptActions.append(regenBtn, copyBtn);
+  promptBody.append(engineChips.el, styleSelect.el, promptTextarea, aiGenIconBtn, promptActions);
+
+  // ==================== RIGHT RAIL: ALPHA CUTOUT, STYLE & EXPORT ====================
+  // 0. Live Background Remover (Alpha Cutout)
   const removeBgBtn = document.createElement('button');
   removeBgBtn.type = 'button';
   removeBgBtn.id = 'aig-fx-removebg';
@@ -763,6 +911,7 @@ export function mount(container) {
 
   function setRemoveBg(checked) {
     state.removeBg = Boolean(checked);
+    cutoutCard.classList.toggle('ab-wb__card--emerald', state.removeBg);
     if (!state.removeBg) {
       state.cutoutSpotMode = false;
       updateSpotBtnLabel();
@@ -780,6 +929,7 @@ export function mount(container) {
     cutoutTolSlider.el.hidden = !state.removeBg;
     cutoutToolsRow.hidden = !state.removeBg;
     if (state.removeBg) {
+      setWbStep('cutout');
       if (state.config.gradientPreset === 'midnight' && state.config.gradientEnabled) {
         state.config.gradientPreset = 'transparent';
         state.config.gradientEnabled = false;
@@ -797,7 +947,7 @@ export function mount(container) {
   removeBgBtn.addEventListener('click', () => setRemoveBg(!state.removeBg));
   stageRemoveBgBtn.addEventListener('click', () => setRemoveBg(!state.removeBg));
 
-  cutoutSection.el.append(removeBgBtn, cutoutStatusPill, cutoutTolSlider.el, cutoutToolsRow);
+  cutoutBody.append(removeBgBtn, cutoutStatusPill, cutoutTolSlider.el, cutoutToolsRow);
 
   // 1. Fisheye Lens & Backdrop Dropdowns
   const fisheyeSection = createStudioSection({ label: 'Fisheye Lens · Backdrop', spec: 'OPTICAL' });
@@ -1002,13 +1152,12 @@ export function mount(container) {
     },
   });
 
-  // Compact single-row Fisheye + Backdrop selects side-by-side
   const lensBackdropRow = document.createElement('div');
   lensBackdropRow.className = 'ab-studio-toggle-grid';
   lensBackdropRow.append(fisheyeSelect.el, gradientSelect.el);
   fisheyeSection.el.replaceChildren(fisheyeSection.el.firstElementChild, lensBackdropRow);
 
-  // Clean 2-tab switch inside Right Panel to keep Style & Export completely uncluttered
+  // Clean 2-tab switch inside Right Inspector
   let rightTab = 'style';
   const rightSwitch = createSegmentedToggle({
     ariaLabel: 'Configure or Export options',
@@ -1088,10 +1237,9 @@ export function mount(container) {
   });
 
   colorRow.append(glowColorPick.lbl, borderColorPick.lbl, bg1ColorPick.lbl, bg2ColorPick.lbl);
-
   effectsSection.el.append(fxGrid, colorRow, glowSlider.el, borderSlider.el);
 
-  // 4. All Export Formats & Pixel Sizes (PNG / WebP / ICO / SVG + SVG Colours + Exact Pixel Choice + Platform ZIP Packs)
+  // 4. Export Formats & Pixel Sizes
   const sizesSection = createStudioSection({ label: 'Export Formats & Pixel Size', spec: 'PNG · WEBP · ICO · SVG · ZIP' });
 
   const formatChips = createChipGroup({
@@ -1218,7 +1366,6 @@ export function mount(container) {
     svgHoverCard.hidden = true;
   }
 
-  // Bind hover preview to the .SVG Vector format button, VectorForge pill, and SVG Colours slider
   const svgChipBtn = [...formatChips.el.querySelectorAll('button')].find((b) =>
     b.textContent.includes('SVG')
   );
@@ -1227,7 +1374,6 @@ export function mount(container) {
     trigger.addEventListener('pointerleave', () => hideSvgHoverPreview());
   }
 
-  // Also hover directly over the Stage Hero Icon while .SVG Vector is active to compare Raster vs SVG live!
   heroWrap.addEventListener('pointerenter', () => {
     if (state.exportFormat !== 'svg' || !state.previewEnabled) return;
     state.stageSvgHovered = true;
@@ -1309,9 +1455,9 @@ export function mount(container) {
 
   stylePane.append(fisheyeSection.el, shapeSection.el, effectsSection.el);
   exportPane.append(sizesSection.el);
-  configPanel.body.append(cutoutSection.el, rightSwitch.el, stylePane, exportPane);
+  configBody.append(rightSwitch.el, stylePane, exportPane);
 
-  // Pinned Footer: Multi-Icon 2-in-1 Set Strip + Key Value + Full-Width Brand Red [ Export Icon ]
+  // Multi-Icon 2-in-1 Set Strip + Key Value + Amber Primary Export Button
   const setBar = document.createElement('div');
   setBar.className = 'aig-set-bar';
 
@@ -1377,20 +1523,52 @@ export function mount(container) {
     shortcut: 'Ctrl+S',
     onClick: () => handleExport(),
   });
-  configPanel.footer.append(setBar, outputKv.el, exportBtn.el);
+  exportBtn.el.className = 'ab-wb__btn ab-wb__btn--amber ab-wb__btn--block ab-wb__btn--lg aig-export-primary';
 
-  // Assemble 3-column workspace
-  workspace.el.append(stage.el, inputsPanel.el, configPanel.el);
-  card.el.appendChild(workspace.el);
+  exportBody.append(setBar, outputKv.el, exportBtn.el);
 
-  // ==================== INFO STRIP ====================
-  const infoStrip = createInfoStrip([
-    { key: 'Space', text: 'Preview on / off' },
-    { key: 'Scroll / Drag', text: 'Zoom & pan icon' },
-    { key: 'Ctrl+S', text: 'Export icon' },
-    { key: 'Esc', text: 'Close overlays' },
-    { key: 'Formats', text: 'PNG · WebP · ICO · .SVG Vector · Xcode .appiconset · Android · Game UI' },
-  ]);
+  // Wire header, bottom bar & pipeline steps
+  headerExportBtn?.addEventListener('click', () => handleExport());
+  bottomExportBtn?.addEventListener('click', () => handleExport());
+
+  workbench.querySelectorAll('[data-bottom-pack]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      const id = btn.dataset.bottomPack;
+      if (id === 'custom') {
+        state.exportPreset = 'custom';
+        packChips.setValue('__none__');
+      } else {
+        state.exportPreset = id;
+        packChips.setValue(id);
+      }
+      setRightTab('export');
+      setWbStep('export');
+      updateOutputKeyValue();
+    });
+  });
+
+  workbench.querySelectorAll('[data-wb-step]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      const step = btn.dataset.wbStep;
+      setWbStep(step);
+      if (step === 'examples') {
+        setInputTab('examples');
+        if (window.innerWidth < 1120) railLeft.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+      } else if (step === 'upload') {
+        setInputTab('upload');
+        if (window.innerWidth < 1120) railLeft.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+      } else if (step === 'cutout') {
+        if (!state.removeBg) setRemoveBg(true);
+        if (window.innerWidth < 1120) railRight.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+      } else if (step === 'effects') {
+        setRightTab('style');
+        if (window.innerWidth < 1120) railRight.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+      } else if (step === 'export') {
+        setRightTab('export');
+        if (window.innerWidth < 1120) railRight.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+      }
+    });
+  });
 
   // ==================== ALL SIZES OVERLAY MODAL (Esc closable) ====================
   const sheetModal = createStudioModal({ title: 'All Export Formats & Sizes Contact Sheet' });
@@ -1411,17 +1589,17 @@ export function mount(container) {
       {
         title: '2. Fisheye Lens Browser & Upload',
         body: 'Scroll or swipe the circular Fisheye Lens orb to browse built-in icon examples (or switch to Grid). Click Upload to import your own graphic.',
-        getTarget: () => inputsPanel.el,
+        getTarget: () => workbench.querySelector('#aig-source-card'),
         beforeShow: () => setInputTab('examples'),
       },
       {
         title: '3. Auto-Analysed AI Prompt Crafter',
-        body: 'Every uploaded image or example is automatically analysed into a tailored prompt for Midjourney v6, DALL-E 3, or Flux.1. Edit freely or click Regenerate Prompt.',
+        body: 'Every uploaded image or example is automatically analysed into a tailored prompt for Midjourney v6, DALL-E 3, or Flux.1. Edit freely or click Regenerate.',
         getTarget: () => promptTextarea,
       },
       {
         title: '4. Live Background Removal (Alpha Cutout)',
-        body: 'Click Remove Background (or Remove BG under the Stage) to strip solid or gradient backgrounds live using AssetBench’s Alpha Cutout engine — then dial Cutout Tolerance in real time.',
+        body: 'Click Remove Background (or Remove BG in the top Stage bar) to strip solid or gradient backgrounds live using AssetBench’s Alpha Cutout engine — then dial Cutout Tolerance in real time.',
         getTarget: () => removeBgBtn,
       },
       {
@@ -1440,8 +1618,8 @@ export function mount(container) {
 
   tutorialBtn.addEventListener('click', () => tutorial.start(0));
 
-  page.el.append(card.el, infoStrip.el, sheetModal.el, tutorial.el, svgHoverCard);
-  container.replaceChildren(page.el);
+  pageWrap.append(workbench, sheetModal.el, tutorial.el, svgHoverCard);
+  container.replaceChildren(pageWrap);
 
   // ==================== WORKFLOW HANDLERS ====================
   function getActiveSourceCanvas(forExport = false) {
@@ -1467,6 +1645,7 @@ export function mount(container) {
     }
     return state.cutoutPreviewCanvas;
   }
+
   function updateOrbCanvas() {
     if (state.selectedExampleId) {
       fisheyeOrb.setSelected(state.selectedExampleId);
@@ -1480,7 +1659,7 @@ export function mount(container) {
       ? 'APPLE SPEC · 22.5%'
       : `${state.config.shape.toUpperCase()} · ${state.config.cornerRadius}%`;
     shapeSection.setSpec(label);
-    statusSpec.textContent = label;
+    if (statusSpec) statusSpec.textContent = label;
   }
 
   function updateMetaLine() {
@@ -1527,7 +1706,6 @@ export function mount(container) {
   function addCurrentIconToSet() {
     const activeSrc = getActiveSourceCanvas(true);
     if (!activeSrc) return;
-    // Clone source canvas so later edits don't mutate saved icons
     const cloned = document.createElement('canvas');
     cloned.width = activeSrc.width;
     cloned.height = activeSrc.height;
@@ -1551,6 +1729,25 @@ export function mount(container) {
     renderStage();
   }
 
+  function syncExportButtonsUI(summaryText, btnLabel, disabled = state.exporting) {
+    outputKv.setValue(summaryText);
+    exportBtn.setLabel(btnLabel);
+    exportBtn.setDisabled(disabled);
+    if (bottomOutputEl) bottomOutputEl.textContent = summaryText;
+    if (headerExportBtn) {
+      headerExportBtn.textContent = btnLabel;
+      headerExportBtn.disabled = disabled;
+    }
+    if (bottomExportBtn) bottomExportBtn.disabled = disabled;
+    if (bottomExportLabel) bottomExportLabel.textContent = btnLabel;
+
+    workbench.querySelectorAll('[data-bottom-pack]').forEach((btn) => {
+      const id = btn.dataset.bottomPack;
+      const active = state.exportPreset === id || (id === 'custom' && state.exportPreset === 'custom');
+      btn.classList.toggle('is-active', active);
+    });
+  }
+
   function updateOutputKeyValue() {
     const fmtUpper = state.exportFormat.toUpperCase();
     const svgTag = state.exportFormat === 'svg' ? ` (${state.svgColors} col)` : '';
@@ -1558,25 +1755,32 @@ export function mount(container) {
       const n = state.iconSet.length;
       if (state.combineMode === 'sheet') {
         const sheetFmt = state.exportFormat === 'svg' ? 'SVG' : state.exportFormat === 'webp' ? 'WEBP' : 'PNG';
-        outputKv.setValue(`${n}-IN-1 ${sheetFmt} · ${state.customSize * n}×${state.customSize}${svgTag}`);
-        exportBtn.setLabel(`Export ${n}-in-1 ${sheetFmt}`);
+        syncExportButtonsUI(
+          `${n}-IN-1 ${sheetFmt} · ${state.customSize * n}×${state.customSize}${svgTag}`,
+          `Export ${n}-in-1 ${sheetFmt}`
+        );
       } else {
-        outputKv.setValue(`${n}-IN-1 BUNDLE · ${state.customSize}px ${fmtUpper}${svgTag} · 1 ZIP`);
-        exportBtn.setLabel(`Export ${n}-in-1 File (ZIP)`);
+        syncExportButtonsUI(
+          `${n}-IN-1 BUNDLE · ${state.customSize}px ${fmtUpper}${svgTag} · 1 ZIP`,
+          `Export ${n}-in-1 File (ZIP)`
+        );
       }
       return;
     }
 
     const preset = EXPORT_SIZE_PRESETS.find((p) => p.id === state.exportPreset) || EXPORT_SIZE_PRESETS[5];
     if (preset.kind === 'custom') {
-      outputKv.setValue(`${state.customSize} × ${state.customSize} px · ${fmtUpper}${svgTag}`);
-      exportBtn.setLabel(state.exportFormat === 'svg' ? `Export .SVG (${state.svgColors} col)` : `Export ${state.customSize}px ${fmtUpper}`);
+      syncExportButtonsUI(
+        `${state.customSize} × ${state.customSize} px · ${fmtUpper}${svgTag}`,
+        state.exportFormat === 'svg' ? `Export .SVG (${state.svgColors} col)` : `Export ${state.customSize}px ${fmtUpper}`
+      );
     } else if (preset.kind === 'single') {
-      outputKv.setValue(`${preset.summary} · ${fmtUpper}${svgTag}`);
-      exportBtn.setLabel(`Export ${preset.px}px ${fmtUpper}`);
+      syncExportButtonsUI(
+        `${preset.summary} · ${fmtUpper}${svgTag}`,
+        `Export ${preset.px}px ${fmtUpper}`
+      );
     } else {
-      outputKv.setValue(preset.summary);
-      exportBtn.setLabel(`Export ${preset.label}`);
+      syncExportButtonsUI(preset.summary, `Export ${preset.label}`);
     }
   }
 
@@ -1598,7 +1802,9 @@ export function mount(container) {
       analysis: state.analysis,
       variant: state.promptVariant,
     });
-    promptSection.setSpec(state.analysis.dominantColors[0]?.toUpperCase() || 'READY');
+    if (promptSpecEl) {
+      promptSpecEl.textContent = state.analysis.dominantColors[0]?.toUpperCase() || 'READY';
+    }
   }
 
   function setInputTab(tabId) {
@@ -1606,23 +1812,10 @@ export function mount(container) {
     inputSwitch.setValue(tabId);
     examplesBox.el.hidden = tabId !== 'examples';
     uploadBox.el.hidden = tabId !== 'upload';
-    inputsPanel.setSpec(tabId === 'examples' ? `${EXAMPLES.length} EXAMPLES` : 'UPLOAD + AI');
-    if (tabId === 'examples') updateOrbCanvas();
-  }
-
-  function handleModeTabChange(tabId) {
-    state.modeTab = tabId;
-    inputsPanel.setFocused(tabId === 'examples' || tabId === 'upload');
-    configPanel.setFocused(tabId === 'effects');
-    if (tabId === 'examples') {
-      setInputTab('examples');
-      if (window.innerWidth < 768) inputsPanel.el.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
-    } else if (tabId === 'upload') {
-      setInputTab('upload');
-      if (window.innerWidth < 768) inputsPanel.el.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
-    } else if (tabId === 'effects') {
-      if (window.innerWidth < 768) configPanel.el.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+    if (inputsSpecEl) {
+      inputsSpecEl.textContent = tabId === 'examples' ? `${EXAMPLES.length} EXAMPLES` : 'UPLOAD + AI';
     }
+    if (tabId === 'examples') updateOrbCanvas();
   }
 
   function selectExample(id) {
@@ -1651,12 +1844,6 @@ export function mount(container) {
     updateOrbCanvas();
     refreshPrompt();
     renderStage();
-  }
-
-  function stepExample(delta) {
-    const cur = Math.max(0, EXAMPLES.findIndex((e) => e.id === state.selectedExampleId));
-    const next = (cur + delta + EXAMPLES.length) % EXAMPLES.length;
-    selectExample(EXAMPLES[next].id);
   }
 
   function handleImageFile(file) {
@@ -1692,7 +1879,7 @@ export function mount(container) {
 
         for (const btn of exampleButtons.values()) btn.classList.remove('is-active');
         setInputTab('upload');
-        modeTabs.setActive('upload');
+        setWbStep('upload');
         updateMetaLine();
         updateOrbCanvas();
         refreshPrompt();
@@ -1721,7 +1908,6 @@ export function mount(container) {
       const data = computeSvgPreviewData();
       svgStageOverlay.innerHTML = data.svg;
     }
-    // Mirror ALL live effects, Alpha Cutout, scale/pan, and user uploads onto the circular Fisheye Lens Orb!
     fisheyeOrb.updateLivePreview(previewCanvas, state.itemName);
 
     const dataUrl = previewCanvas.toDataURL('image/png');
@@ -1832,8 +2018,7 @@ export function mount(container) {
   async function handleExport() {
     if (state.exporting || !state.sourceCanvas) return;
     state.exporting = true;
-    exportBtn.setDisabled(true);
-    exportBtn.setLabel('Exporting...');
+    syncExportButtonsUI(bottomOutputEl?.textContent || 'Exporting…', 'Exporting…', true);
     try {
       if (state.iconSet.length >= 2) {
         await exportMultiIconSet({
@@ -1856,7 +2041,6 @@ export function mount(container) {
       }
     } finally {
       state.exporting = false;
-      exportBtn.setDisabled(false);
       updateOutputKeyValue();
     }
   }
@@ -1869,7 +2053,7 @@ export function mount(container) {
       if (item.type?.startsWith('image/')) {
         const file = item.getAsFile();
         if (file) {
-          e.preventDefault(); // handled here, so the page-wide paste (ToolDropAnywhere) leaves it
+          e.preventDefault();
           handleImageFile(file);
           break;
         }
@@ -1949,6 +2133,7 @@ export function mount(container) {
     unbindShortcuts();
     fisheyeOrb.destroy();
     tutorial.destroy();
-    page.el.remove();
+    pageWrap.remove();
+    workbenchLink.remove();
   };
 }

@@ -1,317 +1,299 @@
-.wb-shell {
-  display: grid;
-  grid-template-columns: minmax(0, 1.35fr) minmax(320px, 400px);
-  gap: 18px;
-  align-items: start;
-  margin-top: 12px;
+/* ==========================================================================
+   Weapon Baker — Simple Physics 3-Column Studio Workbench (.ab-wb.wb-page)
+   Pinned to deep navy + amber + emerald palette.
+   ========================================================================== */
+
+.ab-wb.wb-page {
+  --wb-accent: #f59e0b;
+  --wb-surface: #1b1b1d;
+  --wb-border: #2c2c30;
+  padding: 0;
+  max-width: none;
 }
 
-@media (max-width: 960px) {
-  .wb-shell {
-    grid-template-columns: 1fr;
-  }
+.ab-wb.wb-page .ab-wb__rail--left {
+  width: 276px;
 }
 
-.wb-stage-card,
-.wb-panel {
-  background: var(--surface, #141821);
-  border: 1px solid rgba(255, 255, 255, 0.08);
-  border-radius: 14px;
+.ab-wb.wb-page .ab-wb__rail--right {
+  width: 300px;
+}
+
+/* ---------- Center 3D Stage ---------- */
+.ab-wb.wb-page .wb-stage-card {
+  position: relative;
+  flex: 1 1 auto;
+  min-width: 0;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  background: radial-gradient(circle at 50% 42%, #212124 0%, #121214 62%, #0c0c0e 100%);
   overflow: hidden;
 }
 
-.wb-viewport {
+.ab-wb.wb-page .wb-viewport {
   position: relative;
-  height: 540px;
-  background: radial-gradient(circle at 50% 35%, #242b38 0%, #10141c 100%);
-}
-
-.wb-viewport canvas {
+  flex: 1 1 auto;
   width: 100%;
   height: 100%;
+  min-height: 440px;
+}
+
+.ab-wb.wb-page .wb-viewport canvas {
   display: block;
+  width: 100%;
+  height: 100%;
+  outline: none;
 }
 
-.wb-hud-top {
-  position: absolute;
-  top: 12px;
-  left: 12px;
-  right: 12px;
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  gap: 8px;
-  pointer-events: none;
-}
-
-.wb-badge {
-  pointer-events: auto;
-  background: rgba(15, 18, 25, 0.82);
-  backdrop-filter: blur(8px);
-  border: 1px solid rgba(255, 255, 255, 0.1);
-  color: #e5e7eb;
-  padding: 6px 11px;
-  border-radius: 999px;
-  font-size: 14.67px;
+/* Viewport floating toolbar & clip selector */
+.ab-wb.wb-page .wb-clip-select {
+  width: auto;
+  max-width: 170px;
+  min-width: 110px;
+  padding: 4px 8px;
+  border-radius: 5px;
+  background: #111113;
+  border: 1px solid #303034;
+  color: #e6edf3;
+  font-family: var(--wb-font);
+  font-size: 11px;
   font-weight: 600;
-}
-
-.wb-hud-actions {
-  display: flex;
-  gap: 6px;
-  pointer-events: auto;
-}
-
-.wb-icon-btn {
-  background: rgba(15, 18, 25, 0.84);
-  border: 1px solid rgba(255, 255, 255, 0.12);
-  color: #e5e7eb;
-  padding: 6px 10px;
-  border-radius: 8px;
-  font-size: 14.67px;
   cursor: pointer;
 }
 
-.wb-icon-btn:hover {
+.ab-wb.wb-page .wb-clip-select:focus {
+  outline: none;
   border-color: #f59e0b;
-  color: #fff;
 }
 
-.wb-icon-btn.is-active {
-  background: rgba(245, 158, 11, 0.18);
-  border-color: #f59e0b;
-  color: #fbbf24;
+.ab-wb.wb-page .wb-status {
+  font-family: var(--wb-mono);
+  font-size: 11px;
+  font-weight: 600;
+  color: #94a3b8;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  max-width: 360px;
 }
 
-.wb-anim-bar {
+.ab-wb.wb-page .wb-status.is-ok {
+  color: #34d399;
+}
+
+.ab-wb.wb-page .wb-status.is-err {
+  color: #f87171;
+}
+
+/* ---------- Dropzones inside Left Rail ---------- */
+.ab-wb.wb-page .wb-drop {
   display: flex;
+  flex-direction: column;
   align-items: center;
-  gap: 10px;
-  padding: 10px 14px;
-  border-top: 1px solid rgba(255, 255, 255, 0.08);
-  background: rgba(10, 13, 19, 0.7);
-  flex-wrap: wrap;
+  justify-content: center;
+  gap: 3px;
+  padding: 10px 10px;
+  border: 1.5px dashed #303034;
+  border-radius: 7px;
+  background: #111113;
+  color: #94a3b8;
+  font-size: 11.5px;
+  text-align: center;
+  cursor: pointer;
+  transition: border-color 140ms ease, background 140ms ease, color 140ms ease;
 }
 
-.wb-anim-bar select,
-.wb-field select,
-.wb-field input[type="number"],
-.wb-xyz input[type="number"],
-.wb-anim-bar select {
-  background: #0d1118;
-  border: 1px solid rgba(255, 255, 255, 0.12);
-  color: #f3f4f6;
-  border-radius: 8px;
-  padding: 6px 10px;
-  font-size: 15.67px;
-}
-
-.wb-panel {
-  padding: 16px;
-  display: flex;
-  flex-direction: column;
-  gap: 16px;
-}
-
-.wb-section {
-  display: flex;
-  flex-direction: column;
-  gap: 10px;
-  padding-bottom: 14px;
-  border-bottom: 1px solid rgba(255, 255, 255, 0.07);
-}
-
-.wb-section:last-child {
-  border-bottom: none;
-  padding-bottom: 0;
-}
-
-.wb-section-title {
-  margin: 0;
-  font-size: 14.67px;
-  text-transform: uppercase;
-  letter-spacing: 0.06em;
-  color: #9ca3af;
+.ab-wb.wb-page .wb-drop strong {
+  color: #f1f5f9;
+  font-size: 11.5px;
   font-weight: 700;
 }
 
-.wb-drop {
-  border: 1.5px dashed rgba(255, 255, 255, 0.16);
-  border-radius: 10px;
-  padding: 12px;
-  text-align: center;
-  cursor: pointer;
-  background: rgba(255, 255, 255, 0.02);
-  transition: border-color 0.15s ease, background 0.15s ease;
-  font-size: 15.67px;
-  color: #cbd5e1;
-}
-
-.wb-drop:hover,
-.wb-drop.is-drag {
+.ab-wb.wb-page .wb-drop:hover,
+.ab-wb.wb-page .wb-drop.is-drag {
   border-color: #f59e0b;
-  background: rgba(245, 158, 11, 0.07);
+  background: rgba(245, 158, 11, 0.08);
+  color: #fcd34d;
 }
 
-.wb-drop input {
+.ab-wb.wb-page .wb-drop input {
   display: none;
 }
 
-.wb-weapon-grid {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 7px;
-}
-
-.wb-weapon-btn {
-  text-align: left;
-  background: #0f131b;
-  border: 1px solid rgba(255, 255, 255, 0.09);
-  color: #e5e7eb;
-  border-radius: 9px;
-  padding: 8px 10px;
-  cursor: pointer;
-  font-size: 15.17px;
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  gap: 6px;
-}
-
-.wb-weapon-btn:hover {
-  border-color: rgba(245, 158, 11, 0.6);
-}
-
-.wb-weapon-btn.is-active {
-  border-color: #f59e0b;
-  background: rgba(245, 158, 11, 0.14);
-  color: #fef3c7;
-}
-
-.wb-weapon-cat {
-  font-size: 12.67px;
-  color: #9ca3af;
-  text-transform: uppercase;
-}
-
-.wb-slot-tabs {
-  display: grid;
-  grid-template-columns: repeat(3, 1fr);
-  gap: 6px;
-}
-
-.wb-slot-tab {
-  background: #0f131b;
-  border: 1px solid rgba(255, 255, 255, 0.1);
-  color: #cbd5e1;
-  border-radius: 8px;
-  padding: 7px 8px;
-  font-size: 14.67px;
-  font-weight: 600;
-  cursor: pointer;
-}
-
-.wb-slot-tab.is-active {
-  border-color: #f59e0b;
-  background: rgba(245, 158, 11, 0.15);
-  color: #fbbf24;
-}
-
-.wb-field {
-  display: flex;
-  flex-direction: column;
-  gap: 4px;
-  font-size: 14.67px;
-  color: #cbd5e1;
-}
-
-.wb-xyz {
+/* ---------- Active Socket Tabs ---------- */
+.ab-wb.wb-page .wb-slot-tabs {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: 6px;
 }
 
-.wb-xyz label {
+.ab-wb.wb-page .wb-slot-tab {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 7px 6px;
+  border-radius: 6px;
+  background: #1d1d1f;
+  border: 1px solid #2f2f33;
+  color: #cbd5e1;
+  font-family: var(--wb-font);
+  font-size: 11px;
+  font-weight: 700;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: border-color 140ms ease, background 140ms ease, color 140ms ease;
+}
+
+.ab-wb.wb-page .wb-slot-tab:hover {
+  border-color: #475569;
+  color: #ffffff;
+}
+
+.ab-wb.wb-page .wb-slot-tab.is-active {
+  background: rgba(245, 158, 11, 0.16);
+  border-color: #f59e0b;
+  color: #fcd34d;
+}
+
+/* ---------- Weapon Library Grid ---------- */
+.ab-wb.wb-page .wb-weapon-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 6px;
+  max-height: 210px;
+  overflow-y: auto;
+  padding-right: 2px;
+}
+
+.ab-wb.wb-page .wb-weapon-btn {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  justify-content: center;
+  gap: 2px;
+  padding: 7px 8px;
+  border-radius: 6px;
+  background: #1d1d1f;
+  border: 1px solid #2f2f33;
+  color: #e6edf3;
+  font-family: var(--wb-font);
+  font-size: 11.5px;
+  font-weight: 600;
+  text-align: left;
+  cursor: pointer;
+  min-width: 0;
+  transition: border-color 140ms ease, background 140ms ease, color 140ms ease;
+}
+
+.ab-wb.wb-page .wb-weapon-btn > span:first-child {
+  width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.ab-wb.wb-page .wb-weapon-btn:hover {
+  border-color: rgba(245, 158, 11, 0.55);
+  background: #242427;
+  color: #ffffff;
+}
+
+.ab-wb.wb-page .wb-weapon-btn.is-active {
+  background: rgba(245, 158, 11, 0.16);
+  border-color: #f59e0b;
+  color: #fcd34d;
+}
+
+.ab-wb.wb-page .wb-weapon-cat {
+  font-family: var(--wb-mono);
+  font-size: 9.5px;
+  font-weight: 600;
+  color: #94a3b8;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+}
+
+.ab-wb.wb-page .wb-weapon-btn.is-active .wb-weapon-cat {
+  color: rgba(252, 211, 77, 0.85);
+}
+
+/* ---------- Form Fields & XYZ Grids ---------- */
+.ab-wb.wb-page .wb-field {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  font-size: 11px;
+  font-weight: 600;
+  color: #94a3b8;
+}
+
+.ab-wb.wb-page .wb-xyz {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 6px;
+}
+
+.ab-wb.wb-page .wb-xyz label {
   display: flex;
   flex-direction: column;
   gap: 3px;
-  font-size: 13.67px;
-  color: #9ca3af;
+  font-size: 10.5px;
+  font-weight: 600;
+  color: #94a3b8;
 }
 
-.wb-row {
-  display: flex;
-  gap: 8px;
-  align-items: center;
+.ab-wb.wb-page .wb-row {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 6px;
 }
 
-.wb-btn-primary {
-  width: 100%;
-  background: linear-gradient(135deg, #f59e0b, #d97706);
-  color: #111827;
+.ab-wb.wb-page .wb-row--2 {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+.ab-wb.wb-page .wb-phys-pill {
+  font-family: var(--wb-mono);
+  font-size: 9.5px;
   font-weight: 700;
-  font-size: 16.67px;
-  border: none;
-  border-radius: 10px;
-  padding: 11px 14px;
-  cursor: pointer;
-}
-
-.wb-btn-primary:disabled {
-  opacity: 0.45;
-  cursor: not-allowed;
-}
-
-.wb-btn-ghost {
-  background: #0f131b;
-  border: 1px solid rgba(255, 255, 255, 0.12);
-  color: #e5e7eb;
-  border-radius: 8px;
-  padding: 7px 11px;
-  font-size: 14.67px;
-  cursor: pointer;
-}
-
-.wb-btn-ghost:hover {
-  border-color: rgba(255, 255, 255, 0.28);
-}
-
-.wb-status {
-  font-size: 14.67px;
-  color: #9ca3af;
-  min-height: 18px;
-}
-
-.wb-status.is-ok {
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  padding: 2px 6px;
+  border-radius: 4px;
+  background: rgba(52, 211, 153, 0.14);
+  border: 1px solid rgba(52, 211, 153, 0.4);
   color: #34d399;
 }
 
-.wb-status.is-err {
-  color: #f87171;
+/* Card highlight pulse when pipeline step clicked */
+.ab-wb.wb-page .ab-wb__card.is-flash {
+  animation: wb-card-flash 900ms ease;
 }
 
-/* Page frame + identity header (20 Nov: the tool went live and needed a title like the others). */
-.wb-page {
-  width: min(1280px, 100% - 2 * var(--space-5, 24px));
-  margin: 0 auto;
-  padding: 20px 0 8px;
+@keyframes wb-card-flash {
+  0%, 40% {
+    box-shadow: 0 0 0 1px #f59e0b, 0 0 22px rgba(245, 158, 11, 0.28);
+  }
 }
-.wb-identity { margin-bottom: 8px; }
 
-/* Phones: one column that never grows past the screen, a shorter 3D view, roomier tap targets. */
-@media (max-width: 960px) {
-  .wb-shell { grid-template-columns: minmax(0, 1fr); }
-  .wb-shell > * { min-width: 0; }
+/* ---------- Responsive ---------- */
+@media (max-width: 1120px) {
+  .ab-wb.wb-page .ab-wb__rail--left,
+  .ab-wb.wb-page .ab-wb__rail--right {
+    width: 100%;
+  }
+  .ab-wb.wb-page .wb-viewport {
+    height: min(480px, 60vh);
+    min-height: 360px;
+  }
 }
-@media (max-width: 600px) {
-  .wb-page { width: calc(100% - 32px); padding-top: 12px; }
-  .wb-viewport { height: min(420px, 62vh); }
-  .wb-anim-bar { flex-wrap: wrap; }
-  .wb-anim-bar select { min-width: 0; flex: 1 1 140px; }
-  .wb-slot-tab, .wb-weapon-btn, .wb-btn-ghost, .wb-icon-btn { min-height: 40px; }
-  .wb-xyz input, .wb-field input, .wb-field select { min-height: 40px; font-size: 16px; }
-  .wb-xyz input { padding: 6px 8px; width: 100%; min-width: 0; }
-  /* Name on top, category underneath, so long names don't wrap three lines beside the tag. */
-  .wb-weapon-btn { flex-direction: column; align-items: flex-start; justify-content: center; gap: 2px; }
-  .wb-weapon-cat { font-size: 11.5px; }
+
+@media (max-width: 640px) {
+  .ab-wb.wb-page .wb-status {
+    max-width: 220px;
+  }
+  .ab-wb.wb-page .wb-row {
+    grid-template-columns: 1fr;
+  }
 }

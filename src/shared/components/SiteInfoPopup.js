@@ -69,7 +69,7 @@ export function initSiteInfoPopup() {
           <button type="button" class="ab-info-rail__min" title="Dock to edge" aria-label="Dock overview to right edge">›</button>
         </div>
         <p class="ab-info-rail__site-desc">
-          Browser-local 3D &amp; 2D game asset suite: optimise GLBs, wrap seamless PBR textures, retarget rigs &amp; export sprites — zero uploads, 5 free downloads per tool.
+          Browser-local 3D &amp; 2D game asset suite: optimise GLBs, wrap seamless PBR textures, retarget rigs &amp; export sprites — ${FREE_USES} free downloads per tool.
         </p>
       </div>
 
@@ -209,10 +209,9 @@ export function initSiteInfoPopup() {
   minBtn?.addEventListener('click', () => setCollapsed(true));
   tabBtn?.addEventListener('click', () => setCollapsed(!aside.classList.contains('is-collapsed')));
 
-  // Tucked as a vertical edge tab on small screens; always open on desktop.
-  if (window.innerWidth <= 960) {
-    setCollapsed(true);
-  }
+  // Tucked as an edge tab wherever it would sit on top of the page (22 Dec 2026: at laptop widths it covered cards and the
+  // tools' right-hand panels). Since the full-width layout (23 Dec 2026) there is no spare margin at any size.
+  setCollapsed(true);
 
   const syncRoute = () => {
     const p = location.pathname;

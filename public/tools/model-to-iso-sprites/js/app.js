@@ -8,17 +8,23 @@ import { Stage } from './stage.js';
 import { Preview } from './preview.js';
 import { SpriteRenderer } from './sprites.js';
 import { makeSprites } from './export.js';
-import { planFrames, countFrames, layoutSheet, clipTimes, frameName, slug } from './frames.js';
-import { TILE_PRESETS, tilePreset, pxPerMetre, DIRECTION_SETS, STYLE_PRESETS, autoCell, DEFAULT_ANGLE, ANGLE_PRESETS, ANGLE_MIN, ANGLE_MAX, clampAngle, toRadians, tileHeight } from './presets.js';
+import { planFrames, countFrames, layoutSheet, slotTimes, frameName, slug } from './frames.js';
+import { TILE_PRESETS, tilePreset, pxPerMetre, STYLE_PRESETS, autoCell, DEFAULT_ANGLE, ANGLE_PRESETS, ANGLE_MIN, ANGLE_MAX, clampAngle, toRadians, tileHeight, VIEW_MODES, viewDirections, viewElevation, isOrtho } from './presets.js';
+import { SlotLibrary, importClips, MAX_SLOTS, SPEEDS, LOOP_LABELS } from './library.js';
+import { inspectRig, rigSummary } from './rig.js';
+import { exportCharacterPack } from './pack.js';
+import { initMovableCards } from './cards.js';
+import { ChibiRenderer, exportChibiPack, resolveChibiAnimations, applyProceduralChibiPose } from './chibi.js';
+import { initPixelIsoStudio } from './pixelIso.js';
 import { loadFiles, ACCEPT, UserError } from '../../character-workshop/js/formats.js';
 import { suggestCategories } from '../../character-workshop/js/animation.js';
 import { disposeObject } from '../../character-workshop/js/dispose.js';
 
-// 23 Nov 2026: the Runestone Guardian (rigged, ten clips) is the sample every tool opens with; units are auto-detected.
-const SAMPLE = { url: '/vault/models/runestone-guardian.glb', name: 'runestone-guardian.glb' };
+// Default sample: BenchBot (Our Robot) opens first in Model → Isometric Sprites; units are auto-detected.
+const SAMPLE = { url: '/vault/models/benchbot-viewer.glb?v=4', name: 'benchbot-viewer.glb' };
 const CATALOG_MODELS = [
-  { id: 'runestone-guardian', name: 'Runestone Guardian', file: 'runestone-guardian.glb', url: '/vault/models/runestone-guardian.glb', thumb: '/vault/runestone-guardian.webp', tag: 'Rigged · 10 clips', desc: 'Stone-and-rune guardian rigged for 8-direction walk, run, idle and attack sprite sheets.' },
   { id: 'benchbot-mascot', name: 'BenchBot (Our Robot)', file: 'benchbot-viewer.glb', url: '/vault/models/benchbot-viewer.glb?v=4', thumb: '/vault/benchbot-mascot.webp?v=4', tag: 'Rigged · 25 clips', desc: 'Our Neon Bot AssetBench mascot robot — rigged with Samba Dance, Idle, Walk, Run, Jump & Victory.' },
+  { id: 'runestone-guardian', name: 'Runestone Guardian', file: 'runestone-guardian.glb', url: '/vault/models/runestone-guardian.glb', thumb: '/vault/runestone-guardian.webp', tag: 'Rigged · 10 clips', desc: 'Stone-and-rune guardian rigged for 8-direction walk, run, idle and attack sprite sheets.' },
   { id: 'brass-knight', name: 'Brass Knight', file: 'brass-knight.glb', url: '/vault/models/brass-knight.glb', thumb: '/vault/brass-knight.webp', tag: 'Rigged · 10 clips', desc: 'Armoured clockwork paladin ready for crisp 8-direction combat and locomotion sprites.' },
   { id: 'robot-character', name: 'Robot Character', file: 'robot-character.glb', url: '/vault/models/robot-character.glb', thumb: '/vault/robot-character.webp', tag: 'Stylised Character', desc: 'Compact stylised workshop bot ideal for isometric town NPCs and tile-aligned renders.' },
   { id: 'futuristic-drone', name: 'Futuristic Drone', file: 'futuristic-drone.glb', url: '/vault/models/futuristic-drone.glb', thumb: '/vault/futuristic-drone.webp', tag: 'Sci-Fi Unit', desc: 'Hovering recon drone for isometric sci-fi tactics, base builders and HUD icons.' },
@@ -40,11 +46,15 @@ const state = {
   stylePreset: 'clean', style: { ...STYLE_PRESETS.clean },
   maxWidth: 4096, wantZip: true, pattern: '{model}_iso_{anim}_{dir}_{num}',
   previewClip: null, frame: 0, playing: true, busy: false, result: null,
+  view: 'iso', rig: null, originalFile: null, // 18 Dec 2026: view modes, rig inspector, the file as uploaded (Character Pack)
+  chibiStyle: 'hd', chibiShadow: true, chibiAiArt: false, chibiAnim: 'idle', chibiFrame: 0,
 };
+const library = new SlotLibrary(); // 25 animation slots: per-slot speed, loop mode, root lock, imported clips
 
 const stage = new Stage();
 const preview = new Preview($('previewCanvas'), stage);
 const sprites = new SpriteRenderer(stage);
+const chibi = new ChibiRenderer(stage);
 
 // ---------------------------------------------------------------- helpers
 function toast(text, detail = '', kind = '') {
@@ -61,10 +71,13 @@ function setPressed(group, value) {
 function debounce(fn, ms) { let t; return (...a) => { clearTimeout(t); t = setTimeout(() => fn(...a), ms); }; }
 const selectedClips = () => state.clips.filter((c) => state.selected.has(c));
 const pixelK = () => (state.style.pixel ? state.style.pixelScale : 1);
-const timesFor = (clip) => clipTimes(clip.duration, { fps: state.fps, frameCount: state.frameCount, loopSafe: state.loopSafe });
+const timesFor = (clip) => slotTimes(clip.duration, { fps: state.fps, frameCount: state.frameCount, loopSafe: state.loopSafe, mode: library.of(clip).loop });
+const viewDirs = () => viewDirections(state.view, state.dirCount);
+const speedOf = (clip) => (clip ? library.of(clip).speed || 1 : 1);
+const lockOf = (clip) => (clip ? library.of(clip).rootLock ?? state.inPlace : state.inPlace); // per-slot in-place root lock
 const bgFill = () => (state.background === 'solid' ? state.bgColour : null);
-const ANIM_SIZES = ['auto', '128', '256', '512'];
-const SINGLE_SIZES = ['512', '1024', '2048', '4096'];
+const ANIM_SIZES = ['auto', '64', '96', '128', '192', '256', '384', '512', '768'];
+const SINGLE_SIZES = ['256', '512', '1024', '2048', '4096'];
 
 function unitScale() {
   const raw = stage.rawHeight || 1;
@@ -79,7 +92,7 @@ function geometry() {
   const { tileW } = tilePreset(state.tile);
   const ppm = pxPerMetre(tileW);
   const fit = state.fit ?? stage.metrics();
-  const elev = toRadians(state.angle);
+  const elev = viewElevation(state.view, toRadians(state.angle)); // orthographic views look straight on
   const auto = autoCell({ height: fit.height, reach: fit.reach, tileW, margin: 1.08, elevation: elev });
   const k = pixelK();
   let cell = auto.cell;
@@ -96,7 +109,10 @@ function geometry() {
 }
 
 function rows() {
-  return planFrames({ model: state.modelName || 'model', clips: selectedClips(), dirs: DIRECTION_SETS[state.dirCount], fps: state.fps, frameCount: state.frameCount, loopSafe: state.loopSafe, pattern: state.pattern });
+  return rowsFor(selectedClips());
+}
+function rowsFor(clips) {
+  return planFrames({ model: state.modelName || 'model', clips, dirs: viewDirs(), fps: state.fps, frameCount: state.frameCount, loopSafe: state.loopSafe, pattern: state.pattern, settingsFor: (c) => library.settingsFor(c, state.inPlace) });
 }
 
 // ---------------------------------------------------------------- model loading
@@ -109,7 +125,13 @@ async function openFiles(files, opts = {}) {
     if (state.loaded) { stage.clearModel(); disposeObject(state.loaded.root); state.loaded.dispose?.(); }
     state.loaded = loaded;
     state.modelName = loaded.source.fileName.replace(/\.[^.]+$/, '');
-    state.clips = (loaded.clips || []).filter((c) => c.duration > 0 && c.tracks.length);
+    const own = (loaded.clips || []).filter((c) => c.duration > 0 && c.tracks.length);
+    state.clips = own.slice(0, MAX_SLOTS);
+    if (own.length > MAX_SLOTS) toast(`This model has ${own.length} clips; the first ${MAX_SLOTS} fill the slots.`);
+    library.reset();
+    for (const c of state.clips) library.add(c);
+    state.originalFile = files.find((f) => f.name === loaded.source.fileName) ?? files[0] ?? null;
+    try { state.rig = inspectRig(loaded.root, state.clips, loaded.source); } catch (e) { console.warn('rig inspector', e); state.rig = null; }
     stage.setModel(loaded.root);
     state.units = opts.height ? 'height' : 'auto';
     if (opts.height) state.heightM = opts.height;
@@ -123,10 +145,12 @@ async function openFiles(files, opts = {}) {
     state.frame = 0;
     showModel(loaded);
     remeasure();
+    syncPixelModelAnims();
+    setTimeout(() => scanLoadedModelToPixelIso({ animIds: ['idle', 'walk'], frameCount: 6, silent: true }), 220);
     toast(`Loaded ${loaded.source.fileName}`, `${state.clips.length} animation${state.clips.length === 1 ? '' : 's'}`);
   } catch (error) {
     console.error(error);
-    if (!state.loaded) $('emptyMsg').textContent = 'Drop a model, or try the Runestone Guardian.';
+    if (!state.loaded) $('emptyMsg').textContent = 'Drop a model, or try BenchBot (Our Robot).';
     toast(error instanceof UserError ? error.message : 'Could not open that file.', error.detail || error.message, 'error');
   } finally {
     state.busy = false;
@@ -239,14 +263,15 @@ function showModel(loaded) {
   $('modelName').textContent = loaded.source.fileName;
   let skinned = false;
   loaded.root.traverse((o) => { if (o.isSkinnedMesh) skinned = true; });
-  $('modelInfo').textContent = `${skinned ? 'Rigged' : 'Not rigged'} · ${state.clips.length} clip${state.clips.length === 1 ? '' : 's'} · ${(loaded.source.fileSize / 1048576).toFixed(1)} MB`;
+  $('modelInfo').textContent = `${skinned ? 'Rigged' : 'Not rigged'} · ${state.clips.length} clip${state.clips.length === 1 ? '' : 's'} · ${(loaded.source.fileSize / 1048576).toFixed(1)} MB${state.rig ? ` · ${rigSummary(state.rig)}` : ''}`;
+  $('modelInfo').title = state.rig?.warnings?.length ? state.rig.warnings.join('\n') : (state.rig ? 'Rig check: no problems found' : '');
   renderClipList();
 }
 
 // ---------------------------------------------------------------- measuring (debounced: it skins every vertex)
 const remeasure = debounce(() => {
   if (!stage.model) { state.fit = null; refresh(); return; }
-  state.fit = stage.measure(selectedClips(), state.inPlace);
+  state.fit = stage.measure(selectedClips(), selectedClips().every(lockOf)); // any unlocked slot: measure with its travel
   refresh();
 }, 120);
 
@@ -254,31 +279,114 @@ const remeasure = debounce(() => {
 function renderClipList() {
   const box = $('clipList');
   box.textContent = '';
+  // 18 Dec 2026: the 25-slot library. Tools: slot count, select all / none, import Mixamo FBX/GLB (batch).
+  const tools = document.createElement('div'); tools.className = 'clips-tools';
+  const count = document.createElement('span'); count.className = 'slot-count'; count.textContent = `${state.clips.length} / ${MAX_SLOTS} slots`;
+  tools.append(count);
+  const buttons = state.clips.length > 1 ? [['Select all', () => state.clips.forEach((c) => state.selected.add(c))], ['None', () => state.selected.clear()]] : [];
+  for (const [label, fn] of buttons) {
+    const b = document.createElement('button'); b.type = 'button'; b.textContent = label;
+    b.onclick = () => { fn(); onClipsChanged(); };
+    tools.append(b);
+  }
+  const imp = document.createElement('button'); imp.type = 'button'; imp.textContent = '+ Import Mixamo FBX/GLB';
+  imp.title = 'Add animations from Mixamo (or any humanoid FBX/GLB). They are retargeted onto this character. Several files at once is fine.';
+  imp.disabled = !stage.model || state.busy || state.clips.length >= MAX_SLOTS;
+  imp.onclick = () => $('importInput').click();
+  tools.append(imp);
+  box.append(tools);
   if (!state.clips.length) {
     const p = document.createElement('p'); p.className = 'note';
-    p.textContent = state.loaded ? 'This model has no animations, so you get one still frame per direction.' : 'No animations yet. A model without clips makes one still frame per direction.';
+    p.textContent = state.loaded ? 'This model has no animations yet: import Mixamo clips above, or you get one still frame per direction.' : 'No animations yet. A model without clips makes one still frame per direction.';
     box.append(p); return;
   }
-  if (state.clips.length > 3) {
-    const tools = document.createElement('div'); tools.className = 'clips-tools';
-    for (const [label, fn] of [['Select all', () => state.clips.forEach((c) => state.selected.add(c))], ['None', () => state.selected.clear()]]) {
-      const b = document.createElement('button'); b.type = 'button'; b.textContent = label;
-      b.onclick = () => { fn(); onClipsChanged(); };
-      tools.append(b);
-    }
-    box.append(tools);
-  }
-  for (const clip of state.clips) {
-    const l = document.createElement('label');
-    l.className = 'clip' + ((state.travel.get(clip) ?? 0) > 0.05 ? ' moves' : '');
+  state.clips.forEach((clip, i) => {
+    const cfg = library.of(clip);
+    const row = document.createElement('div');
+    row.className = 'clip slot' + ((state.travel.get(clip) ?? 0) > 0.05 ? ' moves' : '');
     const cb = document.createElement('input'); cb.type = 'checkbox'; cb.checked = state.selected.has(clip);
+    cb.setAttribute('aria-label', `Bake ${clip.name || 'clip'}`);
     cb.onchange = () => { cb.checked ? state.selected.add(clip) : state.selected.delete(clip); if (cb.checked) state.previewClip = clip; onClipsChanged(); };
-    const n = document.createElement('span'); n.className = 'name'; n.textContent = clip.name || 'Unnamed'; n.title = clip.name;
+    const n = document.createElement('span'); n.className = 'name' + (clip === state.previewClip ? ' previewing' : ''); n.textContent = `${i + 1}. ${clip.name || 'Unnamed'}`;
+    n.title = `Preview ${clip.name}${cfg.fileName ? ` (from ${cfg.fileName})` : ''}`;
+    n.onclick = () => { state.selected.add(clip); state.previewClip = clip; onClipsChanged(); };
     const f = document.createElement('span'); f.className = 'n'; f.dataset.clipFrames = '';
     f.textContent = `${timesFor(clip).length} frames`;
-    l.append(cb, n, f);
-    box.append(l);
+    const opts = document.createElement('div'); opts.className = 'slot-opts';
+    const speed = document.createElement('select'); speed.title = 'Speed'; speed.setAttribute('aria-label', 'Speed');
+    SPEEDS.forEach((v) => speed.append(new Option(`${v}×`, String(v), false, v === cfg.speed)));
+    speed.onchange = () => { cfg.speed = Number(speed.value); refresh(); };
+    const loop = document.createElement('select'); loop.title = 'Loop mode'; loop.setAttribute('aria-label', 'Loop mode');
+    Object.entries(LOOP_LABELS).forEach(([v, l]) => loop.append(new Option(l, v, false, v === cfg.loop)));
+    loop.onchange = () => { cfg.loop = loop.value; state.frame = 0; renderClipList(); refresh(); };
+    const lockL = document.createElement('label'); lockL.title = 'In-place root lock: the character stays on its tile';
+    const lock = document.createElement('input'); lock.type = 'checkbox'; lock.checked = cfg.rootLock ?? state.inPlace;
+    lock.onchange = () => { cfg.rootLock = lock.checked; remeasure(); refresh(); };
+    lockL.append(lock, 'Root lock');
+    const rep = document.createElement('button'); rep.type = 'button'; rep.textContent = 'Replace'; rep.title = 'Replace this slot with a Mixamo FBX/GLB clip';
+    rep.disabled = state.busy; rep.onclick = () => { replaceTarget = clip; $('replaceInput').click(); };
+    const del = document.createElement('button'); del.type = 'button'; del.textContent = '✕'; del.title = 'Remove from the slots'; del.setAttribute('aria-label', `Remove ${clip.name}`);
+    del.disabled = state.busy; del.onclick = () => removeSlot(clip);
+    opts.append(speed, loop, lockL, rep, del);
+    if (cfg.origin === 'import') { const s = document.createElement('span'); s.className = 'src'; s.textContent = 'Mixamo import'; s.title = cfg.fileName; opts.append(s); }
+    row.append(cb, n, f, opts);
+    box.append(row);
+  });
+}
+
+// ---------------------------------------------------------------- slots: import, replace, remove (18 Dec 2026)
+let replaceTarget = null;
+async function addAnimationFiles(files, replace = null) {
+  if (!files.length || !stage.model || state.busy) return;
+  state.busy = true; refresh();
+  const t0 = toast; // keep the toasts short while it works
+  try {
+    const { added, failed } = await importClips(files, { stage, library, onStep: (text) => { $('previewInfo').textContent = text; } });
+    let skipped = 0;
+    for (const a of added) {
+      const extra = { origin: 'import', fileName: a.fileName, file: a.file, report: a.report };
+      if (replace) {
+        const at = state.clips.indexOf(replace);
+        if (at >= 0) {
+          state.clips[at] = a.clip;
+          if (state.selected.delete(replace)) state.selected.add(a.clip);
+          library.move(replace, a.clip, extra);
+          stage.inPlaceCache.delete(replace); state.travel.delete(replace);
+          if (state.previewClip === replace) state.previewClip = a.clip;
+        }
+        replace = null; // one clip replaces one slot; any more go to free slots
+      } else if (state.clips.length < MAX_SLOTS) {
+        state.clips.push(a.clip);
+        library.add(a.clip, extra);
+        state.selected.add(a.clip);
+        state.previewClip = a.clip;
+      } else { skipped++; continue; }
+      state.travel.set(a.clip, stage.rootTravel(a.clip));
+    }
+    const ok = added.length - skipped;
+    if (ok) t0(`Added ${ok} animation${ok === 1 ? '' : 's'}`, added.slice(0, 3).map((a) => `${a.clip.name}${a.report?.fastPath ? ' (same rig, lossless)' : ''}`).join(', '));
+    if (skipped) t0(`${skipped} left out: all ${MAX_SLOTS} slots are full`, 'Remove a slot to make room.', 'error');
+    for (const f of failed) t0(`Could not add ${f.fileName}`, f.error, 'error');
+  } catch (error) {
+    console.error(error);
+    toast('Could not import those animations', error.message, 'error');
+  } finally {
+    state.busy = false;
+    state.frame = 0;
+    renderClipList(); remeasure(); refresh();
   }
+}
+
+function removeSlot(clip) {
+  const at = state.clips.indexOf(clip);
+  if (at < 0) return;
+  state.clips.splice(at, 1);
+  state.selected.delete(clip);
+  library.remove(clip);
+  state.travel.delete(clip);
+  stage.inPlaceCache.delete(clip);
+  stage.mixer?.uncacheClip(clip);
+  onClipsChanged();
 }
 
 function onClipsChanged() {
@@ -286,6 +394,7 @@ function onClipsChanged() {
   state.frame = 0;
   renderClipList();
   remeasure();
+  syncPixelModelAnims();
   refresh();
 }
 
@@ -331,7 +440,14 @@ function refresh() {
   const has = !!stage.model;
   const k = pixelK();
   stage.setStyle({ outline: state.style.outline, ppm: g.ppm / k, lighting: state.style.lighting, brightness: state.style.brightness ?? 1, shadow: state.style.shadow });
-  preview.setElevation(g.elev);
+  stage.setView(state.view);
+  preview.setElevation(g.elev, state.view);
+  $('viewMode').value = state.view;
+  const ortho = isOrtho(state.view);
+  $('anglePreset').disabled = $('angleRange').disabled = ortho;
+  $('packBtn').disabled = !has || state.busy;
+  if ($('chibiDownloadBtn')) $('chibiDownloadBtn').disabled = !has || state.busy;
+  if ($('chibiGridSeg')) setPressed($('chibiGridSeg'), state.chibiStyle);
 
   // mode (tabs + dock toggle); every setting persists across modes
   const single = state.mode === 'single';
@@ -395,7 +511,7 @@ function refresh() {
   if (document.activeElement !== $('angleRange')) $('angleRange').value = g.angle;
   const anglePreset = ANGLE_PRESETS.find((p) => Math.abs(p.deg - g.angle) < 0.01);
   $('anglePreset').value = anglePreset ? String(anglePreset.deg) : 'custom';
-  $('angleNote').textContent = Math.abs(g.angle - 30) < 0.01
+  $('angleNote').textContent = ortho ? 'Orthographic view: the camera looks straight at the model (0°), so the angle is not used.' : Math.abs(g.angle - 30) < 0.01
     ? 'True 2:1: tiles come out exactly twice as wide as they are tall.'
     : `Tiles come out ${g.tileW} × ${th.toFixed(1)} px (${(g.tileW / th).toFixed(2)}:1). Use the same angle for every model in one game.`;
 
@@ -409,15 +525,18 @@ function refresh() {
   $('baseTag').textContent = `base ${g.anchor.x}, ${g.anchor.y}`;
 
   // directions
-  const dirs = DIRECTION_SETS[state.dirCount];
+  const dirs = viewDirs();
   if (!dirs.includes(state.dir)) state.dir = dirs.includes('se') ? 'se' : dirs[0];
   document.querySelectorAll('#compass button').forEach((b) => {
     b.classList.toggle('on', dirs.includes(b.dataset.dir));
     b.disabled = !dirs.includes(b.dataset.dir);
     b.setAttribute('aria-pressed', String(b.dataset.dir === state.dir));
   });
-  $('dirNote').textContent = state.dirCount === 1 ? 'One view, facing south-east.' : `All ${state.dirCount} render. Click one to preview it.`;
+  $('dirNote').textContent = ortho
+    ? (dirs.length === 1 ? `${VIEW_MODES.find((v) => v.id === state.view)?.label}: one view.` : `All ${dirs.length} orthographic directions render. Click one to preview it.`)
+    : state.dirCount === 1 ? 'One view, facing south-east.' : `All ${state.dirCount} render. Click one to preview it.`;
   setPressed($('dirCount'), state.dirCount);
+  $('dirCount').querySelectorAll('button').forEach((b) => { b.disabled = ortho; });
 
   // animations + style controls
   setPressed($('fpsSeg'), state.fps);
@@ -441,8 +560,9 @@ function refresh() {
   const total = countFrames(r);
   const layout = layoutSheet(r, g.cell, state.maxWidth);
   const clips = selectedClips();
-  $('sumFrames').textContent = has ? `${total} frame${total === 1 ? '' : 's'} · ${state.dirCount} direction${state.dirCount === 1 ? '' : 's'}` : 'Load a model first';
-  $('sumParts').textContent = has ? (clips.length ? '= ' + clips.map((c) => `${c.name} ${timesFor(c).length}`).join(' + ') + `, each from ${state.dirCount} side${state.dirCount === 1 ? '' : 's'}` : '= one still frame per direction') : '';
+  const nd = dirs.length;
+  $('sumFrames').textContent = has ? `${total} frame${total === 1 ? '' : 's'} · ${nd} direction${nd === 1 ? '' : 's'}` : 'Load a model first';
+  $('sumParts').textContent = has ? (clips.length ? '= ' + clips.map((c) => `${c.name} ${timesFor(c).length}`).join(' + ') + `, each from ${nd} side${nd === 1 ? '' : 's'}` : '= one still frame per direction') : '';
   $('sumSheet').textContent = has ? `= sheet ${layout.width} × ${layout.height} px, ${g.cell} px cells` : '';
   const ex = r[0]?.frames[Math.min(3, (r[0]?.frames.length ?? 1) - 1)];
   $('patternEx').textContent = (ex ? ex.name : frameName(state.pattern, { model: 'guard', anim: 'walk', dir: 'se', frame: 3 })) + '.png';
@@ -465,7 +585,7 @@ function drawPreview(force = false) {
   if (state.frame >= times.length) state.frame = 0;
   const g = lastGeom ?? geometry();
   stage.setDirection(state.dir);
-  if (stage.model) stage.pose(state.previewClip, times[state.frame], state.inPlace);
+  if (stage.model) stage.pose(state.previewClip, times[state.frame], lockOf(state.previewClip));
   const fit = state.fit ?? stage.metrics();
   preview.zoom = state.zoom ?? 1;
   preview.resize(stage.model ? fit.height : 1.8);
@@ -484,7 +604,7 @@ function drawPreview(force = false) {
   const img = $('exactImg');
   img.hidden = !showExact;
   if (showExact && (force || exactDirty)) {
-    sprites.configure({ tileW: g.tileW, cell: g.cell, anchor: g.anchor, pixel: state.style.pixel, pixelScale: state.style.pixelScale, levels: state.style.levels, elevation: g.elev });
+    sprites.configure({ tileW: g.tileW, cell: g.cell, anchor: g.anchor, pixel: state.style.pixel, pixelScale: state.style.pixelScale, levels: state.style.levels, elevation: g.elev, view: state.view });
     img.src = sprites.render().toDataURL('image/png');
     Object.assign(img.style, { left: `${box.left}px`, top: `${box.top}px`, width: `${box.size}px`, height: `${box.size}px` });
     exactDirty = false;
@@ -496,17 +616,78 @@ function drawPreview(force = false) {
   $('chipFrame').textContent = `frame ${state.frame + 1} / ${times.length}`;
   [...$('frameThumbs').children].forEach((b, i) => b.setAttribute('aria-pressed', String(i === state.frame)));
   [...$('frameStrip').children].forEach((b, i) => b.classList.toggle('on', i === state.frame));
+  drawChibiPreview();
+}
+
+function drawChibiPreview() {
+  const canvas = $('chibiCanvas');
+  if (!canvas) return;
+  const ctx = canvas.getContext('2d');
+  ctx.clearRect(0, 0, canvas.width, canvas.height);
+  if (!stage.model) {
+    if ($('chibiInfo')) $('chibiInfo').textContent = 'Waiting for model…';
+    return;
+  }
+  const fit = state.fit ?? stage.metrics();
+  const resolved = resolveChibiAnimations(state.clips);
+  const spec = resolved.find((a) => a.id === state.chibiAnim) || resolved[0];
+  const fCount = spec.frames;
+  const fIdx = state.chibiFrame % fCount;
+  const u = spec.loop ? (fIdx / fCount) : (fCount > 1 ? fIdx / (fCount - 1) : 0);
+
+  // Temporarily pose the selected Chibi preview animation (Idle / Walk / Run / Attack / Die), then restore stage pose
+  let fx = null;
+  let restoreProc = null;
+  const prevClip = state.previewClip;
+  const prevTime = previewTimes()[state.frame] ?? 0;
+  try {
+    if (spec.clip) {
+      stage.pose(spec.clip, Math.min(spec.clip.duration, u * spec.clip.duration), lockOf(spec.clip));
+    } else {
+      stage.pose(null);
+      const proc = applyProceduralChibiPose(stage, spec.id, u);
+      fx = { slashArc: proc.slashArc, flash: proc.flash };
+      restoreProc = proc.restore;
+    }
+    const rendered = chibi.render({
+      fit,
+      style: state.chibiStyle,
+      outSize: canvas.width,
+      groundShadow: state.chibiShadow,
+      fx,
+    });
+    if (rendered) {
+      ctx.imageSmoothingEnabled = state.chibiStyle === 'hd';
+      ctx.drawImage(rendered, 0, 0, canvas.width, canvas.height);
+    }
+  } finally {
+    restoreProc?.();
+    stage.pose(prevClip, prevTime, lockOf(prevClip));
+  }
+
+  canvas.style.imageRendering = state.chibiStyle === 'hd' ? 'auto' : 'pixelated';
+  if ($('chibiInfo')) {
+    const srcTag = spec.source === 'clip' ? 'Rig Clip' : 'Auto Chibi';
+    $('chibiInfo').textContent = `${spec.label} (${srcTag}) · ${DIR_LABEL[state.dir]}`;
+  }
 }
 
 function loop(t) {
   requestAnimationFrame(loop);
   if (document.hidden || $('setupView').hidden || state.busy) return;
   if (state.playing && state.mode === 'anim' && stage.model && state.previewClip) {
-    if (t - lastStep >= 1000 / state.fps) {
+    if (t - lastStep >= 1000 / (state.fps * speedOf(state.previewClip))) {
       lastStep = t;
       state.frame = (state.frame + 1) % previewTimes().length;
+      state.chibiFrame = (state.chibiFrame + 1) % 8;
       exactDirty = true;
       drawPreview();
+    }
+  } else if (state.playing && stage.model && !state.previewClip) {
+    if (t - lastStep >= 100) {
+      lastStep = t;
+      state.chibiFrame = (state.chibiFrame + 1) % 8;
+      drawChibiPreview();
     }
   } else if (resized) { resized = false; drawPreview(true); }
 }
@@ -519,11 +700,11 @@ const updateThumbs = debounce(() => {
   box.textContent = '';
   if (!stage.model || state.busy) return;
   const g = lastGeom ?? geometry();
-  sprites.configure({ tileW: g.tileW, cell: g.cell, anchor: g.anchor, pixel: state.style.pixel, pixelScale: state.style.pixelScale, levels: state.style.levels, elevation: g.elev });
+  sprites.configure({ tileW: g.tileW, cell: g.cell, anchor: g.anchor, pixel: state.style.pixel, pixelScale: state.style.pixelScale, levels: state.style.levels, elevation: g.elev, view: state.view });
   const t = previewTimes()[0];
-  for (const dir of DIRECTION_SETS[state.dirCount]) {
+  for (const dir of viewDirs()) {
     stage.setDirection(dir);
-    stage.pose(state.previewClip, t, state.inPlace);
+    stage.pose(state.previewClip, t, lockOf(state.previewClip));
     const b = document.createElement('button');
     b.type = 'button'; b.className = 'thumb'; b.setAttribute('aria-pressed', String(dir === state.dir));
     b.setAttribute('aria-label', `Preview ${DIR_LABEL[dir]}`);
@@ -543,10 +724,10 @@ const updateFrameThumbs = debounce(() => {
   box.textContent = '';
   if (!stage.model || state.busy) return;
   const g = lastGeom ?? geometry();
-  sprites.configure({ tileW: g.tileW, cell: g.cell, anchor: g.anchor, pixel: state.style.pixel, pixelScale: state.style.pixelScale, levels: state.style.levels, elevation: g.elev });
+  sprites.configure({ tileW: g.tileW, cell: g.cell, anchor: g.anchor, pixel: state.style.pixel, pixelScale: state.style.pixelScale, levels: state.style.levels, elevation: g.elev, view: state.view });
   stage.setDirection(state.dir);
   previewTimes().forEach((t, i) => {
-    stage.pose(state.previewClip, t, state.inPlace);
+    stage.pose(state.previewClip, t, lockOf(state.previewClip));
     const b = document.createElement('button');
     b.type = 'button'; b.setAttribute('aria-label', `Frame ${i + 1}`); b.setAttribute('aria-pressed', String(i === state.frame));
     const img = new Image(); img.alt = ''; img.src = sprites.render().toDataURL('image/png');
@@ -571,10 +752,10 @@ async function downloadSingle() {
     // Same camera and framing as the sprites, scaled so the sprite cell fills the chosen image size.
     const res = Math.max(32, Math.min(4096, Math.round(Number(state.singleRes) || 1024)));
     const f = res / g.cell;
-    sprites.configure({ tileW: g.tileW * f, cell: res, anchor: { x: g.anchor.x * f, y: g.anchor.y * f }, pixel: state.style.pixel, pixelScale: state.style.pixelScale, levels: state.style.levels, elevation: g.elev });
+    sprites.configure({ tileW: g.tileW * f, cell: res, anchor: { x: g.anchor.x * f, y: g.anchor.y * f }, pixel: state.style.pixel, pixelScale: state.style.pixelScale, levels: state.style.levels, elevation: g.elev, view: state.view });
     stage.setStyle({ ppm: (g.ppm * f) / k });
     stage.setDirection(state.dir);
-    stage.pose(state.previewClip, previewTimes()[state.frame], state.inPlace);
+    stage.pose(state.previewClip, previewTimes()[state.frame], lockOf(state.previewClip));
     const img = sprites.render();
     const out = document.createElement('canvas'); out.width = out.height = res;
     const ctx = out.getContext('2d');
@@ -629,7 +810,7 @@ async function make() {
     for (const c of selectedClips()) travel[c.name] = state.travel.get(c) ?? 0;
     const result = await makeSprites({
       stage, sprites, rows: r, onProgress: setP,
-      cfg: { cell: g.cell, anchor: g.anchor, tileW: g.tileW, fps: state.fps, loopSafe: state.loopSafe, inPlace: state.inPlace, maxWidth: state.maxWidth, model: state.modelName, pixel: state.style.pixel, pixelScale: state.style.pixelScale, levels: state.style.levels, wantZip: true, travel, elevation: g.elev, angle: g.angle, background: bgFill() },
+      cfg: { cell: g.cell, anchor: g.anchor, tileW: g.tileW, fps: state.fps, loopSafe: state.loopSafe, inPlace: state.inPlace, maxWidth: state.maxWidth, model: state.modelName, pixel: state.style.pixel, pixelScale: state.style.pixelScale, levels: state.style.levels, wantZip: true, travel, elevation: g.elev, angle: g.angle, background: bgFill(), view: state.view },
     });
     state.result = result;
     showResult(result);
@@ -640,6 +821,87 @@ async function make() {
   } finally {
     state.busy = false;
     $('progress').hidden = true;
+    refresh();
+  }
+}
+
+// ---------------------------------------------------------------- Character Pack (18 Dec 2026): one button, one ZIP
+async function exportPack() {
+  if (!stage.model || state.busy) return;
+  const clips = selectedClips();
+  state.busy = true; refresh();
+  $('progress').hidden = false;
+  const setP = (p, text) => { $('progressBar').style.width = `${Math.round(p * 100)}%`; $('progressText').textContent = text; };
+  setP(0, 'Starting the Character Pack');
+  try {
+    const g = geometry();
+    const travel = {};
+    for (const c of clips) travel[c.name] = state.travel.get(c) ?? 0;
+    const anims = clips.length ? clips.map((clip) => ({ clip, slot: state.clips.indexOf(clip), cfg: library.of(clip) })) : [];
+    const res = await exportCharacterPack({
+      stage, sprites, model: state.modelName || 'model',
+      original: state.originalFile ? { name: state.originalFile.name, blob: state.originalFile } : null,
+      rig: state.rig, anims: anims.length ? anims : [{ clip: null, slot: 0, cfg: { speed: 1, loop: 'loop', origin: 'model' } }],
+      rowsFor: (clip) => rowsFor(clip ? [clip] : []),
+      sourceFiles: library.sourceFiles(),
+      cfg: { cell: g.cell, anchor: g.anchor, tileW: g.tileW, fps: state.fps, loopSafe: state.loopSafe, inPlace: state.inPlace, maxWidth: state.maxWidth, model: state.modelName, pixel: state.style.pixel, pixelScale: state.style.pixelScale, levels: state.style.levels, travel, elevation: g.elev, angle: g.angle, background: bgFill(), view: state.view },
+      previewDir: state.dir, ppm: g.ppm, onProgress: setP,
+      chibi, allClips: state.clips, fit: state.fit ?? stage.metrics(), chibiStyle: state.chibiStyle,
+    });
+    saveBlob(res.blob, `${slug(state.modelName)}_Character_Pack.zip`);
+    toast(`Character Pack ready: ${res.baked.length} animation${res.baked.length === 1 ? '' : 's'}`, `${(res.blob.size / 1048576).toFixed(1)} MB${res.failed.length ? ` · not baked: ${res.failed.map((f) => f.animation).join(', ')}` : ''}`, res.failed.length ? 'error' : '');
+    for (const w of res.warnings) toast('Note', w);
+  } catch (error) {
+    console.error(error);
+    toast('Could not make the Character Pack', error.message, 'error');
+  } finally {
+    state.busy = false;
+    $('progress').hidden = true;
+    stage.pose(null);
+    refresh();
+  }
+}
+
+async function downloadChibiPack() {
+  if (!stage.model || state.busy) return;
+  state.busy = true;
+  refresh();
+  const prog = $('chibiProgress');
+  const bar = $('chibiProgressBar');
+  const txt = $('chibiProgressText');
+  if (prog) prog.hidden = false;
+  const setP = (p, text) => {
+    if (bar) bar.style.width = `${Math.round(p * 100)}%`;
+    if (txt) txt.textContent = text;
+  };
+  setP(0.02, 'Preparing Chibi Sprite Pack…');
+  try {
+    const fit = state.fit ?? stage.metrics();
+    const res = await exportChibiPack({
+      stage,
+      chibi,
+      modelName: state.modelName || 'character',
+      clips: state.clips,
+      dir: state.dir,
+      fit,
+      inPlace: state.inPlace,
+      style: state.chibiStyle,
+      includeAiArt: state.chibiAiArt,
+      onProgress: setP,
+    });
+    saveBlob(res.zipBlob, res.fileName);
+    const extrasNote = res.extrasCount ? ` + ${res.extrasCount} AI art extra${res.extrasCount === 1 ? '' : 's'}` : '';
+    toast(`Chibi Character Pack ready (5 anims)`, `Idle, Walk, Run, Attack & Die · ${res.frameCount} frames, sheets, GIFs & JSON${extrasNote}`);
+    return res;
+  } catch (error) {
+    console.error(error);
+    toast('Could not build Chibi Sprite Pack', error.message, 'error');
+    return null;
+  } finally {
+    state.busy = false;
+    if (prog) prog.hidden = true;
+    stage.setDirection(state.dir);
+    stage.pose(state.previewClip, previewTimes()[state.frame] ?? 0, lockOf(state.previewClip));
     refresh();
   }
 }
@@ -658,7 +920,7 @@ function showResult(res) {
   $('dlZip').hidden = !res.zipBlob;
   if (res.zipBlob) { set('dlZip', url(res.zipBlob), slug(state.modelName) + '-frames.zip'); $('zipCount').textContent = `${res.total} PNGs`; }
   const anims = Object.keys(res.atlas.animations);
-  $('resultLine').textContent = `${state.loaded.source.fileName} → ${res.total} frames, ${state.dirCount} direction${state.dirCount === 1 ? '' : 's'}, ${anims.join(' and ')}, all on the same base point.`;
+  $('resultLine').textContent = `${state.loaded.source.fileName} → ${res.total} frames, ${viewDirs().length} direction${viewDirs().length === 1 ? '' : 's'}, ${anims.join(' and ')}, all on the same base point.`;
   $('checks').textContent = '';
   for (const c of res.checks) {
     const d = document.createElement('div'); d.className = 'check';
@@ -758,7 +1020,7 @@ $('dirCount').onclick = (e) => { const v = e.target.closest('button')?.dataset.v
 $('compass').onclick = (e) => { const d = e.target.closest('button')?.dataset.dir; if (d) { state.dir = d; refresh(); } };
 $('fpsSeg').onclick = (e) => { const v = e.target.closest('button')?.dataset.v; if (v) { state.fps = Number(v); state.frame = 0; refresh(); } };
 $('loopSafe').onchange = (e) => { state.loopSafe = e.target.checked; state.frame = 0; refresh(); };
-$('inPlace').onchange = (e) => { state.inPlace = e.target.checked; remeasure(); refresh(); };
+$('inPlace').onchange = (e) => { state.inPlace = e.target.checked; for (const c of state.clips) library.of(c).rootLock = null; renderClipList(); remeasure(); refresh(); };
 $('previewClip').onchange = (e) => {
   const clip = state.clips[Number(e.target.value)] ?? null;
   if (clip && !state.selected.has(clip)) { state.selected.clear(); state.selected.add(clip); } // one clip; "More clips" adds others
@@ -783,6 +1045,41 @@ $('levels').onchange = (e) => { state.style.levels = Number(e.target.value); cus
 $('maxWidth').onchange = (e) => { state.maxWidth = Number(e.target.value); refresh(); };
 $('pattern').oninput = (e) => { state.pattern = e.target.value || '{model}_iso_{anim}_{dir}_{num}'; refresh(); };
 $('makeBtn').onclick = primary;
+$('packBtn').onclick = exportPack;
+if ($('chibiDownloadBtn')) $('chibiDownloadBtn').onclick = downloadChibiPack;
+if ($('chibiGridSeg')) {
+  $('chibiGridSeg').onclick = (e) => {
+    const v = e.target.closest('button')?.dataset.v;
+    if (v) { state.chibiStyle = v; setPressed($('chibiGridSeg'), v); drawChibiPreview(); }
+  };
+}
+if ($('chibiAnimBar')) {
+  $('chibiAnimBar').onclick = (e) => {
+    const id = e.target.closest('button')?.dataset.anim;
+    if (!id) return;
+    state.chibiAnim = id;
+    state.chibiFrame = 0;
+    $('chibiAnimBar').querySelectorAll('button').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.anim === id)));
+    drawChibiPreview();
+  };
+}
+if ($('chibiJumpBtn')) {
+  $('chibiJumpBtn').onclick = () => {
+    const card = $('chibiCard');
+    if (!card) return;
+    card.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    card.classList.add('chibi-pulse');
+    setTimeout(() => card.classList.remove('chibi-pulse'), 1400);
+  };
+}
+if ($('chibiShadow')) $('chibiShadow').onchange = (e) => { state.chibiShadow = e.target.checked; drawChibiPreview(); };
+if ($('chibiAiArt')) $('chibiAiArt').onchange = (e) => { state.chibiAiArt = e.target.checked; };
+$('viewMode').append(...VIEW_MODES.map((v) => new Option(v.label, v.id)));
+$('viewMode').onchange = (e) => { state.view = e.target.value; state.baseManual = false; refresh(); };
+$('importInput').accept = ACCEPT;
+$('importInput').onchange = (e) => { addAnimationFiles([...e.target.files]); e.target.value = ''; };
+$('replaceInput').accept = ACCEPT;
+$('replaceInput').onchange = (e) => { const f = [...e.target.files]; e.target.value = ''; if (f.length && replaceTarget) addAnimationFiles(f.slice(0, 1), replaceTarget); replaceTarget = null; };
 $('backBtn').onclick = () => { $('resultView').hidden = true; $('setupView').hidden = false; state.result = null; refresh(); };
 for (const id of ['showRefs', 'showCell', 'showSprite']) $(id).onchange = () => drawPreview(true);
 $('zoomIn').onclick = () => { state.zoom = Math.min(4, (state.zoom ?? 1) * 1.25); drawPreview(true); };
@@ -793,7 +1090,199 @@ if (window.parent !== window) {
   new ResizeObserver(() => window.parent.postMessage({ type: 'assetbench:height', height: Math.ceil(document.body.getBoundingClientRect().height) + 2 }, '*')).observe(document.body);
 }
 
+/**
+ * Resolves all pixel-art-generatable animations for the currently loaded 3D model:
+ * - Core 6 RPG animations: Idle, Walk, Run, Attack, Jump, Die (mapped to real GLB/FBX clips when present,
+ *   or clean procedural skeletal poses when missing).
+ * - PLUS every additional native clip on the uploaded model (e.g. Samba Dance, Victory, Hit Reaction).
+ */
+function resolvePixelModelAnimations(clips = []) {
+  const coreSpecs = [
+    { id: 'idle', label: 'Idle', loop: true, pattern: /\b(idle|breath(ing)?|stand(ing)?)\b|idle/i },
+    { id: 'walk', label: 'Walk', loop: true, pattern: /walk|stroll|march/i },
+    { id: 'run', label: 'Run', loop: true, pattern: /\b(run|running|jog|jogging|sprint|dash)\b|run/i, exclude: /walk/i },
+    { id: 'attack', label: 'Attack', loop: false, pattern: /attack|slash|strike|swing|punch|melee|combat|cast|kick|shoot|sword|axe/i },
+    { id: 'jump', label: 'Jump', loop: false, pattern: /\b(jump|hop|leap|vault)\b|jump/i },
+    { id: 'die', label: 'Die', loop: false, pattern: /\b(die|dying|death|dead|ko|defeat|collapse|ragdoll)\b|death|die/i },
+  ];
+  const used = new Set();
+  const out = coreSpecs.map((spec) => {
+    const match = (clips || []).find((c) => {
+      if (!c || used.has(c)) return false;
+      const n = String(c.name || '');
+      if (!spec.pattern.test(n)) return false;
+      if (spec.exclude && spec.exclude.test(n)) return false;
+      return true;
+    }) || null;
+    if (match) used.add(match);
+    return {
+      id: spec.id,
+      label: spec.label,
+      loop: spec.loop,
+      clip: match,
+      source: match ? 'clip' : 'procedural',
+    };
+  });
+
+  // Append any extra native GLB/FBX clips (e.g. Dance, Victory, Special Ability, Hit Reaction)
+  let extraIdx = 1;
+  for (const clip of (clips || [])) {
+    if (!clip || used.has(clip)) continue;
+    used.add(clip);
+    const rawName = String(clip.name || `Clip ${extraIdx++}`).replace(/\|/g, ' ').replace(/^mixamo\.com/i, '').trim() || `Clip ${extraIdx}`;
+    const shortLabel = rawName.length > 16 ? rawName.slice(0, 15) + '…' : rawName;
+    const id = `clip_${slug(rawName)}_${extraIdx++}`;
+    out.push({
+      id,
+      label: shortLabel,
+      loop: true,
+      clip,
+      source: 'clip',
+    });
+  }
+  return out;
+}
+
+function syncPixelModelAnims() {
+  const specs = resolvePixelModelAnimations(state.clips);
+  pixelIsoStudio?.setAvailableModelAnims(specs);
+  return specs;
+}
+
+/**
+ * Scans the currently loaded 3D model on stage across 4 true 30° isometric directions (S, W, N, E)
+ * for all selected animations (`animIds`, e.g. Idle, Walk, Run, Attack, Jump, Die + native GLB clips),
+ * feeding crisp raw renders into the Pixel Art Generator's mode-sampled palette quantizer.
+ */
+async function scanLoadedModelToPixelIso(opts = {}) {
+  const {
+    animIds = ['idle', 'walk', 'run', 'attack', 'jump', 'die'],
+    frameCount = 6,
+    silent = false,
+    onProgress = null,
+  } = typeof opts === 'boolean' ? { silent: opts } : opts;
+
+  if (!stage.model) {
+    if (!silent) toast('Load a 3D model first', 'Drop a GLB, FBX or OBJ onto the stage, then click Generate Pixel Animations.');
+    return null;
+  }
+  const fit = state.fit ?? stage.metrics();
+  const prevDir = state.dir;
+  const prevView = state.view;
+  const prevClip = state.previewClip;
+  const prevTime = previewTimes()[state.frame] ?? 0;
+  const prevShadowVis = stage.shadow.visible;
+
+  const capSize = 256;
+  const elev30 = toRadians(30);
+  const allSpecs = syncPixelModelAnims();
+  const wantedSpecs = animIds
+    .map((id) => allSpecs.find((s) => s.id === id))
+    .filter(Boolean);
+  if (!wantedSpecs.length) wantedSpecs.push(allSpecs[0]);
+
+  const auto = autoCell({ height: fit.height, reach: fit.reach, tileW: 128, margin: 1.12, elevation: elev30 });
+  const scaleToCap = capSize / Math.max(1, auto.cell);
+  const tileW = Math.max(16, Math.round(128 * scaleToCap));
+  const anchor = { x: Math.round(auto.anchor.x * scaleToCap), y: Math.round(auto.anchor.y * scaleToCap) };
+
+  const grabCanvasGrid = (cv) => {
+    const tmp = document.createElement('canvas');
+    tmp.width = cv.width;
+    tmp.height = cv.height;
+    const ctx = tmp.getContext('2d', { willReadFrequently: true });
+    ctx.drawImage(cv, 0, 0);
+    const id = ctx.getImageData(0, 0, cv.width, cv.height);
+    return { width: cv.width, height: cv.height, data: id.data };
+  };
+
+  const frames = {};
+  const animMeta = {};
+  let sideRaw = null;
+  const nFrames = Math.max(2, Math.min(24, Number(frameCount) || 6));
+
+  try {
+    stage.shadow.visible = false;
+    stage.setStyle({ outline: 0, ppm: pxPerMetre(tileW), lighting: 'soft', brightness: 1.15, shadow: false });
+    stage.setView('iso');
+    sprites.configure({ tileW, cell: capSize, anchor, pixel: false, elevation: elev30, view: 'iso' });
+
+    for (let ai = 0; ai < wantedSpecs.length; ai++) {
+      const spec = wantedSpecs[ai];
+      frames[spec.id] = { s: [], w: [], n: [], e: [] };
+      animMeta[spec.id] = { label: spec.label, source: spec.source, loop: spec.loop, frames: nFrames };
+      if (onProgress) {
+        onProgress(ai + 1, wantedSpecs.length, spec.label);
+        await new Promise((r) => setTimeout(r, 0));
+      }
+
+      for (let f = 0; f < nFrames; f++) {
+        const u = spec.loop ? (f / nFrames) : (nFrames > 1 ? f / (nFrames - 1) : 0);
+        let restoreProc = null;
+        try {
+          if (spec.clip) {
+            stage.pose(spec.clip, Math.min(spec.clip.duration, u * spec.clip.duration), lockOf(spec.clip));
+          } else {
+            stage.pose(null);
+            const proc = applyProceduralChibiPose(stage, spec.id, u);
+            restoreProc = proc.restore;
+          }
+          for (const d of ['s', 'w', 'n', 'e']) {
+            stage.setDirection(d);
+            frames[spec.id][d].push(grabCanvasGrid(sprites.render()));
+          }
+        } finally {
+          if (restoreProc) restoreProc();
+        }
+      }
+    }
+
+    // Capture crisp Side-View orthographic render
+    const idleSpec = allSpecs.find((s) => s.id === 'idle') || allSpecs[0];
+    stage.pose(idleSpec?.clip || null, 0, idleSpec?.clip ? lockOf(idleSpec.clip) : true);
+    stage.setView('side');
+    stage.setDirection('e');
+    const sideAuto = autoCell({ height: fit.height, reach: fit.reach, tileW: 128, margin: 1.12, elevation: 0 });
+    const sideScale = capSize / Math.max(1, sideAuto.cell);
+    sprites.configure({
+      tileW: Math.max(16, Math.round(128 * sideScale)),
+      cell: capSize,
+      anchor: { x: Math.round(sideAuto.anchor.x * sideScale), y: Math.round(sideAuto.anchor.y * sideScale) },
+      pixel: false,
+      elevation: 0,
+      view: 'side',
+    });
+    sideRaw = grabCanvasGrid(sprites.render());
+  } finally {
+    stage.setView(prevView);
+    stage.setDirection(prevDir);
+    stage.shadow.visible = prevShadowVis;
+    const g = lastGeom ?? geometry();
+    stage.setStyle({ outline: state.style.outline, ppm: g.ppm / pixelK(), lighting: state.style.lighting, brightness: state.style.brightness ?? 1, shadow: state.style.shadow });
+    if (stage.model) stage.pose(prevClip, prevTime, lockOf(prevClip));
+  }
+
+  pixelIsoStudio?.applyModelScan({
+    modelName: state.modelName || state.loaded?.source?.fileName?.replace(/\.[^.]+$/, '') || 'user_model',
+    frames,
+    animMeta,
+    sideRaw,
+    merge: wantedSpecs.length === 1,
+    focusAnim: wantedSpecs.length === 1 ? wantedSpecs[0].id : null,
+  });
+  if (!silent) {
+    toast(
+      `Generated ${wantedSpecs.length} Pixel Animation${wantedSpecs.length === 1 ? '' : 's'}`,
+      `${state.modelName || 'Model'} · ${nFrames} frames × 4 directions (N, S, E, W)`
+    );
+  }
+  return { frames, animMeta, sideRaw };
+}
+
 initModelChooser();
+initMovableCards();
+const pixelIsoStudio = window.__pixelIsoStudio || (window.__pixelIsoStudio = initPixelIsoStudio({ toast }));
+pixelIsoStudio?.setModelScanner((scanOpts) => scanLoadedModelToPixelIso(scanOpts));
 refresh();
 requestAnimationFrame(loop);
 // Open with the Guardian loaded, so the tool shows itself working (not on a data-saver connection).
@@ -802,6 +1291,7 @@ if (!navigator.connection?.saveData) loadSample();
 // Read-only hooks for automated tests.
 window.__modelToIsoSprites = {
   state, stage, geometry, rows, loadSample, make, downloadSingle, setMode,
-  openFiles,
+  openFiles, library, exportPack, addAnimationFiles, removeSlot,
+  chibi, drawChibiPreview, downloadChibiPack, pixelIsoStudio, scanLoadedModelToPixelIso,
   get result() { return state.result; },
 };

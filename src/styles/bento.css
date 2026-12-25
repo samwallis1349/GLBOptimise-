@@ -6,11 +6,11 @@
 
 .bento-page,
 .home-bento {
-  --bento-bg: #0c1220;
-  --bento-panel: #151d30;
-  --bento-panel-2: #192336;
-  --bento-line: rgba(255, 240, 214, 0.09);
-  --bento-line-strong: rgba(255, 240, 214, 0.18);
+  --bento-bg: var(--sc-bg-2, #0d0f14);
+  --bento-panel: var(--sc-panel, #12141b);
+  --bento-panel-2: var(--sc-panel-2, #181b24);
+  --bento-line: var(--sc-line, rgba(255, 255, 255, 0.08));
+  --bento-line-strong: var(--sc-line-strong, rgba(255, 255, 255, 0.16));
   --bento-gap: 14px;
   --bento-radius: 16px;
 }
@@ -110,7 +110,7 @@
 .bento-pill[aria-pressed='true'] {
   border-color: var(--accent);
   background: var(--accent);
-  color:#fff;
+  color: var(--sc-btn-ink, #041517);
 }
 
 .bento-filters__selects {
@@ -735,7 +735,7 @@
 }
 
 @keyframes neon-breathe {
-  50% { box-shadow: inset 0 0 48px rgba(239, 68, 68, 0.1), 0 0 0 1px rgba(239, 68, 68, 0.14), 0 0 64px rgba(239, 68, 68, 0.16); }
+  50% { box-shadow: inset 0 0 42px rgba(var(--sc-btn-rgb, 45, 212, 191), 0.08), 0 0 0 1px rgba(var(--sc-btn-rgb, 45, 212, 191), 0.14), 0 0 48px rgba(var(--sc-btn-rgb, 45, 212, 191), 0.12); }
 }
 
 @keyframes neon-shimmer {
@@ -753,22 +753,21 @@
   border-radius: inherit;
   background: conic-gradient(
     from var(--neon-angle),
-    transparent 0deg 250deg,
-    rgba(239, 68, 68, 0.35) 285deg,
-    #fecaca 318deg,
-    #dfecfa 326deg,
-    #ef4444 334deg,
+    transparent 0deg 260deg,
+    rgba(var(--sc-btn-rgb, 45, 212, 191), 0.25) 292deg,
+    rgba(var(--sc-hi-rgb, 103, 232, 249), 0.65) 322deg,
+    rgba(var(--sc-btn-rgb, 45, 212, 191), 0.55) 338deg,
     transparent 360deg
   );
-  -webkit-mask: linear-gradient(#060a13 0 0) content-box, linear-gradient(#060a13 0 0);
+  -webkit-mask: linear-gradient(#090a0d 0 0) content-box, linear-gradient(#090a0d 0 0);
   -webkit-mask-composite: xor;
-  mask: linear-gradient(#060a13 0 0) content-box exclude, linear-gradient(#060a13 0 0);
+  mask: linear-gradient(#090a0d 0 0) content-box exclude, linear-gradient(#090a0d 0 0);
   pointer-events: none;
 }
 
 /* Dim the still edges so the moving light is what reads. */
 .bento > .bento-feature {
-  border-color: rgba(239, 68, 68, 0.18);
+  border-color: rgba(var(--sc-btn-rgb, 45, 212, 191), 0.22);
 }
 
 /* Cards only light up while they're pointed at. */
@@ -779,27 +778,27 @@
 
 .bento-card:hover::after,
 .bento-card:focus-visible::after {
-  opacity: 1;
+  opacity: 0.72;
 }
 
 .bento-card:hover,
 .bento-card:focus-visible {
-  box-shadow: 0 0 0 1px rgba(239, 68, 68, 0.25), 0 0 22px rgba(239, 68, 68, 0.16), 0 14px 34px rgba(0, 0, 0, 0.45);
+  box-shadow: 0 0 0 1px rgba(var(--sc-btn-rgb, 45, 212, 191), 0.28), 0 0 22px rgba(var(--sc-btn-rgb, 45, 212, 191), 0.12), 0 14px 34px rgba(0, 0, 0, 0.45);
 }
 
 .bento-card:hover .bento-card__tab {
-  box-shadow: 0 0 0 3px rgba(239, 68, 68, 0.18), 0 0 18px rgba(239, 68, 68, 0.6);
+  box-shadow: 0 0 0 3px rgba(var(--sc-btn-rgb, 45, 212, 191), 0.16), 0 0 16px rgba(var(--sc-btn-rgb, 45, 212, 191), 0.45);
 }
 
 /* Filters */
 .bento-pill[aria-pressed='true'] {
-  box-shadow: 0 0 0 1px rgba(254, 202, 202, 0.6), 0 0 16px rgba(239, 68, 68, 0.55), 0 0 36px rgba(239, 68, 68, 0.2);
+  box-shadow: 0 0 0 1px rgba(var(--sc-hi-rgb, 103, 232, 249), 0.35), 0 0 14px rgba(var(--sc-btn-rgb, 45, 212, 191), 0.32);
 }
 
 .bento-filters__search input:focus,
 .bento-select select:focus {
-  border-color: rgba(239, 68, 68, 0.75);
-  box-shadow: 0 0 0 3px rgba(239, 68, 68, 0.12), 0 0 18px rgba(239, 68, 68, 0.25);
+  border-color: rgba(var(--sc-btn-rgb, 45, 212, 191), 0.72);
+  box-shadow: 0 0 0 3px rgba(var(--sc-btn-rgb, 45, 212, 191), 0.12), 0 0 16px rgba(var(--sc-btn-rgb, 45, 212, 191), 0.18);
   outline: none;
 }
 
@@ -857,8 +856,8 @@
 
 /* Unified Retarget Baker palette for 3D / 2D card edges: Warm Amber Gold + Brushed Slate */
 :root {
-  --dim-3d: #fbbf24;
-  --dim-2d: #94a3b8;
+  --dim-3d: var(--sc-hi, #67e8f9);
+  --dim-2d: var(--sc-text-2, #a1a7b5);
 }
 
 [data-dim='3d'] { --dim-a: var(--dim-3d); --dim-b: var(--dim-3d); }
@@ -1683,27 +1682,72 @@
   text-decoration: underline;
 }
 
-/* Homepage category filter & jump bar + card category labels in crisp white text */
+/* Homepage sticky category chooser header + card category labels in crisp white text */
 .home-cat-nav {
+  position: sticky;
+  top: calc(var(--header-height, 64px) + 6px);
+  z-index: 25;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px 14px;
+  margin-bottom: 18px;
+  padding: 12px 16px;
+  border: 1px solid rgba(255, 255, 255, 0.18);
+  border-top: 2px solid var(--accent-primary, #f59e0b);
+  border-radius: 14px;
+  background: var(--bento-panel);
+  backdrop-filter: blur(14px);
+  -webkit-backdrop-filter: blur(14px);
+  box-shadow: 0 12px 30px rgba(0, 0, 0, 0.34);
+  color: #ffffff;
+}
+
+.home-cat-nav__head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex: none;
+}
+
+.home-cat-nav__pills {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
   gap: 8px;
-  margin-bottom: 18px;
-  padding: 10px 14px;
-  border: 1px solid rgba(255, 255, 255, 0.16);
-  border-radius: 14px;
-  background: var(--bento-panel);
-  color: #ffffff;
+  flex: 1;
+  min-width: 0;
 }
 
 .home-cat-nav__label {
   margin-right: 4px;
   color: #ffffff;
-  font-size: 14.67px;
-  font-weight: 700;
-  letter-spacing: 0.08em;
+  font-size: 13.5px;
+  font-weight: 800;
+  letter-spacing: 0.1em;
   text-transform: uppercase;
+  white-space: nowrap;
+}
+
+@media (max-width: 720px) {
+  .home-cat-nav {
+    top: calc(var(--header-height, 56px) + 4px);
+    padding: 10px 12px;
+    gap: 8px;
+  }
+  .home-cat-nav__pills {
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    scrollbar-width: none;
+    padding-bottom: 2px;
+  }
+  .home-cat-nav__pills::-webkit-scrollbar {
+    display: none;
+  }
+  .home-cat-nav__pill {
+    flex: none;
+  }
 }
 
 .home-cat-nav__pill {
@@ -2582,3 +2626,4 @@
 .bento-card--live:not(.bento-card--wide) .bento-dropbox__text small {
   font-size: 0.7rem;
 }
+

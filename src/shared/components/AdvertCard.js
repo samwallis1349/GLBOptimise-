@@ -12,7 +12,46 @@
  * (the first), then `advert-2`, `advert-3`... (pages/home/HomePage.js).
  */
 
-const postApi = (name) => `/api/banner?name=${encodeURIComponent(name)}`;
+const BANNERS_FEED_URL = '/banners-feed.json';
+const BANNERS_CACHE_MS = 60_000;
+let bannersFeedPromise = null;
+let bannersFeedAt = 0;
+
+/**
+ * Rewrite /api/banner/media?... to the public edge-cached /banner-media?... alias
+ * so browser image loads & video Range requests stay outside /api/* rate limits.
+ */
+export function publicBannerMediaUrl(raw) {
+  const s = String(raw ?? '').trim();
+  if (s.startsWith('/api/banner/media')) {
+    return `/banner-media${s.slice('/api/banner/media'.length)}`;
+  }
+  return s;
+}
+
+/**
+ * Coalesce all homepage & tool-page banner reads into ONE edge-cached request
+ * instead of firing 7-9 simultaneous GET /api/banner?name=... calls per page load.
+ */
+export function fetchBannersFeed() {
+  const now = Date.now();
+  if (bannersFeedPromise && now - bannersFeedAt < BANNERS_CACHE_MS) {
+    return bannersFeedPromise;
+  }
+  bannersFeedAt = now;
+  bannersFeedPromise = fetch(BANNERS_FEED_URL)
+    .then((res) => (res.ok ? res.json() : null))
+    .then((data) => {
+      if (!data || !Array.isArray(data.banners)) return null;
+      const byName = new Map();
+      for (const b of data.banners) {
+        if (b && b.name) byName.set(String(b.name).toLowerCase(), b);
+      }
+      return { active: data.active || null, byName };
+    })
+    .catch(() => null);
+  return bannersFeedPromise;
+}
 
 /**
  * Every tool page has one at its bottom too, named ad-<tool id> (ad-reduce-polys, ad-inspect-glb...). The full list
@@ -24,7 +63,7 @@ const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(
 
 /** Same-site paths, or http(s) addresses; anything else is dropped. */
 function safeUrl(raw) {
-  const s = String(raw ?? '').trim();
+  const s = publicBannerMediaUrl(raw);
   if (s.startsWith('/') && !s.startsWith('//')) return s;
   try {
     const u = new URL(s);
@@ -184,10 +223,10 @@ export function AdvertCard(name = 'advert') {
   card.className = 'bento-post';
   card.hidden = true;
   card.dataset.advert = name; // its reference name, for whoever is looking at the page
-  fetch(postApi(name))
-    .then((res) => (res.ok ? res.json() : null))
-    .then((res) => {
-      const post = res?.banner;
+  const key = String(name || 'advert').trim().toLowerCase();
+  fetchBannersFeed()
+    .then((feed) => {
+      const post = feed?.byName?.get(key);
       if (!post || !(post.text || post.mediaUrl)) return;
       render(card, { ...post, text: post.text || '' });
       card.hidden = false;

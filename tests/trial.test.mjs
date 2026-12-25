@@ -39,8 +39,8 @@ test('visitors get 3 free downloads on every tool, then downloads gate without a
     spendUse('generate-lods');
     spendUse('generate-lods');
     assert.equal(usesLeft('generate-lods'), 0);
-    assert.equal(usesLeft('variant-forge'), 3, 'a 4th tool still has its own 3 free downloads');
-    assert.equal(hasAccess('variant-forge'), true);
+    assert.equal(usesLeft('texture-rewrapper'), 3, 'a 4th tool still has its own 3 free downloads');
+    assert.equal(hasAccess('texture-rewrapper'), true);
     assert.equal(hasAccess(), ALL_TOOLS_FREE, 'without a tool, only a key counts');
   } finally {
     globalThis.fetch = originalFetch;
@@ -116,6 +116,9 @@ test('worker keeps free-download counts per network, only ever going up', async 
   assert.deepEqual((await call({ counts: {}, tool: 'api-sandbox' })).counts, { 'reduce-polys': 2, 'api-sandbox': 1 });
   // Another network has its own counts.
   assert.deepEqual((await call({ counts: {} }, '203.0.113.9')).counts, {});
+  // SEC-07: An attacker cannot poison a shared IP by sending an inflated client total.
+  const poisoned = await call({ counts: { 'optimise-glb': 1000000 } }, '203.0.113.9');
+  assert.equal(poisoned.counts['optimise-glb'], 1, 'at most +1 per call');
 });
 
 test('worker preserves the earliest trial start for an IP', async () => {

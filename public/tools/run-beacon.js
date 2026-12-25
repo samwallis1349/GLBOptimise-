@@ -5,11 +5,36 @@
  *  - each download spends one of the tool's free downloads (14 Nov 2026; src/services/DownloadGate.js). The page
  *    says how many are left ('assetbench:uses', -1 = no limit); a download goes through while there are some and is
  *    reported ('assetbench:spent'), and with none left it's stopped and the page shows the pricing block
- *    ('assetbench:locked'). Files saved together within a few seconds count as one.
+ *    ('assetbench:locked'). Files saved together within 1.5s count as one.
+ *  - Security (21 Dec 2026): top-level visits directly to /tools/<slug>/index.html redirect to the gated tool route
+ *    so visitors cannot escape the parent frame's download gate, and downloads fail closed while awaiting parent reply.
  * Capture phase, so tools that stop their own events still count.
  */
 (function () {
-  if (window.parent === window) return;
+  var runsOnly = !!(document.currentScript && document.currentScript.hasAttribute('data-runs-only'));
+
+  // Block direct top-level escape to /tools/<slug>/index.html (outside the parent gated shell)
+  if (window.parent === window) {
+    var host = (window.location && window.location.hostname) || '';
+    var isLocalDev = /^(localhost|127\.0\.0\.1|\[::1\])$/.test(host) && /(?:^|[?&])dev=1(?:&|$)/.test(window.location.search || '');
+    if (!isLocalDev) {
+      var m = (window.location.pathname || '').match(/^\/tools\/([^/]+)(?:\/|$)/);
+      var folder = m ? m[1] : '';
+      var ROUTE_MAP = {
+        'mockup-studio': '/merch-studio',
+        'tshirt-tool': '/merch-studio',
+        'studio-bench': '/tools',
+      };
+      var dest = ROUTE_MAP[folder] || (folder ? '/' + folder : '/tools');
+      try {
+        window.location.replace(dest);
+      } catch (_) {
+        window.location.href = dest;
+      }
+    }
+    return;
+  }
+
   var parent = window.parent;
   var last = 0;
   function report() {
@@ -26,25 +51,47 @@
     if (e.dataTransfer && e.dataTransfer.files && e.dataTransfer.files.length) report();
   }, true);
 
-  // 2 Dec 2026 (user: check the tool run counts across habitat are correct): <script ... data-runs-only> counts runs
-  // but leaves downloads alone, for the built tools (palm-bake, model-splitter, mockup-studio) that never had the
-  // beacon - their runs were never counted - without also switching on the free-download limit there.
-  if (document.currentScript && document.currentScript.hasAttribute('data-runs-only')) return;
-
-  // ── Free downloads ──
-  var left = null; // null until the page answers (then let downloads through and report them)
+  // ── Free downloads & download analytics ──
+  var left = runsOnly ? -1 : null; // fail-closed while null until parent replies with authoritative remaining uses
   var spentAt = 0;
-  window.addEventListener('message', function (e) {
-    if (e.source === parent && e.data && e.data.type === 'assetbench:uses') left = e.data.left;
-  });
-  parent.postMessage({ type: 'assetbench:uses?' }, '*');
+  var dlReportedAt = 0;
+  var SAME_USE_MS = 1500;
+  if (!runsOnly) {
+    window.addEventListener('message', function (e) {
+      if (e.source === parent && e.data && e.data.type === 'assetbench:uses') {
+        left = e.data.left;
+      }
+    });
+    parent.postMessage({ type: 'assetbench:uses?' }, '*');
+    // Retry handshake once in case parent listener mounted slightly after iframe load
+    setTimeout(function () {
+      if (left === null) parent.postMessage({ type: 'assetbench:uses?' }, '*');
+    }, 450);
+  }
+  function reportDownload() {
+    var now = Date.now();
+    if (now - dlReportedAt < SAME_USE_MS) return;
+    dlReportedAt = now;
+    parent.postMessage({ type: 'assetbench:download' }, '*');
+  }
   function allow() {
     var now = Date.now();
-    if (now - spentAt < 4000) return true; // part of the same save
-    if (left === -1) return true;
-    if (left === 0) { parent.postMessage({ type: 'assetbench:locked' }, '*'); return false; }
+    if (left !== null && left !== 0 && now - spentAt < SAME_USE_MS) return true; // part of the same save
+    if (runsOnly || left === -1) {
+      reportDownload();
+      return true;
+    }
+    if (left === null) {
+      // Handshake not yet complete (or parent blocked): ask parent again and refuse to leak a free download
+      parent.postMessage({ type: 'assetbench:uses?' }, '*');
+      return false;
+    }
+    if (left <= 0) {
+      parent.postMessage({ type: 'assetbench:locked' }, '*');
+      return false;
+    }
     spentAt = now;
-    if (typeof left === 'number') left -= 1;
+    if (typeof left === 'number') left = Math.max(0, left - 1);
     parent.postMessage({ type: 'assetbench:spent' }, '*');
     return true;
   }

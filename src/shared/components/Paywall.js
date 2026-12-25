@@ -1,3 +1,4 @@
+import { PRO_AI_CREDITS } from '../config/pricing.js';
 import { CHECKOUT_URL, FULL_ACCESS_CHECKOUT_URL, FULL_ACCESS_PRICE_HTML, FULL_ACCESS_PRICE_LABEL, LICENSE_MACHINE_LIMIT, PRICE_LABEL, PRICE_HTML, MY_ORDERS_URL, FREE_USES_PER_TOOL, SITE_PACK_DOWNLOADS_LIMIT, hasAccess } from '../config/billing.js';
 import { TOOL_DEVICE_LIMIT, TOOL_PRICE_LABEL, toolProduct } from '../config/toolProducts.js';
 import { TOOLS } from '../config/tools.js';
@@ -56,7 +57,13 @@ export function Paywall({ tool, onUnlock, fromDownload = false }) {
       cta: `Unlock ${tool.name} · ${TOOL_PRICE_LABEL}`,
       ctaHref: single.checkoutUrl,
       renews: 'One-time payment. Yours forever.',
-      features: ['Unlimited downloads from this tool', 'Files stay on your device', { text: 'Every other tool', off: true }, { text: 'Cloud API operations', off: true }],
+      features: [
+        'Unlimited downloads from this tool',
+        ...(['line-studio', 'image-to-vector'].includes(tool.id) ? [`${PRO_AI_CREDITS.tool} Pro AI generations/month`] : []),
+        'Core processing stays on your device',
+        { text: 'Every other tool', off: true },
+        { text: 'Cloud API operations', off: true },
+      ],
       tone: 'plain',
     }));
   }
@@ -71,7 +78,7 @@ export function Paywall({ tool, onUnlock, fromDownload = false }) {
     cta: 'Get Full Access',
     ctaHref: FULL_ACCESS_CHECKOUT_URL,
     renews: `${FULL_ACCESS_PRICE_LABEL}, renews monthly until you cancel.`,
-    features: [`Unlocks ${tool.name} and every other tool`, '1,000 Cloud API operations/month', 'Every browser extension unlocked', 'Cancel any time'],
+    features: [`Unlocks ${tool.name} and every other tool`, '1,000 Cloud API operations/month', `${PRO_AI_CREDITS.fullaccess} Pro AI generations/month`, 'Every browser extension unlocked', 'Cancel any time'],
     tone: 'amber',
   });
   full.querySelector('.plan-card__title').insertAdjacentHTML('beforeend', '<span class="plan-card__badge plan-card__badge--star">★ Recommended</span>');
@@ -98,7 +105,7 @@ export function Paywall({ tool, onUnlock, fromDownload = false }) {
     cta: 'Get Lifetime',
     ctaHref: CHECKOUT_URL,
     renews: 'Pay once. No subscription, yours forever.',
-    features: [`Unlocks ${tool.name} and every future tool, for good`, '1,000 Cloud API operations/month', 'Every browser extension unlocked', 'Pay once, nothing to cancel'],
+    features: [`Unlocks ${tool.name} and every future tool, for good`, '1,000 Cloud API operations/month', `${PRO_AI_CREDITS.allaccess} Pro AI generations/month`, 'Every browser extension unlocked', 'Pay once, nothing to cancel'],
     tone: 'copper',
   }));
   grid.style.setProperty('--plans', grid.children.length);

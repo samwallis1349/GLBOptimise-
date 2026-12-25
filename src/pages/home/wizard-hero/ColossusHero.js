@@ -6,7 +6,7 @@ import {
 } from '../../../shared/utils/webglRegistry.js';
 
 /**
- * Homepage free rigged model showcase: The Director.
+ * Homepage free rigged model showcase: Low-Poly BenchBot.
  *
  * Performance rules:
  *  - Shows a static WebP poster (loading="lazy", below the fold) + "View in 3D" button.
@@ -15,24 +15,23 @@ import {
  *  - Animations do NOT autoplay: starts paused on frame 0, animates on click or hover,
  *    pauses when off-screen or tab is hidden, and stays stopped for prefers-reduced-motion.
  */
-const MODEL_URL = '/hero/director-walker.glb?v=20261211';
-const DOWNLOAD_URL = '/hero/director-walker.glb';
-const DOWNLOAD_NAME = 'assetbench-director.glb';
-const DOWNLOAD_NOTE = 'Download is the full rigged character: 1.1 MB · 15k triangles · Rigged + 10 Mixamo animations · Mobile-ready · Free to use';
+const MODEL_URL = '/vault/models/opt/benchbot-optimised.glb?v=20261213';
+const DOWNLOAD_URL = '/vault/models/opt/benchbot-optimised.glb';
+const DOWNLOAD_NAME = 'assetbench-benchbot-lowpoly.glb';
+const DOWNLOAD_NOTE = 'Download is our low-poly rigged BenchBot: 1.1 MB · 28.9k triangles · 47 bones + 9 animations · Mobile-ready · Free to use';
 const SPIN_SPEED = 0.32;
 const CYCLE_INTERVAL_SEC = 4.2;
 
 const ANIM_LABELS = {
-  Walking: 'Walk',
-  Running: 'Run',
-  RunFast: 'Sprint',
-  Run_02: 'Dash',
-  Roundhouse_Kick: 'Kick',
-  Walk_Turn_Left: 'Turn L',
-  Walk_Turn_Right: 'Turn R',
-  Sit_and_Drink: 'Drink',
-  Sit_Cross_Legged: 'Sit',
-  Walk_to_Sit: 'Sit Down',
+  Idle: 'Idle',
+  Walk: 'Walk',
+  Run: 'Run',
+  Jump: 'Jump',
+  'Melee Attack': 'Melee',
+  'Special Ability': 'Special',
+  'Hit Reaction': 'Hit',
+  Victory: 'Victory',
+  Death: 'Death',
 };
 
 function applyGoldCoat(THREE, model, { coat = [0.88, 0.66, 0.24], neck = 0.855 } = {}) {
@@ -98,19 +97,19 @@ export function ColossusHero() {
   section.className = 'colossus-hero';
   section.dataset.layoutEditable = '';
   section.dataset.layoutId = 'home-hero-visual';
-  section.dataset.layoutName = 'Neon Cube Companion';
+  section.dataset.layoutName = 'Low-Poly BenchBot';
   section.innerHTML = `
-    <div class="colossus-hero__eyebrow">Free rigged &amp; animated model</div>
+    <div class="colossus-hero__eyebrow">Free rigged &amp; animated low-poly model</div>
     <div class="colossus-hero__stage" data-el="stage">
       <picture class="colossus-hero__poster" data-el="poster">
-        <img src="/hero/poster.webp?v=20261211" width="927" height="800" loading="lazy" decoding="async"
-          alt="The Director, a free rigged and animated 3D character from Asset Bench">
+        <img src="/vault/hero/benchbot-threeq.webp?v=20261213" width="600" height="600" loading="lazy" decoding="async"
+          alt="BenchBot, a free low-poly rigged and animated 3D robot from Asset Bench">
       </picture>
       <div class="colossus-hero__anims" data-el="anims" hidden aria-label="Character animations"></div>
       <button type="button" class="colossus-hero__play" data-el="play"><span aria-hidden="true">▶</span> View in 3D</button>
     </div>
-    <p class="colossus-hero__caption">The Director <span>·</span> 10 animations (<b data-el="clip-name">Walk</b>) <span>·</span> click View in 3D to inspect</p>
-    <p class="colossus-hero__proof">Shrunk for web &amp; mobile with our own tools: <b>36.5 MB → 1.1 MB</b>, <b>309k → 15k triangles</b>, <b>10 animations</b> kept. <a href="/optimise-glb">Try it on yours →</a></p>
+    <p class="colossus-hero__caption">BenchBot (Low-Poly) <span>·</span> 9 animations (<b data-el="clip-name">Idle</b>) <span>·</span> click View in 3D to inspect</p>
+    <p class="colossus-hero__proof">Shrunk for web &amp; mobile with our own tools: <b>6.3 MB → 1.1 MB</b>, <b>low-poly Meshopt GLB</b>, <b>9 animations</b> kept. <a href="/optimise-glb">Try it on yours →</a></p>
     <form class="colossus-hero__download" id="free-model" data-el="download">
       <input type="email" name="email" placeholder="Email for more free models (optional)" autocomplete="email" aria-label="Email address, optional">
       <button type="submit" class="btn btn--secondary">Download free GLB ↓</button>
@@ -268,12 +267,7 @@ export function ColossusHero() {
         });
         stage.append(renderer.domElement);
 
-        applyGoldCoat(THREE, gltf.scene);
         gltf.scene.traverse((node) => {
-          if (node.material) {
-            const mats = Array.isArray(node.material) ? node.material : [node.material];
-            mats.forEach((m) => { if (m.metalness !== undefined) m.metalness = Math.min(m.metalness, 0.3); });
-          }
           if (node.isSkinnedMesh) node.frustumCulled = false;
         });
 
@@ -281,16 +275,16 @@ export function ColossusHero() {
         const bounds = new THREE.Box3().setFromObject(model);
         const size = bounds.getSize(new THREE.Vector3());
         const center = bounds.getCenter(new THREE.Vector3());
-        const scale = 2.25 / Math.max(size.x, size.y, size.z);
+        const scale = 2.15 / Math.max(size.x, size.y, size.z);
         model.scale.setScalar(scale);
-        model.position.set(-center.x * scale, -center.y * scale + 0.28, -center.z * scale);
+        model.position.set(-center.x * scale, -center.y * scale + 0.08, -center.z * scale);
         const turntable = new THREE.Group();
         turntable.add(model);
         scene.add(turntable);
 
         const clips = Array.isArray(gltf.animations) ? [...gltf.animations] : [];
         clips.forEach(pinHips);
-        const preferredOrder = ['Walking', 'Running', 'Roundhouse_Kick', 'Walk_Turn_Left', 'Walk_Turn_Right', 'RunFast', 'Run_02', 'Sit_and_Drink', 'Sit_Cross_Legged', 'Walk_to_Sit'];
+        const preferredOrder = ['Idle', 'Walk', 'Run', 'Jump', 'Melee Attack', 'Special Ability', 'Victory', 'Hit Reaction', 'Death'];
         clips.sort((a, b) => {
           const ia = preferredOrder.indexOf(a.name);
           const ib = preferredOrder.indexOf(b.name);

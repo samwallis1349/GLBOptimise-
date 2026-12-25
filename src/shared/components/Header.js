@@ -4,11 +4,12 @@ import { getToolByRoute } from '../config/tools.js';
 import { getCurrentPath, onRouteChange } from '../../app/router.js';
 import { iconSvg } from '../utils/icons.js';
 import { openCommandPalette } from '../effects/CommandPalette.js';
-import { openApiPanel } from './ApiLaunchModal.js';
 import { basketCount, openGlobalBasket } from '../../pages/vault/shopBasket.js';
 
 const NAV_LINKS = [
   { label: 'Tools', path: '/tools' },
+  { label: 'Desktop', path: '/desktop' },
+  { label: 'Games', path: '/games' },
   { label: 'Shop', path: '/shop' },
   { label: 'Guides', path: '/guides' },
   { label: 'News', path: '/news' },
@@ -58,9 +59,8 @@ export function Header() {
   basketBtn.type = 'button';
   basketBtn.className = 'ab-header__basket';
   basketBtn.setAttribute('aria-label', 'Open checkout basket');
-  basketBtn.style.cssText = 'display:inline-flex;align-items:center;gap:6px;padding:7px 11px;border-radius:10px;border:1px solid rgba(255,255,255,0.14);background:rgba(255,255,255,0.04);color:inherit;font-size:0.82rem;font-weight:600;cursor:pointer;white-space:nowrap;';
   const initCount = basketCount();
-  basketBtn.innerHTML = `<span aria-hidden="true">🛒</span><span>Basket</span><span data-basket-count${initCount ? '' : ' hidden'} style="min-width:18px;height:18px;padding:0 5px;border-radius:999px;background:var(--accent,#f59e0b);color:#0b0d13;font-size:0.72rem;font-weight:800;display:inline-flex;align-items:center;justify-content:center;">${initCount}</span>`;
+  basketBtn.innerHTML = `${iconSvg('basket')}<span class="ab-header__basket-label">Basket</span><span class="ab-header__basket-count" data-basket-count${initCount ? '' : ' hidden'}>${initCount}</span>`;
   basketBtn.addEventListener('click', () => openGlobalBasket());
   window.addEventListener('ab:basket-change', () => {
     const n = basketCount();
@@ -70,12 +70,6 @@ export function Header() {
       badge.hidden = n === 0;
     }
   });
-
-  const tryApi = document.createElement('button');
-  tryApi.type = 'button';
-  tryApi.className = 'ab-header__try-api';
-  tryApi.innerHTML = 'Try API <span class="ab-header__try-api-tag">New · Free</span>';
-  tryApi.addEventListener('click', () => openApiPanel());
 
   // Phones and tablets: the nav folds away under 900px, so a ☰ button opens it as a drop-down panel.
   const menuToggle = document.createElement('button');
@@ -108,6 +102,7 @@ export function Header() {
 
   function setMenu(open) {
     menu.hidden = !open;
+    document.documentElement.classList.toggle('has-open-menu', open);
     header.classList.toggle('is-menu-open', open);
     menuToggle.setAttribute('aria-expanded', String(open));
     menuToggle.setAttribute('aria-label', open ? 'Close menu' : 'Open menu');
@@ -118,7 +113,7 @@ export function Header() {
   document.addEventListener('click', (e) => { if (!menu.hidden && !header.contains(e.target)) setMenu(false); });
   window.matchMedia('(min-width: 900px)').addEventListener?.('change', (e) => { if (e.matches) setMenu(false); });
 
-  right.append(SchemeSwitch(), basketBtn, tryApi, menuToggle);
+  right.append(SchemeSwitch(), basketBtn, menuToggle);
   inner.append(brand, nav, search.el, right);
   header.append(inner, menu);
 
@@ -160,11 +155,6 @@ function ToolSearch() {
   placeholder.className = 'ab-header__search-placeholder';
   placeholder.textContent = 'Search tools...';
   button.appendChild(placeholder);
-
-  const kbd = document.createElement('span');
-  kbd.className = 'ab-header__search-kbd';
-  kbd.textContent = navigator.platform?.includes('Mac') ? '⌘K' : 'Ctrl K';
-  button.appendChild(kbd);
 
   button.addEventListener('click', () => openCommandPalette());
 

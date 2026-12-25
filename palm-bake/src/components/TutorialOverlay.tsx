@@ -67,10 +67,10 @@ export function TutorialOverlay({ open, onClose, onShowTab }: TutorialOverlayPro
 
   return (
     <div className="fixed left-1/2 top-[72px] z-40 w-[min(420px,calc(100vw-24px))] -translate-x-1/2" role="dialog" aria-label="How to use Weapon Bake">
-      <div className="rounded-2xl border border-red-500/35 bg-[#0D1628]/97 p-4 shadow-2xl shadow-black/60">
+      <div className="rounded-2xl border border-amber-500/35 bg-[#111622]/97 p-4 shadow-2xl shadow-black/60">
         <div className="flex items-start justify-between gap-3">
           <div>
-            <p className="text-[11px] font-semibold uppercase tracking-[0.14em] text-red-300">
+            <p className="text-[11px] font-semibold uppercase tracking-[0.14em] text-amber-300">
               Step {step + 1} of {STEPS.length}
             </p>
             <h2 className="mt-1 font-display text-lg font-semibold text-white">{s.title}</h2>
@@ -83,7 +83,7 @@ export function TutorialOverlay({ open, onClose, onShowTab }: TutorialOverlayPro
         <div className="mt-4 flex items-center justify-between gap-3">
           <div className="flex gap-1.5" aria-hidden="true">
             {STEPS.map((_, i) => (
-              <span key={i} className={`h-1.5 rounded-full transition-all ${i === step ? 'w-5 bg-red-500' : 'w-1.5 bg-white/20'}`} />
+              <span key={i} className={`h-1.5 rounded-full transition-all ${i === step ? 'w-5 bg-amber-500 text-[#0b0e15]' : 'w-1.5 bg-white/20'}`} />
             ))}
           </div>
           <div className="flex items-center gap-2">
@@ -95,7 +95,7 @@ export function TutorialOverlay({ open, onClose, onShowTab }: TutorialOverlayPro
             <button
               type="button"
               onClick={() => (last ? onClose() : setStep((v) => v + 1))}
-              className="rounded-lg bg-red-500 px-3.5 py-1.5 text-xs font-semibold text-white hover:bg-red-400 cursor-pointer"
+              className="rounded-lg bg-amber-500 text-[#0b0e15] px-3.5 py-1.5 text-xs font-semibold text-white hover:bg-amber-400 cursor-pointer"
             >
               {last ? 'Got it' : 'Next'}
             </button>

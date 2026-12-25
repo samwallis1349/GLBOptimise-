@@ -29,7 +29,7 @@ export function render(container) {
     <div class="tool-page__header">
       <div>
         <h1 class="tool-page__title">About ${APP_NAME}</h1>
-        <p class="tool-page__description">${APP_TAGLINE}</p>
+        <p class="tool-page__description">${APP_TAGLINE} · Direct email: <a href="mailto:${CONTACT_EMAIL}" style="color:var(--accent-strong,#fbbf24);font-weight:700;text-decoration:none;">${CONTACT_EMAIL}</a></p>
       </div>
     </div>
     <div class="about-layout">

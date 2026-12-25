@@ -20,7 +20,8 @@ import { initToolWidgetListener, isWidgetWindowMode } from '../shared/components
 import { initAnalytics } from '../services/AnalyticsService.js';
 import { initUses } from '../services/UsesService.js';
 import { installDownloadGate } from '../services/DownloadGate.js';
-import { initSeasonalPromoPopup } from '../services/SeasonalPromoPopup.js';
+import { initSplashVideo } from '../services/SplashVideo.js';
+import { initCardLight } from '../shared/effects/CardLight.js';
 import { initSitePulse } from '../services/SitePulseBus.js';
 // LowUsesNudge.js kept for now; see installDownloadGate below.
 
@@ -48,13 +49,21 @@ export function App(rootEl) {
 
   if (widgetWindow) {
     initTripoLinks();
-    // Embedded widgets report downloads to their parent, which opens the popup there.
-    if (new URLSearchParams(location.search).get('embedded') !== '1') initSeasonalPromoPopup();
+    // Enforce license revalidation & download gating in Desktop Widget windows too (closes ?widget=1 bypass).
+    revalidateStoredLicense().catch(() => {});
+    installDownloadGate();
+    initUses();
     return;
   }
 
+  // 18 Dec 2026: HQ arrival splash video, once per visitor, closable (services/SplashVideo.js)
+  initSplashVideo();
+
   // Live website activity bus feeding the Backroom Orb Data Model (cross-tab via BroadcastChannel).
   initSitePulse();
+
+  // The light that follows the pointer along a card's edge (styles/forge.css)
+  initCardLight();
 
   // Privacy choices: the notice explains default-on analytics and the simple
   // opt-out; AnalyticsService respects any saved opt-out.
@@ -103,7 +112,7 @@ export function App(rootEl) {
   // Free downloads per tool (3 since 20 Nov; was 10) (14 Nov 2026, replacing the 4-day trial): each download spends one, and a tool with
   // none left shows the pricing block (services/UsesService.js, services/DownloadGate.js).
   installDownloadGate();
-  initSeasonalPromoPopup();
+  // Seasonal Black Friday / Christmas 2-sided popup removed 21 Dec 2026 per owner request.
   // installLowUsesNudge() retired 20 Nov: with 3 free downloads the "Saved!" toast (services/DownloadGate.js) says how many are left after every one.
   initUses().then(() => {
     const notice = rootEl.querySelector('.site-notice');

@@ -178,8 +178,8 @@ export const Viewport3D = forwardRef<ViewportHandle, Viewport3DProps>(function V
     renderer.domElement.addEventListener('webglcontextrestored', handleContextRestored);
 
     const scene = new THREE.Scene();
-    scene.background = new THREE.Color('#0A1120');
-    scene.fog = new THREE.FogExp2('#0A1120', 0.045);
+    scene.background = new THREE.Color('#0f131d');
+    scene.fog = new THREE.FogExp2('#0f131d', 0.045);
 
     const pmremGenerator = new THREE.PMREMGenerator(renderer);
     const envTexture = pmremGenerator.fromScene(new RoomEnvironment(), 0.04).texture;
@@ -621,8 +621,8 @@ export const Viewport3D = forwardRef<ViewportHandle, Viewport3DProps>(function V
 
     // Lighting presets
     if (props.lightingPreset === 'studio') {
-      eng.scene.background = new THREE.Color('#0A1120');
-      (eng.scene.fog as THREE.FogExp2).color.set('#0A1120');
+      eng.scene.background = new THREE.Color('#0f131d');
+      (eng.scene.fog as THREE.FogExp2).color.set('#0f131d');
       eng.keyLight.color.setHex(0xfff1dc);
       eng.keyLight.intensity = 2.2;
       eng.fillLight.color.setHex(0xdbeafe);
@@ -641,8 +641,8 @@ export const Viewport3D = forwardRef<ViewportHandle, Viewport3DProps>(function V
       eng.rimLight.color.setHex(0xf59e0b);
       eng.rimLight.intensity = 2.1;
     } else {
-      eng.scene.background = new THREE.Color('#0D1628');
-      (eng.scene.fog as THREE.FogExp2).color.set('#0D1628');
+      eng.scene.background = new THREE.Color('#111622');
+      (eng.scene.fog as THREE.FogExp2).color.set('#111622');
       eng.keyLight.color.setHex(0xffffff);
       eng.keyLight.intensity = 1.85;
       eng.fillLight.color.setHex(0xf1f5f9);
@@ -1138,7 +1138,7 @@ export const Viewport3D = forwardRef<ViewportHandle, Viewport3DProps>(function V
 
   return (
     <div
-      className="relative w-full h-full overflow-hidden bg-[#0A1120]"
+      className="relative w-full h-full overflow-hidden bg-[#0f131d]"
       onDragOver={(e) => {
         e.preventDefault();
         setIsDragOver(true);
@@ -1161,9 +1161,9 @@ export const Viewport3D = forwardRef<ViewportHandle, Viewport3DProps>(function V
 
       {/* Drag & Drop Target Overlay */}
       {isDragOver && (
-        <div className="pointer-events-none fixed inset-0 z-30 flex items-center justify-center bg-[#060A13]/80 border-2 border-dashed border-red-500/80 m-4 rounded-xl">
+        <div className="pointer-events-none fixed inset-0 z-30 flex items-center justify-center bg-[#0b0e15]/80 border-2 border-dashed border-amber-500/80 m-4 rounded-xl">
           <div className="text-center px-6 py-4">
-            <p className="font-display text-xl font-semibold text-red-400">
+            <p className="font-display text-xl font-semibold text-amber-400">
               Drop GLB / GLTF File to Load
             </p>
             <p className="text-sm text-slate-300 mt-1">
@@ -1175,8 +1175,8 @@ export const Viewport3D = forwardRef<ViewportHandle, Viewport3DProps>(function V
 
       {/* WebGL Context Lost Fallback */}
       {contextLost && (
-        <div className="absolute inset-0 z-40 flex items-center justify-center bg-[#060A13]/95 p-6">
-          <div className="max-w-md rounded-xl border border-white/10 bg-[#0D1628] p-6 text-center">
+        <div className="absolute inset-0 z-40 flex items-center justify-center bg-[#0b0e15]/95 p-6">
+          <div className="max-w-md rounded-xl border border-white/10 bg-[#111622] p-6 text-center">
             <h2 className="font-display text-lg font-semibold text-white">
               WebGL Rendering Paused
             </h2>

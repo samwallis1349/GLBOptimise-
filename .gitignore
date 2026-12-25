@@ -44,3 +44,15 @@ scripts/hero/source/rusted-colossus-*.glb
 # Local runtime state and throwaway test scripts (4 Dec 2026)
 /data/
 /scripts/tmp/
+
+# Root scratch scripts and audit screenshots (Housekeeping)
+/tmp_*.js
+/tmp-*.mjs
+/tmp-*.css
+/tmp-*.cjs
+/audit-*.png
+/audit-*.jpg
+/theme-*.png
+/theme-*.jpg
+/check-*.jpg
+/my-task.txt

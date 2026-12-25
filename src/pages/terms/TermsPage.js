@@ -2,7 +2,7 @@ import { APP_NAME, OPERATOR_NAME } from '../../shared/config/app.js';
 import { ALL_TOOLS_FREE, FREE_USES, FULL_ACCESS_PRICE_LABEL, PRICE_LABEL, LICENSE_MACHINE_LIMIT } from '../../shared/config/billing.js';
 import { SINGLE_TOOL_PRODUCT_ID, TOOL_DEVICE_LIMIT, TOOL_PRICE_LABEL, TOOL_PRODUCTS } from '../../shared/config/toolProducts.js';
 
-const UPDATED = '12 December 2026';
+const UPDATED = '15 December 2026';
 
 export function render(container) {
   container.innerHTML = '';
@@ -93,6 +93,75 @@ export function render(container) {
         <a href="/refunds">refund policy</a>. Questions about an order can be
         sent through the <a href="/contact">contact page</a>.
       </p>
+
+      <h2 id="game-hosting">Indie Games Showcase &amp; Hosting Terms</h2>
+      <p>
+        The <a href="/games">${APP_NAME} Indie Games Showcase</a> lets independent
+        developers publish free-to-play or free-to-download showcase pages and
+        also highlights curated open-source / royalty-free titles. By submitting
+        or listing a game, you agree to these basic hosting terms:
+      </p>
+      <ul>
+        <li>
+          <strong>Showcase hosting &amp; external builds:</strong> ${APP_NAME} hosts
+          your public game page, cover art, screenshots, and release details, and
+          routes player downloads through our encrypted, rate-limited
+          <code>/dl/</code> redirect gateway to your external HTTPS build link
+          (such as GitHub Releases, itch.io, Cloudflare R2, or S3). We do not store
+          or mirror your executable binaries on our servers.
+        </li>
+        <li>
+          <strong>One-off £5.00 admin fee:</strong> Submitting a game carries a
+          one-off <strong>£5.00 GBP admin fee</strong> collected via Stripe Checkout.
+          This fee covers manual safety review, link verification, and showcase
+          administration. ${APP_NAME} takes <strong>0% revenue share</strong> and
+          charges no recurring hosting fee. Payment covers review administration
+          and does not guarantee approval if a submission breaks these terms (see
+          the <a href="/refunds#game-admin-fee">refund policy</a>).
+        </li>
+        <li>
+          <strong>Ownership &amp; display permission:</strong> You keep 100%
+          ownership of your game, builds, trademarks, and artwork. By submitting,
+          you confirm you hold the rights to distribute everything you upload or
+          link, and you grant ${APP_NAME} a non-exclusive, revocable permission to
+          display your title, cover art, screenshots, and description on
+          ${APP_NAME} (including showcase banners and widgets) while your listing
+          is live. You can request removal or unpublish your listing at any time
+          from the Developer Portal.
+        </li>
+        <li>
+          <strong>Open-source &amp; royalty-free showcase titles:</strong> Curated
+          open-source games featured in the catalog (such as GPL, MIT, or Creative
+          Commons releases) remain governed by their original licences, link to
+          their official public release pages, and credit their authors and source
+          repositories. Maintainers may contact us at any time to update or remove
+          a curated listing.
+        </li>
+        <li>
+          <strong>Clean builds &amp; prohibited content:</strong> External build
+          links must use HTTPS, point directly to a real release host (no URL
+          shorteners or private/loopback addresses), and match the game described.
+          Malware, spyware, deceptive installers, crypto-miners, pirated or
+          infringing material, and unlawful or abusive content are strictly
+          prohibited. You are responsible for keeping your external download links
+          working and safe.
+        </li>
+        <li>
+          <strong>Review, moderation &amp; takedowns:</strong> New studios go
+          through manual review before going live; Trusted studios may publish
+          updates directly. We may request changes, hide, suspend, or permanently
+          remove any game or studio that violates these terms, points to broken or
+          unsafe files, or receives a valid copyright/DMCA or security report.
+        </li>
+        <li>
+          <strong>For players:</strong> Games listed on ${APP_NAME} are free to
+          download without creating a player account. External builds are provided
+          by their respective developers or open-source maintainers "as is".
+          Always check platform requirements and SHA-256 checksums where provided,
+          and use the Report form on any game page if a link breaks or looks
+          suspicious.
+        </li>
+      </ul>
 
       <h2>Availability</h2>
       <p>

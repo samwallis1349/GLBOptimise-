@@ -1,6 +1,7 @@
-import { ASSETS, PACKS, angleLabel, typeLabel, isModel } from './vaultCatalog.js';
+import { ASSETS, PACKS, isModel } from './vaultCatalog.js';
 import { buyLink, PACK_PRICE } from './liveListings.js'; // 💷 £3 packs (21 Nov)
 import { mountViewer, versionedUrl, VAULT_ASSET_VERSION } from './modelViewer.js';
+import { addToBasket, mountBasketDrawer } from './shopBasket.js';
 import './vault.css';
 
 /**
@@ -15,6 +16,31 @@ const packOf = (id) => PACKS.find((p) => p.id === id);
 const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
 const img = (id, small = false, ver = VAULT_ASSET_VERSION) => versionedUrl(`/vault/${id}${small ? '-sm' : ''}.webp`, ver);
 const POSE = (id, clip, small = false) => versionedUrl(`/vault/${id}-${clip.toLowerCase()}-pose${small ? '-sm' : ''}.webp`);
+
+function modelHeroBannerHtml(src, alt, zoomAttr) {
+  return `
+    <div class="container">
+      <figure class="shp-hero-banner shp-hero-banner--auto" data-hero-banner ${zoomAttr} role="button" tabindex="0">
+        <img class="shp-hero-banner__bg" src="${esc(src)}" alt="" aria-hidden="true" loading="eager" decoding="async" />
+        <img class="shp-hero-banner__img" src="${esc(src)}" alt="${esc(alt)}" loading="eager" decoding="sync" fetchpriority="high" />
+      </figure>
+    </div>
+  `;
+}
+
+function wireModelHeroBanner(root) {
+  const fig = root.querySelector('[data-hero-banner]');
+  const im = fig?.querySelector('.shp-hero-banner__img');
+  if (!fig || !im) return;
+  const sync = () => {
+    if (!im.naturalWidth || !im.naturalHeight) return;
+    const isWide = im.naturalWidth / im.naturalHeight >= 1.18;
+    fig.classList.toggle('shp-hero-banner--wide', isWide);
+    fig.classList.toggle('shp-hero-banner--auto', !isWide);
+  };
+  if (im.complete) sync();
+  else im.addEventListener('load', sync, { once: true });
+}
 
 /** Technical Vector Schematics (Humanoid Rig, PBR Stack, Metric & Iso View) */
 function vectorSchematicsBox() {
@@ -311,13 +337,16 @@ function renderStatic(container, root, a) {
   const p = packOf(a.pack);
   const s = a.specs ?? {};
   const tris = Number(s.triangles) || 0;
+  const price = PACK_PRICE;
   const isFree = (a.price ?? 0) === 0;
   const buy = buyLink(a);
   const views = (a.views ?? []).filter((id) => VIEW_FILES.has(id));
   const viewName = (id) => ({ front: 'Front', side: 'Side', back: 'Back', 'three-quarter': 'Three-quarter' })[id.slice(a.id.length + 1)] ?? 'View';
-  document.title = `${a.name} — free 3D model (GLB) · Asset Bench`;
+  const heroSrc = img(a.id, false, a.live);
+  document.title = `${a.name} — ${isFree ? 'free 3D model' : `3D model (£${price})`} (GLB) · Asset Bench`;
   root.innerHTML = `
-    <nav class="container vsm-crumbs" aria-label="Breadcrumb"><a href="/shop">← Shop</a> › <a href="/shop#vlt-characters">3D models</a> › <span>${esc(a.name)}</span></nav>
+    <nav class="container vsm-crumbs" aria-label="Breadcrumb"><a href="/shop">← Shop</a> › <a href="/shop?tab=models">3D models</a> › <span>${esc(a.name)}</span></nav>
+    ${modelHeroBannerHtml(heroSrc, a.name, `data-zoom="${esc(heroSrc)}"`)}
     <section class="container vsm">
       <div class="vsm__view">
         <div class="vmp-viewer" data-viewer data-mode="loading">
@@ -332,8 +361,12 @@ function renderStatic(container, root, a) {
         <p class="vmp-caption">Drag to orbit the live model, or toggle Wireframe and Grid.</p>
       </div>
       <aside class="vsm__info">
-        <p class="vsm__eyebrow">${esc(p?.name ?? '3D Models')} · Un-rigged</p>
+        <div class="shp-tag-row">
+          <p class="vsm__eyebrow" style="margin:0">${esc(p?.name ?? '3D Models')} · Un-rigged</p>
+          <span class="shp-ai-badge">AI generated</span>
+        </div>
         <h1 class="vsm__title">${esc(a.name)}</h1>
+        <div class="vsm__price${isFree ? ' is-free' : ''}">${isFree ? 'Free' : `£${price} <small>one-off · commercial use</small>`}</div>
         <p class="vsm__tagline">${esc(a.tagline ?? '')}</p>
         <dl class="vsm__specs">
           <div><dt>Triangles</dt><dd>${tris ? tris.toLocaleString('en-GB') : '—'}</dd></div>
@@ -342,12 +375,16 @@ function renderStatic(container, root, a) {
           <div><dt>Rig</dt><dd>None - a static model</dd></div>
           <div><dt>Engines</dt><dd>Unity, Unreal 5, Godot 4, Blender, Visual Studio</dd></div>
           <div><dt>Licence</dt><dd>${esc(s.licenceTerms ?? 'Commercial use, royalty-free')}</dd></div>
+          <div><dt>Content</dt><dd>AI generated content · studio cleaned</dd></div>
         </dl>
-        ${isFree
-          ? `<a class="vmp-paladin-cta vsm__cta" href="${esc(a.model)}" download="${esc(a.id)}.glb">⬇ Download Free GLB</a>`
-          : buy
-            ? `<a class="vmp-paladin-cta vsm__cta" href="${esc(buy)}" rel="noopener">£${PACK_PRICE} — Buy the model</a>`
-            : `<button type="button" class="vmp-paladin-cta vsm__cta" disabled>Coming soon</button>`}
+        <div class="vsm__actions">
+          ${isFree
+            ? `<a class="vmp-paladin-cta vsm__cta" href="${esc(a.model)}" download="${esc(a.id)}.glb">⬇ Download Free GLB</a>`
+            : buy
+              ? `<a class="vmp-paladin-cta vsm__cta" href="${esc(buy)}" rel="noopener">£${price} — Buy the model</a>`
+              : `<button type="button" class="vmp-paladin-cta vsm__cta" data-add-basket-buy>🛒 Add to basket · £${price}</button>`}
+          ${(isFree || buy) ? `<button type="button" class="vsm__basket-btn" data-add-basket>Add to basket</button>` : ''}
+        </div>
         <p class="vsm__small">Game-ready: drops into Unity, Unreal, Godot, Blender, Visual Studio and three.js. Need an FBX? <a href="/convert-files">Convert Files</a> turns the GLB into one.</p>
       </aside>
     </section>
@@ -355,6 +392,29 @@ function renderStatic(container, root, a) {
       <figure class="vsm-views__item" data-zoom="${img(id)}" role="button" tabindex="0"><img src="${img(id, true)}" alt="${esc(a.name)} - ${viewName(id)}" loading="lazy" /><figcaption>${viewName(id)}</figcaption></figure>`).join('')}</div></section>` : ''}
     <dialog class="vmp-lightbox" data-zoom-box aria-label="Preview"><div class="vmp-lightbox__inner"><div class="vmp-lightbox__bar"><strong data-zoom-cap></strong><button type="button" class="vmp-lightbox__close" data-zoom-close>× Close</button></div><div class="vmp-lightbox__stage"><img data-zoom-img alt="" /></div></div></dialog>`;
   container.appendChild(root);
+  wireModelHeroBanner(root);
+
+  const basket = mountBasketDrawer(root);
+  const basketItem = {
+    id: a.id,
+    slug: a.id,
+    name: a.name,
+    category: '3D Props & Models',
+    priceLabel: isFree ? 'Free' : `£${price}`,
+    priceNum: isFree ? 0 : Number(price),
+    image: img(a.id, true, a.live),
+    actionHref: isFree ? a.model : (buy || `/shop/${encodeURIComponent(a.id)}`),
+    actionLabel: isFree ? 'Download GLB' : `Buy · £${price}`,
+    download: isFree ? `${a.id}.glb` : '',
+  };
+  root.querySelector('[data-add-basket]')?.addEventListener('click', (e) => {
+    addToBasket(basketItem);
+    e.currentTarget.textContent = '✓ Added to basket';
+  });
+  root.querySelector('[data-add-basket-buy]')?.addEventListener('click', () => {
+    addToBasket(basketItem);
+    basket.open();
+  });
 
   const stage = root.querySelector('[data-viewer]');
   const statusEl = root.querySelector('[data-viewer-status]');
@@ -388,13 +448,14 @@ function renderStatic(container, root, a) {
   }
   const box = root.querySelector('[data-zoom-box]');
   root.querySelectorAll('[data-zoom]').forEach((f) => {
-    const open = () => { box.querySelector('[data-zoom-img]').src = f.dataset.zoom; box.querySelector('[data-zoom-cap]').textContent = `${a.name} - ${f.querySelector('figcaption').textContent}`; box.showModal(); };
+    const cap = f.querySelector('figcaption')?.textContent;
+    const open = () => { box.querySelector('[data-zoom-img]').src = f.dataset.zoom; box.querySelector('[data-zoom-cap]').textContent = cap ? `${a.name} - ${cap}` : a.name; box.showModal(); };
     f.addEventListener('click', open);
     f.addEventListener('keydown', (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); open(); } });
   });
   root.querySelector('[data-zoom-close]')?.addEventListener('click', () => box.close());
   box?.addEventListener('click', (e) => { if (e.target === box) box.close(); });
-  return () => stop?.();
+  return () => { stop?.(); basket.destroy(); };
 }
 
 export function render(container, params = {}) {
@@ -417,158 +478,155 @@ export function render(container, params = {}) {
   if (!(a.clips?.length) && a.sub !== 'rigged') return renderStatic(container, root, a);
 
   const p = packOf(a.pack);
-  document.title = `${a.name} — 3D character pack · Asset Bench`;
+  const s = a.specs ?? {};
+  const tris = Number(s.triangles) || 0;
   const price = PACK_PRICE;
   const buy = buyLink(a); // the Stripe link with this model's id, once its pack is stored
   const clipCount = a.clips?.length ?? 0;
-  // 20 Nov: free listings download now; priced ones (the Vault Artist's, £2.50) aren't on sale yet - say so.
   const isFree = (a.price ?? 2.5) === 0;
-  const badges = a.badges ?? ['Commercial Use', 'Royalty-Free', isFree ? 'Free Download' : buy ? 'Instant Download' : 'Full pack coming soon'];
+  const views = (a.views ?? []).filter((id) => ASSETS.some((x) => x.id === id) || VIEW_FILES.has(id));
+  const viewLabels = {
+    [`${a.id}-front`]: 'Front (0°)',
+    [`${a.id}-side`]: 'Side (90°)',
+    [`${a.id}-back`]: 'Back (180°)',
+    [`${a.id}-three-quarter`]: 'Three-Quarter (45°)',
+  };
+  const art = Array.isArray(a.art) ? a.art : [];
+  const teeHref = art.length ? `/merch-studio?${new URLSearchParams({ art: art[0].src, name: String(a.name).slice(0, 40) })}` : '';
+  const pkg = a.downloadPackage ?? [
+    { category: 'Model files', folder: '01_3D_Models/ & 02_Animations/', items: ['Character_Ready.glb (all clips)', 'Character_Rigged.glb & .fbx', 'Character_Static.glb', `${clipCount || 10} individual clip GLB/FBX files`] },
+    { category: 'Texture maps', folder: '03_Textures/', items: ['BaseColour.png (1024×1024)', 'Normal.png (1024×1024)', 'Metallic.png (1024×1024)', 'Roughness.png (1024×1024)'] },
+    { category: 'Documentation & guides', folder: '05_Documentation/', items: ['Import_Instructions.md (Unity, Unreal, Godot, Blender)', 'Model_Specifications.md & Specifications.json', 'Animation_List.md & Licence.txt'] },
+    { category: 'README & renders', folder: '04_Product_Artwork/', items: ['README.pdf (manual & QC report)', 'README.txt (plain-text manifest)', 'Promotional renders & turnaround views'] },
+  ];
+  const tags = Array.isArray(a.tags) ? a.tags : [];
+
+  const heroSrc = img(a.id, false, a.live);
+  document.title = `${a.name} — ${isFree ? 'free rigged 3D character' : `rigged 3D character (£${price})`} · Asset Bench`;
 
   root.innerHTML = `
-    <header class="vmp-top">
-      <div class="container vmp-top__inner">
-        <a class="vmp-crumb" href="/shop">← Shop</a>
-        <nav class="vmp-crumb" aria-label="Breadcrumb">
-          <a href="/shop">Libraries</a><span aria-hidden="true">›</span><a href="/shop">${esc(p.name)}</a><span aria-hidden="true">›</span><span aria-current="page">${esc(a.name)}</span>
-        </nav>
-        <nav class="vmp-jump" aria-label="Listing sections">
-          <a href="#vmp-3d-stage">3D Turntable</a>
-          <a href="#vmp-animations">Animations (${clipCount})</a>
-          <a href="#vmp-download">Download</a>
-          <a href="#vmp-specs">Specs</a>
-          <a href="#vmp-tags">Tags</a>
-        </nav>
-        <span class="vmp-tag">3D character pack</span>
-      </div>
-    </header>
+    <nav class="container vsm-crumbs" aria-label="Breadcrumb">
+      <a href="/shop">← Shop</a> › <a href="/shop?tab=characters">3D Characters</a> › <span>${esc(a.name)}</span>
+    </nav>
 
-    <article class="container vmp-unified-card">
-      <section class="vmp-paladin-hero" id="vmp-header">
-        <div class="vmp-paladin-hero__grid">
-        <div class="vmp-paladin-stage">
-          <!-- Intricate Clockwork & Astrolabe Vector Halo behind the unboxed character -->
-          <svg class="vmp-paladin-vector" viewBox="0 0 700 840" aria-hidden="true">
-            <defs>
-              <radialGradient id="vmpHalo" cx="50%" cy="46%" r="48%">
-                <stop offset="0%" stop-color="#e3dac6" stop-opacity="0.9"/>
-                <stop offset="65%" stop-color="#eae3d3" stop-opacity="0.35"/>
-                <stop offset="100%" stop-color="#f3efe6" stop-opacity="0"/>
-              </radialGradient>
-            </defs>
-            <circle cx="350" cy="390" r="320" fill="url(#vmpHalo)"/>
-            <circle cx="350" cy="390" r="285" fill="none" stroke="#b88228" stroke-width="1.5" opacity="0.45" stroke-dasharray="12 8"/>
-            <circle cx="350" cy="390" r="250" fill="none" stroke="#0c575b" stroke-width="1.2" opacity="0.32"/>
-            <circle cx="350" cy="390" r="205" fill="none" stroke="#b88228" stroke-width="1" opacity="0.35" stroke-dasharray="4 6"/>
-            <line x1="35" y1="390" x2="665" y2="390" stroke="#0c575b" stroke-width="1" opacity="0.22" stroke-dasharray="6 6"/>
-            <line x1="350" y1="50" x2="350" y2="750" stroke="#0c575b" stroke-width="1" opacity="0.22" stroke-dasharray="6 6"/>
-            <!-- Precision Vector Corner Crosshairs -->
-            <path d="M40,60 L75,60 M40,60 L40,95 M660,60 L625,60 M660,60 L660,95 M40,770 L75,770 M40,770 L40,735 M660,770 L625,770 M660,770 L660,735" stroke="#0c575b" stroke-width="2" fill="none" opacity="0.45"/>
-            <text x="52" y="50" font-size="10" font-weight="800" fill="#0c575b" letter-spacing="2.5" opacity="0.7">FIG. 00 // CLOCKWORK AUTOMATON</text>
-            <text x="648" y="50" text-anchor="end" font-size="10" font-weight="800" fill="#b88228" letter-spacing="2" opacity="0.8">SCALE 1:1 · 1.80M</text>
-          </svg>
-          <figure class="vmp-paladin-figure" data-lightbox-src="/vault/${a.id}-paladin.webp" data-lightbox-title="${esc(`${a.name} — Animated Clockwork Character for Games`)}" role="button" tabindex="0" aria-label="Enlarge ${esc(a.name)} studio illustration">
-            <img src="/vault/${a.id}-paladin-cutout.webp" onerror="this.onerror=null;this.src='${img(a.id)}'" alt="${esc(a.name)} — Animated Clockwork Character for Games" fetchpriority="high" />
-          </figure>
-        </div>
+    ${modelHeroBannerHtml(heroSrc, a.name, `data-lightbox-src="${esc(heroSrc)}" data-lightbox-title="${esc(a.name)}"`)}
 
-        <div class="vmp-paladin-info">
-          <div class="vmp-paladin-topbar">
-            <span class="vmp-paladin-eyebrow">Product</span>
-            <div class="vmp-paladin-tools">
-              <button type="button" class="vmp-paladin-iconbtn" data-lightbox-src="/vault/${a.id}-paladin.webp" data-lightbox-title="${esc(`${a.name} — High-Resolution Character Sheet`)}" title="Inspect full-resolution artwork">
-                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><circle cx="11" cy="11" r="7"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
-                <span>−</span>
-              </button>
-              <a href="#vmp-3d-stage" class="vmp-paladin-iconbtn vmp-paladin-iconbtn--3d" title="Jump to interactive 3D turntable">⟳ 3D</a>
-              <button type="button" class="vmp-paladin-iconbtn vmp-paladin-iconbtn--sq" data-copy-tag="${esc(a.id)}" title="Save / copy listing link">♡</button>
-            </div>
-          </div>
-
-          <div class="vmp-header-block">
-            <p class="vmp-kicker">01 · Header · ${esc(p.name)} · ${esc(typeLabel(a))}</p>
-            <h1>${esc(a.name)}</h1>
-            <p class="vmp-paladin-sub">Animated Clockwork<br/>Character for Games</p>
-            <p class="vmp-tagline">${esc(a.tagline ?? '')}</p>
-          </div>
-
-          <ul class="vmp-paladin-checks" aria-label="Key product highlights">
-            <li><span class="vmp-paladin-check" aria-hidden="true">✓</span> Fully Rigged</li>
-            <li><span class="vmp-paladin-check" aria-hidden="true">✓</span> ${clipCount || 10} Game-Ready Animations</li>
-            <li><span class="vmp-paladin-check" aria-hidden="true">✓</span> PBR Brass Textures</li>
-            <li><span class="vmp-paladin-check" aria-hidden="true">✓</span> Unity, Unreal, Godot, Blender</li>
-          </ul>
-
-          <ul class="vmp-trust-badges" aria-label="Licence and delivery badges">
-            ${badges.map((b) => `<li><span class="vmp-trust-badges__dot" aria-hidden="true">✓</span> ${esc(b)}</li>`).join('')}
-          </ul>
-
-          <div class="vmp-paladin-specbox">
-            <div class="vmp-paladin-specbox__head">
-              <strong>Specifications</strong>
-              <span>Clean</span>
-            </div>
-            <dl class="vmp-paladin-specbox__rows">
-              <div><dt>Triangles</dt><dd>~30k <small>(${(a.specs?.triangles ?? 29999).toLocaleString('en-GB')})</small></dd></div>
-              <div><dt>Rig ${a.specs?.bones ?? 24}</dt><dd>${a.specs?.bones ?? 24} Bones</dd></div>
-              <div><dt>Textures</dt><dd>1024px <small>(4 PBR)</small></dd></div>
-            </dl>
-            <p class="vmp-paladin-specbox__lic">Licence Commercial, No Royalties</p>
-            ${isFree
-              ? `<a class="vmp-paladin-cta" href="${a.model ?? `/vault/models/${a.id}.glb`}" download="${a.id}.glb">⬇ Download Free GLB</a>`
-              : buy
-                ? `<a class="vmp-paladin-cta" href="${esc(buy)}" rel="noopener">£${price} — Buy the full pack</a>`
-                : `<button type="button" class="vmp-paladin-cta" disabled>£${price} — Add to Cart <small>· Coming Soon</small></button>`}
-            <div class="vmp-paladin-specbox__foot">
-              <span>${isFree ? 'Free · the game-ready GLB with every clip' : buy ? 'One-off payment · secure Stripe checkout · the ZIP downloads straight after' : 'One-off payment · full ZIP when sales open'}</span>
-              <a href="#vmp-download">What's in the ZIP ↓</a>
-            </div>
-          </div>
-        </div>
-      </div>
-    </section>
-
-    <section class="vmp-3d-deck" id="vmp-3d-stage">
-      <div class="vmp-stage-col">
-        <div class="vmp-deck-head">
-          <span class="vmp-sec-num">Interactive WebGL Inspection</span>
-          <h2>Live 3D Turntable &amp; Real-Time Bone Playback</h2>
-        </div>
+    <section class="container vsm">
+      <div class="vsm__view">
         <div class="vmp-viewer" data-viewer data-mode="loading">
           <button type="button" class="vmp-viewer__badge" data-badge disabled>Turntable</button>
           <div class="vmp-viewer__tools">
             <button type="button" class="vmp-viewer__tool" data-toggle-wire aria-pressed="false" title="Toggle 3D wireframe topology overlay">Wireframe</button>
-            <button type="button" class="vmp-viewer__tool" data-toggle-grid aria-pressed="false" title="Toggle 1.80 m scale bounds and ground grid">1.8m Grid</button>
+            <button type="button" class="vmp-viewer__tool" data-toggle-grid aria-pressed="false" title="Toggle scale grid">Grid</button>
             <span class="vmp-viewer__flag" aria-hidden="true">Live 3D</span>
           </div>
-          <div class="vmp-viewer__status" data-viewer-status>Playing: <strong>Idle</strong> · Drag to rotate</div>
+          <div class="vmp-viewer__status" data-viewer-status>Click "View in 3D" or any animation below</div>
         </div>
-        <p class="vmp-caption">Drag horizontally to orbit the live 3D model, toggle Wireframe or 1.8m Grid, or pick any animation below.</p>
-        ${turnaroundsStrip(a)}
+        <p class="vmp-caption">Drag to orbit the live 3D character, toggle Wireframe or Grid, or pick an animation clip below.</p>
+        ${clipCount ? `
+          <div class="vsm-clips" aria-label="Included animation clips">
+            <div class="vsm-clips__head">
+              <strong>Animations (${clipCount})</strong>
+              <span>Click any clip to play live in 3D</span>
+            </div>
+            <div class="vsm-clips__list">
+              ${(a.clips ?? []).map((c) => `<button type="button" class="vsm-clip" data-clip="${esc(c)}"><span aria-hidden="true">▶</span> ${esc(c)}</button>`).join('')}
+            </div>
+          </div>
+        ` : ''}
       </div>
-      <div class="vmp-deck-facts">
-        ${vectorSchematicsBox()}
+
+      <aside class="vsm__info">
+        <div class="shp-tag-row">
+          <p class="vsm__eyebrow" style="margin:0">${esc(p?.name ?? '3D Characters')} · ${clipCount ? `Rigged &amp; Animated (${clipCount} clips)` : 'Rigged'}</p>
+          <span class="shp-ai-badge">AI generated</span>
+        </div>
+        <h1 class="vsm__title">${esc(a.name)}</h1>
+        <div class="vsm__price${isFree ? ' is-free' : ''}">${isFree ? 'Free' : `£${price} <small>one-off · commercial use</small>`}</div>
+        <p class="vsm__tagline">${esc(a.tagline ?? a.description ?? '')}</p>
+        <dl class="vsm__specs">
+          <div><dt>Triangles</dt><dd>${tris ? tris.toLocaleString('en-GB') : '—'}</dd></div>
+          <div><dt>Rig</dt><dd>${esc(s.rigDetails ?? (s.bones ? `${s.bones} bones · humanoid` : 'Humanoid rig'))}</dd></div>
+          <div><dt>Animations</dt><dd>${clipCount ? `${clipCount} game-ready clips` : 'Rigged (bring your own clips)'}</dd></div>
+          <div><dt>Textures</dt><dd>${esc(s.textures ?? '1024 px PBR (4 maps)')}</dd></div>
+          <div><dt>Formats</dt><dd>${esc(s.formats ?? 'GLB (all clips) · FBX · PNG')}</dd></div>
+          <div><dt>Engines</dt><dd>${esc(s.compatibility ?? 'Unity, Unreal 5, Godot 4, Blender, Three.js')}</dd></div>
+          <div><dt>Licence</dt><dd>${esc(s.licenceTerms ?? 'Commercial use, royalty-free')}</dd></div>
+          <div><dt>Content</dt><dd>AI generated content · studio cleaned</dd></div>
+        </dl>
+        <div class="vsm__actions">
+          ${isFree
+            ? `<a class="vmp-paladin-cta vsm__cta" href="${esc(a.model ?? `/vault/models/${a.id}.glb`)}" download="${esc(a.id)}.glb">⬇ Download Free GLB</a>`
+            : buy
+              ? `<a class="vmp-paladin-cta vsm__cta" href="${esc(buy)}" rel="noopener">£${price} — Buy the full pack</a>`
+              : `<button type="button" class="vmp-paladin-cta vsm__cta" data-add-basket-buy>🛒 Add to basket · £${price}</button>`}
+          ${(isFree || buy) ? `<button type="button" class="vsm__basket-btn" data-add-basket>Add to basket</button>` : ''}
+        </div>
+        <p class="vsm__small">
+          ${isFree
+            ? 'Free game-ready GLB with all animations included.'
+            : buy
+              ? 'One-off payment via Stripe — the complete ZIP downloads straight after checkout.'
+              : 'One-off payment via Stripe basket checkout — instant ZIP download after payment.'}
+          Need an FBX or extra motions? Try <a href="/convert-files">Convert Files</a> or <a href="/fbx-retarget-animation">FBX Retarget Animation</a>.
+        </p>
+      </aside>
+    </section>
+
+    ${views.length ? `
+      <section class="container vsm-views">
+        <h2>Turnaround</h2>
+        <div class="vsm-views__grid">
+          ${views.map((id) => `
+            <figure class="vsm-views__item" data-lightbox-src="${img(id)}" data-lightbox-title="${esc(`${a.name} — ${viewLabels[id] || 'Product view'}`)}" role="button" tabindex="0">
+              <img src="${img(id, true)}" alt="${esc(a.name)} — ${esc(viewLabels[id] || 'turnaround')}" loading="lazy" />
+              <figcaption>${esc(viewLabels[id] || id)}</figcaption>
+            </figure>
+          `).join('')}
+        </div>
+      </section>
+    ` : ''}
+
+    ${art.length ? `
+      <section class="container vsm-views">
+        <div class="vsm-views__head">
+          <h2>Character Art</h2>
+          <a class="vsm__small-link" href="${esc(teeHref)}">👕 Put it on a tee →</a>
+        </div>
+        <div class="vsm-views__grid">
+          ${art.map((x) => `
+            <figure class="vsm-views__item" data-lightbox-src="${esc(x.src)}" data-lightbox-title="${esc(`${a.name} — ${x.label || 'Character art'}`)}" role="button" tabindex="0">
+              <img src="${esc(x.src)}" alt="${esc(a.name)} — ${esc(x.label || 'Character art')}" loading="lazy" />
+              <figcaption>${esc(x.label || 'Character art')}</figcaption>
+            </figure>
+          `).join('')}
+        </div>
+      </section>
+    ` : ''}
+
+    <section class="container vsm-views" id="vmp-download">
+      <h2>What's in the Download</h2>
+      <div class="vsm-dl-grid">
+        ${pkg.map((g) => `
+          <div class="vsm-dl-card">
+            <h3>${esc(g.category)}</h3>
+            <code>${esc(g.folder)}</code>
+            <ul>
+              ${g.items.map((item) => `<li><span aria-hidden="true">✓</span> ${esc(item)}</li>`).join('')}
+            </ul>
+          </div>
+        `).join('')}
       </div>
     </section>
 
-    ${Array.isArray(a.art) && a.art.length ? `<section class="vmp-band" id="vmp-art">${characterArt(a)}</section>` : ''}
-
-    <section class="vmp-band" id="vmp-animations">
-      ${animationsSection(a)}
-    </section>
-
-    <section class="vmp-band" id="vmp-download">
-      ${downloadSection(a)}
-    </section>
-
-    <section class="vmp-band" id="vmp-specs">
-      ${fullSpecsSection(a)}
-    </section>
-
-    <section class="vmp-band" id="vmp-footer-meta">
-      ${tagsSection(a)}
-    </section>
-    </article>
+    ${tags.length ? `
+      <section class="container vsm-views" id="vmp-tags">
+        <h2>Tags</h2>
+        <div class="vsm-tags">
+          ${tags.map((t) => `<button type="button" class="vsm-tag" data-copy-tag="${esc(t)}" title="Click to copy #${esc(t)}">#${esc(t)}</button>`).join('')}
+        </div>
+      </section>
+    ` : ''}
 
     <dialog class="vmp-lightbox" data-lightbox aria-label="Media preview">
       <div class="vmp-lightbox__inner">
@@ -583,25 +641,48 @@ export function render(container, params = {}) {
     </dialog>
   `;
   container.appendChild(root);
+  wireModelHeroBanner(root);
+
+  const basket = mountBasketDrawer(root);
+  const basketItem = {
+    id: a.id,
+    slug: a.id,
+    name: a.name,
+    category: '3D Characters',
+    priceLabel: isFree ? 'Free' : `£${price}`,
+    priceNum: isFree ? 0 : Number(price),
+    image: img(a.id, true, a.live),
+    actionHref: isFree ? (a.model ?? `/vault/models/${a.id}.glb`) : (buy || `/shop/${encodeURIComponent(a.id)}`),
+    actionLabel: isFree ? 'Download GLB' : `Buy · £${price}`,
+    download: isFree ? `${a.id}.glb` : '',
+  };
+  root.querySelector('[data-add-basket]')?.addEventListener('click', (e) => {
+    addToBasket(basketItem);
+    e.currentTarget.textContent = '✓ Added to basket';
+  });
+  root.querySelector('[data-add-basket-buy]')?.addEventListener('click', () => {
+    addToBasket(basketItem);
+    basket.open();
+  });
 
   const stage = root.querySelector('[data-viewer]');
   const statusEl = root.querySelector('[data-viewer-status]');
   const wireBtn = root.querySelector('[data-toggle-wire]');
   const gridBtn = root.querySelector('[data-toggle-grid]');
 
-  // The turntable badge doubles as its start/pause/resume control.
+  // The turntable badge enables once 3D boots (matching renderStatic so only one "View in 3D" button appears initially).
   const badge = root.querySelector('[data-badge]');
-  badge.textContent = 'View in 3D';
-  badge.removeAttribute('disabled');
   if (statusEl) statusEl.innerHTML = 'Click <strong>View in 3D</strong> or any animation clip below to load the interactive model';
 
   let viewer = null;
   const setBadge = () => {
     if (!viewer) {
-      badge.textContent = 'View in 3D';
+      badge.textContent = 'Turntable';
+      badge.disabled = true;
       badge.classList.remove('is-paused');
       return;
     }
+    badge.disabled = false;
     badge.textContent = viewer.spinning ? 'Turntable · spinning' : 'Turntable · paused';
     badge.classList.toggle('is-paused', !viewer.spinning);
   };
@@ -729,5 +810,5 @@ export function render(container, params = {}) {
     });
   });
 
-  return stopViewer; // router cleanup: stops the render loop on navigation
+  return () => { stopViewer?.(); basket.destroy(); }; // router cleanup: stops the render loop on navigation
 }

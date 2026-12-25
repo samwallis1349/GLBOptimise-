@@ -1,81 +1,107 @@
-const ICON = (paths, extra = '') =>
-  `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" ${extra}>${paths}</svg>`;
+import { wbHeader, wbPipeline, wbIcon, WB_ICONS } from '../../shared/components/StudioWorkbench.js';
 
 export function rigInspectorMarkup() {
   return `
-    <div class="ri-page">
-    <main class="ri-main">
-    <div class="ri-shell">
-      <section class="ri-hero">
-        <div id="ri-identity"></div>
-        <div class="hero-benefits">
-          <div class="benefit">
-            ${ICON('<circle cx="12" cy="5" r="2"/><path d="M12 7v10M12 10 7 12M12 10l5 2M12 17l-4 3M12 17l4 3"/>', 'class="benefit-icon"')}
-            <div>
-              <div class="benefit-title">Bind-pose skeleton</div>
-              <div class="benefit-desc">Every joint, live in 3D</div>
-            </div>
-          </div>
-          <div class="benefit">
-            ${ICON('<path d="M9 12l2 2 4-4"/><circle cx="12" cy="12" r="9"/>', 'class="benefit-icon"')}
-            <div>
-              <div class="benefit-title">Weight validation</div>
-              <div class="benefit-desc">Unweighted &amp; unnormalised vertices flagged</div>
-            </div>
-          </div>
-          <div class="benefit">
-            ${ICON('<path d="M12 2 3 7v6c0 5 4 8 9 9 5-1 9-4 9-9V7l-9-5Z"/>', 'class="benefit-icon"')}
-            <div>
-              <div class="benefit-title">Fast &amp; private</div>
-              <div class="benefit-desc">Runs entirely in your browser</div>
-            </div>
-          </div>
-        </div>
-      </section>
+    <div class="ri-page ab-wb" id="ri-workbench">
+      ${wbHeader({
+        title: 'RIG INSPECTOR',
+        subtitle: 'ASSETBENCH.CO.UK · SKELETON · JOINTS · WEIGHTS · VALIDATION',
+        actionId: 'ri-header-open',
+        actionLabel: 'Load GLB',
+        statusId: 'ri-header-status',
+        statusText: 'Bind-Pose Skeleton · Browser-only',
+      })}
 
-      <div class="ri-notice hidden" id="ri-notice" role="alert">
-        ${ICON('<path d="M12 9v4M12 17h.01"/><path d="M10.29 3.86 1.82 18a1.5 1.5 0 0 0 1.29 2.25h17.78A1.5 1.5 0 0 0 22.18 18L13.71 3.86a1.5 1.5 0 0 0-2.42 0Z"/>')}
+      ${wbPipeline(
+        [
+          { num: 1, label: 'Load GLB', active: true, attrs: 'data-wb-step="load"' },
+          { num: 2, label: 'Bind-Pose 3D', attrs: 'data-wb-step="viewer"' },
+          { num: 3, label: 'Joint Hierarchy', attrs: 'data-wb-step="hierarchy"' },
+          { num: 4, label: 'Weight Checks', attrs: 'data-wb-step="checks"' },
+          { num: 5, label: 'Export Report', attrs: 'data-wb-step="export"' },
+        ],
+        'Rig Inspector pipeline'
+      )}
+
+      <div class="ab-wb__notice hidden" id="ri-notice" role="alert">
+        ${wbIcon(WB_ICONS.alert)}
         <span id="ri-notice-text"></span>
-        <button type="button" class="ri-notice-close" id="ri-notice-close" aria-label="Dismiss">
-          ${ICON('<path d="M18 6 6 18M6 6l12 12"/>')}
+        <button type="button" class="ab-wb__notice-close" id="ri-notice-close" aria-label="Dismiss">
+          ${wbIcon(WB_ICONS.close)}
         </button>
       </div>
 
-      <section class="ri-workspace">
-        <!-- ============================ VIEWPORT ============================ -->
-        <div class="ri-panel ri-stage-panel"
-             data-layout-editable data-layout-lock-children
-             data-layout-id="ri-stage-panel" data-layout-name="Rig Inspector Viewport">
-          <div class="dropzone ri-dropzone" id="ri-dropzone" tabindex="0" role="button" aria-label="Upload a rigged 3D model">
-            ${ICON('<path d="M7 18a4.5 4.5 0 0 1-1.2-8.84A5.5 5.5 0 0 1 16.3 8a4 4 0 0 1 .7 7.94"/><path d="M12 12v7"/><path d="m9 15 3-3 3 3"/>', 'class="dropzone-icon" stroke-width="1.5"')}
-            <p class="dropzone-title">Drag &amp; drop your own rigged model</p>
-            <p class="dropzone-sub">GLB / GLTF</p>
-            <button class="ri-btn ri-btn-primary ri-btn-lg dropzone-btn" id="ri-choose" type="button">
-              ${ICON('<path d="M4 20h16"/><path d="M4 20V8a2 2 0 0 1 2-2h3l2-2h2l2 2h3a2 2 0 0 1 2 2v12"/>')}
-              Choose File
-            </button>
-            <p class="dropzone-hint">Max 500MB</p>
+      <div class="ab-wb__body">
+        <!-- ======================== LEFT RAIL ======================== -->
+        <aside class="ab-wb__rail ab-wb__rail--left ab-wb__scroll">
+          <div class="ab-wb__card">
+            <div class="ab-wb__card-head">
+              <span class="ab-wb__card-title">${wbIcon(WB_ICONS.box)} Source Rig GLB</span>
+              <span class="ab-wb__check-badge" id="ri-file-check" hidden>${wbIcon(WB_ICONS.check)}</span>
+            </div>
+            <div class="ab-wb__file-row">
+              <div class="ab-wb__file-thumb" id="ri-file-thumb">${wbIcon(WB_ICONS.layers)}</div>
+              <div class="ab-wb__file-meta">
+                <span class="ab-wb__file-name" id="ri-file-name">No model loaded</span>
+                <span class="ab-wb__file-sub" id="ri-file-sub">Drop rigged GLB / GLTF</span>
+              </div>
+            </div>
+            <div class="ab-wb__btn-row">
+              <button class="ab-wb__btn" id="ri-upload" type="button">${wbIcon(WB_ICONS.upload)} Load GLB</button>
+              <button class="ab-wb__btn" id="ri-reset-top" type="button">${wbIcon(WB_ICONS.reset)} Reset</button>
+            </div>
             <input type="file" id="ri-file" accept=".glb,.gltf,model/gltf-binary,model/gltf+json" class="visually-hidden" />
           </div>
 
+          <div class="ab-wb__card ab-wb__card--amber" id="ri-howitworks-panel">
+            <div class="ab-wb__card-head">
+              <span class="ab-wb__card-title ab-wb__card-title--amber">${wbIcon(WB_ICONS.sparkles)} How It Works</span>
+            </div>
+            <ol class="ri-steps">
+              <li><span class="ri-step-num">1</span><span>Drop a rigged GLB or GLTF file in</span></li>
+              <li><span class="ri-step-num">2</span><span>Inspect the skeleton live over the bind-pose mesh</span></li>
+              <li><span class="ri-step-num">3</span><span>Click any joint, review checks &amp; export JSON</span></li>
+            </ol>
+          </div>
+
+          <div class="ab-wb__card ab-wb__card--amber hidden" id="ri-hierarchy-panel">
+            <div class="ab-wb__card-head">
+              <span class="ab-wb__card-title ab-wb__card-title--amber">${wbIcon(WB_ICONS.layers)} Skeleton Hierarchy</span>
+              <span class="ab-wb__val-badge" id="ri-joint-badge">0 joints</span>
+            </div>
+            <p class="ab-wb__note ri-hierarchy-hint">Click a joint to highlight it in the 3D viewport.</p>
+            <div class="ri-tree ab-wb__scroll" id="ri-tree"></div>
+          </div>
+
+          <div class="ab-wb__card hidden" id="ri-restart-panel">
+            <button class="ab-wb__btn ab-wb__btn--block" id="ri-restart" type="button">
+              ${wbIcon(WB_ICONS.reset)} Start Again
+            </button>
+          </div>
+        </aside>
+
+        <!-- ======================== CENTER 3D VIEWPORT ======================== -->
+        <main class="ab-wb__stage ri-stage-panel"
+              data-layout-editable data-layout-lock-children
+              data-layout-id="ri-stage-panel" data-layout-name="Rig Inspector Viewport">
+          <div class="ab-wb__drop ri-dropzone" id="ri-dropzone" tabindex="0" role="button" aria-label="Upload a rigged 3D model">
+            ${wbIcon(WB_ICONS.upload)}
+            <p class="ab-wb__drop-title">Drag &amp; drop your rigged 3D model</p>
+            <p class="ab-wb__drop-sub">Accepts .glb · .gltf · Max 500MB · Runs locally in your browser</p>
+            <button class="ab-wb__btn ab-wb__btn--amber ab-wb__btn--lg" id="ri-choose" type="button">
+              ${wbIcon(WB_ICONS.upload)} Choose 3D File
+            </button>
+          </div>
+
           <div class="ri-stage hidden" id="ri-stage">
-            <div class="ri-viewports" id="ri-viewports">
-              <div class="ri-viewport" id="ri-viewport">
-                <div class="ri-viewport-tag">Bind pose</div>
+            <!-- Top Floating Viewport Toolbar -->
+            <div class="ab-wb__vbar">
+              <div class="ri-seg-inline" role="group" aria-label="Display mode">
+                <button class="ab-wb__vbtn ri-seg-btn is-active" data-shade="solid" type="button">Solid</button>
+                <button class="ab-wb__vbtn ri-seg-btn" data-shade="both" type="button">Solid + Wire</button>
+                <button class="ab-wb__vbtn ri-seg-btn" data-shade="wireframe" type="button">Wireframe</button>
               </div>
-            </div>
-
-            <div class="ri-hud" id="ri-hud">
-              <div class="ri-hud-title">RIG</div>
-              <dl class="ri-hud-stats" id="ri-hud-stats"></dl>
-            </div>
-
-            <div class="ri-viewer-bar">
-              <div class="ri-seg" role="group" aria-label="Display mode">
-                <button class="ri-seg-btn is-active" data-shade="solid" type="button">Solid</button>
-                <button class="ri-seg-btn" data-shade="both" type="button">Solid + Wire</button>
-                <button class="ri-seg-btn" data-shade="wireframe" type="button">Wireframe</button>
-              </div>
+              <span class="ab-wb__vsep"></span>
               <div class="ri-toggles">
                 <label class="ri-toggle">
                   <span class="switch"><input type="checkbox" id="ri-mesh-toggle" checked /><span class="switch-track"></span></span>
@@ -86,36 +112,37 @@ export function rigInspectorMarkup() {
                   <span>Skeleton</span>
                 </label>
               </div>
-              <div class="ri-viewer-tools">
-                <button class="ri-icon-btn" id="ri-grid" type="button" title="Toggle grid" aria-pressed="false">
-                  ${ICON('<path d="M3 9h18M3 15h18M9 3v18M15 3v18"/>')}
-                </button>
-                <button class="ri-icon-btn" id="ri-reset-cam" type="button" title="Reset camera">
-                  ${ICON('<path d="M3 12a9 9 0 1 0 3-6.7"/><path d="M3 4v5h5"/>')}
-                </button>
+              <span class="ab-wb__vsep"></span>
+              <button class="ab-wb__vbtn ab-wb__vbtn--emerald" id="ri-grid" type="button" title="Toggle grid" aria-pressed="false">
+                ${wbIcon(WB_ICONS.grid)} Grid
+              </button>
+              <button class="ab-wb__vbtn" id="ri-reset-cam" type="button" title="Reset camera">
+                ${wbIcon(WB_ICONS.reset)} Reset View
+              </button>
+            </div>
+
+            <!-- Live 3D Viewport -->
+            <div class="ri-viewports" id="ri-viewports">
+              <div class="ri-viewport" id="ri-viewport">
+                <div class="ri-viewport-tag">Bind pose</div>
               </div>
             </div>
 
-            <div class="ri-model-details" id="ri-model-details">
-              <div class="ri-model-details-file" id="ri-model-details-file"></div>
-              <dl class="ri-model-details-grid" id="ri-model-details-grid"></dl>
+            <!-- Bottom Floating Telemetry Pill -->
+            <div class="ab-wb__vfoot ri-hud" id="ri-hud">
+              <span class="ab-wb__vfoot-brand">ASSETBENCH</span>
+              <span class="ab-wb__val-badge">RIG</span>
+              <dl class="ri-hud-stats" id="ri-hud-stats"></dl>
             </div>
           </div>
-        </div>
+        </main>
 
-        <!-- ============================ CONTROLS ============================ -->
-        <div class="ri-controls">
-          <div class="ri-panel" id="ri-howitworks-panel">
-            <h2 class="ri-panel-title">How it works</h2>
-            <ol class="ri-steps">
-              <li><span class="ri-step-num">1</span><span>Drop a rigged GLB or GLTF file in</span></li>
-              <li><span class="ri-step-num">2</span><span>See the skeleton live, over the bind-pose mesh</span></li>
-              <li><span class="ri-step-num">3</span><span>Read the checks, click a joint, export a JSON report</span></li>
-            </ol>
-          </div>
-
-          <div class="ri-panel" id="ri-info-panel">
-            <h2 class="ri-panel-title">What gets checked</h2>
+        <!-- ======================== RIGHT INSPECTOR ======================== -->
+        <aside class="ab-wb__rail ab-wb__rail--right ab-wb__scroll">
+          <div class="ab-wb__card" id="ri-info-panel">
+            <div class="ab-wb__card-head">
+              <span class="ab-wb__card-title ab-wb__card-title--amber">${wbIcon(WB_ICONS.check)} What Gets Checked</span>
+            </div>
             <ul class="ri-info-list">
               <li>Skin &amp; joint counts, plus max hierarchy depth</li>
               <li>Every vertex has at least one non-zero joint weight</li>
@@ -126,33 +153,64 @@ export function rigInspectorMarkup() {
             </ul>
           </div>
 
-          <div class="ri-panel hidden" id="ri-summary-panel">
-            <h2 class="ri-panel-title">Rig summary</h2>
+          <div class="ab-wb__card ab-wb__card--emerald hidden" id="ri-summary-panel">
+            <div class="ab-wb__card-head">
+              <span class="ab-wb__card-title">${wbIcon(WB_ICONS.sliders)} Rig Summary</span>
+            </div>
             <div class="ri-stat-grid" id="ri-stat-grid"></div>
-            <button class="ri-btn ri-btn-secondary ri-btn-block ri-download-btn" id="ri-download-report" type="button">
-              ${ICON('<path d="M12 3v12"/><path d="m7 10 5 5 5-5"/><path d="M5 21h14"/>')}
-              Download report (JSON)
+            <button class="ab-wb__btn ab-wb__btn--amber ab-wb__btn--block ri-download-btn" id="ri-download-report" type="button">
+              ${wbIcon(WB_ICONS.download)} Download Report (JSON)
             </button>
           </div>
 
-          <div class="ri-panel hidden" id="ri-model-check">
-            <h2 class="ri-panel-title">Model check</h2>
+          <div class="ab-wb__card hidden" id="ri-model-details">
+            <div class="ab-wb__card-head">
+              <span class="ab-wb__card-title ab-wb__card-title--amber">${wbIcon(WB_ICONS.search)} Joint &amp; Mesh Specs</span>
+            </div>
+            <div class="ri-model-details-file" id="ri-model-details-file"></div>
+            <dl class="ri-model-details-grid" id="ri-model-details-grid"></dl>
+          </div>
+
+          <div class="ab-wb__card hidden" id="ri-model-check">
+            <div class="ab-wb__card-head">
+              <span class="ab-wb__card-title">${wbIcon(WB_ICONS.check)} Model Check</span>
+            </div>
             <ul class="ri-check-list" id="ri-check-list"></ul>
           </div>
+        </aside>
+      </div>
 
-          <div class="ri-panel hidden" id="ri-hierarchy-panel">
-            <h2 class="ri-panel-title">Skeleton hierarchy</h2>
-            <p class="ri-hierarchy-hint">Click a joint to find it in the viewport.</p>
-            <div class="ri-tree" id="ri-tree"></div>
+      <!-- ======================== BOTTOM BAR ======================== -->
+      <footer class="ab-wb__bottom">
+        <div class="ab-wb__bottom-left">
+          <span class="ab-wb__bottom-label">Quick Joints</span>
+          <span class="ab-wb__bottom-sub" id="ri-bottom-meta">Load a rigged GLB to inspect</span>
+        </div>
+
+        <div class="ab-wb__strip ab-wb__scroll" id="ri-bottom-strip">
+          <div class="ab-wb__strip-card" aria-disabled="true">
+            <span class="ab-wb__strip-title">Bind-Pose Skeleton</span>
+            <span class="ab-wb__strip-meta">Live 3D bones</span>
           </div>
-
-          <div class="ri-panel hidden" id="ri-restart-panel">
-            <button class="ri-btn ri-btn-ghost ri-btn-block" id="ri-restart" type="button">Start again</button>
+          <div class="ab-wb__strip-card" aria-disabled="true">
+            <span class="ab-wb__strip-title">Weight Validation</span>
+            <span class="ab-wb__strip-meta">Zero &amp; drift check</span>
+          </div>
+          <div class="ab-wb__strip-card" aria-disabled="true">
+            <span class="ab-wb__strip-title">Hierarchy Depth</span>
+            <span class="ab-wb__strip-meta">Click to locate</span>
           </div>
         </div>
-      </section>
-    </div>
-    </main>
+
+        <div class="ab-wb__bottom-right">
+          <div class="ab-wb__ready-stack">
+            <button class="ab-wb__btn ab-wb__btn--amber" id="ri-bottom-export" type="button" disabled>
+              ${wbIcon(WB_ICONS.download)} Export JSON
+            </button>
+            <span class="ab-wb__ready-tag" id="ri-bottom-ready">Load a model to begin</span>
+          </div>
+        </div>
+      </footer>
     </div>
   `;
 }

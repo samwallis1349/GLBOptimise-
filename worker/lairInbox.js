@@ -107,12 +107,33 @@ const toView = (item) => ({
   },
 });
 
+async function verifyTurnstileIfConfigured(request, env, token) {
+  if (!env?.TURNSTILE_SECRET_KEY) return true;
+  const t = String(token || request.headers.get('CF-Turnstile-Token') || '').trim();
+  if (!t) return false;
+  try {
+    const fd = new FormData();
+    fd.append('secret', env.TURNSTILE_SECRET_KEY);
+    fd.append('response', t);
+    const ip = request.headers.get('CF-Connecting-IP');
+    if (ip) fd.append('remoteip', ip);
+    const r = await fetch('https://challenges.cloudflare.com/turnstile/v0/siteverify', { method: 'POST', body: fd });
+    const data = await r.json().catch(() => null);
+    return Boolean(data?.success);
+  } catch {
+    return false;
+  }
+}
+
 async function submit(request, env) {
   if (!(await checkRateLimit(request, env))) {
     return json({ ok: false, error: 'Too many lair submissions this hour' }, 429);
   }
   let form;
   try { form = await request.formData(); } catch { return json({ ok: false, error: 'Send multipart/form-data' }, 400); }
+  if (!(await verifyTurnstileIfConfigured(request, env, form.get('cf-turnstile-response')))) {
+    return json({ ok: false, error: 'Verification required before submitting.' }, 403);
+  }
 
   let meta = {};
   try { meta = JSON.parse(String(form.get('meta') || '{}')) || {}; } catch { meta = {}; }

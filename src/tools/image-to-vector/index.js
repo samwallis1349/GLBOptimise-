@@ -1,17 +1,23 @@
 import './vectorforge.css';
+import studioWorkbenchCssUrl from '../../styles/studio-workbench.css?url';
 import { mountVectorForge } from './vectorforge.js';
-import '../../shared/components/toolIdentity.css';
-import { toolStrip } from '../../shared/components/ToolIdentity.js';
+
+function injectStylesheet(href) {
+  const link = document.createElement('link');
+  link.rel = 'stylesheet';
+  link.href = href;
+  document.head.appendChild(link);
+  return link;
+}
 
 /**
  * AssetBench tool entry point for VectorForge (/image-to-vector).
  */
 export function mount(container) {
+  const workbenchLink = injectStylesheet(studioWorkbenchCssUrl);
   const dispose = mountVectorForge(container);
-  // 22 Nov: the standard name strip first, then the app, in the content column.
-  const app = container.querySelector('.vf-app');
-  app?.classList.add('tool-column');
-  app?.prepend(toolStrip('image-to-vector'));
-  return dispose;
+  return () => {
+    dispose?.();
+    workbenchLink.remove();
+  };
 }
-

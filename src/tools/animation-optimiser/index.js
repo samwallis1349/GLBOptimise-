@@ -1,10 +1,9 @@
 import variablesCssUrl from './styles/variables.css?url';
 import animationOptimiserCssUrl from './styles/animation-optimiser.css?url';
-import toolIdentityCssUrl from '../../shared/components/toolIdentity.css?url';
+import studioWorkbenchCssUrl from '../../styles/studio-workbench.css?url';
 
 import { readGlb } from './glb/createIO.js';
 import { exportGlb } from './glb/export.js';
-import { renderToolIdentity } from '../../shared/components/ToolIdentity.js';
 import { downloadArrayBuffer } from './utils/download.js';
 import { formatBytes, formatNumber, formatPercent, truncateMiddle } from './utils/formatting.js';
 import { HARD_FILE_LIMIT } from './config/limits.js';
@@ -58,18 +57,10 @@ let el = {};
  * @returns {() => void} cleanup, called automatically by the router.
  */
 export function mount(container) {
-  const stylesheets = [variablesCssUrl, animationOptimiserCssUrl, toolIdentityCssUrl].map(injectStylesheet);
+  const stylesheets = [variablesCssUrl, animationOptimiserCssUrl, studioWorkbenchCssUrl].map(injectStylesheet);
 
   state = freshState();
   container.innerHTML = animationOptimiserMarkup();
-
-  renderToolIdentity(document.getElementById('ao-identity'), {
-    mark: 'anim-trim',
-    eyebrow: 'Fewer keyframes. Same motion.',
-    title: 'Animation',
-    accentTitle: 'Optimiser',
-    description: 'Reduce keyframes and optimise animation data — right in the browser.',
-  });
 
   el = {
     dropzone: byId('ao-dropzone'),
@@ -120,15 +111,35 @@ export function mount(container) {
     notice: byId('ao-notice'),
     noticeText: byId('ao-notice-text'),
     noticeClose: byId('ao-notice-close'),
+
+    fileName: byId('ao-file-name'),
+    fileSub: byId('ao-file-sub'),
+    fileCheck: byId('ao-file-check'),
+    resetTop: byId('ao-reset-top'),
+    beforeKeys: byId('ao-before-keys'),
+    beforeClips: byId('ao-before-clips'),
+    beforeChannels: byId('ao-before-channels'),
+    advToggle: byId('ao-adv-toggle'),
+    advBody: byId('ao-adv-body'),
+    headlinePct: byId('ao-headline-pct'),
+    breakdownPanel: byId('ao-breakdown-panel'),
+    breakdownToggle: byId('ao-breakdown-toggle'),
+    breakdownBody: byId('ao-breakdown-body'),
+    headerExport: byId('ao-header-export'),
+    bottomExport: byId('ao-bottom-export'),
+    bottomReady: byId('ao-bottom-ready'),
+    bottomMeta: byId('ao-bottom-meta'),
   };
 
   wireUpload();
   wireTransport();
   wireSettings();
+  wireWorkbenchChrome();
   el.restart.addEventListener('click', restart);
   el.run.addEventListener('click', runOptimise);
   el.download.addEventListener('click', downloadResult);
   el.downloadReport.addEventListener('click', downloadReport);
+  updateRunButton();
 
   return () => {
     state.viewer?.dispose();
@@ -169,6 +180,19 @@ function wireUpload() {
     }
   });
   el.choose.addEventListener('click', open);
+  byId('ao-upload')?.addEventListener('click', open);
+  ['dragenter', 'dragover'].forEach((type) =>
+    el.stage.addEventListener(type, (e) => { e.preventDefault(); el.stage.classList.add('drag-active'); })
+  );
+  ['dragleave', 'dragend'].forEach((type) =>
+    el.stage.addEventListener(type, (e) => { if (!el.stage.contains(e.relatedTarget)) el.stage.classList.remove('drag-active'); })
+  );
+  el.stage.addEventListener('drop', async (e) => {
+    e.preventDefault();
+    el.stage.classList.remove('drag-active');
+    const file = e.dataTransfer?.files?.[0];
+    if (file) await loadFile(file);
+  });
   el.file.addEventListener('change', async () => {
     const file = el.file.files?.[0];
     el.file.value = '';
@@ -213,9 +237,34 @@ async function loadFile(file) {
     state.file = file;
     state.originalBuffer = buffer;
     state.before = before;
+    state.after = null;
+    state.diff = null;
+    state.validation = null;
+    state.engineReport = null;
+    state.resultBuffer = null;
 
     el.dropzone.classList.add('hidden');
     el.stage.classList.remove('hidden');
+    el.resultsPanel.classList.add('hidden');
+    el.breakdownPanel?.classList.add('hidden');
+    el.checkPanel.classList.add('hidden');
+    el.abHint.classList.remove('hidden');
+    document.querySelector('[data-variant="optimised"]').disabled = true;
+    document.querySelectorAll('[data-variant]').forEach((b) =>
+      b.classList.toggle('is-active', b.dataset.variant === 'original')
+    );
+
+    if (el.fileName) el.fileName.textContent = file.name;
+    if (el.fileSub) el.fileSub.textContent = `${formatNumber(before.totalKeyframes)} keys · ${formatBytes(file.size)}`;
+    if (el.fileCheck) el.fileCheck.hidden = false;
+    if (el.beforeKeys) el.beforeKeys.textContent = formatNumber(before.totalKeyframes);
+    if (el.beforeClips) el.beforeClips.textContent = formatNumber(before.clipCount);
+    if (el.beforeChannels) el.beforeChannels.textContent = formatNumber(before.totalChannels);
+    if (el.headerExport) el.headerExport.disabled = true;
+    if (el.bottomExport) el.bottomExport.disabled = true;
+    if (el.bottomReady) el.bottomReady.textContent = before.clipCount ? 'Ready to optimise' : 'No clips to optimise';
+    updateBottomMeta();
+    setWbStep('settings');
 
     const viewer = await ensureViewer();
     await viewer.loadOriginal(buffer);
@@ -358,22 +407,76 @@ function renderHud() {
 
 // -------------------------------------------------------------- settings
 
+function selectPreset(presetId) {
+  state.preset = presetId;
+  document.querySelectorAll('[data-preset]').forEach((b) => {
+    const active = b.dataset.preset === presetId;
+    b.classList.toggle('is-active', active);
+    b.setAttribute('aria-checked', String(active));
+  });
+  document.querySelectorAll('[data-bottom-preset]').forEach((b) => {
+    b.classList.toggle('is-active', b.dataset.bottomPreset === presetId);
+  });
+  updateBottomMeta();
+  invalidateResult();
+}
+
+function updateBottomMeta() {
+  if (!el.bottomMeta) return;
+  const label = PRESETS[state.preset]?.label ?? state.preset;
+  el.bottomMeta.textContent = state.before
+    ? `${label} · ${formatNumber(state.before.totalKeyframes)} keys across ${formatNumber(state.before.clipCount)} clips`
+    : `${label} · Load a model to begin`;
+}
+
+function setWbStep(step) {
+  document.querySelectorAll('#ao-workbench [data-wb-step]').forEach((b) => {
+    b.classList.toggle('is-active', b.dataset.wbStep === step);
+  });
+}
+
+function wireWorkbenchChrome() {
+  el.resetTop?.addEventListener('click', restart);
+  el.headerExport?.addEventListener('click', downloadResult);
+  el.bottomExport?.addEventListener('click', downloadResult);
+
+  document.querySelectorAll('[data-bottom-preset]').forEach((btn) => {
+    btn.addEventListener('click', () => selectPreset(btn.dataset.bottomPreset));
+  });
+
+  document.querySelectorAll('#ao-workbench [data-wb-step]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      const s = btn.dataset.wbStep;
+      if (s === 'load') el.file.click();
+      else if (s === 'run' && !el.run.disabled) runOptimise();
+      else if (s === 'compare' && state.resultBuffer) {
+        const optBtn = document.querySelector('[data-variant="optimised"]');
+        if (optBtn && !optBtn.disabled) optBtn.click();
+      } else if (s === 'export' && state.resultBuffer) downloadResult();
+    });
+  });
+}
+
 function wireSettings() {
   document.querySelectorAll('[data-preset]').forEach((btn) =>
-    btn.addEventListener('click', () => {
-      state.preset = btn.dataset.preset;
-      document.querySelectorAll('[data-preset]').forEach((b) => {
-        const active = b === btn;
-        b.classList.toggle('is-active', active);
-        b.setAttribute('aria-checked', String(active));
-      });
-      invalidateResult();
-    })
+    btn.addEventListener('click', () => selectPreset(btn.dataset.preset))
   );
 
   [el.fps, el.reduce, el.collapse, el.removeEmpty].forEach((control) =>
     control.addEventListener('change', invalidateResult)
   );
+
+  el.advToggle?.addEventListener('click', () => {
+    const open = el.advToggle.getAttribute('aria-expanded') === 'true';
+    el.advToggle.setAttribute('aria-expanded', String(!open));
+    el.advBody?.classList.toggle('hidden', open);
+  });
+
+  el.breakdownToggle?.addEventListener('click', () => {
+    const open = el.breakdownToggle.getAttribute('aria-expanded') === 'true';
+    el.breakdownToggle.setAttribute('aria-expanded', String(!open));
+    el.breakdownBody?.classList.toggle('hidden', open);
+  });
 }
 
 /**
@@ -397,8 +500,13 @@ function invalidateResult() {
     b.classList.toggle('is-active', b.dataset.variant === 'original')
   );
   el.resultsPanel.classList.add('hidden');
+  el.breakdownPanel?.classList.add('hidden');
   el.checkPanel.classList.add('hidden');
   el.abHint.classList.remove('hidden');
+  if (el.headerExport) el.headerExport.disabled = true;
+  if (el.bottomExport) el.bottomExport.disabled = true;
+  if (el.bottomReady) el.bottomReady.textContent = 'Ready to optimise';
+  setWbStep('settings');
   renderHud();
   updateRunButton();
 }
@@ -478,6 +586,11 @@ async function runOptimise() {
     document.querySelector('[data-variant="optimised"]').disabled = false;
     el.abHint.classList.add('hidden');
 
+    if (el.headerExport) el.headerExport.disabled = false;
+    if (el.bottomExport) el.bottomExport.disabled = false;
+    if (el.bottomReady) el.bottomReady.textContent = '✓ Ready to export!';
+    setWbStep('export');
+
     renderResults(diff, outputBuffer);
     renderChecks(validation.items);
     renderHud();
@@ -501,6 +614,12 @@ function nextFrame() {
 
 function renderResults(diff, outputBuffer) {
   el.resultsPanel.classList.remove('hidden');
+  el.breakdownPanel?.classList.remove('hidden');
+  if (el.headlinePct) {
+    el.headlinePct.textContent = diff.keyframePercent > 0
+      ? `−${formatPercent(diff.keyframePercent, 1)}`
+      : formatPercent(diff.keyframePercent, 1);
+  }
 
   const sizeBefore = state.file?.size ?? 0;
   const sizeAfter = outputBuffer.byteLength;
@@ -666,11 +785,33 @@ function restart() {
   el.dropzone.classList.remove('hidden');
   el.settingsPanel.classList.add('hidden');
   el.resultsPanel.classList.add('hidden');
+  el.breakdownPanel?.classList.add('hidden');
   el.checkPanel.classList.add('hidden');
   el.restartPanel.classList.add('hidden');
   el.howItWorksPanel.classList.remove('hidden');
   el.infoPanel.classList.remove('hidden');
   el.abHint.classList.remove('hidden');
+
+  if (el.fileName) el.fileName.textContent = 'No model loaded';
+  if (el.fileSub) el.fileSub.textContent = 'Drop animated GLB / glTF';
+  if (el.fileCheck) el.fileCheck.hidden = true;
+  if (el.beforeKeys) el.beforeKeys.textContent = '—';
+  if (el.beforeClips) el.beforeClips.textContent = '—';
+  if (el.beforeChannels) el.beforeChannels.textContent = '—';
+  if (el.headerExport) el.headerExport.disabled = true;
+  if (el.bottomExport) el.bottomExport.disabled = true;
+  if (el.bottomReady) el.bottomReady.textContent = 'Load a model to begin';
+  document.querySelectorAll('[data-preset]').forEach((b) => {
+    const active = b.dataset.preset === DEFAULT_PRESET;
+    b.classList.toggle('is-active', active);
+    b.setAttribute('aria-checked', String(active));
+  });
+  document.querySelectorAll('[data-bottom-preset]').forEach((b) => {
+    b.classList.toggle('is-active', b.dataset.bottomPreset === DEFAULT_PRESET);
+  });
+  updateBottomMeta();
+  setWbStep('load');
+  updateRunButton();
 
   document.querySelector('[data-variant="optimised"]').disabled = true;
   document.querySelectorAll('[data-variant]').forEach((b) =>

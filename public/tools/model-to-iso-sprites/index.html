@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <!-- Embedded at /model-to-iso-sprites: index its content as part of that page, not as a page of its own. -->
 <meta name="robots" content="noindex, indexifembedded">
-<title>Model → Isometric Sprites</title>
+<title>Model → Isometric Sprites · Asset Bench</title>
 <script>
   if (window.top === window.self && !window.location.search.includes('standalone=true') && !window.location.search.includes('widget=1')) {
     const h = window.location.hostname;
@@ -31,14 +31,19 @@
 <div class="mis ab-unified-card" id="app">
   <!-- Merch Studio layout + Square Card Model Chooser (replaces fisheye orb) -->
   <header class="top">
-    <div class="brand-pill">
-      <span class="brand-dot" aria-hidden="true"></span>
-      <span class="brand-eyebrow">ASSET BENCH · ISO STUDIO</span>
-    </div>
+    <a class="ab-brand" href="https://www.assetbench.co.uk/" target="_top" title="Asset Bench: browser tools for game assets">
+      <img class="ab-brand__logo" src="/branding/asset-bench-logo.png" alt="" width="34" height="34" decoding="async">
+      <span class="ab-brand__text">
+        <b class="ab-brand__word">ASSET <i>BENCH</i></b>
+        <span class="ab-brand__tool">Model → Iso Sprites · <em>Iso Studio</em></span>
+      </span>
+    </a>
     <div class="modes" role="tablist" aria-label="Mode">
       <button type="button" role="tab" id="tabAnim" data-mode="anim" aria-selected="true" aria-controls="setupView">🎬 Animation Frames</button>
       <button type="button" role="tab" id="tabSingle" data-mode="single" aria-selected="false" aria-controls="setupView">🖼️ Single Image</button>
     </div>
+    <button type="button" class="chibi-jump-pill" id="chibiJumpBtn" title="Jump to the highlighted Chibi Isometric 2D RPG Sprite viewport">★ Chibi Iso</button>
+    <button type="button" class="chibi-jump-pill" id="pixGenJumpBtn" title="Jump to the dedicated Pixel Art Generator viewport">★ Pixel Generator</button>
     <span class="keys" aria-hidden="true"><kbd>Space</kbd> play <kbd>←</kbd><kbd>→</kbd> frame <kbd>Ctrl</kbd>+<kbd>S</kbd> export <kbd>Esc</kbd> reset</span>
   </header>
 
@@ -61,7 +66,8 @@
             <button type="button" id="zoomOut" aria-label="Zoom out">−</button>
             <button type="button" id="zoomIn" aria-label="Zoom in">+</button>
           </div>
-          <div class="empty-msg" id="emptyMsg">Loading the Runestone Guardian… or drop your own model anywhere here.</div>
+          <div class="ab-stage-mark" aria-hidden="true"><img src="/branding/asset-bench-logo.png" alt="" width="18" height="18"><span>ASSET BENCH</span></div>
+          <div class="empty-msg" id="emptyMsg">Loading BenchBot (Our Robot)… or drop your own model anywhere here.</div>
         </div>
         <div class="dock">
           <div class="seg" role="group" aria-label="Preview mode" id="dockMode">
@@ -99,7 +105,7 @@
         <div class="mc-head">
           <h2>Model Chooser</h2>
           <span class="mc-meta__count mono" id="mcCount">01 / 09</span>
-          <span class="mc-meta__tag" id="mcTag">Rigged · 10 clips</span>
+          <span class="mc-meta__tag" id="mcTag">Rigged · 25 clips</span>
         </div>
         <div class="mc-stage">
           <button type="button" class="mc-nav" id="mcPrevBtn" aria-label="Previous model">‹</button>
@@ -108,17 +114,17 @@
               <img src="/vault/golden-rococo-chaise.webp" alt="" width="180" height="180" decoding="async" />
             </button>
             <button type="button" class="mc-tile mc-tile--current" id="mcCurrent" aria-label="Load selected model">
-              <img id="mcCurrentImg" src="/vault/runestone-guardian.webp" alt="Runestone Guardian" width="220" height="220" decoding="async" />
+              <img id="mcCurrentImg" src="/vault/benchbot-mascot.webp?v=4" alt="BenchBot (Our Robot)" width="220" height="220" decoding="async" />
               <span class="mc-tile__badge" id="mcBadge">LOADED ✓</span>
             </button>
             <button type="button" class="mc-tile mc-tile--side mc-tile--next" id="mcNext" aria-label="Next model">
-              <img src="/vault/benchbot-mascot.webp" alt="" width="180" height="180" decoding="async" />
+              <img src="/vault/runestone-guardian.webp" alt="" width="180" height="180" decoding="async" />
             </button>
           </div>
           <button type="button" class="mc-nav" id="mcNextBtn" aria-label="Next model">›</button>
         </div>
         <div class="mc-inline-meta">
-          <strong class="mc-inline-name" id="mcName">Runestone Guardian</strong>
+          <strong class="mc-inline-name" id="mcName">BenchBot (Our Robot)</strong>
           <select class="mc-select" id="mcSelect" aria-label="Jump to starter model"></select>
         </div>
         <p class="mc-meta__desc" id="mcDesc" hidden></p>
@@ -137,6 +143,8 @@
         <button id="browseBtn" type="button" hidden></button>
         <button id="sampleBtn" type="button" hidden></button>
         <input type="file" id="fileInput" multiple hidden>
+        <input type="file" id="importInput" multiple hidden>
+        <input type="file" id="replaceInput" hidden>
       </section>
 
       <section class="card anim-card">
@@ -154,7 +162,7 @@
         </div>
         <div class="anim-only">
           <details class="more">
-            <summary>More clips &amp; timing</summary>
+            <summary>Animation slots &amp; timing</summary>
             <div class="clips" id="clipList"><p class="note">No animations yet. A model without clips makes one still frame per direction.</p></div>
             <div class="sub">
               <label class="line">Loop-safe start and end <input type="checkbox" id="loopSafe" checked></label>
@@ -216,6 +224,9 @@
 
       <details class="card fold" id="cameraFold">
         <summary><h2>Camera &amp; directions</h2></summary>
+        <label>View
+          <select id="viewMode"></select>
+        </label>
         <label>Project preset
           <select id="tilePreset"></select>
         </label>
@@ -243,7 +254,7 @@
         <div class="compass" id="compass">
           <button type="button" data-dir="nw">NW</button><button type="button" data-dir="n">N</button><button type="button" data-dir="ne">NE</button>
           <button type="button" data-dir="w">W</button>
-          <div class="compass-mid" aria-hidden="true"><svg width="34" height="34" viewBox="0 0 34 34"><path d="M17 3L31 17L17 31L3 17Z" fill="none" stroke="#6f6c65" stroke-width="1.5"/><circle cx="17" cy="17" r="3" fill="#ef4444"/></svg></div>
+          <div class="compass-mid" aria-hidden="true"><svg width="34" height="34" viewBox="0 0 34 34"><path d="M17 3L31 17L17 31L3 17Z" fill="none" stroke="#6f6c65" stroke-width="1.5"/><circle cx="17" cy="17" r="3" fill="#d4a640"/></svg></div>
           <button type="button" data-dir="e">E</button>
           <button type="button" data-dir="sw">SW</button><button type="button" data-dir="s">S</button><button type="button" data-dir="se">SE</button>
         </div>
@@ -256,6 +267,7 @@
       <section class="card export">
         <h2>Style &amp; output</h2>
         <button class="cta" id="makeBtn" type="button" disabled>Download ZIP — All Frames</button>
+        <button class="btn pack-btn" id="packBtn" type="button" disabled title="Every ticked animation: sheets, combined atlas, frames, GIFs and Unity / Godot / Phaser / Unreal files in one ZIP">⬇ Character Pack (ZIP)</button>
         <div class="progress" id="progress" hidden><i id="progressBar"></i><span id="progressText"></span></div>
         <div class="summary anim-only">
           <div>
@@ -330,6 +342,213 @@
         <span class="note center">Runs in your browser. Your model is never uploaded.</span>
       </section>
     </aside>
+
+    <!-- FULL-WIDTH BOTTOM DECK: PIXEL ART GENERATOR FIRST, CHIBI ISOMETRIC BELOW -->
+    <div class="studio-deck" id="studioDeck">
+      <!-- DEDICATED PIXEL ART GENERATOR VIEWPORT (FULL-WIDTH CARD) -->
+      <section class="card pix-card pix-highlight" id="pixGenCard" aria-label="Dedicated Pixel Art Generator Viewport">
+        <div class="chibi-head">
+          <div class="chibi-title">
+            <span class="chibi-new-badge">★ PIXEL</span>
+            <h2>PIXEL ART GENERATOR</h2>
+            <span class="pill" id="pixGenBadge">3D Model Anims · 30° Iso · Fine Sharpener · Zero AA</span>
+          </div>
+          <div class="seg" role="group" aria-label="Pixel art source" id="pixGenSourceSeg">
+            <button type="button" data-v="scan" aria-pressed="false">⚡ User 3D Model</button>
+            <button type="button" data-v="prompt" aria-pressed="true">Prompt / Preset</button>
+          </div>
+        </div>
+
+        <div class="pix-body">
+          <div class="pix-visual-col">
+            <div class="pix-stage" id="pixGenStage">
+              <canvas id="pixGenCanvas" width="256" height="256" aria-label="Generated pixel art preview"></canvas>
+              <span class="mono chibi-chip" id="pixGenInfo">30° Iso · S · WALK F1/6 · 64px</span>
+            </div>
+            <div class="pix-dirs" id="pixGenDirStrip" role="group" aria-label="Generated sprite 4 directions">
+              <button type="button" data-dir="s" aria-pressed="true" title="South"><canvas width="48" height="48"></canvas><span>S</span></button>
+              <button type="button" data-dir="w" aria-pressed="false" title="West"><canvas width="48" height="48"></canvas><span>W</span></button>
+              <button type="button" data-dir="n" aria-pressed="false" title="North"><canvas width="48" height="48"></canvas><span>N</span></button>
+              <button type="button" data-dir="e" aria-pressed="false" title="East"><canvas width="48" height="48"></canvas><span>E</span></button>
+            </div>
+            <div class="pix-playback-bar">
+              <button type="button" class="btn small" id="pixGenPlayBtn" title="Play / Pause animation">❚❚</button>
+              <div class="frames" id="pixGenFrameStrip" aria-label="Pixel animation frame scrubber"></div>
+              <span class="mono dim" id="pixGenFrameOut">1/6</span>
+            </div>
+            <div class="pix-src-meta">
+              <span class="mono dim">Palette · <b id="pixGenSeedOut">#1042</b></span>
+              <div class="pix-swatches" id="pixGenSwatches" aria-label="Generated pixel art palette"></div>
+            </div>
+          </div>
+
+          <div class="pix-controls-col">
+            <!-- 3D USER MODEL ANIMATION GENERATOR PANEL -->
+            <div class="pix-scan-panel" id="pixGenScanWrap" hidden>
+              <div class="pix-scan-top">
+                <div class="pix-scan-status mono" id="pixGenScanStatus">Waiting for 3D model on stage…</div>
+                <div class="pix-scan-quick">
+                  <button type="button" class="btn small" id="pixGenSelectCoreBtn">Core 6</button>
+                  <button type="button" class="btn small" id="pixGenSelectAllBtn">All Clips</button>
+                </div>
+              </div>
+
+              <div class="pix-anim-grid" id="pixGenAnimChips" role="group" aria-label="Select animations to generate from user model"></div>
+
+              <div class="pix-control-row">
+                <span class="small-label dim">Frames</span>
+                <div class="seg" role="group" aria-label="Frames per animation" id="pixGenFramesSeg">
+                  <button type="button" data-v="4" aria-pressed="false">4</button>
+                  <button type="button" data-v="6" aria-pressed="true">6</button>
+                  <button type="button" data-v="8" aria-pressed="false">8</button>
+                  <button type="button" data-v="10" aria-pressed="false">10</button>
+                  <button type="button" data-v="12" aria-pressed="false">12</button>
+                  <button type="button" data-v="16" aria-pressed="false">16</button>
+                </div>
+                <span class="small-label dim">FPS</span>
+                <div class="seg" role="group" aria-label="Animation FPS" id="pixGenFpsSeg">
+                  <button type="button" data-v="6" aria-pressed="false">6</button>
+                  <button type="button" data-v="8" aria-pressed="true">8</button>
+                  <button type="button" data-v="12" aria-pressed="false">12</button>
+                </div>
+                <span class="small-label dim">Sharp</span>
+                <div class="seg" role="group" aria-label="Pixel fine sharpener" id="pixGenSharpSeg">
+                  <button type="button" data-v="off" aria-pressed="false">Off</button>
+                  <button type="button" data-v="fine" aria-pressed="false">Fine</button>
+                  <button type="button" data-v="crisp" aria-pressed="true">Crisp</button>
+                </div>
+              </div>
+
+              <div class="pix-control-row">
+                <span class="small-label dim">Grid</span>
+                <div class="seg" role="group" aria-label="Scanned pixel grid detail" id="pixGenGridSeg">
+                  <button type="button" data-v="16" aria-pressed="false">16</button>
+                  <button type="button" data-v="24" aria-pressed="false">24</button>
+                  <button type="button" data-v="32" aria-pressed="true">32</button>
+                  <button type="button" data-v="48" aria-pressed="false">48</button>
+                  <button type="button" data-v="64" aria-pressed="false">64</button>
+                  <button type="button" data-v="96" aria-pressed="false">96</button>
+                </div>
+                <span class="small-label dim">Colours</span>
+                <div class="seg" role="group" aria-label="Scanned palette size" id="pixGenColorSeg">
+                  <button type="button" data-v="8" aria-pressed="false">8</button>
+                  <button type="button" data-v="12" aria-pressed="true">12</button>
+                  <button type="button" data-v="16" aria-pressed="false">16</button>
+                  <button type="button" data-v="24" aria-pressed="false">24</button>
+                </div>
+              </div>
+
+              <div class="progress" id="pixGenProgress" hidden><i id="pixGenProgressBar"></i><span id="pixGenProgressText"></span></div>
+              <button type="button" class="cta pix-cta-full" id="pixGenScanModelBtn">⚡ GENERATE PIXEL ANIMATIONS FROM MODEL</button>
+            </div>
+
+            <!-- PROMPT / PRESET GENERATOR PANEL -->
+            <div id="pixGenPromptWrap">
+              <div class="pix-prompt-row">
+                <input type="text" id="pixGenPrompt" placeholder="e.g. gold knight with sword, neon cyber bot, forest ranger..." aria-label="Pixel art prompt">
+                <button type="button" class="cta pix-gen-btn" id="pixGenBtn">Generate</button>
+                <button type="button" class="btn small" id="pixGenRandBtn" title="Randomize pixel variation">🎲 Seed</button>
+              </div>
+
+              <div class="pix-presets" id="pixGenPresets" role="group" aria-label="Quick pixel art archetypes" style="margin-top:8px;">
+                <button type="button" data-preset="knight" aria-pressed="true">Knight</button>
+                <button type="button" data-preset="cyber" aria-pressed="false">Cyber Bot</button>
+                <button type="button" data-preset="mage" aria-pressed="false">Mage</button>
+                <button type="button" data-preset="ranger" aria-pressed="false">Ranger</button>
+                <button type="button" data-preset="goblin" aria-pressed="false">Goblin</button>
+                <button type="button" data-preset="chest" aria-pressed="false">Chest</button>
+              </div>
+
+              <div class="pix-control-row" style="margin-top:8px;">
+                <label style="flex:1;min-width:140px;">Colour palette
+                  <select id="pixGenPalette">
+                    <option value="auto" selected>Auto (from prompt)</option>
+                    <option value="carbonGold">Carbon Gold</option>
+                    <option value="classicRpg">Classic RPG</option>
+                    <option value="cyberNeon">Cyber Neon</option>
+                    <option value="forestEmerald">Forest Emerald</option>
+                    <option value="crimsonEmber">Crimson Ember</option>
+                    <option value="frostSteel">Frost Steel</option>
+                  </select>
+                </label>
+                <div class="seg" role="group" aria-label="Prompt animation" id="pixGenAnimSeg" style="align-self:flex-end;">
+                  <button type="button" data-v="idle" aria-pressed="false">Idle</button>
+                  <button type="button" data-v="walk" aria-pressed="true">Walk</button>
+                </div>
+              </div>
+            </div>
+
+            <!-- SHARED OUTPUT CONTROLS & EXPORTS -->
+            <div class="pix-control-row">
+              <div class="seg" role="group" aria-label="Generator viewport projection" id="pixGenViewSeg">
+                <button type="button" data-v="iso" aria-pressed="true">30° Iso</button>
+                <button type="button" data-v="side" aria-pressed="false">Side</button>
+              </div>
+              <div class="seg" role="group" aria-label="Generator background" id="pixGenBgSeg">
+                <button type="button" data-v="transparent" aria-pressed="true">Clear</button>
+                <button type="button" data-v="black" aria-pressed="false">Black</button>
+              </div>
+              <div class="seg" role="group" aria-label="Generator tile size" id="pixGenSizeSeg">
+                <button type="button" data-v="32" aria-pressed="false">32</button>
+                <button type="button" data-v="48" aria-pressed="false">48</button>
+                <button type="button" data-v="64" aria-pressed="true">64</button>
+                <button type="button" data-v="96" aria-pressed="false">96</button>
+                <button type="button" data-v="128" aria-pressed="false">128</button>
+                <button type="button" data-v="192" aria-pressed="false">192</button>
+                <button type="button" data-v="256" aria-pressed="false">256</button>
+                <button type="button" data-v="512" aria-pressed="false">512</button>
+              </div>
+            </div>
+
+            <div class="pix-export-row">
+              <button type="button" class="btn small" id="pixGenDlPng">⬇ PNG</button>
+              <button type="button" class="btn small" id="pixGenDlSheet">⬇ Anim Sheet</button>
+              <button type="button" class="btn small" id="pixGenDlGif">⬇ GIF</button>
+              <button type="button" class="cta pix-cta" id="pixGenDlZip">⬇ ALL ANIMS ZIP</button>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- CHIBI ISOMETRIC VIEWPORT (FULL-WIDTH CARD DIRECTLY BELOW PIXEL ART GENERATOR) -->
+      <section class="card chibi-card chibi-highlight" id="chibiCard" aria-label="Chibi Isometric viewport">
+        <div class="chibi-head">
+          <div class="chibi-title">
+            <span class="chibi-new-badge">★ CHIBI</span>
+            <h2>CHIBI ISOMETRIC</h2>
+            <span class="pill" id="chibiBadge">5-Anim RPG Pack · 30° Iso</span>
+          </div>
+          <div class="seg chibi-grid-seg" role="group" aria-label="Chibi sprite style" id="chibiGridSeg">
+            <button type="button" data-v="hd" aria-pressed="true">HD Cel</button>
+            <button type="button" data-v="pixel96" aria-pressed="false">96px</button>
+            <button type="button" data-v="pixel64" aria-pressed="false">64px</button>
+          </div>
+        </div>
+        <div class="chibi-body">
+          <div class="chibi-stage" id="chibiStage">
+            <canvas id="chibiCanvas" width="256" height="256" aria-label="Chibi Isometric 2D sprite preview"></canvas>
+            <span class="mono chibi-chip" id="chibiInfo">Waiting for model…</span>
+          </div>
+          <div class="chibi-side">
+            <div class="chibi-anim-bar" role="group" aria-label="Preview Chibi animation" id="chibiAnimBar">
+              <button type="button" data-anim="idle" aria-pressed="true">Idle</button>
+              <button type="button" data-anim="walk" aria-pressed="false">Walk</button>
+              <button type="button" data-anim="run" aria-pressed="false">Run</button>
+              <button type="button" data-anim="attack" aria-pressed="false">⚔ Attack</button>
+              <button type="button" data-anim="die" aria-pressed="false">💀 Die</button>
+            </div>
+            <p class="note">Simplified Pokémon-style 2D isometric RPG sprite with <b>Idle, Walk, Run, Attack &amp; Die</b> animations — transparent PNGs, per-anim sheets, combined atlas, GIFs &amp; JSON (also bundled inside Character Pack).</p>
+            <div class="chibi-opts">
+              <label class="chip"><input type="checkbox" id="chibiShadow" checked> Ground shadow</label>
+              <label class="chip" title="Adds unbranded AI promotional art in extras/ inside the ZIP (no watermarks)"><input type="checkbox" id="chibiAiArt"> Optional AI art (unbranded)</label>
+            </div>
+            <div class="progress" id="chibiProgress" hidden><i id="chibiProgressBar"></i><span id="chibiProgressText"></span></div>
+            <button class="cta chibi-cta" id="chibiDownloadBtn" type="button" disabled>⬇ DOWNLOAD SPRITE PACK (5 ANIMS)</button>
+            <p class="note chibi-billing">Free live preview · 3 free downloads included · <a href="/checkout?plan=tool&amp;tool=model-to-iso-sprites" target="_top">Unlock Unlimited Packs (£4.99) →</a></p>
+          </div>
+        </div>
+      </section>
+    </div>
   </div>
 
   <!-- ============ RESULT ============ -->
@@ -363,8 +582,27 @@
     </aside>
   </div>
 
+  <footer class="ab-footer">
+    <span class="ab-footer__mark"><img src="/branding/asset-bench-logo.png" alt="" width="16" height="16"> <b>ASSET BENCH</b> · Iso Studio</span>
+    <span>Rig inspector · 25 animation slots · Mixamo retargeting · iso &amp; orthographic views · Character Pack export</span>
+    <span>Runs in your browser · your model is never uploaded · <a href="https://www.assetbench.co.uk/" target="_top">assetbench.co.uk</a></span>
+  </footer>
   <div class="toasts" id="toasts" aria-live="polite"></div>
 </div>
+<script type="module">
+  import { initPixelIsoStudio } from './js/pixelIso.js';
+  const toast = (text, detail = '', kind = '') => {
+    const toasts = document.getElementById('toasts');
+    if (!toasts) return;
+    const el = document.createElement('div');
+    el.className = 'toast ' + kind;
+    el.textContent = text;
+    if (detail) { const s = document.createElement('small'); s.textContent = detail; el.append(s); }
+    toasts.append(el);
+    setTimeout(() => el.remove(), kind === 'error' ? 9000 : 4000);
+  };
+  if (!window.__pixelIsoStudio) window.__pixelIsoStudio = initPixelIsoStudio({ toast });
+</script>
 <script type="module" src="./js/app.js"></script>
 </body>
 </html>

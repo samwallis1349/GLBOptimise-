@@ -9,9 +9,11 @@
 
 import {
   CATEGORY_MAP,
+  LEGACY_CATEGORY_SLUGS,
   NEWS_CATEGORIES,
   SEED_NEWS_ARTICLES,
   isArticlePublished,
+  normalizeNewsCategorySlug,
   sortArticlesDesc,
   toEditorialFull,
   toPublicSummary,
@@ -117,11 +119,18 @@ function verbatimTextToBlocks(rawText) {
     .map((text) => ({ type: 'paragraph', text: text.slice(0, 6000) }));
 }
 
+function normalizeArticleCategory(article) {
+  if (!article || typeof article !== 'object') return article;
+  const next = normalizeNewsCategorySlug(article.category);
+  if (!next || next === article.category) return article;
+  return { ...article, category: next };
+}
+
 async function loadArticles(env) {
   if (env.TRIALS) {
     try {
       const stored = await env.TRIALS.get(KV_KEY, 'json');
-      if (Array.isArray(stored) && stored.length > 0) return stored;
+      if (Array.isArray(stored) && stored.length > 0) return stored.map(normalizeArticleCategory);
     } catch {
       /* fall back to seed */
     }
@@ -290,10 +299,20 @@ export async function handleNewsApi(request, env, url) {
 
   // ---------------- Admin Desk & Habitat API endpoints ----------------
   if (pathname === '/api/news/admin/login' && request.method === 'POST') {
+    // SEC-06: IP lockout after 10 failed attempts/hour (matching /api/admin-unlock)
+    const ip = request.headers.get('CF-Connecting-IP') || 'local';
+    const failDigest = new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(`${env.TRIAL_SALT || 'assetbench-news'}|${ip}`)));
+    const failKey = `news-login-fail:${[...failDigest].map((b) => b.toString(16).padStart(2, '0')).join('').slice(0, 32)}`;
+    const fails = env.TRIALS ? Number(await env.TRIALS.get(failKey)) || 0 : 0;
+    if (fails >= 10) return json({ ok: false, error: 'Too many login attempts. Try again in an hour.' }, 429);
+
     const body = await request.json().catch(() => ({}));
     const key = String(body?.key || body?.password || '').trim();
     const ok = await isAdminAuthorized(request, env, key);
-    if (!ok) return json({ ok: false, error: 'Invalid publishing desk key.' }, 401);
+    if (!ok) {
+      if (env.TRIALS) await env.TRIALS.put(failKey, String(fails + 1), { expirationTtl: 3600 });
+      return json({ ok: false, error: 'Invalid publishing desk key.' }, 401);
+    }
     return json({ ok: true });
   }
 
@@ -352,7 +371,7 @@ export async function handleNewsApi(request, env, url) {
     const blocks = parsedBlocks.length ? parsedBlocks : verbatimTextToBlocks(rawText);
     const rawSummary = String(body?.summary || body?.subtitle || '').trim();
     const summary = (rawSummary || rawText || title).slice(0, 600);
-    const category = CATEGORY_MAP[body?.category] ? body.category : 'game-development';
+    const category = normalizeNewsCategorySlug(body?.category) || 'game-dev';
     const sourceUrl = sanitizeSourceUrl(body?.sourceUrl || body?.link);
 
     const record = {
@@ -394,7 +413,8 @@ export async function handleNewsApi(request, env, url) {
       articles[replaceIdx] = record;
     } else {
       articles.unshift(record);
-      if (articles.length > 100) articles.length = 100;
+      // 16 Dec 2026: was 100, which silently dropped the oldest stories (incl. editorial ones) as the wire posted; one KV value holds far more
+      if (articles.length > 1000) articles.length = 1000;
     }
     await saveArticles(env, articles);
     return json({ ok: true, data: record, articleUrl: `${origin}/news/${record.slug}` }, replaceIdx !== -1 ? 200 : 201);
@@ -434,7 +454,7 @@ export async function handleNewsApi(request, env, url) {
         title: body?.title !== undefined ? String(body.title).trim().slice(0, 220) || prev.title : prev.title,
         subtitle: body?.subtitle !== undefined ? String(body.subtitle).trim().slice(0, 400) : prev.subtitle,
         summary: nextSummary,
-        category: body?.category && CATEGORY_MAP[body.category] ? body.category : prev.category,
+        category: normalizeNewsCategorySlug(body?.category) || prev.category,
         tags: Array.isArray(body?.tags)
           ? body.tags.map((t) => String(t).trim().slice(0, 40)).filter(Boolean).slice(0, 10)
           : prev.tags,
@@ -494,10 +514,11 @@ export async function handleNewsApi(request, env, url) {
   }
 
   if (pathname === '/api/news') {
-    const category = (url.searchParams.get('category') || '').trim();
+    const rawCategory = (url.searchParams.get('category') || '').trim();
+    const category = normalizeNewsCategorySlug(rawCategory);
     const q = (url.searchParams.get('q') || '').trim().toLowerCase();
     const page = Math.max(1, Number(url.searchParams.get('page')) || 1);
-    const limit = Math.max(1, Math.min(50, Number(url.searchParams.get('limit')) || 24));
+    const limit = Math.max(1, Math.min(100, Number(url.searchParams.get('limit')) || 24));
 
     let filtered = published;
     if (category && CATEGORY_MAP[category]) {
@@ -546,6 +567,50 @@ export async function handleNewsApi(request, env, url) {
 }
 
 /**
+ * Resolves legacy Newsroom category URLs to their permanent 301 redirect target.
+ * Handles `/news/category/<old>`, `/news/<old>`, and `/news?category=<old>`.
+ */
+export function resolveNewsCategoryRedirect(url) {
+  const cleanPath = url.pathname.replace(/\/+$/, '') || '/';
+  const catPathMatch = cleanPath.match(/^\/news\/category\/([^/]+)$/i);
+  if (catPathMatch) {
+    const raw = decodeURIComponent(catPathMatch[1]).toLowerCase();
+    const mapped = LEGACY_CATEGORY_SLUGS[raw];
+    if (mapped) {
+      const target = new URL(`/news/category/${mapped}`, url.origin);
+      target.search = url.search;
+      return target.toString();
+    }
+  }
+
+  const directMatch = cleanPath.match(/^\/news\/([^/]+)$/i);
+  if (directMatch) {
+    const raw = decodeURIComponent(directMatch[1]).toLowerCase();
+    const mapped = LEGACY_CATEGORY_SLUGS[raw];
+    if (mapped) {
+      const target = new URL(`/news/category/${mapped}`, url.origin);
+      target.search = url.search;
+      return target.toString();
+    }
+  }
+
+  if (cleanPath === '/news') {
+    const paramKey = url.searchParams.has('category') ? 'category' : (url.searchParams.has('cat') ? 'cat' : null);
+    if (paramKey) {
+      const raw = (url.searchParams.get(paramKey) || '').trim().toLowerCase();
+      const mapped = LEGACY_CATEGORY_SLUGS[raw];
+      if (mapped) {
+        const target = new URL(url.toString());
+        target.searchParams.set(paramKey, mapped);
+        return target.toString();
+      }
+    }
+  }
+
+  return null;
+}
+
+/**
  * Serves static /news/* assets (images, prerendered SEO HTML) if present,
  * otherwise serves dist/news.html so newly published KV articles & Desk subviews
  * work on direct reload without a redeploy.
@@ -555,9 +620,13 @@ export async function serveNews(request, env, url) {
   if (pathname === '/news/rss.xml' || pathname === '/rss.xml') {
     return handleNewsRss(request, env, url);
   }
+  const redirectTarget = resolveNewsCategoryRedirect(url);
+  if (redirectTarget) {
+    return Response.redirect(redirectTarget, 301);
+  }
   const direct = await env.ASSETS.fetch(request);
   if (direct.status !== 404) return direct;
-  // Serve SPA shell for /news/:slug, /news/assetbench, /news/api-docs, /news/desk
+  // Serve SPA shell for /news/:slug, /news/category/:slug, /news/assetbench, /news/api-docs, /news/desk
   const fallbackUrl = new URL('/news.html', url.origin);
   return env.ASSETS.fetch(new Request(fallbackUrl, { method: 'GET', headers: request.headers }));
 }

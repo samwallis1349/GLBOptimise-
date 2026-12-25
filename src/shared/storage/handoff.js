@@ -38,3 +38,26 @@ export async function takeHandoff() {
     return null;
   }
 }
+
+/**
+ * The same for a tool that runs in a frame: once the frame says it's ready (`readyType`), the handed-over model is
+ * posted to it as `loadType`. Returns a function that stops listening.
+ */
+export function handOffToFrame(iframe, { readyType, loadType }) {
+  const pending = takeHandoff();
+  let done = false;
+  const onReady = async (e) => {
+    if (done || e.source !== iframe.contentWindow || e.data?.type !== readyType) return;
+    done = true;
+    const handoff = await pending;
+    if (!handoff) return;
+    const glbBytes = await handoff.file.arrayBuffer();
+    iframe.contentWindow?.postMessage(
+      { type: loadType, fileName: handoff.file.name, glbBytes, autoFitPhysics: true },
+      location.origin,
+      [glbBytes],
+    );
+  };
+  window.addEventListener('message', onReady);
+  return () => window.removeEventListener('message', onReady);
+}

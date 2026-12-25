@@ -493,7 +493,7 @@
   grid-area: 1 / 1;
   position: relative;
   overflow: hidden;
-  background: #060a13;
+  background: #0a0a0c;
   border: 1px solid var(--color-border);
   border-radius: var(--radius-md);
 }
@@ -598,7 +598,7 @@
   margin: -11px 0 0 -11px;
   border-radius: 50%;
   background: var(--color-accent);
-  border: 2px solid #060a13;
+  border: 2px solid #0a0a0c;
 }
 
 /* ---------- LOD tab strip ---------- */
@@ -894,7 +894,7 @@
   height: 15px;
   border-radius: 50%;
   background: var(--color-accent);
-  border: 2px solid #060a13;
+  border: 2px solid #0a0a0c;
   cursor: pointer;
 }
 
@@ -903,7 +903,7 @@
   height: 13px;
   border-radius: 50%;
   background: var(--color-accent);
-  border: 2px solid #060a13;
+  border: 2px solid #0a0a0c;
   cursor: pointer;
 }
 
@@ -1151,7 +1151,7 @@
 
 .gl-check.is-blocked .gl-check-mark,
 .gl-check.is-error .gl-check-mark {
-  color: #060a13;
+  color: #0a0a0c;
   background: var(--color-white);
   border-color: var(--color-white);
 }
@@ -1235,7 +1235,7 @@
 .gl-table th {
   position: sticky;
   top: 0;
-  background: #060a13;
+  background: #0a0a0c;
   text-align: left;
   font-size: 12.67px;
   font-weight: 700;
@@ -1323,7 +1323,7 @@
 
 .gl-status.is-fail,
 .gl-status.is-failed {
-  color: #060a13;
+  color: #0a0a0c;
   background: var(--color-white);
   border-color: var(--color-white);
 }
@@ -1351,4 +1351,254 @@
   padding: 5px 9px;
   font-size: 15.17px;
   font-family: var(--font-mono);
+}
+
+
+/* ==========================================================================
+   Studio Workbench (Simple Physics 3-column) overrides for Generate LODs
+   ========================================================================== */
+.ab-wb.gl-page {
+  --color-accent: #f59e0b;
+  --color-accent-hover: #fbbf24;
+  --color-accent-soft: rgba(245, 158, 11, 0.16);
+  --color-accent-border: rgba(245, 158, 11, 0.45);
+  --color-panel: #1b1b1d;
+  --color-surface: #1d1d1f;
+  --color-border: #2c2c30;
+  --color-text-primary: #e6edf3;
+  --color-text-secondary: #cbd5e1;
+  --color-text-muted: #94a3b8;
+  --color-success: #34d399;
+}
+
+.ab-wb.gl-page .gl-stage {
+  position: relative;
+  flex: 1 1 auto;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  height: 100%;
+  background: transparent;
+  border: 0;
+  border-radius: 0;
+  padding: 0;
+}
+
+.ab-wb.gl-page .gl-viewports {
+  position: relative;
+  flex: 1 1 auto;
+  width: 100%;
+  height: 100%;
+  min-height: 440px;
+  border-radius: 0;
+  border: 0;
+  background: transparent;
+}
+
+.ab-wb.gl-page .gl-viewport {
+  min-height: 440px;
+  background: transparent;
+}
+
+.ab-wb.gl-page .gl-viewport-tag {
+  top: 56px;
+  background: rgba(22, 22, 24, 0.9);
+  border: 1px solid #303034;
+  color: #cbd5e1;
+  font-size: 10.5px;
+  padding: 3px 8px;
+}
+
+.ab-wb.gl-page .gl-viewport-tag.is-accent {
+  border-color: rgba(245, 158, 11, 0.55);
+  color: #fcd34d;
+}
+
+.ab-wb.gl-page .gl-seg-inline {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+}
+
+.ab-wb.gl-page .gl-hud {
+  position: absolute;
+  top: auto;
+  bottom: 12px;
+  left: 50%;
+  right: auto;
+  transform: translateX(-50%);
+  width: auto;
+  display: inline-flex;
+  flex-direction: row;
+  align-items: center;
+  gap: 8px;
+  padding: 5px 10px;
+  background: rgba(22, 22, 24, 0.94);
+  border: 1px solid #303034;
+  border-radius: 7px;
+}
+
+.ab-wb.gl-page .gl-hud-stats {
+  display: inline-flex;
+  flex-direction: row;
+  align-items: center;
+  gap: 10px;
+  margin: 0;
+}
+
+.ab-wb.gl-page .gl-hud-row {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 11px;
+}
+
+.ab-wb.gl-page .gl-hud-row dt {
+  color: #94a3b8;
+  font-size: 10.5px;
+}
+
+.ab-wb.gl-page .gl-hud-row dd {
+  margin: 0;
+  color: #f8fafc;
+  font-family: var(--wb-mono);
+  font-size: 11px;
+  font-weight: 600;
+}
+
+.ab-wb.gl-page .gl-presets {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 6px;
+}
+
+.ab-wb.gl-page .gl-preset {
+  padding: 7px 6px;
+  border-radius: 6px;
+  background: #1d1d1f;
+  border: 1px solid #2f2f33;
+  color: #cbd5e1;
+  font-size: 11px;
+  text-align: left;
+  cursor: pointer;
+}
+
+.ab-wb.gl-page .gl-preset.selected {
+  background: rgba(245, 158, 11, 0.16);
+  border-color: #f59e0b;
+  color: #fcd34d;
+}
+
+.ab-wb.gl-page .gl-levels {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.ab-wb.gl-page .gl-level {
+  padding: 8px;
+  border-radius: 6px;
+  background: #1d1d1f;
+  border: 1px solid #2c2c30;
+}
+
+.ab-wb.gl-page .gl-distance-list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  font-size: 11px;
+  color: #cbd5e1;
+}
+
+.ab-wb.gl-page .gl-distance-list li {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 4px 6px;
+  border-radius: 5px;
+  background: #111113;
+  border: 1px solid #2c2c30;
+  font-size: 10.5px;
+}
+
+.ab-wb.gl-page .gl-lod-tabs {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 0;
+  background: transparent;
+  border: 0;
+}
+
+.ab-wb.gl-page .gl-lod-tab {
+  min-width: 96px;
+  padding: 6px 10px;
+  border-radius: 7px;
+  background: #1b1b1d;
+  border: 1px solid #2c2c30;
+  color: #cbd5e1;
+  font-size: 11px;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.ab-wb.gl-page .gl-lod-tab.is-active {
+  background: #232326;
+  border-color: #f59e0b;
+  color: #fcd34d;
+}
+
+.ab-wb.gl-page .gl-check-list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+
+.ab-wb.gl-page .gl-check {
+  font-size: 11px;
+  padding: 5px 8px;
+  border-radius: 5px;
+  background: #1d1d1f;
+  border: 1px solid #2c2c30;
+  color: #cbd5e1;
+  display: flex;
+  align-items: flex-start;
+  gap: 6px;
+}
+
+.ab-wb.gl-page .gl-check.is-ok .gl-check-mark {
+  color: #34d399;
+}
+
+.ab-wb.gl-page .gl-advanced-body {
+  padding-top: 8px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.ab-wb.gl-page .field-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 6px 8px;
+  border-radius: 6px;
+  background: #1d1d1f;
+  border: 1px solid #2c2c30;
+  font-size: 11px;
+  color: #e2e8f0;
+}
+
+.ab-wb.gl-page .field-row small {
+  display: block;
+  font-size: 10px;
+  color: #94a3b8;
 }

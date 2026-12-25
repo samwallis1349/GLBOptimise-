@@ -30,9 +30,11 @@ import { TOOL_PRICE_LABEL } from '../src/shared/config/toolProducts.js';
 import { setVaultModels } from '../src/shared/config/seo.js';
 import { ASSETS, MERCH, PACKS, CATEGORIES as VAULT_CATEGORIES } from '../src/pages/vault/vaultCatalog.js';
 import { SHOP_PRODUCTS } from '../src/shared/config/shopProducts.js';
+import { IMAGE_PACKS } from '../src/shared/config/imagePacks.js';
+import { NEWS_CATEGORIES, SEED_NEWS_ARTICLES } from '../src/shared/news/seedNews.js';
 
-// /vault/models/<id> product sheets get real metadata (pageSeo reads these).
-setVaultModels(ASSETS.filter((a) => a.model));
+// /vault/models/<id> & /shop/<id> 3D product sheets get real metadata (pageSeo reads these).
+setVaultModels(ASSETS.filter((a) => a.model || a.kind === 'character-kit'));
 
 const LIVE = new Set(['available', 'beta']);
 
@@ -149,8 +151,8 @@ function renderToolsDirectoryHtml() {
   return `<section><h1>All Asset Bench Tools</h1><p>Every browser-based 3D, texture and 2D game asset tool in one place. Every tool runs locally on your device — your models and textures are never uploaded.</p>${sections}</section>`;
 }
 
-/** Rich static HTML for /vault (libraries, categories, featured 3D characters). */
-function renderVaultIndexHtml() {
+/** Rich static HTML for /vault (libraries, categories, isometric maps & featured 3D characters). */
+function renderVaultIndexHtml(liveMaps = []) {
   const models = ASSETS.filter((a) => a.model);
   const packList = PACKS.map(
     (p) => `<li><strong>${esc(p.name)}</strong> — ${esc(p.blurb || '')}</li>`,
@@ -164,16 +166,20 @@ function renderVaultIndexHtml() {
         `<li><a href="/vault/models/${esc(m.id)}">${esc(m.name)}</a> — ${esc(m.tagline || m.description || '')} (${(m.clips ?? []).length} animation clips: ${(m.clips ?? []).join(', ')})</li>`,
     )
     .join('');
+  const mapList = liveMaps
+    .map((m) => `<li><a href="/shop/${esc(m.id)}">${esc(m.name)}</a> (£${Number(m.price || 0).toFixed(2)}) — ${esc(m.tagline || m.description || '30° true isometric edgeless game map pack ready to animate')}</li>`)
+    .join('');
   return `<section>
-    <h1>Asset Bench Shop — Game-Ready 3D Models, Free Colouring Pages &amp; Merch Studio</h1>
-    <p>Curated in-house 3D characters with embedded animation clips, static GLB models with Visual Studio / VS Code &amp; game engine compatibility, free print-ready colouring pages, isometric game art libraries and 3D Merch Studio mockups. Assets drop straight into Unity, Unreal Engine 5, Godot 4, Blender, Visual Studio and Three.js.</p>
+    <h1>Asset Bench Shop — 30° Isometric Game Map Packs, 3D Models &amp; Sprite Assets</h1>
+    <p>Download strict 30° true isometric edgeless game map packs (ready to animate — dark doorways, lights off for animation), rigged 3D character kits with Mixamo animations for Unity, Unreal Engine 5, Godot 4, Blender and Three.js, free printable colouring pages, and 3D Merch Studio mockups.</p>
+    ${mapList ? `<h2>30° True Isometric Game Map Packs (${liveMaps.length} Packs)</h2><ul>${mapList}</ul>` : ''}
     <h2>3D Rigged &amp; Static Models</h2>
     <ul>${modelList}</ul>
     <h2>Asset Libraries &amp; Free Colouring Pages</h2>
     <ul>${packList}</ul>
     <h2>Categories</h2>
     <ul>${catList}</ul>
-    <p>Need to optimise, convert or turn your own 3D models into isometric sprites? Explore <a href="/tools">all browser tools</a>, open <a href="/merch-studio">Merch Studio</a>, or read our <a href="/guides">3D &amp; game asset guides</a>.</p>
+    <p>Need matching character sprites for your isometric maps? Try <a href="/model-to-iso-sprites">Model &rarr; Isometric Sprites</a> or animate maps with live water &amp; lighting in <a href="/isometric-world-animator">Isometric World Animator</a>. Explore <a href="/tools">all browser tools</a> or read our <a href="/guides">3D &amp; game asset guides</a>.</p>
   </section>`;
 }
 
@@ -379,7 +385,15 @@ export async function preRenderStaticPages() {
   }
 
   // Shop/Vault index, Vault 3D model sheets, and Guides (which import CSS in the browser bundle)
-  const vaultHtml = renderVaultIndexHtml();
+  let liveMaps = [];
+  try {
+    const res = await fetch(`${SITE_URL}/api/vault/listings`, { signal: AbortSignal.timeout(8000) });
+    if (res.ok) {
+      const data = await res.json();
+      liveMaps = (data.listings || []).filter((a) => a && a.cat === 'maps' && a.sub === 'maps' && !a.testing && a.status !== 'testing');
+    }
+  } catch {}
+  const vaultHtml = renderVaultIndexHtml(liveMaps);
   rendered.set('/shop', vaultHtml);
   rendered.set('/vault', vaultHtml);
   for (const model of ASSETS.filter((a) => a.model)) {
@@ -530,7 +544,11 @@ const sourcesFor = (path, tool) =>
       ? ['src/shared/config/guides.js', 'src/pages/guides']
       : path.startsWith('/vault/models/')
         ? ['src/pages/vault/ModelPage.js', 'src/pages/vault/vaultCatalog.js']
-        : PAGE_SOURCES[path] ?? [`src/pages${path}`];
+        : path.startsWith('/shop/')
+          ? ['src/pages/vault/ShopItemPage.js', 'src/shared/config/imagePacks.js', 'src/shared/config/shopProducts.js']
+          : path.startsWith('/news/')
+            ? ['src/shared/news/seedNews.js']
+            : PAGE_SOURCES[path] ?? [`src/pages${path}`];
 
 /**
  * The page served with a real 404 status for unknown URLs (wrangler.jsonc:
@@ -554,15 +572,31 @@ export function renderSitemap({ lastmod = lastModified } = {}) {
     const date = lastmod(sourcesFor(path, tool));
     return `  <url>\n    <loc>${SITE_URL}${path}</loc>\n${date ? `    <lastmod>${date}</lastmod>\n` : ''}    <changefreq>${changefreq}</changefreq>\n    <priority>${priority}</priority>\n  </url>`;
   };
+  const shopSitemapSlugs = [
+    ...new Set([
+      ...ASSETS.filter((a) => a.kind === 'character-kit').map((a) => a.id),
+      ...IMAGE_PACKS.map((p) => p.id),
+      ...SHOP_PRODUCTS.map((p) => p.id),
+      ...MERCH.map((m) => m.id),
+    ]),
+  ];
+  const newsSlugs = SEED_NEWS_ARTICLES.filter((a) => a.status === 'published' && a.slug).map((a) => a.slug);
   const entries = [
-    ...STATIC_PAGES.map((p) => url(p.path, p.changefreq, p.priority)),
+    // SEO-02: omit /vault duplicate from sitemap (/vault canonicals to /shop; /vault/models/* stay indexed).
+    ...STATIC_PAGES.filter((p) => p.path !== '/vault').map((p) => url(p.path, p.changefreq, p.priority)),
     // The API docs are a standalone page (public/docs/), not an SPA route, so they're listed here rather than in STATIC_PAGES.
     url('/docs/', 'weekly', '0.8'),
     // Technical guides (/guides/<slug>).
     ...GUIDES.map((g) => url(`/guides/${g.slug}`, 'monthly', '0.8')),
+    // Newsroom category tabs (/news/category/<slug>).
+    ...NEWS_CATEGORIES.map((c) => url(`/news/category/${c.slug}`, 'weekly', '0.7')),
+    // Published newsroom articles (/news/<slug>) (SEO-06).
+    ...newsSlugs.map((slug) => url(`/news/${slug}`, 'monthly', '0.7')),
     ...TOOLS.filter((t) => LIVE.has(t.status)).map((t) => url(t.route, 'monthly', t.id === 'optimise-glb' ? '0.9' : '0.8', t)),
     // Vault model product sheets: a buyable page per character.
     ...ASSETS.filter((a) => a.model).map((a) => url(`/vault/models/${a.id}`, 'monthly', '0.7')),
+    // Shop product pages including AI image packs (/shop/<slug>) (SEO-06).
+    ...shopSitemapSlugs.map((slug) => url(`/shop/${slug}`, 'monthly', '0.7')),
   ];
   return `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${entries.join('\n')}\n</urlset>\n`;
 }
@@ -663,31 +697,37 @@ export function seoPages() {
       const preRendered = await preRenderStaticPages();
       const modelPaths = ASSETS.filter((a) => a.model).map((a) => `/vault/models/${a.id}`);
       const shopSlugs = [
-        ...ASSETS.filter((a) => a.model || a.sub === 'colouring-pages').map((a) => a.id),
+        ...ASSETS.filter((a) => a.model || a.kind === 'character-kit' || a.sub === 'colouring-pages').map((a) => a.id),
+        ...IMAGE_PACKS.map((p) => p.id),
         ...SHOP_PRODUCTS.map((p) => p.id),
         ...MERCH.map((m) => m.id),
       ];
       const shopItemPaths = [...new Set(shopSlugs)].map((slug) => `/shop/${slug}`);
       const guidePaths = GUIDES.map((g) => `/guides/${g.slug}`);
+      const newsCategoryPaths = NEWS_CATEGORIES.map((c) => `/news/category/${c.slug}`);
       const paths = [
         ...STATIC_PAGES.map((p) => p.path).filter((p) => p !== '/'),
         ...guidePaths,
+        ...newsCategoryPaths,
         ...TOOLS.map((t) => t.route),
         ...modelPaths,
         ...shopItemPaths,
       ];
       await mkdir(join(outDir, 'guides'), { recursive: true });
+      await mkdir(join(outDir, 'news', 'category'), { recursive: true });
       await mkdir(join(outDir, 'vault', 'models'), { recursive: true });
       await mkdir(join(outDir, 'shop'), { recursive: true });
       for (const path of paths) {
-        // /vault/models/brass-knight → vault/models/brass-knight.html; /shop/<slug> → shop/<slug>.html; /guides/<slug> → guides/<slug>.html
+        // /vault/models/brass-knight → vault/models/brass-knight.html; /shop/<slug> → shop/<slug>.html; /guides/<slug> → guides/<slug>.html; /news/category/<slug> → news/category/<slug>.html
         const file = path.startsWith('/vault/models/')
           ? join(outDir, 'vault', 'models', `${path.slice('/vault/models/'.length)}.html`)
           : path.startsWith('/shop/')
             ? join(outDir, 'shop', `${path.slice('/shop/'.length)}.html`)
             : path.startsWith('/guides/')
               ? join(outDir, 'guides', `${path.slice('/guides/'.length)}.html`)
-              : join(outDir, `${path.slice(1)}.html`);
+              : path.startsWith('/news/category/')
+                ? join(outDir, 'news', 'category', `${path.slice('/news/category/'.length)}.html`)
+                : join(outDir, `${path.slice(1)}.html`);
         const paused = TOOLS.find((t) => t.route === path && t.status === 'paused');
         await writeFile(file, paused ? renderNoindexPage(indexHtml, `${paused.name} - temporarily unavailable | ${SITE_NAME}`) : renderPage(indexHtml, path, preRendered));
       }

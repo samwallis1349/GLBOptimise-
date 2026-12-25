@@ -19,6 +19,9 @@ export function buyLink(a) {
   return `${packInfo.link}?${new URLSearchParams({ client_reference_id: a.id })}`;
 }
 
+/** The isometric map shown first in the shop; the rest stay newest first. */
+export const LEAD_MAP_ID = 'babylonian-hanging-gardens-ziggurat-30deg-map-pack-3-maps';
+
 const SAFE_ID = /^[a-z0-9](?:[a-z0-9-]{0,58}[a-z0-9])?$/;
 let loading = null;
 
@@ -34,6 +37,7 @@ export function loadLiveListings(timeoutMs = 2500) {
       for (const id of Array.isArray(packs) ? packs : []) if (SAFE_ID.test(String(id))) packInfo.ids.add(id);
       const have = new Set(ASSETS.map((a) => a.id));
       const add = (Array.isArray(listings) ? listings : []).filter((a) => a && SAFE_ID.test(a.id ?? '') && a.name && a.pack && a.cat && !have.has(a.id));
+      add.sort((a, b) => (b.id === LEAD_MAP_ID) - (a.id === LEAD_MAP_ID));
       ASSETS.unshift(...add); // newest first, as the Keeper adds them
       // 🖼 21 Nov: a character's art from the Character Factory (worker/vault.js vault_art), for built-in and live listings.
       for (const [id, items] of Object.entries(art && typeof art === 'object' ? art : {})) {

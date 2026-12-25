@@ -84,6 +84,7 @@ export function render(container) {
               <div>
                 <strong style="display:block;font-size:0.95rem">${esc(it.name)}</strong>
                 <small style="color:#9aa4b2">${esc(it.category || 'Item')}${it.qty > 1 ? ` × ${it.qty}` : ''} · ${it.unitPence > 0 ? `£${((it.unitPence * (it.qty || 1)) / 100).toFixed(2)}` : 'Free'}</small>
+                ${it.note ? `<small style="display:block;margin-top:4px;color:#fbbf24">${esc(it.note)}</small>` : ''}
               </div>
               ${it.downloadUrl
                 ? `<a class="vlt-btn vlt-btn--gold" href="${esc(it.downloadUrl)}"${it.filename ? ` download="${esc(it.filename)}"` : ''}>⬇ Download</a>`

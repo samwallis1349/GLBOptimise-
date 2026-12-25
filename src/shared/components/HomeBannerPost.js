@@ -1,6 +1,5 @@
 import { iconSvg } from '../utils/icons.js';
-
-const BANNER_API = '/api/banner';
+import { fetchBannersFeed, publicBannerMediaUrl } from './AdvertCard.js';
 
 const DEFAULT_BANNER = {
   name: 'api-launch',
@@ -41,7 +40,8 @@ function isVideoUrl(url) {
   );
 }
 
-function renderMediaElement(mediaUrl, mediaType, title) {
+function renderMediaElement(rawMediaUrl, mediaType, title) {
+  const mediaUrl = publicBannerMediaUrl(rawMediaUrl);
   const isVideo = mediaType === 'video' || isVideoUrl(mediaUrl);
 
   if (isVideo) {
@@ -83,7 +83,6 @@ export function HomeBannerPost() {
   // Support previewing any named banner via query param: /?banner=my-name
   const params = new URLSearchParams(window.location.search);
   const requestedBanner = params.get('banner');
-  const fetchUrl = requestedBanner ? `${BANNER_API}?name=${encodeURIComponent(requestedBanner)}` : BANNER_API;
 
   function render(banner) {
     const data = banner || DEFAULT_BANNER;
@@ -119,13 +118,15 @@ export function HomeBannerPost() {
   // Render fallback immediately so layout is stable
   render(DEFAULT_BANNER);
 
-  // Fetch dynamic content from worker
-  fetch(fetchUrl)
-    .then((res) => (res.ok ? res.json() : null))
-    .then((res) => {
-      if (res?.banner && section.isConnected) {
-        render(res.banner);
-      }
+  // Reuse the single edge-cached banners feed shared with AdvertCard
+  fetchBannersFeed()
+    .then((feed) => {
+      if (!feed || !section.isConnected) return;
+      const targetKey = requestedBanner
+        ? requestedBanner.trim().toLowerCase()
+        : (feed.active ? String(feed.active).toLowerCase() : null);
+      const banner = targetKey ? feed.byName.get(targetKey) : null;
+      if (banner) render(banner);
     })
     .catch(() => {
       // Keep fallback if offline / in local dev without worker

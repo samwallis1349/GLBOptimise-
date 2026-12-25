@@ -303,3 +303,35 @@ test('live price IDs, ?plan=lifetime alias, and legacy price ID webhook recognit
   assert.equal((await lic(env, 'validate', { license_key: oldStKey })).meta.product_id, 'tool');
   assert.equal((await lic(env, 'validate', { license_key: oldStKey })).meta.tool_id, 'optimise-glb');
 });
+
+
+test('Buy Dev a Coffee (£3 tip) creates direct GBP 300p Stripe Checkout session and resolves on /api/checkout/result', async () => {
+  const { f, calls } = fakeStripe({
+    cs_test_coffee00000001: {
+      id: 'cs_test_coffee00000001',
+      payment_status: 'paid',
+      metadata: { plan: 'coffee', kind: 'tip' },
+      amount_total: 300,
+      currency: 'gbp',
+      livemode: false,
+    },
+  });
+  S.resetPriceCache();
+  const env = envOf({ fetch: f });
+  const r = await S.handleCheckout(new Request('https://www.assetbench.co.uk/checkout?plan=coffee&from=/'), env);
+  assert.equal(r.status, 303);
+  assert.match(r.headers.get('Location'), /checkout\.stripe\.com/);
+  const sessCall = calls.find((c) => c.url.endsWith('/checkout/sessions'));
+  const p = new URLSearchParams(sessCall.init.body);
+  assert.equal(p.get('mode'), 'payment');
+  assert.equal(p.get('line_items[0][price_data][currency]'), 'gbp');
+  assert.equal(p.get('line_items[0][price_data][unit_amount]'), '300');
+  assert.equal(p.get('metadata[plan]'), 'coffee');
+  assert.equal(p.get('metadata[kind]'), 'tip');
+  assert.equal(p.get('cancel_url'), 'https://www.assetbench.co.uk/');
+
+  const res = await (await S.handleCheckoutResult(new Request('https://x/api/checkout/result?session_id=cs_test_coffee00000001'), env)).json();
+  assert.equal(res.ok, true);
+  assert.equal(res.plan, 'coffee');
+  assert.equal(res.isTip, true);
+});

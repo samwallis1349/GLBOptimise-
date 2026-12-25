@@ -5,7 +5,7 @@
  * hardens the alpha and scales up with nearest-neighbour.
  */
 import * as THREE from 'three';
-import { ELEVATION, pxPerMetre, cameraPosition } from './presets.js';
+import { ELEVATION, pxPerMetre, viewCamera } from './presets.js';
 
 export class SpriteRenderer {
   constructor(stage) {
@@ -23,15 +23,16 @@ export class SpriteRenderer {
     this.cfg = null;
   }
 
-  /** Points the camera down at `elevation` radians (the user's camera angle). */
-  setElevation(elevation) {
-    this.camera.position.set(...cameraPosition(elevation));
+  /** Points the camera down at `elevation` radians (the user's camera angle); `view`: 'iso' or an orthographic view. */
+  setElevation(elevation, view = this.view ?? 'iso') {
+    this.view = view;
+    this.camera.position.set(...viewCamera(view, elevation));
     this.camera.lookAt(0, 0, 0);
     this.camera.updateMatrixWorld();
   }
 
-  configure({ tileW, cell, anchor, pixel = false, pixelScale = 2, levels = 6, elevation }) {
-    if (elevation != null) this.setElevation(elevation);
+  configure({ tileW, cell, anchor, pixel = false, pixelScale = 2, levels = 6, elevation, view }) {
+    if (elevation != null) this.setElevation(elevation, view);
     const k = pixel ? Math.max(1, pixelScale) : 1;
     const size = Math.max(8, Math.round(cell / k));
     this.cfg = { tileW, cell, anchor, pixel, k, size, levels, ppm: pxPerMetre(tileW) };

@@ -1,10 +1,9 @@
 import variablesCssUrl from './styles/variables.css?url';
 import reducePolysCssUrl from './styles/reduce-polys.css?url';
-import toolIdentityCssUrl from '../../shared/components/toolIdentity.css?url';
+import studioWorkbenchCssUrl from '../../styles/studio-workbench.css?url';
 
 import { readGlb } from './glb/createIO.js';
 import { exportGlb } from './glb/export.js';
-import { renderToolIdentity } from '../../shared/components/ToolIdentity.js';
 import { downloadArrayBuffer } from './utils/download.js';
 import { formatBytes, formatNumber } from './utils/formatting.js';
 import { HARD_FILE_LIMIT } from './config/limits.js';
@@ -46,18 +45,10 @@ let el = {};
  *   the next navigation.
  */
 export function mount(container) {
-  const stylesheets = [variablesCssUrl, reducePolysCssUrl, toolIdentityCssUrl].map(injectStylesheet);
+  const stylesheets = [variablesCssUrl, reducePolysCssUrl, studioWorkbenchCssUrl].map(injectStylesheet);
 
   state = freshState();
   container.innerHTML = reducePolysMarkup();
-
-  renderToolIdentity(document.getElementById('rp-identity'), {
-    mark: 'poly-mesh',
-    eyebrow: 'Lower geometry, same silhouette',
-    title: 'Reduce',
-    accentTitle: 'Polys',
-    description: 'Lower geometry. Keep the shape. Improve performance.',
-  });
 
   el = {
     dropzone: byId('rp-dropzone'),
@@ -107,12 +98,22 @@ export function mount(container) {
     notice: byId('rp-notice'),
     noticeText: byId('rp-notice-text'),
     noticeClose: byId('rp-notice-close'),
+    fileName: byId('rp-file-name'),
+    fileSub: byId('rp-file-sub'),
+    fileCheck: byId('rp-file-check'),
+    resetTop: byId('rp-reset-top'),
+    headerExport: byId('rp-header-export'),
+    bottomExport: byId('rp-bottom-export'),
+    bottomReady: byId('rp-bottom-ready'),
+    bottomMeta: byId('rp-bottom-meta'),
+    compareSep: byId('rp-compare-sep'),
   };
 
   buildAdvancedPanel();
   wireUpload();
   wireControls();
   wireViewerBar();
+  wireWorkbenchChrome();
   renderTargetPreview();
 
   return () => {
@@ -225,8 +226,17 @@ async function loadFile(file) {
     el.dropzone.classList.add('hidden');
     el.stage.classList.remove('hidden');
     el.compareSeg.classList.add('hidden');
+    el.compareSep?.classList.add('hidden');
     el.results.classList.add('hidden');
     el.breakdownPanel.classList.add('hidden');
+
+    if (el.fileName) el.fileName.textContent = file.name;
+    if (el.fileSub) el.fileSub.textContent = `${formatNumber(stats.triangleCount)} tris · ${formatBytes(file.size)}`;
+    if (el.fileCheck) el.fileCheck.hidden = false;
+    if (el.headerExport) el.headerExport.disabled = true;
+    if (el.bottomExport) el.bottomExport.disabled = true;
+    if (el.bottomReady) el.bottomReady.textContent = 'Ready to reduce';
+    setWbStep('target');
 
     const viewer = await ensureViewer();
     await viewer.loadOriginal(buffer);
@@ -318,10 +328,12 @@ function selectPreset(id) {
     b.classList.toggle('selected', on);
     b.setAttribute('aria-checked', String(on));
   });
+  document.querySelectorAll('[data-bottom-preset]').forEach((b) => {
+    b.classList.toggle('is-active', b.dataset.bottomPreset === id);
+  });
   renderTargetPreview();
 }
 
-/** Moving the slider by hand switches the preset row to Custom. */
 function syncPresetSelection() {
   const match = Object.values(REDUCTION_PRESETS).find(
     (p) => p.keep !== null && Math.abs(p.keep - state.keep) < 0.005
@@ -331,6 +343,32 @@ function syncPresetSelection() {
     const on = b.dataset.preset === id;
     b.classList.toggle('selected', on);
     b.setAttribute('aria-checked', String(on));
+  });
+  document.querySelectorAll('[data-bottom-preset]').forEach((b) => {
+    b.classList.toggle('is-active', b.dataset.bottomPreset === id);
+  });
+}
+
+function setWbStep(step) {
+  document.querySelectorAll('#rp-workbench [data-wb-step]').forEach((b) => {
+    b.classList.toggle('is-active', b.dataset.wbStep === step);
+  });
+}
+
+function wireWorkbenchChrome() {
+  el.resetTop?.addEventListener('click', restart);
+  el.headerExport?.addEventListener('click', downloadResult);
+  el.bottomExport?.addEventListener('click', downloadResult);
+  document.querySelectorAll('[data-bottom-preset]').forEach((btn) => {
+    btn.addEventListener('click', () => selectPreset(btn.dataset.bottomPreset));
+  });
+  document.querySelectorAll('#rp-workbench [data-wb-step]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      const s = btn.dataset.wbStep;
+      if (s === 'load') el.file.click();
+      else if (s === 'run' && !el.run.disabled) runReduction();
+      else if (s === 'export' && state.reducedBuffer) downloadResult();
+    });
   });
 }
 
@@ -516,6 +554,11 @@ function renderTargetPreview() {
   el.beforeTris.textContent = original === null ? '—' : formatNumber(original);
   const target = original === null ? null : Math.max(1, Math.round(original * ratio));
   el.targetOut.textContent = target === null ? '—' : `~${formatNumber(target)}`;
+  if (el.bottomMeta) {
+    el.bottomMeta.textContent = original === null
+      ? `${Math.round(ratio * 100)}% target geometry`
+      : `${formatNumber(original)} → ~${formatNumber(target)} tris`;
+  }
 
   if (state.mode === 'triangles' && original) {
     const reduction = (1 - ratio) * 100;
@@ -541,9 +584,8 @@ function drawDensity(canvas, ratio) {
   const cellW = width / cols;
   const cellH = height / rows;
 
-  const styles = getComputedStyle(document.documentElement);
-  ctx.strokeStyle = (styles.getPropertyValue('--color-accent') || '#ef4444').trim();
-  ctx.globalAlpha = 0.75;
+  ctx.strokeStyle = '#f59e0b';
+  ctx.globalAlpha = 0.85;
   ctx.lineWidth = 1;
 
   ctx.beginPath();
@@ -611,8 +653,14 @@ async function runReduction() {
 
     await state.viewer.loadReduced(outputBuffer);
     el.compareSeg.classList.remove('hidden');
+    el.compareSep?.classList.remove('hidden');
     setActiveCompare('side');
     setCompareLayout('side');
+
+    if (el.headerExport) el.headerExport.disabled = false;
+    if (el.bottomExport) el.bottomExport.disabled = false;
+    if (el.bottomReady) el.bottomReady.textContent = '✓ Ready to export!';
+    setWbStep('export');
 
     renderResults(result, validation, outputBuffer);
     renderBreakdown(result.meshReports);

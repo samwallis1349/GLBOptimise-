@@ -1,4 +1,5 @@
 import stylesUrl from './asset-pipeline.css?url';
+import studioWorkbenchCssUrl from '../../styles/studio-workbench.css?url';
 import { pageMarkup } from './markup.js';
 import { openModal } from '../../shared/components/Modal.js';
 import { downloadBlob } from '../../shared/utils/download.js';
@@ -55,6 +56,11 @@ const store = {
 };
 
 export async function mount(container) {
+  const wbStyleLink = document.createElement('link');
+  wbStyleLink.rel = 'stylesheet';
+  wbStyleLink.href = studioWorkbenchCssUrl;
+  document.head.appendChild(wbStyleLink);
+
   const styleLink = document.createElement('link');
   styleLink.rel = 'stylesheet';
   styleLink.href = stylesUrl;
@@ -90,6 +96,11 @@ export async function mount(container) {
     eta: q('[data-eta]'),
     status: q('[data-status]'),
     count: q('[data-count]'),
+    headerExport: q('#ap-header-export'),
+    bottomReady: q('#ap-bottom-ready'),
+    readyCheck: q('#ap-ready-check'),
+    vfootAsset: q('#ap-vfoot-asset'),
+    processLabel: q('[data-process-label]'),
     inputs: Object.fromEntries([...root.querySelectorAll('[data-input]')].map((i) => [i.dataset.input, i])),
     btn: (action) => q(`[data-action="${action}"]`),
   };
@@ -222,6 +233,7 @@ export async function mount(container) {
     state.thumbnailer.dispose();
     for (const item of state.items) if (item.thumbUrl) URL.revokeObjectURL(item.thumbUrl);
     styleLink.remove();
+    wbStyleLink.remove();
     state = null;
   };
 }
@@ -231,10 +243,31 @@ export async function mount(container) {
 function wireStatic() {
   const { root } = el;
 
-  // Mobile panel tabs.
+  // Mobile panel tabs & pipeline step clicks.
   root.querySelector('.ap-tabs').addEventListener('click', (e) => {
     const b = e.target.closest('[data-tab]');
-    if (b) showTab(b.dataset.tab);
+    if (b) {
+      showTab(b.dataset.tab);
+      return;
+    }
+    const step = e.target.closest('[data-ap-step]');
+    if (!step) return;
+    if (step.dataset.apStep === 'inspect') {
+      showTab('preview');
+    } else if (step.dataset.apStep === 'export') {
+      if (!el.btn('download').disabled) downloadAll();
+      else showTab('preview');
+    }
+  });
+
+  // Header export button + bottom engine preset strip.
+  el.headerExport?.addEventListener('click', downloadAll);
+  root.querySelectorAll('[data-ap-engine]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      applyEngine(state.settings, btn.dataset.apEngine);
+      state.settings = normaliseSettings(state.settings);
+      settingsChanged('structure');
+    });
   });
 
   // Adding files.
@@ -506,8 +539,30 @@ function render() {
   el.btn('retry').hidden = !retryable || busy;
   el.btn('retry').textContent = `Retry failed (${retryable})`;
   el.btn('process').disabled = busy || !state.io || !state.items.some((i) => i.inspection?.ok);
-  el.btn('process').textContent = selected.length ? `Process ${selected.length} selected` : 'Process Batch';
-  el.btn('download').disabled = busy || !state.items.some((i) => i.result?.outputs?.length);
+  const procText = selected.length ? `Process ${selected.length} selected` : 'Process Batch';
+  if (el.processLabel) el.processLabel.textContent = procText;
+  else el.btn('process').textContent = procText;
+  const hasOutputs = state.items.some((i) => i.result?.outputs?.length);
+  el.btn('download').disabled = busy || !hasOutputs;
+  if (el.headerExport) el.headerExport.disabled = busy || !hasOutputs;
+  if (el.readyCheck) el.readyCheck.hidden = !state.items.some((i) => i.inspection?.ok);
+  if (el.bottomReady) {
+    const readyCount = state.items.filter((i) => i.inspection?.ok).length;
+    el.bottomReady.textContent = hasOutputs
+      ? '✓ Ready to download ZIP!'
+      : readyCount
+        ? `${readyCount} asset${readyCount === 1 ? '' : 's'} ready`
+        : 'Add assets to begin';
+  }
+  syncWorkbenchStrip();
+}
+
+function syncWorkbenchStrip() {
+  if (!state || !el.root) return;
+  const eng = state.settings?.engine || 'threejs';
+  el.root.querySelectorAll('[data-ap-engine]').forEach((b) => {
+    b.classList.toggle('is-active', b.dataset.apEngine === eng);
+  });
 }
 
 function refreshRow(item) {
@@ -522,6 +577,9 @@ function setActive(id, { showPreview = false } = {}) {
   if (showPreview && window.matchMedia('(max-width: 980px)').matches) showTab('preview');
   const item = activeItem();
   el.btn('replace').disabled = !item || Boolean(state.run);
+  if (el.vfootAsset) {
+    el.vfootAsset.textContent = item ? `${item.dir}${item.name} · Drag to orbit · Scroll to zoom` : 'Drag to orbit · Scroll to zoom · Right-drag to pan';
+  }
   renderLodOptions(item);
   renderInfo();
   loadPreview(item);
@@ -605,6 +663,7 @@ function renderInfo() {
 let persistTimer = null;
 function settingsChanged(kind) {
   syncSettingsPanel(el.settings, state.settings, { structure: kind === 'structure' });
+  syncWorkbenchStrip();
   updateEstimate();
   if (state.infoTab === 'plan' || state.infoTab === 'stats') renderInfo();
   clearTimeout(persistTimer);
@@ -928,6 +987,7 @@ async function downloadAll() {
   if (!results.length) return;
   setStatus('Building ZIP…');
   el.btn('download').disabled = true;
+  if (el.headerExport) el.headerExport.disabled = true;
   try {
     const { data, files } = await buildZip(results, state.lastRunSettings || state.settings, { onProgress: (p) => setStatus(`Building ZIP… ${Math.round(p * 100)}%`) });
     const stamp = new Date().toISOString().slice(0, 16).replace(/[:T]/g, '-');
@@ -936,7 +996,10 @@ async function downloadAll() {
   } catch (err) {
     setStatus(`ZIP failed: ${err?.message || err}`, 'error');
   } finally {
-    if (state) el.btn('download').disabled = false;
+    if (state) {
+      el.btn('download').disabled = false;
+      if (el.headerExport) el.headerExport.disabled = false;
+    }
   }
 }
 

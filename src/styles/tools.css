@@ -11,31 +11,32 @@
   max-width: 1200px;
   margin: var(--space-4) auto 0;
   padding: 14px 18px;
-  border: 0;
+  border: 1px solid var(--sc-line-strong, rgba(255, 255, 255, 0.14));
   border-radius: 16px;
-  /* Same look as the plan cards: dark card with an amber wash from the left. */
-  background: linear-gradient(90deg, rgba(239, 68, 68, 0.16) 0%, rgba(17, 25, 42, 0) 55%), #11192a;
+  background: linear-gradient(90deg, rgba(var(--sc-btn-rgb, 245, 158, 11), 0.14) 0%, transparent 55%), var(--sc-panel, #141419);
+  color: var(--sc-text, #f5f5f7);
 }
 
 .tool-offer__text strong {
-  color: #fff;
+  color: var(--sc-on, #fff);
   font-size: 17.67px;
 }
 
 .tool-offer .tool-offer__buy {
   border: 0;
   border-radius: 10px;
-  background: #ef4444;
-  box-shadow: 0 4px 0 #991b1b;
-  color:#fff;
-  font-weight: 650;
-  transition: transform .12s ease, box-shadow .12s ease;
+  background: var(--sc-btn, #f59e0b);
+  box-shadow: 0 4px 0 rgba(0, 0, 0, 0.28);
+  color: var(--sc-btn-ink, #0c0a04);
+  font-weight: 700;
+  transition: transform .12s ease, box-shadow .12s ease, filter .12s ease;
 }
 
 .tool-offer .tool-offer__buy:hover,
 .tool-offer .tool-offer__buy:focus-visible {
   transform: translateY(2px);
-  box-shadow: 0 2px 0 #991b1b;
+  box-shadow: 0 2px 0 rgba(0, 0, 0, 0.28);
+  filter: brightness(1.06);
 }
 
 .tool-offer__text {
@@ -67,7 +68,7 @@
   max-width: 1200px;
   margin: var(--space-4) auto 0;
   padding: var(--space-2) var(--space-4);
-  border: 1px dashed rgba(239, 68, 68, 0.4);
+  border: 1px dashed rgba(var(--sc-btn-rgb, 245, 158, 11), 0.45);
   border-radius: 10px;
   font-size: 16.67px;
 }

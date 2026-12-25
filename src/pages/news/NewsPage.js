@@ -2,9 +2,11 @@ import './news.css';
 import { navigate } from '../../app/router.js';
 import {
   CATEGORY_MAP,
+  LEGACY_CATEGORY_SLUGS,
   NEWS_CATEGORIES,
   SEED_NEWS_ARTICLES,
   isArticlePublished,
+  normalizeNewsCategorySlug,
   sortArticlesDesc,
   toEditorialFull,
   toPublicSummary,
@@ -70,7 +72,7 @@ function seedEditorialBySlug(slug) {
 
 async function fetchLiveSummaries() {
   try {
-    const res = await fetch('/api/news?limit=50', { headers: { Accept: 'application/json' } });
+    const res = await fetch('/api/news?limit=100', { headers: { Accept: 'application/json' } });
     if (res.ok) {
       const data = await res.json();
       if (Array.isArray(data?.data) && data.data.length > 0) return data.data;
@@ -122,22 +124,57 @@ let deskToken = '';
  */
 export async function render(container, params = {}) {
   const path = location.pathname.replace(/\/+$/, '') || '/news';
+  const queryParams = new URLSearchParams(location.search);
   let view = 'latest';
   let slug = params?.slug || '';
+  let initialCategory = 'all';
 
-  if (path === '/news/assetbench') view = 'assetbench';
-  else if (path === '/news/api-docs') view = 'api-docs';
-  else if (path === '/news/desk') view = 'desk';
-  else if (slug || (path.startsWith('/news/') && path !== '/news')) {
-    view = 'article';
-    slug = slug || decodeURIComponent(path.slice('/news/'.length));
+  if (path === '/news/assetbench') {
+    view = 'assetbench';
+  } else if (path === '/news/api-docs') {
+    view = 'api-docs';
+  } else if (path === '/news/desk') {
+    view = 'desk';
+  } else if (params?.category || path.startsWith('/news/category/')) {
+    view = 'latest';
+    const rawCat = decodeURIComponent(params?.category || path.slice('/news/category/'.length)).toLowerCase();
+    const canonical = normalizeNewsCategorySlug(rawCat);
+    if (canonical) {
+      initialCategory = canonical;
+      if (LEGACY_CATEGORY_SLUGS[rawCat]) {
+        history.replaceState(null, '', `/news/category/${canonical}${location.search}`);
+      }
+    }
+  } else if (slug || (path.startsWith('/news/') && path !== '/news')) {
+    const rawSlug = decodeURIComponent(slug || path.slice('/news/'.length));
+    const legacyTarget = LEGACY_CATEGORY_SLUGS[rawSlug.toLowerCase()];
+    if (legacyTarget) {
+      view = 'latest';
+      initialCategory = legacyTarget;
+      history.replaceState(null, '', `/news/category/${legacyTarget}${location.search}`);
+    } else {
+      view = 'article';
+      slug = rawSlug;
+    }
+  } else {
+    const qCat = (queryParams.get('category') || queryParams.get('cat') || '').trim().toLowerCase();
+    const canonical = normalizeNewsCategorySlug(qCat);
+    if (canonical) {
+      initialCategory = canonical;
+      if (LEGACY_CATEGORY_SLUGS[qCat]) {
+        const nextUrl = new URL(location.href);
+        if (nextUrl.searchParams.has('category')) nextUrl.searchParams.set('category', canonical);
+        if (nextUrl.searchParams.has('cat')) nextUrl.searchParams.set('cat', canonical);
+        history.replaceState(null, '', `${nextUrl.pathname}${nextUrl.search}`);
+      }
+    }
   }
 
   const state = {
     view,
     slug,
     articles: seedPublishedSummaries(),
-    activeCategory: 'all',
+    activeCategory: initialCategory,
     heroIndex: 0,
     heroPaused: false,
     tickerPaused: false,
@@ -368,19 +405,23 @@ export async function render(container, params = {}) {
           </div>
 
           <div class="abn-filter-row" role="tablist" aria-label="Filter stories by category">
-            <button type="button" class="abn-pill${state.activeCategory === 'all' ? ' is-active' : ''}" data-filter-cat="all">All Stories</button>
+            <button type="button" role="tab" aria-selected="${state.activeCategory === 'all'}" class="abn-pill${state.activeCategory === 'all' ? ' is-active' : ''}" data-filter-cat="all">All Stories</button>
             ${NEWS_CATEGORIES.map(
               (c) =>
-                `<button type="button" class="abn-pill${state.activeCategory === c.slug ? ' is-active' : ''}" data-filter-cat="${esc(c.slug)}">${esc(c.shortName)}</button>`
+                `<button type="button" role="tab" aria-selected="${state.activeCategory === c.slug}" class="abn-pill${state.activeCategory === c.slug ? ' is-active' : ''}" data-filter-cat="${esc(c.slug)}">${esc(c.shortName)}</button>`
             ).join('')}
           </div>
 
           ${
             !pool.length
-              ? `<div class="abn-panel-card" style="text-align:center;padding:42px;">
-                  <p style="margin:0;font-size:18px;font-weight:700;">No stories in this category yet.</p>
-                  <p style="margin:8px 0 0;color:var(--abn-muted);font-size:14px;">Switch category or publish a new dispatch from the Desk.</p>
-                </div>`
+              ? state.activeCategory === 'releases'
+                ? `<div class="abn-panel-card" style="text-align:center;padding:42px;">
+                    <p style="margin:0;font-size:18px;font-weight:700;">New releases from AssetBench developers will appear here.</p>
+                  </div>`
+                : `<div class="abn-panel-card" style="text-align:center;padding:42px;">
+                    <p style="margin:0;font-size:18px;font-weight:700;">No stories in this category yet.</p>
+                    <p style="margin:8px 0 0;color:var(--abn-muted);font-size:14px;">Switch category or publish a new dispatch from the Desk.</p>
+                  </div>`
               : `
                 <div class="abn-spread">
                   ${
@@ -653,9 +694,11 @@ export async function render(container, params = {}) {
             </div>
             <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
               ${
-                a.sourceUrl && /^https?:\/\//i.test(a.sourceUrl)
-                  ? `<a class="abn-btn-secondary" href="${esc(a.sourceUrl)}" target="_blank" rel="noopener noreferrer">Original Source ${ICONS.arrowUpRight}</a>`
-                  : ''
+                a.sourceUrl && /^https?:\/\/(?:www\.)?assetbench\.co\.uk(\/games\/.+)$/i.test(a.sourceUrl)
+                  ? `<button type="button" class="abn-btn-primary" data-go="${esc(a.sourceUrl.replace(/^https?:\/\/(?:www\.)?assetbench\.co\.uk/i, ''))}">Play &amp; Download Free ${ICONS.arrowRight}</button>`
+                  : a.sourceUrl && /^https?:\/\//i.test(a.sourceUrl)
+                    ? `<a class="abn-btn-secondary" href="${esc(a.sourceUrl)}" target="_blank" rel="noopener noreferrer">Original Source ${ICONS.arrowUpRight}</a>`
+                    : ''
               }
               <button type="button" class="abn-btn-secondary" id="abn-copy-link">Copy Link</button>
             </div>
@@ -838,7 +881,7 @@ export async function render(container, params = {}) {
             <div class="abn-field">
               <label for="abn-f-cat">Category</label>
               <select id="abn-f-cat">
-                ${NEWS_CATEGORIES.map((c) => `<option value="${esc(c.slug)}"${(editing?.category || 'assetbench-updates') === c.slug ? ' selected' : ''}>${esc(c.name)}</option>`).join('')}
+                ${NEWS_CATEGORIES.map((c) => `<option value="${esc(c.slug)}"${(normalizeNewsCategorySlug(editing?.category) || 'assetbench-updates') === c.slug ? ' selected' : ''}>${esc(c.name)}</option>`).join('')}
               </select>
             </div>
             <div class="abn-field">
@@ -1150,23 +1193,29 @@ export async function render(container, params = {}) {
 
     const catLink = e.target.closest('[data-cat]');
     if (catLink) {
-      const slugVal = catLink.dataset.cat;
+      const slugVal = normalizeNewsCategorySlug(catLink.dataset.cat) || 'game-dev';
       if (slugVal === 'assetbench-updates') {
         navigate('/news/assetbench');
+      } else if (state.view !== 'latest') {
+        navigate(`/news/category/${slugVal}`);
       } else {
         state.activeCategory = slugVal;
-        if (state.view !== 'latest') {
-          navigate('/news');
-        } else {
-          paint();
-        }
+        history.replaceState(null, '', `/news/category/${slugVal}`);
+        paint();
       }
       return;
     }
 
     const filterBtn = e.target.closest('[data-filter-cat]');
     if (filterBtn) {
-      state.activeCategory = filterBtn.dataset.filterCat;
+      const nextCat = filterBtn.dataset.filterCat || 'all';
+      state.activeCategory = nextCat;
+      const nextUrl = nextCat === 'all' ? '/news' : `/news/category/${nextCat}`;
+      history.replaceState(null, '', nextUrl);
+      const catMeta = nextCat !== 'all' ? CATEGORY_MAP[nextCat] : null;
+      document.title = catMeta
+        ? `${catMeta.shortName} News — AssetBench Newsroom`
+        : 'AssetBench Newsroom — Technology, 3D Pipelines & Game Dev News | Asset Bench';
       paint();
       return;
     }

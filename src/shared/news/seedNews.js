@@ -6,6 +6,20 @@
 
 export const NEWS_CATEGORIES = [
   {
+    slug: 'releases',
+    name: 'Releases',
+    shortName: 'Releases',
+    navGroup: 'Releases',
+    description: 'New and updated games published on AssetBench.',
+  },
+  {
+    slug: 'game-dev',
+    name: 'Game Dev',
+    shortName: 'Game Dev',
+    navGroup: 'Game Dev',
+    description: 'Engine architecture, studio production, shipping logs, physics solvers, lighting, and independent game development.',
+  },
+  {
     slug: 'ai-generative',
     name: 'AI & Generative Technology',
     shortName: 'AI & Generative',
@@ -20,25 +34,11 @@ export const NEWS_CATEGORIES = [
     description: 'Subdivision topology, USD interchange, rigging automation, motion capture, and look-dev pipelines.',
   },
   {
-    slug: 'game-development',
-    name: 'Game Development',
-    shortName: 'Game Development',
-    navGroup: 'Game Development',
-    description: 'Engine architecture, physically based lighting, physics solvers, audio systems, and studio engineering.',
-  },
-  {
-    slug: 'browser-threejs',
-    name: 'Browser Games & Three.js',
-    shortName: 'Browser & Three.js',
-    navGroup: '3D',
-    description: 'WebGPU shaders, Three.js scene optimization, WebAssembly runtimes, and zero-install 3D web experiences.',
-  },
-  {
-    slug: 'indie-dev',
-    name: 'Indie Developer News',
-    shortName: 'Indie Dev',
-    navGroup: 'Industry',
-    description: 'Small-team shipping logs, self-publishing economics, studio portraits, and creative independence.',
+    slug: 'web-games',
+    name: 'Web Games',
+    shortName: 'Web Games',
+    navGroup: 'Web Games',
+    description: 'WebGPU shaders, Three.js scene optimization, WebAssembly runtimes, and zero-install browser games.',
   },
   {
     slug: 'digital-art',
@@ -58,7 +58,80 @@ export const NEWS_CATEGORIES = [
 
 export const CATEGORY_MAP = Object.fromEntries(NEWS_CATEGORIES.map((c) => [c.slug, c]));
 
+export const LEGACY_CATEGORY_SLUGS = Object.freeze({
+  'game-development': 'game-dev',
+  'indie-dev': 'game-dev',
+  'browser-threejs': 'web-games',
+  'browser-and-threejs': 'web-games',
+});
+
+export function normalizeNewsCategorySlug(rawSlug) {
+  const slug = String(rawSlug || '').trim().toLowerCase();
+  if (!slug) return null;
+  if (CATEGORY_MAP[slug]) return slug;
+  const mapped = LEGACY_CATEGORY_SLUGS[slug];
+  return mapped && CATEGORY_MAP[mapped] ? mapped : null;
+}
+
 export const SEED_NEWS_ARTICLES = [
+  {
+    "id": "art-small-physics-engine-launch-2026",
+    "slug": "small-physics-engine-browser-3d-ragdoll-collider-workbench",
+    "title": "Meet Simple Physics: Browser-Local 3D Ragdolls, Colliders & Rigid-Body Stacking",
+    "subtitle": "Test 6-DOF ragdoll colliders, weapon sweep collisions, cannon-es rigid-body drops, convex hull simplification, spring bones, and UCX_ collision mesh retopology right in your browser.",
+    "summary": "AssetBench launches Simple Physics — a zero-install 3D physics workbench combining 7 interactive physics and collision workflows with direct Unreal UCX_, Unity, and Godot GLB export.",
+    "category": "assetbench-updates",
+    "tags": [
+      "Simple Physics",
+      "3D Physics",
+      "Ragdoll",
+      "Colliders",
+      "UCX",
+      "cannon-es"
+    ],
+    "author": {
+      "name": "AssetBench Editorial",
+      "role": "Product & Tools Desk",
+      "bio": "Release notes, engineering deep dives, and creator workflows from the AssetBench Studio in London.",
+      "handle": "@assetbench"
+    },
+    "heroImage": "/thumbnails/small-physics-engine.webp?v=4",
+    "heroImageAlt": "Simple Physics running live 6-DOF ragdoll bone colliders, weapon collision sweeps, and rigid-body simulation inside AssetBench",
+    "heroImageCaption": "Fig. 1 — Simple Physics workbench displaying live 6-DOF bone colliders, hitboxes, and real-time physics telemetry at assetbench.co.uk/small-physics-engine.",
+    "featured": true,
+    "breaking": true,
+    "status": "published",
+    "publishedAt": "2026-12-13T13:45:00.000Z",
+    "scheduledAt": null,
+    "updatedAt": "2026-12-13T13:45:00.000Z",
+    "createdAt": "2026-12-13T13:40:00.000Z",
+    "readTimeMinutes": 4,
+    "blocks": [
+      {
+        "type": "paragraph",
+        "text": "Setting up reliable physics colliders usually means bouncing back and forth between Blender, custom engine import scripts, and slow play-in-editor test loops. Today we are shipping Simple Physics on AssetBench — an interactive, 100% browser-local 3D physics workbench that lets you build, inspect, simulate, and export game-ready colliders in seconds."
+      },
+      {
+        "type": "heading",
+        "level": 2,
+        "text": "Seven Live Physics Workflows in One Studio"
+      },
+      {
+        "type": "paragraph",
+        "text": "Drop any GLB or glTF character or prop into the viewport — or test immediately on the built-in rigged studio robot, ornate helm, iron-bound chest, and gothic pillar — and switch seamlessly across seven real-time modes: 6-DOF Character Ragdoll & Hitboxes, Weapon & Shield Sweep Collision Testing, cannon-es Rigid-Body Drop Stacking, Convex Hull & Compound Box Collider Simplification, Centre-of-Mass & Open-Edge Physics Diagnostics, Spring Bone Secondary Motion Baking, and Collision Mesh Retopology."
+      },
+      {
+        "type": "callout",
+        "title": "Engine-Ready UCX_ & Binary GLB Export",
+        "text": "Dial in target triangle budgets, skin offsets, hull vertex caps, restitution, and friction while reading live contact normals and kinetic energy telemetry — then click Export GLB to download a clean physics-ready asset formatted for Unreal Engine (UCX_), Unity, Godot, or Three.js."
+      },
+      {
+        "type": "paragraph",
+        "text": "Like every AssetBench tool, Simple Physics runs entirely locally in your browser via Three.js and cannon-es with zero file uploads. Try it now at assetbench.co.uk/small-physics-engine."
+      }
+    ],
+    "internalNotes": "Launch dispatch for Simple Physics."
+  },
   {
     "id": "art-neural-rendering-2026",
     "slug": "neural-material-shaders-redefine-real-time-raytracing",
@@ -146,7 +219,7 @@ export const SEED_NEWS_ARTICLES = [
     "title": "WebGPU & Three.js: Zero-Install 3D Worlds Finally Clear the 60fps Studio Bar",
     "subtitle": "Compute shaders, bindless geometry buffers, and Node Materials turn ordinary browser tabs into credible engines for architectural configurators and playable vertical slices.",
     "summary": "How the latest Three.js WebGPU renderer and WGSL compute pipelines are eliminating draw-call bottlenecks for browser-based games and real-time 3D web platforms.",
-    "category": "browser-threejs",
+    "category": "web-games",
     "tags": [
       "Three.js",
       "WebGPU",
@@ -208,7 +281,7 @@ export const SEED_NEWS_ARTICLES = [
     "title": "Inside the New Wave of Sparse Volumetric Lighting for Open-World Engines",
     "subtitle": "From volcanic canyons to subterranean ruins, hardware-accelerated froxel grids are delivering cinema-grade atmospheric depth without tanking frame pacing.",
     "summary": "Engine architects break down how sparse voxel fog and temporal reprojection bring dramatic atmospheric lighting to mid-tier hardware.",
-    "category": "game-development",
+    "category": "game-dev",
     "tags": [
       "Game Engines",
       "Lighting",
@@ -319,7 +392,7 @@ export const SEED_NEWS_ARTICLES = [
     "title": "Why Five-Person Indie Studios Are Quietly Outshipping Mid-Tier Publishers",
     "subtitle": "Lean asset pipelines, shared shader libraries, and disciplined scope are powering a renaissance of deeply authored independent games across the UK and Europe.",
     "summary": "An inside portrait of small London and Bristol game teams building visually distinctive worlds in under 18 months through modular tooling.",
-    "category": "indie-dev",
+    "category": "game-dev",
     "tags": [
       "Indie Dev",
       "UK Games",
@@ -570,7 +643,7 @@ export const SEED_NEWS_ARTICLES = [
     "title": "[Draft] Q1 2027 Cross-Engine Shader Compiler Latency Report",
     "subtitle": "Internal working draft comparing pipeline state object (PSO) warm-up times across Vulkan, DX12, Metal, and WebGPU.",
     "summary": "Unpublished editorial draft reserved strictly for the private AssetBench Publishing Dashboard.",
-    "category": "game-development",
+    "category": "game-dev",
     "tags": [
       "Shaders",
       "Benchmarks",
@@ -620,7 +693,8 @@ export function sortArticlesDesc(list) {
 
 export function toPublicSummary(article, origin = 'https://www.assetbench.co.uk') {
   const base = String(origin || 'https://www.assetbench.co.uk').replace(/\/+$/, '');
-  const cat = CATEGORY_MAP[article.category] || NEWS_CATEGORIES[0];
+  const canonicalSlug = normalizeNewsCategorySlug(article.category);
+  const cat = (canonicalSlug && CATEGORY_MAP[canonicalSlug]) || CATEGORY_MAP['game-dev'] || NEWS_CATEGORIES[0];
   const imgUrl = article.heroImage || '/news/images/hero-neural-rendering.webp';
   return {
     id: article.id,

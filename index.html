@@ -1,17 +1,17 @@
 <!doctype html>
 <html lang="en">
   <head>
-    <script>/* colour scheme before first paint: Ember unless the visitor picked another (src/main.js, SchemeSwitch.js) */try{var s=localStorage.getItem('ab-scheme');s=s===null?'ember':s;if(s)document.documentElement.dataset.scheme=s}catch(e){document.documentElement.dataset.scheme='ember'}</script>
+    <script>/* colour scheme before first paint: Classic unless the visitor picked another (src/main.js, SchemeSwitch.js) */try{var s=localStorage.getItem('ab-scheme');if(s)document.documentElement.dataset.scheme=s}catch(e){}</script>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>GLB Optimiser, 3D Converters &amp; Game Asset Tools — Asset Bench</title>
     <meta
       name="description"
-      content="30+ free-to-try browser tools for game-ready assets: compress and convert GLB/FBX models, reduce polygons, generate LODs, pack PBR textures, make isometric sprites and more. Nothing is uploaded — 3 free downloads on every tool."
+      content="39 browser tools for game-ready 3D &amp; 2D assets: optimise GLB/FBX models, cut polys, encode KTX2, bake animations &amp; make sprites. 3 free downloads per tool."
     />
     <meta
       name="keywords"
-      content="GLB optimizer, glTF compression, 3D asset tools, reduce polygons, texture compression, game asset pipeline, LOD generator, draco compression, meshopt"
+      content="isometric game maps, 30 degree isometric maps, isometric map packs, isometric sprite generator, GLB optimizer, glTF compression, 3D asset tools, reduce polygons, texture compression, game asset pipeline, LOD generator"
     />
     <link rel="canonical" href="https://www.assetbench.co.uk/" />
     <meta name="robots" content="index, follow" />
@@ -22,7 +22,7 @@
     <meta property="og:title" content="GLB Optimiser, 3D Converters &amp; Game Asset Tools — Asset Bench" />
     <meta
       property="og:description"
-      content="30+ free-to-try browser tools for game-ready assets: compress and convert GLB/FBX models, reduce polygons, generate LODs, pack PBR textures, make isometric sprites and more. Nothing is uploaded — 3 free downloads on every tool."
+      content="39 browser tools for game-ready 3D &amp; 2D assets: optimise GLB/FBX models, cut polys, encode KTX2, bake animations &amp; make sprites. 3 free downloads per tool."
     />
     <meta property="og:url" content="https://www.assetbench.co.uk/" />
     <meta property="og:image" content="https://www.assetbench.co.uk/branding/assetbench-og-1200x630.png" />
@@ -32,7 +32,7 @@
     <meta name="twitter:title" content="GLB Optimiser, 3D Converters &amp; Game Asset Tools — Asset Bench" />
     <meta
       name="twitter:description"
-      content="30+ free-to-try browser tools for game-ready assets: compress and convert GLB/FBX models, reduce polygons, generate LODs, pack PBR textures, make isometric sprites and more. Nothing is uploaded — 3 free downloads on every tool."
+      content="39 browser tools for game-ready 3D &amp; 2D assets: optimise GLB/FBX models, cut polys, encode KTX2, bake animations &amp; make sprites. 3 free downloads per tool."
     />
     <meta name="twitter:image" content="https://www.assetbench.co.uk/branding/assetbench-og-1200x630.png" />
 
@@ -46,7 +46,7 @@
         "name": "Asset Bench",
         "applicationCategory": "DesignApplication",
         "operatingSystem": "Any (runs in browser)",
-        "description": "30+ free-to-try browser tools for game-ready assets: compress and convert GLB/FBX models, reduce polygons, generate LODs, pack PBR textures, make isometric sprites and more. Nothing is uploaded — 3 free downloads on every tool.",
+        "description": "39 browser tools for game-ready 3D & 2D assets: optimise GLB/FBX models, cut polys, encode KTX2, bake animations & make sprites. 3 free downloads per tool.",
         "url": "https://www.assetbench.co.uk/",
         "offers": [
           {
@@ -88,7 +88,7 @@
       }
     </script>
     <link rel="preload" href="/fonts/inter-latin-wght-normal.woff2" as="font" type="font/woff2" crossorigin />
-    <link rel="preload" href="/fonts/space-grotesk-latin-wght-normal.woff2" as="font" type="font/woff2" crossorigin />
+    <link rel="preload" href="/fonts/archivo-latin-wdth-normal.woff2" as="font" type="font/woff2" crossorigin />
     <link rel="stylesheet" href="/src/styles/reset.css" />
     <link rel="stylesheet" href="/src/styles/fonts.css" />
     <link rel="stylesheet" href="/src/styles/variables.css" />
@@ -101,6 +101,7 @@
     <link rel="stylesheet" href="/src/styles/effects.css" />
     <link rel="stylesheet" href="/src/styles/promo-bot.css" />
     <link rel="stylesheet" href="/src/styles/schemes.css" />
+    <link rel="stylesheet" href="/src/styles/forge.css" />
   </head>
   <body>
     <div id="app"></div>

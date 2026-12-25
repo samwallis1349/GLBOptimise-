@@ -1,0 +1,38 @@
+/* AI Game-Ready Optimiser tool page: edge to edge, like the .ab-wb workbenches (studio-workbench.css). */
+.agro-frame-wrap {
+  position: relative;
+  margin: 8px 0 18px;
+  background: transparent;
+}
+
+.agro-frame {
+  display: block;
+  width: 100%;
+  height: 920px;
+  min-height: 760px;
+  border: 0;
+  background: var(--bg, #0b0b0d);
+  transition: background-color 140ms ease, border-color 140ms ease;
+}
+
+/* Pop-out desktop widget keeps edge-to-edge fit */
+body.is-tool-widget .agro-page {
+  width: 100%;
+  padding: 0;
+}
+
+body.is-tool-widget .agro-frame-wrap {
+  max-width: none;
+  margin: 0;
+  padding: 0;
+  height: calc(100vh - 44px);
+  min-height: 440px;
+}
+
+body.is-tool-widget .agro-frame {
+  height: 100% !important;
+  min-height: 440px;
+  border: 0;
+  border-radius: 0;
+  box-shadow: none;
+}

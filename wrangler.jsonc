@@ -23,7 +23,7 @@
     // straight from the static assets.
     // /checkout: the Worker hands the buyer to Stripe Checkout (worker/stripe.js, 16 Nov 2026).
     // /vault/*: live Vault listings (worker/vault.js) - the built file when there is one, else the listing from KV.
-    "run_worker_first": ["/api/*", "/go/*", "/checkout", "/vault/*", "/shop/*", "/news/*", "/rss.xml"]
+    "run_worker_first": ["/api/*", "/sitemap.xml", "/banner-media", "/banners-feed.json", "/go/*", "/dl/*", "/games", "/games/*", "/checkout", "/vault/*", "/shop/*", "/news", "/news/*", "/rss.xml"]
   },
   // The Cloud API (/api/v1) encodes KTX2 textures and simplifies meshes on
   // the Worker, which needs more than the default 30 s of CPU per request.
@@ -49,8 +49,27 @@
   "kv_namespaces": [{ "binding": "TRIALS", "id": "1bbbbc6dc36f40268430887895a49835" }],
   // 💷 Paid character packs (21 Nov): the private R2 bucket the £3 downloads come from (worker/packs.js).
   "r2_buckets": [{ "binding": "PACKS", "bucket_name": "assetbench-packs" }],
-  // Tool usage (opens + runs per tool): one Durable Object, so no count is lost (worker/index.js UsageCounter).
+  // Tool usage (opens + runs + downloads per tool): one Durable Object, so no count is lost (worker/index.js UsageCounter).
   "durable_objects": { "bindings": [{ "name": "USAGE", "class_name": "UsageCounter" }] },
-  "migrations": [{ "tag": "v1-usage-counter", "new_sqlite_classes": ["UsageCounter"] }]
+  "migrations": [{ "tag": "v1-usage-counter", "new_sqlite_classes": ["UsageCounter"] }],
+  // INF-01: Nightly 03:00 UTC backup of critical KV records (licences, API keys, sales, subscribers) to private R2 (backups/kv-YYYY-MM-DD.json).
+  "triggers": { "crons": ["0 3 * * *"] },
+  // INF-02: Staging environment — fill in staging KV/R2 IDs + Stripe test price IDs, then deploy with: npx wrangler deploy --env staging
+  "env": {
+    "staging": {
+      "name": "glboptimise-staging",
+      "workers_dev": true,
+      // 16 Dec 2026: routes and crons ARE inherited by environments - without these two lines a staging deploy takes
+      // over www.assetbench.co.uk and the other live domains (it did, for a few minutes; fixed with wrangler triggers deploy)
+      "routes": [],
+      "triggers": { "crons": [] },
+      "vars": {
+        "TRIAL_GENERATION": "staging-1",
+        "MAIL_FROM": "Asset Bench Staging <keys@assetbench.co.uk>"
+      },
+      "ai": { "binding": "AI" },
+      "durable_objects": { "bindings": [{ "name": "USAGE", "class_name": "UsageCounter" }] }
+    }
+  }
   // Optional secret salt for the IP hash: npx wrangler secret put TRIAL_SALT
 }

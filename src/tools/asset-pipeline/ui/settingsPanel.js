@@ -42,16 +42,16 @@ const sizeOptions = MAX_SIZE_CHOICES.map((v) => [String(v), v === 0 ? 'Original'
 export function renderSettingsPanel(host, { formats }) {
   host.innerHTML = [
     `<div class="ap-presets">
-      <div class="ap-ai-box" style="margin-bottom:10px;padding:9px 10px;border:1px solid rgba(251,191,36,.35);background:rgba(251,191,36,.06);">
-        <div style="display:flex;align-items:center;justify-content:space-between;gap:6px;margin-bottom:6px;">
-          <span style="font-size:11px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:#fbbf24;">✨ AI Pipeline Architect</span>
-          <span style="font-size:10px;opacity:.7;">Free · Workers AI</span>
+      <div class="ap-ai-box">
+        <div class="ap-ai-head">
+          <span class="ap-ai-title">✨ AI Pipeline Architect</span>
+          <span class="ap-ai-sub">Free · Workers AI</span>
         </div>
-        <div style="display:flex;gap:6px;">
-          <input type="text" data-ai-goal placeholder="e.g. Quest 3 in Unity under 2 MB, keep animations" style="flex:1;min-width:0;padding:6px 8px;font-size:12px;background:#080e1a;border:1px solid rgba(148,163,184,.25);color:#e6edf7;">
-          <button type="button" data-ai-apply style="padding:6px 10px;font-size:11.5px;font-weight:700;background:#fbbf24;color:#0a0a0a;border:0;cursor:pointer;white-space:nowrap;">Configure</button>
+        <div class="ap-ai-row">
+          <input type="text" data-ai-goal placeholder="e.g. Quest 3 in Unity under 2 MB, keep animations">
+          <button type="button" class="ab-wb__btn ab-wb__btn--amber" data-ai-apply>Configure</button>
         </div>
-        <p class="ap-note" data-ai-msg style="margin:6px 0 0;"></p>
+        <p class="ap-note" data-ai-msg></p>
       </div>
       ${select('engine', 'Engine / platform preset', Object.entries(ENGINE_PRESETS).map(([k, v]) => [k, v.label]))}
       <div class="ap-field"><span>Optimisation mode</span><div class="ap-seg" role="group" aria-label="Optimisation mode">${Object.entries(MODES).map(([k, m]) => `<button type="button" data-mode="${k}" title="${esc(m.blurb)}">${esc(m.label)}</button>`).join('')}</div></div>

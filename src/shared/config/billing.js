@@ -37,6 +37,10 @@ export const payMethodsHtml = (cls = 'pay-methods') => `<div class="${cls}">
 
 export const DONATE_URL = 'https://www.paypal.com/ncp/payment/SUD2ZPA339KCY';
 
+/** Small £3 "Buy dev a coffee" tip via Stripe Checkout (/checkout?plan=coffee). */
+export const COFFEE_CHECKOUT_URL = '/checkout?plan=coffee&from=/';
+export const COFFEE_PRICE_LABEL = '£3';
+
 /**
  * Lifetime (internal plan ID 'allaccess' so existing All Access keys keep working):
  * £39.99 once, every current and future tool unlocked forever, plus 1,000 Cloud API operations/month and all extensions.

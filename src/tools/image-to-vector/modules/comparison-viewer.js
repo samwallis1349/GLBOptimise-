@@ -26,31 +26,31 @@ export function createComparisonViewer(stageHostEl, beforeHostEl) {
     highlightLayerId: null,
   };
 
-  // BAY 1: Hero Vector SVG / Enhanced Output + Split Slider Stage
+  // CENTER STAGE: Hero Vector SVG / Enhanced Output + Split Slider Stage
   stageHostEl.innerHTML = `
     <div class="vf-hero-stage-shell">
-      <span class="vf-corner-accent vf-corner-accent-tl" aria-hidden="true"></span>
-      <span class="vf-corner-accent vf-corner-accent-br" aria-hidden="true"></span>
-
-      <!-- Top-Left Floating HUD Badge -->
-      <div class="vf-hud-left">
-        <p class="vf-hud-title">Editable Vector SVG</p>
-        <div class="vf-hud-meta">
-          <span class="vf-hud-amber" data-hud="layers">—</span>
-          <span class="vf-hud-sep">·</span>
-          <span data-hud="paths">— paths</span>
-          <span class="vf-hud-sep">·</span>
-          <span data-hud="size">—</span>
-        </div>
+      <!-- Top-Center Floating Viewport Toolbar (.ab-wb__vbar) -->
+      <div class="ab-wb__vbar vf-stage-dock" role="toolbar" aria-label="Viewport display and zoom controls">
+        <button type="button" class="ab-wb__vbtn vf-dock-btn is-active" data-mode="two-up" title="Side-by-side Before and After viewports">2-Up</button>
+        <button type="button" class="ab-wb__vbtn vf-dock-btn" data-mode="split" title="Interactive Before / After split slider">Split</button>
+        <span class="ab-wb__vsep vf-dock-sep" aria-hidden="true"></span>
+        <button type="button" class="ab-wb__vbtn ab-wb__vbtn--emerald vf-dock-btn" data-action="checker" title="Cycle transparency grid (Dark / Light / Solid)">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="vf-ico-xs" aria-hidden="true"><rect x="3" y="3" width="7" height="7"/><rect x="14" y="3" width="7" height="7"/><rect x="14" y="14" width="7" height="7"/><rect x="3" y="14" width="7" height="7"/></svg>
+          <span class="vf-grid-label">Grid</span>
+        </button>
+        <span class="ab-wb__vsep vf-dock-sep" aria-hidden="true"></span>
+        <button type="button" class="ab-wb__vbtn vf-dock-btn vf-dock-icon" data-action="zoom-out" title="Zoom out">−</button>
+        <span class="ab-wb__val-badge vf-zoom-readout">100%</span>
+        <button type="button" class="ab-wb__vbtn vf-dock-btn vf-dock-icon" data-action="zoom-in" title="Zoom in">+</button>
+        <button type="button" class="ab-wb__vbtn vf-dock-btn" data-action="zoom-fit" title="Fit to viewport">Fit</button>
+        <span class="ab-wb__vsep vf-dock-sep" aria-hidden="true"></span>
+        <button type="button" class="ab-wb__vbtn ab-wb__vbtn--amber vf-dock-btn vf-dock-svg" data-export="svg" disabled title="Download validated editable SVG">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="vf-ico-xs" aria-hidden="true"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
+          <span>SVG</span>
+        </button>
       </div>
 
-      <!-- Top-Right Compact Interaction Hint + Validation Pill -->
-      <div class="vf-hud-right">
-        <span class="vf-hud-hint">Drag pan · Scroll zoom</span>
-        <span class="vf-valid-badge" data-valid="idle">Idle</span>
-      </div>
-
-      <!-- In-Viewport Busy Overlay (shown during AI Colouring Page & FSR Upscaling) -->
+      <!-- In-Viewport Busy Overlay (shown during FSR Upscaling & heavy passes) -->
       <div class="vf-vp-busy" hidden aria-live="polite">
         <div class="vf-busy-card">
           <span class="vf-spinner" aria-hidden="true"></span>
@@ -80,7 +80,7 @@ export function createComparisonViewer(stageHostEl, beforeHostEl) {
         </div>
       </div>
 
-      <!-- SPLIT SLIDER VIEW (in-place inside Bay 1 hero stage) -->
+      <!-- SPLIT SLIDER VIEW (in-place inside center stage) -->
       <div class="vf-vp-stage vf-hero-stage vf-split-stage vf-checker-dark" data-pan-stage="split" tabindex="0" hidden aria-label="Before and after split comparison viewport">
         <div class="vf-vp-canvas vf-split-canvas">
           <div class="vf-pan-layer">
@@ -109,25 +109,19 @@ export function createComparisonViewer(stageHostEl, beforeHostEl) {
         </div>
       </div>
 
-      <!-- Bottom-Center Floating Control Dock -->
-      <div class="vf-stage-dock" role="toolbar" aria-label="Viewport display and zoom controls">
-        <button type="button" class="vf-dock-btn is-active" data-mode="two-up" title="Side-by-side Before and After viewports">2-Up</button>
-        <button type="button" class="vf-dock-btn" data-mode="split" title="Interactive Before / After split slider">Split</button>
-        <span class="vf-dock-sep" aria-hidden="true"></span>
-        <button type="button" class="vf-dock-btn" data-action="checker" title="Cycle transparency grid (Dark / Light / Solid)">
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="vf-ico-xs vf-ico-amber" aria-hidden="true"><rect x="3" y="3" width="7" height="7"/><rect x="14" y="3" width="7" height="7"/><rect x="14" y="14" width="7" height="7"/><rect x="3" y="14" width="7" height="7"/></svg>
-          <span class="vf-grid-label">Grid</span>
-        </button>
-        <span class="vf-dock-sep" aria-hidden="true"></span>
-        <button type="button" class="vf-dock-btn vf-dock-icon" data-action="zoom-out" title="Zoom out">−</button>
-        <span class="vf-zoom-readout">100%</span>
-        <button type="button" class="vf-dock-btn vf-dock-icon" data-action="zoom-in" title="Zoom in">+</button>
-        <button type="button" class="vf-dock-btn" data-action="zoom-fit" title="Fit to viewport">Fit</button>
-        <span class="vf-dock-sep" aria-hidden="true"></span>
-        <button type="button" class="vf-dock-btn vf-dock-svg" data-export="svg" disabled title="Download validated editable SVG">
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="vf-ico-xs vf-ico-amber" aria-hidden="true"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
-          <span>SVG</span>
-        </button>
+      <!-- Bottom-Center Floating Telemetry Pill (.ab-wb__vfoot) -->
+      <div class="ab-wb__vfoot vf-hud-foot">
+        <span class="ab-wb__vfoot-brand">ASSETBENCH</span>
+        <span class="ab-wb__val-badge vf-hud-title">Editable Vector SVG</span>
+        <span class="vf-hud-meta">
+          <span class="vf-hud-amber" data-hud="layers">—</span>
+          <span class="vf-hud-sep">·</span>
+          <span data-hud="paths">— paths</span>
+          <span class="vf-hud-sep">·</span>
+          <span data-hud="size">—</span>
+        </span>
+        <span class="ab-wb__vfoot-hint vf-hud-hint">Drag pan · Scroll zoom</span>
+        <span class="vf-valid-badge" data-valid="idle">Idle</span>
       </div>
     </div>
   `;
@@ -293,7 +287,7 @@ export function createComparisonViewer(stageHostEl, beforeHostEl) {
     );
 
     stage.addEventListener('pointerdown', (e) => {
-      if (!state.originalUrl || draggingSplit || e.target.closest('.vf-split-handle, .vf-stage-dock')) return;
+      if (!state.originalUrl || draggingSplit || e.target.closest('.vf-split-handle, .vf-stage-dock, .vf-hud-foot')) return;
       panning = true;
       panStartX = e.clientX;
       panStartY = e.clientY;

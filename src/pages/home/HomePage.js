@@ -1,105 +1,87 @@
 import { CATEGORIES, GAME_2D_GROUPS, TOOLS, getOrderedTools, PINNED_ORDER, HELD_BELOW, getToolById } from '../../shared/config/tools.js';
-import { dimensionLegend } from '../../shared/components/ToolCard.js';
 import { BentoCard } from '../../shared/components/BentoCard.js';
-import { homeSections, advertPlaces, sectionSpans, endsRow } from '../../shared/config/homeLayout.js';
+import { homeSections, advertPlaces, sectionSpans, wideSpans, endsRow } from '../../shared/config/homeLayout.js';
 import { WinnerCard } from '../../shared/components/WinnerCard.js';
 import { cachedUsageCounts, cachedUsageRuns, fetchUsageCounts, formatRunCount, rankByUsage } from '../../services/UsageService.js';
 import { initCursorSpotlight } from '../../shared/effects/CursorSpotlight.js';
 import { iconSvg } from '../../shared/utils/icons.js';
-import { openCommandPalette } from '../../shared/effects/CommandPalette.js';
+import { BenchHero } from './bench-hero/BenchHero.js';
 import { ColossusHero } from './wizard-hero/ColossusHero.js';
-import { DONATE_URL, FREE_USES, FULL_ACCESS_CHECKOUT_URL, FULL_ACCESS_PRICE_LABEL, PRICE_LABEL, isUnlocked } from '../../shared/config/billing.js';
+import { DONATE_URL, FREE_USES, FULL_ACCESS_PRICE_LABEL, PRICE_LABEL } from '../../shared/config/billing.js';
 import { AdvertCard } from '../../shared/components/AdvertCard.js';
 import { TOOL_PRICE_LABEL } from '../../shared/config/toolProducts.js';
 import { AdSenseAd } from '../../shared/components/AdSenseAd.js';
-import { VsCodeApi } from './vscode-api/VsCodeApi.js';
 import { VaultStrip } from './VaultStrip.js';
 import { FisheyeToolLens } from './FisheyeToolLens.js';
-import { openExtensionsModal, EXTENSION_ICON } from '../../shared/components/ExtensionsModal.js';
-import { openPopoutPreviewModal } from '../../shared/components/ToolWidget.js';
 import { ApiKeyCard } from '../../shared/components/ToolApiModal.js';
+import { HomeNews, InlineNewsCard } from './HomeNews.js';
+import { ShopSwipeWidget } from './ShopSwipeWidget.js';
+import { ToolChooser } from './ToolChooser.js';
+import { GamesWidget } from './GamesWidget.js';
 
 const LIVE_STATUSES = new Set(['available', 'beta']);
 
 export function render(container) {
   container.innerHTML = '';
 
+  const benchHero = BenchHero({ onAbout: openAboutPopupModal });
   const heroVisual = ColossusHero();
   const toolLens = FisheyeToolLens();
+  const toolChooser = ToolChooser();
+  const gamesWidget = GamesWidget();
+  const homeNews = HomeNews();
+  const row2News = InlineNewsCard();
   // The one homepage ad sits below the API section, clear of the hero and the
   // pricing strip. AdSenseAd() returns null when ads are off, so nothing renders.
   const ad = AdSenseAd({ placement: 'homepage' });
   // Hero first, so a visitor sees what Asset Bench is before anything else; the Vault strip follows it
   // (14 Nov, user: "un jumble the top of our homepage"). The share bar is hidden on this page (is-home).
   document.body.classList.add('is-home');
-  // 20 Nov (user: "compress the very top of the homepage ... ideally the page would start just above the tools ... it
-  // looks too bulky"): one slim band (name, line, search, free-model button), then straight into the tools. The free
-  // Director model and the Vault strip follow the tools; the lens switcher opens them.
+  // 22 Dec 2026 redesign: the bench hero, then finding a tool (browser, chooser), the shop, the ranked grids, and the
+  // rest. Every module that was here still is; the shop slider and chooser moved out of the grid section to get room.
   container.append(
-    CompactHero(),
-    toolLens.element, // 20 Nov (user: "i still need that fisheye selector at the top of the tools")
-    ToolsBlock(),
-    SupportPanel(),
-    IsoAssetsBlock(),
-    VaultStrip(),
+    benchHero.element,
+    toolLens.element,
+    Band('home-find', toolChooser.element),
+    Band('home-shop', ShopSwipeWidget()),
+    ToolsBlock(row2News.element),
     FreeModelSection(heroVisual.element),
+    gamesWidget.element,
+    homeNews.element,
     PricingStrip(),
-    VsCodeApi(),
+    VaultStrip(),
     ...(ad ? [ad] : []),
-    CTAPanel()
+    SupportPanel(),
+    CTAPanel(),
+    ApiKeyBottomSection()
   );
 
   const disposeSpotlight = initCursorSpotlight(container);
+  const disposeBench = benchHero.mount();
   const disposeHero = heroVisual.mount();
   const disposeLens = toolLens.mount();
+  const disposeChooser = toolChooser.mount();
+  const disposeGames = gamesWidget.mount();
 
   return () => {
     document.body.classList.remove('is-home');
     disposeSpotlight();
+    disposeBench();
     disposeHero();
     disposeLens();
+    disposeChooser();
+    disposeGames();
+    homeNews.dispose();
+    row2News.dispose();
   };
 }
 
-function CompactHero() {
-  const hero = document.createElement('section');
-  hero.className = 'hero-compact container';
-  hero.dataset.layoutEditable = '';
-  hero.dataset.layoutId = 'home-hero';
-  hero.dataset.layoutName = 'Hero';
-  hero.setAttribute('data-layout-lock-children', '');
-  const liveCount = TOOLS.filter((t) => LIVE_STATUSES.has(t.status)).length;
-  const shortcut = navigator.platform?.includes('Mac') ? '⌘K' : 'Ctrl K';
-  hero.innerHTML = `
-    <div class="hero-compact__text">
-      <h1 class="hero-compact__title">ASSET <span class="accent">BENCH</span><span class="visually-hidden">: browser tools and isometric art for game-ready assets</span></h1>
-      <p class="hero-compact__line">${liveCount} browser tools for game-ready 3D and 2D assets. <span>They run on your device.</span></p>
-      ${isUnlocked() ? '' : `<a class="hero-compact__offer" href="${FULL_ACCESS_CHECKOUT_URL}" target="_blank" rel="noopener" title="Every tool unlocked while subscribed, plus 1,000 Cloud API operations a month. Cancel any time."><b>All ${liveCount} tools</b> · ${FULL_ACCESS_PRICE_LABEL}</a>`}
-    </div>
-    <div class="hero-compact__actions">
-      <button type="button" class="hero-finder__search hero-compact__search" aria-label="Search Asset Bench tools">
-        ${iconSvg('search', { class: 'hero-finder__icon' })}
-        <span class="hero-finder__placeholder">What do you need to do?</span>
-        <kbd class="hero-finder__kbd">${shortcut}</kbd>
-      </button>
-      <button type="button" class="btn btn--secondary hero-compact__free">Free 3D model ↓</button>
-    </div>
-    <div class="hero-compact__legend">${dimensionLegend()}
-      <button type="button" class="hero-split__link" data-what-is>${iconSvg('info')} What is Asset Bench?</button>
-      <button type="button" class="hero-split__link" data-popout-preview>${iconSvg('popout')} Desktop widgets</button>
-      <button type="button" class="hero-split__link" data-extensions>${EXTENSION_ICON} Browser extensions</button>
-    </div>
-  `;
-  hero.querySelector('.hero-compact__search').addEventListener('click', () => openCommandPalette());
-  hero.querySelector('[data-what-is]').addEventListener('click', () => openAboutPopupModal(liveCount));
-  hero.querySelector('[data-popout-preview]').addEventListener('click', () => openPopoutPreviewModal());
-  hero.querySelector('[data-extensions]').addEventListener('click', () => openExtensionsModal());
-  hero.querySelector('.hero-compact__free').addEventListener('click', () => {
-    const form = document.getElementById('free-model');
-    form?.scrollIntoView({ behavior: 'smooth', block: 'center' });
-    form?.querySelector('input')?.focus({ preventScroll: true });
-  });
-  return hero;
+/** A full-width band holding one of the page's big modules, on the bento tokens. */
+function Band(name, el) {
+  const section = document.createElement('section');
+  section.className = `home-band home-bento container ${name}`;
+  section.append(el);
+  return section;
 }
 
 function openAboutPopupModal(liveCount) {
@@ -165,11 +147,29 @@ function mockupStudio() {
   studioEl.style.gridColumn = '1 / -1';
   studioEl.innerHTML = `
     <header class="home-mockup-studio__head"><h2>Mockup Studio</h2><p>Put your art on tees, hoodies, caps, totes, mugs and phone cases. Spin it in 3D and save a PNG. <a class="home-mockup-studio__link" href="/merch-studio">Open Merch Studio tool →</a></p></header>
-    <iframe class="home-mockup-studio__frame" src="/tools/mockup-studio/index.html?embed=1" title="Asset Bench Mockup Studio" loading="lazy" allow="fullscreen"></iframe>`;
+    <iframe class="home-mockup-studio__frame" data-src="/tools/mockup-studio/index.html?embed=1" title="Asset Bench Mockup Studio" loading="lazy" allow="fullscreen"></iframe>`;
+  // PERF-05: Defer loading the embedded Mockup Studio iframe until the user scrolls close to it.
+  const frame = studioEl.querySelector('iframe[data-src]');
+  const loadFrame = () => {
+    if (frame && !frame.getAttribute('src')) {
+      frame.setAttribute('src', frame.dataset.src);
+    }
+  };
+  if (typeof IntersectionObserver !== 'undefined') {
+    const io = new IntersectionObserver((entries) => {
+      if (entries.some((e) => e.isIntersecting)) {
+        loadFrame();
+        io.disconnect();
+      }
+    }, { rootMargin: '400px 0px' });
+    io.observe(studioEl);
+  } else {
+    loadFrame();
+  }
   return studioEl;
 }
 
-function ToolsBlock() {
+function ToolsBlock(row2NewsEl = null) {
   const section = document.createElement('section');
   section.className = 'home-tools home-bento container';
   section.dataset.layoutEditable = '';
@@ -177,24 +177,11 @@ function ToolsBlock() {
   section.dataset.layoutName = 'Tools';
   section.setAttribute('data-layout-lock-children', '');
 
-  const catNav = document.createElement('nav');
-  catNav.className = 'home-cat-nav';
-  catNav.setAttribute('aria-label', 'Tool categories');
-  catNav.innerHTML = `
-    <span class="home-cat-nav__label">Categories:</span>
-    <button type="button" class="home-cat-nav__pill" data-cat="" aria-pressed="true">All Tools <span class="home-cat-nav__count">${TOOLS.length}</span></button>
-    ${CATEGORIES.map((c) => {
-      const cnt = TOOLS.filter((t) => t.category === c.id && t.status !== 'paused').length;
-      return `<button type="button" class="home-cat-nav__pill" data-cat="${c.id}" aria-pressed="false">${iconSvg(c.icon, { class: 'home-cat-nav__icon' })}<span>${c.label}</span><span class="home-cat-nav__count">${cnt}</span></button>`;
-    }).join('')}
-    <a class="home-cat-nav__pill" href="#home-iso">${iconSvg('grid', { class: 'home-cat-nav__icon' })}<span>Isometric &amp; 2D</span></a>
-  `;
-  section.appendChild(catNav);
-  section.appendChild(ApiKeyCard());
+  // 16 Dec 2026 (user): the thin "Browse Categories" menu is gone from the home page; the grid shows every category.
 
   const grid = document.createElement('div');
   grid.className = 'bento';
-  let activeCat = '';
+  const activeCat = ''; // the category filter went with the Browse Categories menu
   let latestCounts = cachedUsageCounts();
   let latestRuns = cachedUsageRuns();
   // The adverts pushed by API (AdvertCard.js): full-width banners half a tool card tall, one every 6 tools (30 Oct, user:
@@ -213,22 +200,15 @@ function ToolsBlock() {
   const fill = (counts, runs = latestRuns) => {
     latestCounts = counts;
     latestRuns = runs;
-    // 1 Dec 2026 (user: "order on most runs put the retargeter top grid and merger top grid"):
-    // Rank every grid by live site-wide runs descending; only 3D Model Viewer stays pinned at slot 0.
-    const byRuns = rankByUsage(getOrderedTools(), runs, PINNED_ORDER);
-    // tools held below the top grid (HELD_BELOW): moved down to their card index if they ranked higher
-    for (const [id, at] of Object.entries(HELD_BELOW)) {
-      const i = byRuns.findIndex((t) => t.id === id);
-      if (i !== -1 && i < at && byRuns.length > at) byRuns.splice(at, 0, ...byRuns.splice(i, 1));
-    }
-    // 2 Dec 2026 (user: "order website tools on their runs!"): one list in run order, not a section per category.
-    const groups = homeSections(byRuns, activeCat);
+    // 21 Dec 2026: Grid 1 = Most used tools (live runs descending), Grid 2 = New tools, Grid 3 = Top views down.
+    const groups = homeSections(getOrderedTools(), activeCat, { runs, views: counts });
     const places = advertPlaces(groups.map((g) => g.tools.length));
     const children = [];
     let rows = 0;
     groups.forEach(({ category, tools }, gi) => {
       children.push(categoryTitle(category, tools.length));
       const spans = sectionSpans(tools.length, { feature: gi === 0 });
+      const wide = wideSpans(spans);
       tools.forEach((tool, i) => {
         const reused = tool.liveViewer && liveCards.has(tool.id);
         const card = reused ? liveCards.get(tool.id) : BentoCard(tool, { runs: runs[tool.id] ?? 0 });
@@ -292,11 +272,14 @@ function ToolsBlock() {
           card.appendChild(xmas);
         }
         card.style.setProperty('--span-c', spans[i].cols);
+        card.style.setProperty('--span-w', wide[i]);
         card.style.setProperty('--span-r', spans[i].rows);
         children.push(card);
-        // Advert card + Mockup Studio after the 3rd tool row.
-        if (endsRow(i, tools.length, gi === 0) && ++rows === 3 && !activeCat) {
-          children.push(row3Post(), mockupStudio());
+        // News card after the 2nd tool row; Advert card + Mockup Studio after the 3rd tool row.
+        if (endsRow(i, tools.length, gi === 0) && !activeCat) {
+          rows += 1;
+          if (rows === 2 && row2NewsEl) children.push(row2NewsEl);
+          if (rows === 3) children.push(row3Post(), mockupStudio());
         }
         const k = places.findIndex((p) => p.group === gi && p.index === i);
         if (k >= 0) children.push(postAt(k));
@@ -304,15 +287,6 @@ function ToolsBlock() {
     });
     grid.replaceChildren(...children);
   };
-  catNav.querySelectorAll('button[data-cat]').forEach((btn) => {
-    btn.addEventListener('click', () => {
-      activeCat = btn.dataset.cat || '';
-      catNav.querySelectorAll('button[data-cat]').forEach((b) => {
-        b.setAttribute('aria-pressed', String((b.dataset.cat || '') === activeCat));
-      });
-      fill(latestCounts, latestRuns);
-    });
-  });
   fill(latestCounts, latestRuns);
   fetchUsageCounts().then((counts) => {
     if (!grid.isConnected) return;
@@ -430,6 +404,14 @@ function CTAPanel() {
   }));
 
   return panel;
+}
+
+function ApiKeyBottomSection() {
+  const section = document.createElement('section');
+  section.className = 'home-api-key container';
+  section.style.marginTop = '24px';
+  section.appendChild(ApiKeyCard());
+  return section;
 }
 
 /** A category's title across the full grid width (the /tools page's group header): icon, name, tool count, blurb. */

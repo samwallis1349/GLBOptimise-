@@ -48,7 +48,7 @@ const STATUS_META: Record<
   },
   failed: {
     label: 'Failed',
-    textClass: 'text-[#ef4444]',
+    textClass: 'text-[#f59e0b]',
     Icon: XCircle,
   },
   'not-measured': {
@@ -79,24 +79,24 @@ export const RightPanel: React.FC<RightPanelProps> = ({
 
   return (
     <div
-      className="fixed inset-0 z-40 bg-[#060a13]/75 flex justify-end p-3"
+      className="fixed inset-0 z-40 bg-[#0b0e15]/75 flex justify-end p-3"
       onClick={onClose}
     >
       <aside
-        className="w-[min(350px,94vw)] h-full bg-[#0d1628] border border-[#94a3b8]/[0.2] shadow-2xl flex flex-col min-h-0 overflow-hidden select-none"
+        className="w-[min(350px,94vw)] h-full bg-[#111622] border border-[#94a3b8]/[0.2] shadow-2xl flex flex-col min-h-0 overflow-hidden select-none"
         onClick={(e) => e.stopPropagation()}
       >
-        <div className="px-4 py-3 border-b border-[#94a3b8]/[0.14] bg-[#0a1120] flex items-center justify-between shrink-0">
+        <div className="px-4 py-3 border-b border-[#94a3b8]/[0.14] bg-[#0f131d] flex items-center justify-between shrink-0">
           <div className="flex items-center gap-2">
             <AssetBenchLogo size="sm" />
-            <span className="text-[12px] font-bold uppercase tracking-wider text-[#ef4444]">
+            <span className="text-[12px] font-bold uppercase tracking-wider text-[#f59e0b]">
               {result ? 'Quality & Deviation' : 'Mesh Analysis'}
             </span>
           </div>
           <button
             type="button"
             onClick={onClose}
-            className="p-1 text-[#a5b4c8] hover:text-[#e6edf7] hover:bg-[#111c31] transition-colors cursor-pointer"
+            className="p-1 text-[#a5b4c8] hover:text-[#e6edf7] hover:bg-[#151b29] transition-colors cursor-pointer"
             aria-label="Close inspector"
           >
             <X className="w-4 h-4" />
@@ -138,7 +138,7 @@ export const RightPanel: React.FC<RightPanelProps> = ({
                 <span className="text-[#a5b4c8]">Non-Manifold</span>
                 <span
                   className={`font-mono tabular-nums ${
-                    analysis.totalNonManifoldEdges > 0 ? 'text-[#ef4444]' : 'text-[#5fce8f]'
+                    analysis.totalNonManifoldEdges > 0 ? 'text-[#f59e0b]' : 'text-[#5fce8f]'
                   }`}
                 >
                   {formatNumber(analysis.totalNonManifoldEdges)}
@@ -250,7 +250,7 @@ export const RightPanel: React.FC<RightPanelProps> = ({
                   <button
                     type="button"
                     onClick={onShowHeatmap}
-                    className="flex items-center gap-1 text-[11px] text-[#38bdf8] hover:text-[#ef4444] transition-colors cursor-pointer"
+                    className="flex items-center gap-1 text-[11px] text-[#38bdf8] hover:text-[#f59e0b] transition-colors cursor-pointer"
                   >
                     <Eye className="w-3 h-3" />
                     <span>Heatmap</span>
@@ -302,7 +302,7 @@ export const RightPanel: React.FC<RightPanelProps> = ({
                 <span className="text-[12px] font-semibold text-[#e6edf7] block">
                   10 Quality Checks
                 </span>
-                <div className="divide-y divide-[#94a3b8]/[0.1] border border-[#94a3b8]/[0.16] bg-[#060a13] overflow-hidden">
+                <div className="divide-y divide-[#94a3b8]/[0.1] border border-[#94a3b8]/[0.16] bg-[#0b0e15] overflow-hidden">
                   {result.qualityChecks.map((check) => {
                     const meta = STATUS_META[check.status];
                     const Icon = meta.Icon;
@@ -313,7 +313,7 @@ export const RightPanel: React.FC<RightPanelProps> = ({
                         <button
                           type="button"
                           onClick={() => setExpandedCheckId(expanded ? null : check.id)}
-                          className="w-full px-3 py-2 text-left hover:bg-[#111c31] transition-colors flex items-center justify-between gap-2 cursor-pointer"
+                          className="w-full px-3 py-2 text-left hover:bg-[#151b29] transition-colors flex items-center justify-between gap-2 cursor-pointer"
                         >
                           <span className="flex items-center gap-1.5 min-w-0">
                             {expanded ? (
@@ -333,7 +333,7 @@ export const RightPanel: React.FC<RightPanelProps> = ({
                           </span>
                         </button>
                         {expanded && (
-                          <div className="px-3 pb-2.5 pt-0.5 text-[10px] text-[#a5b4c8] space-y-0.5 bg-[#0a1120]">
+                          <div className="px-3 pb-2.5 pt-0.5 text-[10px] text-[#a5b4c8] space-y-0.5 bg-[#0f131d]">
                             <div className="font-mono text-[#e6edf7]">{check.summary}</div>
                             <div className="leading-snug">{check.detail}</div>
                           </div>
@@ -345,13 +345,13 @@ export const RightPanel: React.FC<RightPanelProps> = ({
               </section>
             </div>
 
-            <div className="p-3.5 border-t border-[#94a3b8]/[0.14] bg-[#0a1120] space-y-2 shrink-0">
+            <div className="p-3.5 border-t border-[#94a3b8]/[0.14] bg-[#0f131d] space-y-2 shrink-0">
               <div className="grid grid-cols-2 gap-2">
                 <button
                   type="button"
                   disabled={isProcessing}
                   onClick={onQuickExportObj}
-                  className="py-2 px-3 bg-[#ef4444] hover:bg-[#f87171] text-white text-[11px] font-bold flex items-center justify-center gap-1.5 cursor-pointer transition-colors"
+                  className="py-2 px-3 bg-[#f59e0b] hover:bg-[#fbbf24] text-white text-[11px] font-bold flex items-center justify-center gap-1.5 cursor-pointer transition-colors"
                 >
                   <Download className="w-3 h-3" />
                   <span>Quad OBJ</span>
@@ -360,7 +360,7 @@ export const RightPanel: React.FC<RightPanelProps> = ({
                   type="button"
                   disabled={isProcessing}
                   onClick={onQuickExportGlb}
-                  className="py-2 px-3 bg-[#0d1628] hover:border-[#38bdf8]/70 hover:text-[#38bdf8] text-[#e6edf7] border border-[#94a3b8]/[0.2] text-[11px] font-semibold flex items-center justify-center gap-1.5 cursor-pointer transition-colors"
+                  className="py-2 px-3 bg-[#111622] hover:border-[#38bdf8]/70 hover:text-[#38bdf8] text-[#e6edf7] border border-[#94a3b8]/[0.2] text-[11px] font-semibold flex items-center justify-center gap-1.5 cursor-pointer transition-colors"
                 >
                   <Download className="w-3 h-3" />
                   <span>GLB</span>
@@ -370,7 +370,7 @@ export const RightPanel: React.FC<RightPanelProps> = ({
                 type="button"
                 disabled={isProcessing}
                 onClick={onQuickExportReport}
-                className="w-full py-1.5 px-3 bg-transparent hover:bg-[#111c31] text-[#a5b4c8] hover:text-[#e6edf7] border border-[#94a3b8]/[0.16] text-[11px] font-medium transition-colors cursor-pointer"
+                className="w-full py-1.5 px-3 bg-transparent hover:bg-[#151b29] text-[#a5b4c8] hover:text-[#e6edf7] border border-[#94a3b8]/[0.16] text-[11px] font-medium transition-colors cursor-pointer"
               >
                 Download Report (.json)
               </button>

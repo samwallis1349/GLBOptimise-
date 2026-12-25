@@ -143,6 +143,32 @@ test('bots are not counted, and one visitor counts once per open window', async 
   assert.deepEqual(body.runs, { 'pack-pbr': 1 });
 });
 
+test('the Durable Object counter tracks per-tool downloads, item downloads, and daily/24h download totals', async () => {
+  const env = { TRIALS: memoryKv() };
+  env.USAGE = memoryUsage(env);
+  const itemHit = (item, name, category, headers = UA) => new Request('https://x.test/api/usage', {
+    method: 'POST',
+    headers,
+    body: JSON.stringify({ kind: 'item_download', item, name, category }),
+  });
+
+  assert.equal((await worker.fetch(hit('reduce-polys', 'download'), env)).status, 200);
+  assert.equal((await worker.fetch(hit('reduce-polys', 'download'), env)).status, 200);
+  assert.equal((await worker.fetch(hit('alpha-cutout', 'download'), env)).status, 200);
+  assert.equal((await worker.fetch(itemHit('pack:brass-knight', 'Brass Knight', 'Paid Pack'), env)).status, 200);
+  assert.equal((await worker.fetch(itemHit('anim:benchbot-poses', 'BenchBot Poses', 'Animation Pack'), env)).status, 200);
+  assert.equal((await worker.fetch(itemHit('bad item with spaces!!', 'Bad', 'Asset'), env)).status, 400);
+
+  const body = await (await worker.fetch(new Request('https://x.test/api/usage'), env)).json();
+  assert.deepEqual(body.downloads, { 'reduce-polys': 2, 'alpha-cutout': 1 });
+  assert.equal(body.itemDownloads['pack:brass-knight'].count, 1);
+  assert.equal(body.itemDownloads['pack:brass-knight'].name, 'Brass Knight');
+  assert.equal(body.itemDownloads['pack:brass-knight'].category, 'Paid Pack');
+  assert.equal(body.itemDownloads['anim:benchbot-poses'].count, 1);
+  assert.equal(body.byDay.at(-1).downloads, 5);
+  assert.equal(body.last24h.downloads, 5);
+});
+
 test('a paused tool is left out of the grids and lists', () => {
   const paused = TOOLS.filter((t) => t.status === 'paused').map((t) => t.id);
   const listed = getOrderedTools().map((t) => t.id);

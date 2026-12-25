@@ -5,8 +5,15 @@ import { getCategoryById, getToolDimension } from '../config/tools.js';
 import { accentTitle, dimensionTag, escapeHtml, featureChips, formatsLine } from './ToolCard.js';
 import { isToolWidgetOpen, onToolWidgetChange, openToolWidget } from './ToolWidget.js';
 import { openToolApiModal } from './ToolApiModal.js';
-import { cachedUsageRuns } from '../../services/UsageService.js';
-import { runDataIllustrationHtml } from './ToolRunsBadge.js';
+import { FREE_USES, isUnlocked } from '../config/billing.js';
+import { TOOL_PRICE_LABEL } from '../config/toolProducts.js';
+
+/** What it costs to use the tool, on the card itself. */
+function accessLine(tool) {
+  if (tool.free) return '<b>Free</b>, no limits';
+  if (isUnlocked(tool.id)) return '<b>Unlocked</b>';
+  return `<b>${FREE_USES} free</b>, then ${TOOL_PRICE_LABEL} once`;
+}
 
 const canHover = typeof matchMedia === 'function' && matchMedia('(hover: hover) and (pointer: fine)').matches;
 const reduceMotion = typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -33,8 +40,7 @@ export function BentoCard(tool, { runs } = {}) {
   const isAvailable = tool.status === 'available' || tool.status === 'beta';
   const category = getCategoryById(tool.category);
   const clip = toolClip(tool.id);
-  const still = clip?.poster ?? tool.thumbnail;
-  const runCount = runs ?? cachedUsageRuns()[tool.id] ?? 0;
+  const still = tool.thumbnail ?? clip?.poster; // the artwork, not a shrunken screenshot of the interface
 
   const card = document.createElement(tool.liveViewer ? 'div' : 'a');
   card.className = tool.isNew ? 'bento-card bento-card--new' : 'bento-card';
@@ -88,6 +94,7 @@ export function BentoCard(tool, { runs } = {}) {
             </div>`
           : ''
       }
+      ${isAvailable ? `<p class="bento-card__access">${accessLine(tool)}</p>` : ''}
       <div class="bento-card__footer">
         ${cta}
         <div class="bento-card__actions">
@@ -102,7 +109,6 @@ export function BentoCard(tool, { runs } = {}) {
               : ''
           }
         </div>
-        ${runDataIllustrationHtml(tool.id, runCount)}
       </div>
     </div>
   `;
@@ -210,23 +216,41 @@ export function layoutSpans(count) {
 function playOnHover(card, src) {
   const art = card.querySelector('.bento-card__art');
   let video = null;
+  let hovering = false;
+  let preloadObserver = null;
+  const ensureVideo = () => {
+    if (video) return video;
+    video = document.createElement('video');
+    video.className = 'bento-card__clip';
+    video.src = src;
+    video.muted = true;
+    video.loop = true;
+    video.playsInline = true;
+    video.preload = 'auto';
+    video.setAttribute('aria-hidden', 'true');
+    video.addEventListener('playing', () => {
+      if (hovering) card.classList.add('is-playing');
+    });
+    art.appendChild(video);
+    return video;
+  };
+
+  // Fetch and decode the short clip shortly before its card is likely to be
+  // hovered, so playback does not begin with a visible buffering pause.
+  if (typeof IntersectionObserver === 'function') {
+    preloadObserver = new IntersectionObserver(([entry]) => {
+      if (!entry.isIntersecting) return;
+      ensureVideo();
+      preloadObserver.disconnect();
+    }, { rootMargin: '320px 0px', threshold: 0 });
+    preloadObserver.observe(card);
+  }
   card.addEventListener('pointerenter', () => {
-    if (!video) {
-      video = document.createElement('video');
-      video.className = 'bento-card__clip';
-      video.src = src;
-      video.muted = true;
-      video.loop = true;
-      video.playsInline = true;
-      video.preload = 'auto';
-      video.setAttribute('aria-hidden', 'true');
-      video.addEventListener('playing', () => card.classList.add('is-playing'));
-      art.appendChild(video);
-    }
-    video.currentTime = 0;
-    video.play().catch(() => {});
+    hovering = true;
+    ensureVideo().play().catch(() => {});
   });
   card.addEventListener('pointerleave', () => {
+    hovering = false;
     if (!video) return;
     video.pause();
     card.classList.remove('is-playing');

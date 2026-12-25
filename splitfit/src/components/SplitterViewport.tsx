@@ -209,8 +209,8 @@ export const SplitterViewport = forwardRef<ViewportHandle, SplitterViewportProps
       renderer.domElement.addEventListener('webglcontextrestored', handleContextRestored);
 
       const scene = new THREE.Scene();
-      scene.background = new THREE.Color('#0E1218');
-      scene.fog = new THREE.FogExp2('#0E1218', 0.00055);
+      scene.background = new THREE.Color('#0b0e15');
+      scene.fog = new THREE.FogExp2('#0b0e15', 0.00055);
 
       const pmremGenerator = new THREE.PMREMGenerator(renderer);
       const envTexture = pmremGenerator.fromScene(new RoomEnvironment(), 0.04).texture;
@@ -259,7 +259,7 @@ export const SplitterViewport = forwardRef<ViewportHandle, SplitterViewportProps
       // Print Bed Disc & 220mm Millimeter Grid (10mm minor squares)
       const groundGeo = new THREE.CircleGeometry(340, 64);
       const groundMat = new THREE.MeshStandardMaterial({
-        color: 0x121720,
+        color: 0x0f131d,
         roughness: 0.9,
         metalness: 0.1,
       });
@@ -269,7 +269,7 @@ export const SplitterViewport = forwardRef<ViewportHandle, SplitterViewportProps
       groundDisc.receiveShadow = true;
       scene.add(groundDisc);
 
-      const gridHelper = new THREE.GridHelper(240, 24, 0x475569, 0x1e293b);
+      const gridHelper = new THREE.GridHelper(240, 24, 0x334155, 0x1c2334);
       gridHelper.position.y = -0.1;
       scene.add(gridHelper);
 
@@ -857,8 +857,8 @@ export const SplitterViewport = forwardRef<ViewportHandle, SplitterViewportProps
       eng.renderer.toneMappingExposure = props.exposure;
 
       if (props.lightingPreset === 'studio') {
-        eng.scene.background = new THREE.Color('#0E1218');
-        (eng.scene.fog as THREE.FogExp2).color.set('#0E1218');
+        eng.scene.background = new THREE.Color('#0b0e15');
+        (eng.scene.fog as THREE.FogExp2).color.set('#0b0e15');
         eng.keyLight.color.setHex(0xfff1dc);
         eng.keyLight.intensity = 2.1;
         eng.fillLight.color.setHex(0xdbeafe);
@@ -920,7 +920,7 @@ export const SplitterViewport = forwardRef<ViewportHandle, SplitterViewportProps
 
     return (
       <div
-        className={`relative w-full h-full overflow-hidden bg-[#0E1218] ${
+        className={`relative w-full h-full overflow-hidden bg-[#0b0e15] ${
           props.clickToAddFitting ? 'cursor-crosshair' : ''
         }`}
         onDragOver={(e) => {
@@ -941,12 +941,12 @@ export const SplitterViewport = forwardRef<ViewportHandle, SplitterViewportProps
         <div ref={mountRef} className="w-full h-full" />
 
         {isDragOver && (
-          <div className="pointer-events-none fixed inset-0 z-30 flex items-center justify-center bg-[#060a13]/80 border-2 border-dashed border-amber-500/80 m-4 rounded-xl">
+          <div className="pointer-events-none fixed inset-0 z-30 flex items-center justify-center bg-[#0b0e15]/85 border-2 border-dashed border-amber-500/80 m-4 rounded-xl">
             <div className="text-center px-6 py-4">
               <p className="font-display text-xl font-semibold text-amber-400">
                 Drop .STL or .OBJ Model to Split
               </p>
-              <p className="text-sm text-slate-300 mt-1">
+              <p className="text-sm text-[#94a3b8] mt-1">
                 Model will be loaded on the millimeter print bed ready for push-fit slicing
               </p>
             </div>
@@ -954,12 +954,12 @@ export const SplitterViewport = forwardRef<ViewportHandle, SplitterViewportProps
         )}
 
         {contextLost && (
-          <div className="absolute inset-0 z-40 flex items-center justify-center bg-[#060a13]/95 p-6">
-            <div className="max-w-md rounded-xl border border-white/10 bg-[#151921] p-6 text-center">
-              <h2 className="font-display text-lg font-semibold text-white">
+          <div className="absolute inset-0 z-40 flex items-center justify-center bg-[#0b0e15]/95 p-6">
+            <div className="max-w-md rounded-xl border border-[#1f283d] bg-[#111622] p-6 text-center">
+              <h2 className="font-display text-lg font-semibold text-[#f1f5f9]">
                 WebGL Rendering Paused
               </h2>
-              <p className="mt-2 text-sm text-slate-400">
+              <p className="mt-2 text-sm text-[#94a3b8]">
                 The graphics context was interrupted. Waiting for GPU recovery or reload the page.
               </p>
             </div>

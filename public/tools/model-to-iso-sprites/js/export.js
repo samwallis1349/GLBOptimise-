@@ -9,8 +9,8 @@ const nextFrame = () => new Promise((r) => requestAnimationFrame(() => r()));
 const toBlob = (canvas) => new Promise((res, rej) => canvas.toBlob((b) => (b ? res(b) : rej(new Error('The browser could not encode the PNG.'))), 'image/png'));
 
 export async function makeSprites({ stage, sprites, rows, cfg, onProgress = () => {}, signal }) {
-  const { cell, anchor, tileW, fps, loopSafe, inPlace, maxWidth, model, pixel, pixelScale, levels, wantZip, elevation, angle, background = null } = cfg;
-  sprites.configure({ tileW, cell, anchor, pixel, pixelScale, levels, elevation });
+  const { cell, anchor, tileW, fps, loopSafe, inPlace, maxWidth, model, pixel, pixelScale, levels, wantZip, elevation, angle, background = null, view = 'iso', keepFrames = false, base: baseName = null } = cfg;
+  sprites.configure({ tileW, cell, anchor, pixel, pixelScale, levels, elevation, view });
   const layout = layoutSheet(rows, cell, maxWidth);
   const total = countFrames(rows);
   if (layout.width > 16384 || layout.height > 16384) {
@@ -29,14 +29,14 @@ export async function makeSprites({ stage, sprites, rows, cfg, onProgress = () =
   const pctx = probe.getContext('2d', { willReadFrequently: true });
 
   const clipped = [];
-  const singles = wantZip ? [] : null;
+  const singles = wantZip || keepFrames ? [] : null; // keepFrames (18 Dec 2026): the Character Pack reuses each PNG
   let done = 0;
   let k = 0;
   for (const row of rows) {
     stage.setDirection(row.dir);
     for (const f of row.frames) {
       if (signal?.aborted) throw new DOMException('Stopped', 'AbortError');
-      stage.pose(row.clip, f.time, inPlace);
+      stage.pose(row.clip, f.time, row.inPlace ?? inPlace); // a slot's own root lock wins (18 Dec 2026)
       const img = sprites.render();
       const p = layout.placed[k++];
       ctx.drawImage(img, p.x, p.y);
@@ -47,7 +47,7 @@ export async function makeSprites({ stage, sprites, rows, cfg, onProgress = () =
         octx.clearRect(0, 0, cell, cell);
         if (background) { octx.fillStyle = background; octx.fillRect(0, 0, cell, cell); }
         octx.drawImage(img, 0, 0);
-        singles.push({ name: f.name, blob: await toBlob(out) });
+        singles.push({ name: f.name, blob: await toBlob(out), anim: row.anim, dir: row.dir, index: f.index });
       }
       done++;
       if (done % 6 === 0) { onProgress(done / total, `Drawing ${done} of ${total}`); await nextFrame(); }
@@ -55,13 +55,13 @@ export async function makeSprites({ stage, sprites, rows, cfg, onProgress = () =
   }
   onProgress(1, 'Packing the sheet');
   await nextFrame();
-  const base = slug(model) + '-sprites';
-  const atlas = buildAtlas({ image: base + '.png', layout, rows, cell, anchor, fps, loopSafe, tileW, model, angle });
+  const base = baseName || slug(model) + '-sprites';
+  const atlas = buildAtlas({ image: base + '.png', layout, rows, cell, anchor, fps, loopSafe, tileW, model, angle, view });
   const sheetBlob = await toBlob(sheet);
   const json = JSON.stringify(atlas, null, 2);
 
   let zipBlob = null;
-  if (singles) {
+  if (singles && wantZip) {
     if (!window.JSZip) throw new Error('The ZIP library did not load. Check that vendor/jszip.min.js sits next to this tool.');
     const zip = new window.JSZip();
     const folder = zip.folder(slug(model) + '-frames');
@@ -71,7 +71,7 @@ export async function makeSprites({ stage, sprites, rows, cfg, onProgress = () =
   }
 
   const checks = runChecks({ clipped, total, layout, rows, loopSafe, inPlace, travel: cfg.travel ?? {} });
-  return { base, sheet, sheetBlob, json, atlas, zipBlob, layout, total, checks, clipped };
+  return { base, sheet, sheetBlob, json, atlas, zipBlob, layout, total, checks, clipped, frames: keepFrames ? singles : null };
 }
 
 export function runChecks({ clipped, total, layout, rows, loopSafe, inPlace, travel }) {
@@ -84,8 +84,9 @@ export function runChecks({ clipped, total, layout, rows, loopSafe, inPlace, tra
     out.push(loopSafe
       ? { level: 'PASS', text: 'Loops join cleanly (last frame left out so it does not repeat the first)' }
       : { level: 'WARN', text: 'Loop-safe is off: the last frame repeats the first, so loops will stutter' });
-    const moving = Object.entries(travel).filter(([, d]) => d > 0.05);
-    if (moving.length && !inPlace) out.push({ level: 'WARN', text: `${moving.map(([n]) => n).join(', ')} move${moving.length === 1 ? 's' : ''} across the floor. Turn on "Play in place" so the sprite stays on its tile.` });
+    const locked = new Set(rows.filter((r) => r.inPlace ?? inPlace).map((r) => r.anim));
+    const moving = Object.entries(travel).filter(([n, d]) => d > 0.05 && !locked.has(n));
+    if (moving.length) out.push({ level: 'WARN', text: `${moving.map(([n]) => n).join(', ')} move${moving.length === 1 ? 's' : ''} across the floor. Turn on "Play in place" so the sprite stays on its tile.` });
   }
   if (layout.width > 2048 || layout.height > 2048) out.push({ level: 'WARN', text: `Sheet is ${layout.width} × ${layout.height}; some phones prefer 2048 px or less` });
   else out.push({ level: 'PASS', text: 'Sheet fits 2048 px, safe on phones' });

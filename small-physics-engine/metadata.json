@@ -1,0 +1,6 @@
+{
+  "name": "Simple Physics",
+  "description": "Browser-based 3D physics workbench integrating ragdoll colliders, weapon collision testing, collider simplification, physics diagnostics, drop stacking, spring bones, and collision mesh retopology.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

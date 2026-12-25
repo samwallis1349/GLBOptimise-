@@ -78,13 +78,9 @@ export function ToolDropAnywhere(container) {
     e.preventDefault();
     const files = [...(e.dataTransfer?.files ?? [])];
     if (!files.length) return;
-    const inputs = [...container.querySelectorAll('input[type="file"]')].filter((i) => !i.disabled);
-    const input = inputs.find((i) => accepts(i, files[0])) ?? null;
+    const input = inputFor([container, ...frameDocs(container)], files[0]);
     if (!input) return;
-    const transfer = new DataTransfer();
-    for (const f of input.multiple ? files.filter((f) => accepts(input, f)) : [files[0]]) transfer.items.add(f);
-    input.files = transfer.files;
-    input.dispatchEvent(new Event('change', { bubbles: true }));
+    feed(input, files);
   };
   // 1 Dec 2026 (user: "add the ability to press paste and the image appears to tools"): Ctrl+V / Cmd+V with an image
   // (or file) on the clipboard loads it into the tool, on the page or inside its framed app, like a drop would.

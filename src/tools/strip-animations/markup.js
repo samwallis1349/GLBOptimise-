@@ -1,201 +1,226 @@
+import { wbHeader, wbPipeline, wbIcon, WB_ICONS } from '../../shared/components/StudioWorkbench.js';
+
 const ICON = (paths, extra = '') =>
   `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" ${extra}>${paths}</svg>`;
 
 export function stripAnimationsMarkup() {
   return `
-    <div class="sa-page">
-    <main class="sa-main">
-    <div class="sa-shell">
-      <section class="sa-hero">
-        <div id="sa-identity"></div>
-        <div class="hero-benefits">
-          <div class="benefit">
-            ${ICON('<path d="M4 20V10M10 20V4M16 20v-7M22 20V7"/>', 'class="benefit-icon"')}
-            <div>
-              <div class="benefit-title">Real playback</div>
-              <div class="benefit-desc">Preview every clip on the actual model</div>
-            </div>
-          </div>
-          <div class="benefit">
-            ${ICON('<path d="M20 6 9 17l-5-5"/>', 'class="benefit-icon"')}
-            <div>
-              <div class="benefit-title">Explicit keep / remove</div>
-              <div class="benefit-desc">No ambiguous checkboxes</div>
-            </div>
-          </div>
-          <div class="benefit">
-            ${ICON('<line x1="6" y1="12" x2="10" y2="12"/><line x1="8" y1="10" x2="8" y2="14"/><circle cx="15" cy="13" r="1" fill="currentColor" stroke="none"/><circle cx="18" cy="11" r="1" fill="currentColor" stroke="none"/><path d="M17.32 5H6.68a4 4 0 0 0-3.978 3.59c-.006.052-.01.101-.017.152C2.604 9.416 2 14.456 2 16a3 3 0 0 0 3 3c1 0 1.5-.5 2-1l1.414-1.414A2 2 0 0 1 9.828 16h4.344a2 2 0 0 1 1.414.586L17 18c.5.5 1 1 2 1a3 3 0 0 0 3-3c0-1.544-.604-6.584-.685-7.258-.007-.05-.011-.1-.017-.151A4 4 0 0 0 17.32 5Z"/>', 'class="benefit-icon"')}
-            <div>
-              <div class="benefit-title">Rig protected</div>
-              <div class="benefit-desc">Skeleton and bones always preserved</div>
-            </div>
-          </div>
-        </div>
-      </section>
+    <div class="sa-page ab-wb" id="sa-workbench">
+      ${wbHeader({
+        title: 'STRIP ANIMATIONS',
+        subtitle: 'ASSETBENCH.CO.UK · INSPECT · PREVIEW · STRIP · EXPORT',
+        actionId: 'sa-header-export',
+        actionLabel: 'Export GLB',
+        statusId: 'sa-header-status',
+        statusText: 'Rig-Safe · Browser-only',
+        disabled: true,
+      })}
 
-      <div class="sa-notice hidden" id="sa-notice" role="alert">
-        ${ICON('<path d="M12 9v4M12 17h.01"/><path d="M10.29 3.86 1.82 18a1.5 1.5 0 0 0 1.29 2.25h17.78A1.5 1.5 0 0 0 22.18 18L13.71 3.86a1.5 1.5 0 0 0-2.42 0Z"/>')}
+      ${wbPipeline([
+        { num: 1, label: 'Load GLB', active: true, attrs: 'data-wb-step="load"' },
+        { num: 2, label: 'Inspect Clips', attrs: 'data-wb-step="inspect"' },
+        { num: 3, label: 'Mark Remove', attrs: 'data-wb-step="mark"' },
+        { num: 4, label: 'Strip & Verify', attrs: 'data-wb-step="run"' },
+        { num: 5, label: 'Export GLB', attrs: 'data-wb-step="export"' },
+      ], 'Strip Animations pipeline')}
+
+      <div class="ab-wb__notice hidden" id="sa-notice" role="alert">
+        ${wbIcon(WB_ICONS.alert)}
         <span id="sa-notice-text"></span>
-        <button type="button" class="sa-notice-close" id="sa-notice-close" aria-label="Dismiss">
-          ${ICON('<path d="M18 6 6 18M6 6l12 12"/>')}
+        <button type="button" class="ab-wb__notice-close" id="sa-notice-close" aria-label="Dismiss">
+          ${wbIcon(WB_ICONS.close)}
         </button>
       </div>
 
-      <section class="sa-workspace">
-        <!-- ============================ VIEWPORT ============================ -->
-        <div class="sa-panel sa-stage-panel"
-             data-layout-editable data-layout-lock-children
-             data-layout-id="sa-stage-panel" data-layout-name="Strip Animations Viewport">
-          <div class="dropzone sa-dropzone" id="sa-dropzone" tabindex="0" role="button" aria-label="Upload a 3D model">
-            ${ICON('<path d="M7 18a4.5 4.5 0 0 1-1.2-8.84A5.5 5.5 0 0 1 16.3 8a4 4 0 0 1 .7 7.94"/><path d="M12 12v7"/><path d="m9 15 3-3 3 3"/>', 'class="dropzone-icon" stroke-width="1.5"')}
-            <p class="dropzone-title">Drag &amp; drop your own animated model</p>
-            <p class="dropzone-sub">GLB / GLTF</p>
-            <button class="sa-btn sa-btn-primary sa-btn-lg dropzone-btn" id="sa-choose" type="button">
-              ${ICON('<path d="M4 20h16"/><path d="M4 20V8a2 2 0 0 1 2-2h3l2-2h2l2 2h3a2 2 0 0 1 2 2v12"/>')}
-              Choose File
-            </button>
-            <p class="dropzone-hint">Max 500MB</p>
+      <div class="ab-wb__body">
+        <!-- ======================== LEFT RAIL ======================== -->
+        <aside class="ab-wb__rail ab-wb__rail--left ab-wb__scroll">
+          <div class="ab-wb__card">
+            <div class="ab-wb__card-head">
+              <span class="ab-wb__card-title">${wbIcon(WB_ICONS.box)} Source Asset GLB</span>
+              <span class="ab-wb__check-badge" id="sa-file-check" hidden>${wbIcon(WB_ICONS.check)}</span>
+            </div>
+            <div class="ab-wb__file-row">
+              <div class="ab-wb__file-thumb" id="sa-file-thumb">${wbIcon(WB_ICONS.box)}</div>
+              <div class="ab-wb__file-meta">
+                <span class="ab-wb__file-name" id="sa-file-name">No model loaded</span>
+                <span class="ab-wb__file-sub" id="sa-file-sub">Drop animated GLB / glTF</span>
+              </div>
+            </div>
+            <div class="ab-wb__btn-row">
+              <button class="ab-wb__btn" id="sa-upload" type="button">${wbIcon(WB_ICONS.upload)} Load GLB</button>
+              <button class="ab-wb__btn" id="sa-reset-top" type="button">${wbIcon(WB_ICONS.reset)} Reset</button>
+            </div>
             <input type="file" id="sa-file" accept=".glb,.gltf,model/gltf-binary,model/gltf+json" class="visually-hidden" />
           </div>
 
-          <div class="sa-stage hidden" id="sa-stage">
-            <div class="sa-viewports" id="sa-viewports" data-layout="single">
-              <div class="sa-viewport" id="sa-viewport"></div>
+          <div class="ab-wb__card ab-wb__card--amber" id="sa-action-panel">
+            <div class="ab-wb__card-head">
+              <span class="ab-wb__card-title ab-wb__card-title--amber">${wbIcon(WB_ICONS.sparkles)} Strip Tools</span>
             </div>
 
+            <button class="ab-wb__btn ab-wb__btn--amber ab-wb__btn--block ab-wb__btn--lg sa-cta" id="sa-run" type="button" disabled>
+              ${ICON('<path d="M3 6h18"/><path d="M8 6V4a1 1 0 0 1 1-1h6a1 1 0 0 1 1 1v2"/><path d="M19 6v13a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6"/><path d="M10 11v6M14 11v6"/>')}
+              <span id="sa-run-label">Remove selected animations</span>
+            </button>
+
+            <div class="ab-wb__progress hidden" id="sa-progress">
+              <div class="ab-wb__progress-track"><div class="ab-wb__progress-fill" id="sa-progress-fill" style="width:0%"></div></div>
+              <div class="ab-wb__progress-label">
+                <span id="sa-progress-stage">Removing clips</span>
+                <span id="sa-progress-pct">0%</span>
+              </div>
+            </div>
+
+            <div class="ab-wb__grid-3 sa-quick-actions">
+              <button class="ab-wb__chip" id="sa-keep-all" type="button">Keep all</button>
+              <button class="ab-wb__chip" id="sa-remove-all" type="button">Remove all</button>
+              <button class="ab-wb__chip" id="sa-invert" type="button">Invert</button>
+            </div>
+
+            <div class="ab-wb__kv-list sa-summary" id="sa-summary">
+              <div class="ab-wb__kv sa-summary-col is-keep">
+                <span class="ab-wb__kv-k">Keeping clips</span>
+                <span class="ab-wb__kv-v ab-wb__kv-v--emerald" id="sa-summary-keep">0</span>
+              </div>
+              <div class="ab-wb__kv sa-summary-col is-remove">
+                <span class="ab-wb__kv-k">Removing clips</span>
+                <span class="ab-wb__kv-v ab-wb__kv-v--amber" id="sa-summary-remove">0</span>
+              </div>
+              <div class="ab-wb__kv sa-summary-col">
+                <span class="ab-wb__kv-k">Keyframes to strip</span>
+                <span class="ab-wb__kv-v" id="sa-summary-keyframes">0</span>
+              </div>
+            </div>
+          </div>
+
+          <div class="ab-wb__card hidden" id="sa-model-check">
+            <div class="ab-wb__card-head">
+              <span class="ab-wb__card-title">${wbIcon(WB_ICONS.check)} Model Check</span>
+            </div>
+            <ul class="sa-check-list" id="sa-check-list"></ul>
+          </div>
+
+          <div class="ab-wb__card hidden" id="sa-model-info-panel">
+            <div class="ab-wb__card-head">
+              <span class="ab-wb__card-title">${wbIcon(WB_ICONS.layers)} Model Telemetry</span>
+            </div>
+            <div class="sa-model-info" id="sa-model-info"></div>
+          </div>
+        </aside>
+
+        <!-- ======================== CENTER 3D VIEWPORT ======================== -->
+        <main class="ab-wb__stage sa-stage-panel"
+              data-layout-editable data-layout-lock-children
+              data-layout-id="sa-stage-panel" data-layout-name="Strip Animations Viewport">
+          <div class="ab-wb__drop sa-dropzone" id="sa-dropzone" tabindex="0" role="button" aria-label="Upload a 3D model">
+            ${wbIcon(WB_ICONS.upload)}
+            <p class="ab-wb__drop-title">Drag &amp; drop your animated 3D model</p>
+            <p class="ab-wb__drop-sub">Accepts GLB · glTF · Rig &amp; skeleton always preserved · Max 500MB</p>
+            <button class="ab-wb__btn ab-wb__btn--amber ab-wb__btn--lg" id="sa-choose" type="button">
+              ${wbIcon(WB_ICONS.upload)} Choose 3D File
+            </button>
+          </div>
+
+          <div class="sa-stage hidden" id="sa-stage">
+            <!-- Top Floating Viewport Toolbar -->
+            <div class="ab-wb__vbar">
+              <div class="sa-seg-inline" role="group" aria-label="Display mode">
+                <button class="ab-wb__vbtn sa-seg-btn is-active" data-shade="solid" type="button">Solid</button>
+                <button class="ab-wb__vbtn sa-seg-btn" data-shade="both" type="button">Solid + Wire</button>
+                <button class="ab-wb__vbtn sa-seg-btn" data-shade="wireframe" type="button">Wireframe</button>
+              </div>
+              <span class="ab-wb__vsep"></span>
+              <button class="ab-wb__vbtn ab-wb__vbtn--emerald" id="sa-grid" type="button" title="Toggle grid" aria-pressed="false">
+                ${wbIcon(WB_ICONS.grid)} Grid
+              </button>
+              <button class="ab-wb__vbtn" id="sa-reset-cam" type="button" title="Reset camera">
+                ${wbIcon(WB_ICONS.reset)} Reset View
+              </button>
+            </div>
+
+            <!-- Compact Floating HUD -->
             <div class="sa-hud" id="sa-hud">
               <div class="sa-hud-title" id="sa-hud-title">MODEL</div>
               <dl class="sa-hud-stats" id="sa-hud-stats"></dl>
             </div>
 
-            <div class="sa-viewer-bar">
-              <div class="sa-seg" role="group" aria-label="Display mode">
-                <button class="sa-seg-btn is-active" data-shade="solid" type="button">Solid</button>
-                <button class="sa-seg-btn" data-shade="both" type="button">Solid + Wire</button>
-                <button class="sa-seg-btn" data-shade="wireframe" type="button">Wireframe</button>
-              </div>
-              <div class="sa-viewer-tools">
-                <button class="sa-icon-btn" id="sa-grid" type="button" title="Toggle grid" aria-pressed="false">
-                  ${ICON('<path d="M3 9h18M3 15h18M9 3v18M15 3v18"/>')}
-                </button>
-                <button class="sa-icon-btn" id="sa-reset-cam" type="button" title="Reset camera">
-                  ${ICON('<path d="M3 12a9 9 0 1 0 3-6.7"/><path d="M3 4v5h5"/>')}
-                </button>
-              </div>
+            <!-- Live 3D Viewport -->
+            <div class="sa-viewports" id="sa-viewports" data-layout="single">
+              <div class="sa-viewport" id="sa-viewport"></div>
             </div>
 
-            <!-- Playback transport for whichever clip is currently selected -->
-            <div class="sa-timeline" id="sa-timeline">
-              <div class="sa-timeline-track" id="sa-timeline-track">
-                <canvas class="sa-timeline-density" id="sa-timeline-density" width="600" height="36"></canvas>
-                <div class="sa-timeline-fill" id="sa-timeline-fill"></div>
+            <!-- Bottom Floating Playback & Timeline Bar -->
+            <div class="ab-wb__vfoot sa-vfoot">
+              <div class="sa-transport" id="sa-transport">
+                <button class="ab-wb__vbtn sa-icon-btn" id="sa-play-pause" type="button" title="Play" disabled>
+                  ${ICON('<path d="M5 3v18l15-9L5 3Z" fill="currentColor" stroke="none"/>', 'id="sa-play-icon"')}
+                </button>
+                <button class="ab-wb__vbtn sa-icon-btn" id="sa-stop" type="button" title="Stop" disabled>
+                  ${ICON('<rect x="5" y="5" width="14" height="14" rx="1" fill="currentColor" stroke="none"/>')}
+                </button>
+                <button class="ab-wb__vbtn sa-icon-btn is-active" id="sa-loop" type="button" title="Loop" aria-pressed="true" disabled>
+                  ${ICON('<path d="m17 2 4 4-4 4"/><path d="M3 11v-1a4 4 0 0 1 4-4h14"/><path d="m7 22-4-4 4-4"/><path d="M21 13v1a4 4 0 0 1-4 4H3"/>')}
+                </button>
+                <select class="select sa-speed-select" id="sa-speed" disabled aria-label="Playback speed">
+                  <option value="0.25">0.25×</option>
+                  <option value="0.5">0.5×</option>
+                  <option value="1" selected>1×</option>
+                  <option value="1.5">1.5×</option>
+                  <option value="2">2×</option>
+                </select>
+                <div class="sa-timeline" id="sa-timeline">
+                  <div class="sa-timeline-track" id="sa-timeline-track">
+                    <canvas class="sa-timeline-density" id="sa-timeline-density" width="600" height="28"></canvas>
+                    <div class="sa-timeline-fill" id="sa-timeline-fill"></div>
+                  </div>
+                  <div class="sa-timeline-labels">
+                    <span id="sa-timeline-start">0.00s</span>
+                    <span id="sa-timeline-end">0.00s</span>
+                  </div>
+                </div>
+                <span class="sa-transport-time" id="sa-transport-time">No clip selected</span>
               </div>
-              <div class="sa-timeline-labels">
-                <span id="sa-timeline-start">0.00s</span>
-                <span id="sa-timeline-end">0.00s</span>
-              </div>
-            </div>
-            <div class="sa-transport" id="sa-transport">
-              <button class="sa-icon-btn" id="sa-play-pause" type="button" title="Play" disabled>
-                ${ICON('<path d="M5 3v18l15-9L5 3Z" fill="currentColor" stroke="none"/>', 'id="sa-play-icon"')}
-              </button>
-              <button class="sa-icon-btn" id="sa-stop" type="button" title="Stop" disabled>
-                ${ICON('<rect x="5" y="5" width="14" height="14" rx="1" fill="currentColor" stroke="none"/>')}
-              </button>
-              <button class="sa-icon-btn is-active" id="sa-loop" type="button" title="Loop" aria-pressed="true" disabled>
-                ${ICON('<path d="m17 2 4 4-4 4"/><path d="M3 11v-1a4 4 0 0 1 4-4h14"/><path d="m7 22-4-4 4-4"/><path d="M21 13v1a4 4 0 0 1-4 4H3"/>')}
-              </button>
-              <select class="select" id="sa-speed" disabled aria-label="Playback speed">
-                <option value="0.25">0.25×</option>
-                <option value="0.5">0.5×</option>
-                <option value="1" selected>1×</option>
-                <option value="1.5">1.5×</option>
-                <option value="2">2×</option>
-              </select>
-              <span class="sa-transport-time" id="sa-transport-time">No clip selected</span>
             </div>
           </div>
-        </div>
+        </main>
 
-        <!-- ============================ CONTROLS ============================ -->
-        <div class="sa-controls">
-          <div class="sa-panel" id="sa-clips-panel"
+        <!-- ======================== RIGHT INSPECTOR ======================== -->
+        <aside class="ab-wb__rail ab-wb__rail--right ab-wb__scroll">
+          <div class="ab-wb__card" id="sa-clips-panel"
                data-layout-editable data-layout-lock-children
                data-layout-id="sa-clips-panel" data-layout-name="Animation Clips">
-            <h2 class="sa-panel-title">Animation clips</h2>
+            <div class="ab-wb__card-head">
+              <span class="ab-wb__card-title ab-wb__card-title--amber">${wbIcon(WB_ICONS.play)} Animation Clips</span>
+            </div>
 
             <div class="sa-search">
-              ${ICON('<circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/>')}
+              ${wbIcon(WB_ICONS.search)}
               <input type="text" id="sa-search" placeholder="Search clips by name…" aria-label="Search clips" />
             </div>
 
-            <div class="sa-filters" role="group" aria-label="Filter clips">
-              <button class="sa-seg-btn is-active" data-filter="all" type="button">All</button>
-              <button class="sa-seg-btn" data-filter="keep" type="button">Keep</button>
-              <button class="sa-seg-btn" data-filter="remove" type="button">Remove</button>
+            <div class="ab-wb__grid-3 sa-filters" role="group" aria-label="Filter clips">
+              <button class="ab-wb__chip sa-seg-btn is-active" data-filter="all" type="button">All</button>
+              <button class="ab-wb__chip sa-seg-btn" data-filter="keep" type="button">Keep</button>
+              <button class="ab-wb__chip sa-seg-btn" data-filter="remove" type="button">Remove</button>
             </div>
 
-            <div class="sa-quick-actions">
-              <button class="sa-btn sa-btn-ghost" id="sa-keep-all" type="button">Keep all</button>
-              <button class="sa-btn sa-btn-ghost" id="sa-remove-all" type="button">Remove all</button>
-              <button class="sa-btn sa-btn-ghost" id="sa-invert" type="button">Invert</button>
-            </div>
-
-            <div class="sa-summary" id="sa-summary">
-              <div class="sa-summary-col is-keep">
-                <span class="sa-summary-cap">Keeping</span>
-                <span class="sa-summary-num" id="sa-summary-keep">0</span>
-              </div>
-              <div class="sa-summary-col is-remove">
-                <span class="sa-summary-cap">Removing</span>
-                <span class="sa-summary-num" id="sa-summary-remove">0</span>
-              </div>
-              <div class="sa-summary-col">
-                <span class="sa-summary-cap">Keyframes to remove</span>
-                <span class="sa-summary-num" id="sa-summary-keyframes">0</span>
-              </div>
-            </div>
-
-            <div class="sa-clip-list" id="sa-clip-list">
+            <div class="sa-clip-list ab-wb__scroll" id="sa-clip-list">
               <p class="sa-clip-empty">Upload a model to see its animation clips.</p>
             </div>
           </div>
 
-          <div class="sa-panel hidden" id="sa-details-panel">
-            <h2 class="sa-panel-title" id="sa-details-title">Clip details</h2>
+          <div class="ab-wb__card hidden" id="sa-details-panel">
+            <div class="ab-wb__card-head">
+              <span class="ab-wb__card-title">${wbIcon(WB_ICONS.sliders)} <span id="sa-details-title">Clip Details</span></span>
+            </div>
             <div class="sa-details-grid" id="sa-details-grid"></div>
           </div>
 
-          <div class="sa-panel hidden" id="sa-model-check">
-            <h2 class="sa-panel-title">Pre-flight checks</h2>
-            <ul class="sa-check-list" id="sa-check-list"></ul>
-          </div>
-
-          <div class="sa-panel hidden" id="sa-model-info-panel">
-            <h2 class="sa-panel-title">Model</h2>
-            <div class="sa-model-info" id="sa-model-info"></div>
-          </div>
-
-          <div class="sa-panel" id="sa-action-panel">
-            <button class="sa-btn sa-btn-primary sa-btn-block sa-btn-xl sa-cta" id="sa-run" type="button" disabled>
-              ${ICON('<path d="M3 6h18"/><path d="M8 6V4a1 1 0 0 1 1-1h6a1 1 0 0 1 1 1v2"/><path d="M19 6v13a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6"/><path d="M10 11v6M14 11v6"/>')}
-              <span id="sa-run-label">Remove selected animations</span>
-            </button>
-
-            <div class="sa-progress hidden" id="sa-progress">
-              <div class="sa-progress-track"><div class="sa-progress-fill" id="sa-progress-fill" style="width:0%"></div></div>
-              <div class="sa-progress-label">
-                <span id="sa-progress-stage">Removing clips</span>
-                <span id="sa-progress-pct">0%</span>
-              </div>
-            </div>
-          </div>
-
-          <div class="sa-panel hidden" id="sa-results">
-            <h2 class="sa-panel-title">Result</h2>
-            <div class="sa-headline">
-              <span class="sa-headline-num" id="sa-headline-num">—</span>
-              <span class="sa-headline-cap">clips removed</span>
+          <div class="ab-wb__card ab-wb__card--emerald hidden" id="sa-results">
+            <div class="ab-wb__card-head">
+              <span class="ab-wb__card-title">${wbIcon(WB_ICONS.check)} Strip Results</span>
+              <span class="ab-wb__val-badge ab-wb__kv-v--emerald"><span id="sa-headline-num">—</span> removed</span>
             </div>
             <div id="sa-result-rows"></div>
 
@@ -205,16 +230,51 @@ export function stripAnimationsMarkup() {
             <div class="sa-validation" id="sa-validation"></div>
             <div class="sa-warnings" id="sa-warnings"></div>
 
-            <button class="sa-btn sa-btn-primary sa-btn-block" id="sa-download" type="button">
-              ${ICON('<path d="M12 3v12"/><path d="m7 10 5 5 5-5"/><path d="M5 21h14"/>')}
-              Download cleaned GLB
+            <button class="ab-wb__btn ab-wb__btn--amber ab-wb__btn--block" id="sa-download" type="button">
+              ${wbIcon(WB_ICONS.download)} Download Cleaned GLB
             </button>
-            <button class="sa-btn sa-btn-ghost sa-btn-block" id="sa-restart" type="button">Start again</button>
+            <button class="ab-wb__btn ab-wb__btn--block" id="sa-restart" type="button">
+              ${wbIcon(WB_ICONS.reset)} Start Again
+            </button>
+          </div>
+        </aside>
+      </div>
+
+      <!-- ======================== BOTTOM BAR ======================== -->
+      <footer class="ab-wb__bottom">
+        <div class="ab-wb__bottom-left">
+          <span class="ab-wb__bottom-label">Quick Strip</span>
+          <span class="ab-wb__bottom-sub" id="sa-bottom-meta">Load a model to inspect clips</span>
+        </div>
+
+        <div class="ab-wb__strip ab-wb__scroll" id="sa-bottom-strip">
+          <button type="button" class="ab-wb__strip-card" data-bottom-action="keep-all">
+            <span class="ab-wb__strip-title">Keep All</span>
+            <span class="ab-wb__strip-meta">Preserve every clip</span>
+          </button>
+          <button type="button" class="ab-wb__strip-card" data-bottom-action="remove-empty">
+            <span class="ab-wb__strip-title">Mark Empty</span>
+            <span class="ab-wb__strip-meta">Flag 0-keyframe clips</span>
+          </button>
+          <button type="button" class="ab-wb__strip-card" data-bottom-action="invert">
+            <span class="ab-wb__strip-title">Invert Marks</span>
+            <span class="ab-wb__strip-meta">Flip keep &amp; remove</span>
+          </button>
+          <button type="button" class="ab-wb__strip-card" data-bottom-action="remove-all">
+            <span class="ab-wb__strip-title">Strip All</span>
+            <span class="ab-wb__strip-meta">Keep rig &amp; mesh only</span>
+          </button>
+        </div>
+
+        <div class="ab-wb__bottom-right">
+          <div class="ab-wb__ready-stack">
+            <button class="ab-wb__btn ab-wb__btn--amber" id="sa-bottom-export" type="button" disabled>
+              ${wbIcon(WB_ICONS.download)} Export GLB
+            </button>
+            <span class="ab-wb__ready-tag" id="sa-bottom-ready">Load a model to begin</span>
           </div>
         </div>
-      </section>
-    </div>
-    </main>
+      </footer>
     </div>
   `;
 }

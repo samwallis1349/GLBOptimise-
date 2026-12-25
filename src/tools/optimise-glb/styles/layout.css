@@ -71,7 +71,7 @@
   width: 100%;
   aspect-ratio: 4 / 3;
   border-radius: var(--radius-md);
-  background: #060a13;
+  background: #0a0a0c;
   border: 1px solid var(--color-border);
   position: relative;
   overflow: hidden;
@@ -160,4 +160,283 @@
 @media (max-width: 400px) {
   .og-shell { padding-left: 16px; padding-right: 16px; }
   .og-panel { padding-left: 16px; padding-right: 16px; }
+}
+
+
+/* ==========================================================================
+   Studio Workbench (Simple Physics 3-column) overrides for Optimise GLB
+   ========================================================================== */
+.ab-wb.og-page {
+  --color-accent: #f59e0b;
+  --color-accent-hover: #fbbf24;
+  --color-accent-soft: rgba(245, 158, 11, 0.16);
+  --color-accent-border: rgba(245, 158, 11, 0.45);
+  --color-panel: #1b1b1d;
+  --color-surface: #1d1d1f;
+  --color-border: #2c2c30;
+  --color-text-primary: #e6edf3;
+  --color-text-secondary: #cbd5e1;
+  --color-text-muted: #94a3b8;
+  --color-success: #34d399;
+}
+
+.ab-wb.og-page .og-drop-compact {
+  min-height: 0;
+  padding: 12px 10px;
+  gap: 6px;
+  border: 1.5px dashed #303034;
+  border-radius: 7px;
+  background: #111113;
+}
+
+.ab-wb.og-page .og-drop-compact .dropzone-title {
+  font-size: 12px;
+  color: #e2e8f0;
+  margin: 0;
+}
+
+.ab-wb.og-page .og-drop-compact .dropzone-hint {
+  font-size: 10.5px;
+  color: #94a3b8;
+  margin: 0 0 4px;
+}
+
+.ab-wb.og-page .file-queue {
+  margin-top: 6px;
+  padding-top: 8px;
+  border-top: 1px solid #262629;
+}
+
+.ab-wb.og-page .queue-summary {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font-family: var(--wb-mono);
+  font-size: 10.5px;
+  color: #94a3b8;
+  margin-bottom: 6px;
+}
+
+.ab-wb.og-page .og-stage-dual {
+  padding: 0 !important;
+  display: flex !important;
+  flex-direction: column !important;
+  gap: 0 !important;
+  margin: 0 !important;
+  grid-template-columns: none !important;
+}
+
+.ab-wb.og-page .og-dual-viewports {
+  flex: 1 1 auto;
+  min-height: 0;
+  width: 100%;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: 1px;
+  background: #262629;
+  height: 100%;
+}
+
+.ab-wb.og-page .preset-option {
+  font-size: 11px !important;
+  padding: 7px 6px !important;
+  flex-direction: column !important;
+  align-items: center !important;
+  text-align: center !important;
+  gap: 2px !important;
+}
+
+.ab-wb.og-page .preset-option-name {
+  font-size: 11.5px !important;
+  font-weight: 700 !important;
+}
+
+.ab-wb.og-page .preset-option-desc {
+  font-size: 9.5px !important;
+}
+
+.ab-wb.og-page .og-vp-pane {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  background: radial-gradient(circle at 50% 42%, #212124 0%, #121214 62%, #0c0c0e 100%);
+}
+
+.ab-wb.og-page .og-vp-tag {
+  position: absolute;
+  top: 56px;
+  left: 12px;
+  z-index: 10;
+  padding: 3px 8px;
+  border-radius: 5px;
+  background: rgba(22, 22, 24, 0.9);
+  border: 1px solid #303034;
+  font-size: 10.5px;
+  font-weight: 700;
+  color: #cbd5e1;
+}
+
+.ab-wb.og-page .og-vp-tag.is-accent {
+  border-color: rgba(245, 158, 11, 0.55);
+  color: #fcd34d;
+}
+
+.ab-wb.og-page .preview-stage {
+  flex: 1 1 auto;
+  min-height: 360px;
+  height: 100%;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+}
+
+.ab-wb.og-page .og-vp-stats {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  padding: 8px 12px;
+  background: rgba(19, 19, 21, 0.92);
+  border-top: 1px solid #262629;
+  font-family: var(--wb-mono);
+  font-size: 10.5px;
+  color: #cbd5e1;
+}
+
+.ab-wb.og-page .og-vp-stats .stat-row {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.ab-wb.og-page .og-vp-stats .stat-row svg {
+  width: 12px;
+  height: 12px;
+  color: #fbbf24;
+}
+
+.ab-wb.og-page .ogp-source {
+  padding: 8px 10px;
+  border-radius: 6px;
+  background: #111113;
+  border: 1px solid #2c2c30;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  font-size: 11px;
+}
+
+.ab-wb.og-page .ogp-source strong {
+  color: #f8fafc;
+}
+
+.ab-wb.og-page .ogp-source span {
+  font-family: var(--wb-mono);
+  font-size: 10px;
+  color: #94a3b8;
+}
+
+.ab-wb.og-page .ogp-stack {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.ab-wb.og-page .ogp-card,
+.ab-wb.og-page .ogp-output {
+  padding: 8px 10px;
+  border-radius: 6px;
+  background: #1d1d1f;
+  border: 1px solid #2c2c30;
+}
+
+.ab-wb.og-page .ogp-card[data-status="done"],
+.ab-wb.og-page .ogp-output[data-status="done"] {
+  border-color: rgba(52, 211, 153, 0.45);
+}
+
+.ab-wb.og-page .ogp-card[data-status="running"] {
+  border-color: rgba(245, 158, 11, 0.6);
+}
+
+.ab-wb.og-page .ogp-card-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 3px;
+}
+
+.ab-wb.og-page .ogp-card h3,
+.ab-wb.og-page .ogp-output h3 {
+  margin: 0;
+  font-size: 11.5px;
+  font-weight: 700;
+  color: #e2e8f0;
+}
+
+.ab-wb.og-page .ogp-card p,
+.ab-wb.og-page .ogp-output p {
+  margin: 0;
+  font-size: 10.5px;
+  color: #94a3b8;
+}
+
+.ab-wb.og-page .ogp-badge,
+.ab-wb.og-page .ogp-final-pill {
+  font-family: var(--wb-mono);
+  font-size: 10px;
+  font-weight: 700;
+  padding: 2px 6px;
+  border-radius: 4px;
+  background: #111113;
+  color: #94a3b8;
+  border: 1px solid #2f2f33;
+}
+
+.ab-wb.og-page .ogp-badge[data-status="done"] {
+  color: #34d399;
+  border-color: rgba(52, 211, 153, 0.45);
+}
+
+.ab-wb.og-page .ogp-metrics {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 4px;
+  margin-top: 6px;
+}
+
+.ab-wb.og-page .ogp-metric {
+  background: #111113;
+  border: 1px solid #2c2c30;
+  border-radius: 5px;
+  padding: 4px 6px;
+  font-size: 10px;
+  color: #cbd5e1;
+}
+
+.ab-wb.og-page .ogp-metric span {
+  display: block;
+  color: #94a3b8;
+  font-size: 9.5px;
+}
+
+.ab-wb.og-page .ogp-actions {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin-top: 8px;
+}
+
+.ab-wb.og-page .advanced-body {
+  padding-top: 6px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+@media (max-width: 900px) {
+  .ab-wb.og-page .og-dual-viewports {
+    grid-template-columns: 1fr;
+  }
 }

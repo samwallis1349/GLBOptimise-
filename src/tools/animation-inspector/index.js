@@ -1,9 +1,8 @@
 import variablesCssUrl from './styles/variables.css?url';
 import animationInspectorCssUrl from './styles/animation-inspector.css?url';
-import toolIdentityCssUrl from '../../shared/components/toolIdentity.css?url';
+import studioWorkbenchCssUrl from '../../styles/studio-workbench.css?url';
 
 import { readGlb } from './glb/createIO.js';
-import { renderToolIdentity } from '../../shared/components/ToolIdentity.js';
 import { downloadJson } from './utils/download.js';
 import { formatBytes, formatNumber, truncateMiddle } from './utils/formatting.js';
 import { HARD_FILE_LIMIT } from './config/limits.js';
@@ -46,23 +45,21 @@ let el = {};
  *   the next navigation.
  */
 export function mount(container) {
-  const stylesheets = [variablesCssUrl, animationInspectorCssUrl, toolIdentityCssUrl].map(injectStylesheet);
+  const stylesheets = [variablesCssUrl, animationInspectorCssUrl, studioWorkbenchCssUrl].map(injectStylesheet);
 
   state = freshState();
   container.innerHTML = animationInspectorMarkup();
-
-  renderToolIdentity(document.getElementById('ai-identity'), {
-    mark: 'anim-curve',
-    eyebrow: 'Preview. Analyse. Perfect.',
-    title: 'Animation',
-    accentTitle: 'Inspector',
-    description: 'View and analyse animation clips — right in the browser.',
-  });
 
   el = {
     dropzone: byId('ai-dropzone'),
     file: byId('ai-file'),
     choose: byId('ai-choose'),
+    upload: byId('ai-upload'),
+    headerOpen: byId('ai-header-open'),
+    resetTop: byId('ai-reset-top'),
+    fileName: byId('ai-file-name'),
+    fileSub: byId('ai-file-sub'),
+    fileCheck: byId('ai-file-check'),
     stage: byId('ai-stage'),
     viewport: byId('ai-viewport'),
     viewportTag: byId('ai-viewport-tag'),
@@ -83,6 +80,7 @@ export function mount(container) {
     grid: byId('ai-grid'),
     resetCam: byId('ai-reset-cam'),
 
+    curvePanel: byId('ai-curve-panel'),
     nodeSelect: byId('ai-node-select'),
     curveCanvas: byId('ai-curve-canvas'),
     curveLegend: byId('ai-curve-legend'),
@@ -98,6 +96,10 @@ export function mount(container) {
     checkList: byId('ai-check-list'),
     actionsPanel: byId('ai-actions-panel'),
     downloadReport: byId('ai-download-report'),
+    bottomExport: byId('ai-bottom-export'),
+    bottomMeta: byId('ai-bottom-meta'),
+    bottomStrip: byId('ai-bottom-strip'),
+    bottomReady: byId('ai-bottom-ready'),
     restart: byId('ai-restart'),
 
     notice: byId('ai-notice'),
@@ -107,6 +109,7 @@ export function mount(container) {
 
   wireUpload();
   wireTransport();
+  wireWorkbenchChrome();
   el.restart.addEventListener('click', restart);
   el.downloadReport.addEventListener('click', downloadReport);
 
@@ -152,26 +155,30 @@ function wireUpload() {
     }
   });
   el.choose.addEventListener('click', open);
+  el.upload?.addEventListener('click', open);
+  el.headerOpen?.addEventListener('click', open);
   el.file.addEventListener('change', async () => {
     const file = el.file.files?.[0];
     el.file.value = '';
     if (file) await loadFile(file);
   });
 
-  ['dragenter', 'dragover'].forEach((type) =>
-    el.dropzone.addEventListener(type, (e) => {
+  [el.dropzone, el.stage].forEach((target) => {
+    ['dragenter', 'dragover'].forEach((type) =>
+      target.addEventListener(type, (e) => {
+        e.preventDefault();
+        target.classList.add('drag-active');
+      })
+    );
+    ['dragleave', 'dragend'].forEach((type) =>
+      target.addEventListener(type, () => target.classList.remove('drag-active'))
+    );
+    target.addEventListener('drop', async (e) => {
       e.preventDefault();
-      el.dropzone.classList.add('drag-active');
-    })
-  );
-  ['dragleave', 'dragend'].forEach((type) =>
-    el.dropzone.addEventListener(type, () => el.dropzone.classList.remove('drag-active'))
-  );
-  el.dropzone.addEventListener('drop', async (e) => {
-    e.preventDefault();
-    el.dropzone.classList.remove('drag-active');
-    const file = e.dataTransfer?.files?.[0];
-    if (file) await loadFile(file);
+      target.classList.remove('drag-active');
+      const file = e.dataTransfer?.files?.[0];
+      if (file) await loadFile(file);
+    });
   });
 
   el.noticeClose.addEventListener('click', hideNotice);
@@ -212,12 +219,33 @@ async function loadFile(file) {
 
     renderHud(analysis);
     renderClipList(analysis);
+    renderBottomStrip(analysis);
     renderChecks(checkReport.items);
 
-    if (analysis.clipCount > 0) selectClip(0);
-    else {
+    if (el.fileName) {
+      el.fileName.textContent = file.name;
+      el.fileName.title = file.name;
+    }
+    if (el.fileSub) {
+      el.fileSub.textContent = `${formatBytes(file.size)} · ${formatNumber(analysis.clipCount)} clip${analysis.clipCount === 1 ? '' : 's'} · ${formatNumber(analysis.totalTracks)} tracks`;
+    }
+    if (el.fileCheck) el.fileCheck.hidden = false;
+    if (el.bottomExport) el.bottomExport.disabled = false;
+    if (el.bottomReady) {
+      el.bottomReady.textContent = analysis.clipCount > 0
+        ? `✓ ${formatNumber(analysis.clipCount)} clip${analysis.clipCount === 1 ? '' : 's'} ready`
+        : 'No clips in file';
+    }
+
+    if (analysis.clipCount > 0) {
+      el.curvePanel?.classList.remove('hidden');
+      selectClip(0);
+      setWbStep('playback');
+    } else {
+      el.curvePanel?.classList.add('hidden');
       el.clipInfoPanel.classList.add('hidden');
       el.viewportTag.textContent = 'No animation in this file';
+      setWbStep('clips');
       showNotice(`"${file.name}" loaded, but it contains no animation clips.`);
     }
   } catch (err) {
@@ -265,6 +293,9 @@ function selectClip(index) {
 function markActiveClipRow(index) {
   el.clipList.querySelectorAll('.ai-clip-row').forEach((row) => {
     row.classList.toggle('is-active', Number(row.dataset.clip) === index);
+  });
+  el.bottomStrip?.querySelectorAll('[data-bottom-clip]').forEach((card) => {
+    card.classList.toggle('is-active', Number(card.dataset.bottomClip) === index);
   });
 }
 
@@ -382,6 +413,57 @@ function wireTransport() {
   });
 
   el.resetCam.addEventListener('click', () => state.viewer?.resetCamera());
+}
+
+function setWbStep(step) {
+  document.querySelectorAll('#ai-workbench [data-wb-step]').forEach((b) => {
+    b.classList.toggle('is-active', b.dataset.wbStep === step);
+  });
+}
+
+function wireWorkbenchChrome() {
+  el.resetTop?.addEventListener('click', restart);
+  el.bottomExport?.addEventListener('click', downloadReport);
+  document.querySelectorAll('#ai-workbench [data-wb-step]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      const s = btn.dataset.wbStep;
+      if (s === 'load') el.file.click();
+      else if (s === 'export' && state.analysis) downloadReport();
+      else if (state.analysis) {
+        setWbStep(s);
+        if (s === 'clips') el.clipsPanel?.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+        else if (s === 'curves') el.curvePanel?.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+      }
+    });
+  });
+}
+
+function renderBottomStrip(analysis) {
+  if (!el.bottomStrip) return;
+  if (el.bottomMeta) {
+    el.bottomMeta.textContent = `${formatNumber(analysis.clipCount)} clip${analysis.clipCount === 1 ? '' : 's'} · ${formatNumber(analysis.totalKeyframes)} keys`;
+  }
+  if (!analysis.clipCount) {
+    el.bottomStrip.innerHTML = `
+      <div class="ab-wb__strip-card" aria-disabled="true">
+        <span class="ab-wb__strip-title">No animation clips</span>
+        <span class="ab-wb__strip-meta">0 clips found</span>
+      </div>`;
+    return;
+  }
+  el.bottomStrip.innerHTML = analysis.clips
+    .map(
+      (clip) => `
+      <button type="button" class="ab-wb__strip-card${clip.index === 0 ? ' is-active' : ''}" data-bottom-clip="${clip.index}" title="${escapeAttr(clip.name)}">
+        <span class="ab-wb__strip-title">${escapeHtml(truncateMiddle(clip.name, 20))}</span>
+        <span class="ab-wb__strip-meta">${clip.duration.toFixed(2)}s · ${clip.frameRate > 0 ? `${Math.round(clip.frameRate)}fps` : 'no rate'}</span>
+      </button>`
+    )
+    .join('');
+
+  el.bottomStrip.querySelectorAll('[data-bottom-clip]').forEach((btn) => {
+    btn.addEventListener('click', () => selectClip(Number(btn.dataset.bottomClip)));
+  });
 }
 
 function stepFrame(direction) {
@@ -596,11 +678,38 @@ function restart() {
   el.stage.classList.add('hidden');
   el.dropzone.classList.remove('hidden');
   el.clipsPanel.classList.add('hidden');
+  el.curvePanel?.classList.add('hidden');
   el.clipInfoPanel.classList.add('hidden');
   el.modelCheck.classList.add('hidden');
   el.actionsPanel.classList.add('hidden');
   el.howItWorksPanel.classList.remove('hidden');
   el.infoPanel.classList.remove('hidden');
+
+  if (el.fileName) {
+    el.fileName.textContent = 'No model loaded';
+    el.fileName.title = '';
+  }
+  if (el.fileSub) el.fileSub.textContent = 'Drop animated GLB / GLTF';
+  if (el.fileCheck) el.fileCheck.hidden = true;
+  if (el.bottomExport) el.bottomExport.disabled = true;
+  if (el.bottomMeta) el.bottomMeta.textContent = 'Load an animated GLB to inspect';
+  if (el.bottomReady) el.bottomReady.textContent = 'Load a model to begin';
+  if (el.bottomStrip) {
+    el.bottomStrip.innerHTML = `
+      <div class="ab-wb__strip-card" aria-disabled="true">
+        <span class="ab-wb__strip-title">3D Playback</span>
+        <span class="ab-wb__strip-meta">Frame-step &amp; scrub</span>
+      </div>
+      <div class="ab-wb__strip-card" aria-disabled="true">
+        <span class="ab-wb__strip-title">Keyframe Curves</span>
+        <span class="ab-wb__strip-meta">Per-node channels</span>
+      </div>
+      <div class="ab-wb__strip-card" aria-disabled="true">
+        <span class="ab-wb__strip-title">Loop Validation</span>
+        <span class="ab-wb__strip-meta">glTF spec checks</span>
+      </div>`;
+  }
+  setWbStep('load');
 
   el.curveLegend.innerHTML = '';
   el.nodeSelect.innerHTML = '';

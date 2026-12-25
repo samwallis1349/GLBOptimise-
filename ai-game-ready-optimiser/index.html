@@ -1,0 +1,39 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <script>
+      /* Apply Asset Bench colour scheme before first paint so switching colours never flickers. */
+      try {
+        var s = '';
+        if (window.parent && window.parent !== window) {
+          try { s = window.parent.document.documentElement.dataset.scheme || ''; } catch (e) {}
+        }
+        if (!s) {
+          var q = new URLSearchParams(location.search).get('scheme');
+          s = q !== null ? q : (localStorage.getItem('ab-scheme') || '');
+        }
+        if (s) document.documentElement.dataset.scheme = s;
+        else delete document.documentElement.dataset.scheme;
+      } catch (e) {}
+    </script>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="robots" content="noindex, indexifembedded">
+    <title>AI Game-Ready Optimiser — Asset Bench</title>
+    <meta
+      name="description"
+      content="Drop a 3D model, pick a target, and automatically optimise geometry, textures, animations, and LODs in your browser with visual quality checks."
+    />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=DM+Sans:ital,opsz,wght@0,9..40,400..700;1,9..40,400..700&family=JetBrains+Mono:wght@400;500;600&family=Plus+Jakarta+Sans:wght@500;600;700;800&display=swap"
+      rel="stylesheet"
+    />
+    <script src="/tools/run-beacon.js"></script>
+  </head>
+  <body class="antialiased">
+    <div id="root"></div>
+    <script type="module" src="/src/main.tsx"></script>
+  </body>
+</html>

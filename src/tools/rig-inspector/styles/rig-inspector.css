@@ -373,7 +373,7 @@
   grid-area: 1 / 1;
   position: relative;
   overflow: hidden;
-  background: #060a13;
+  background: #0a0a0c;
   border: 1px solid var(--color-border);
   border-radius: var(--radius-md);
 }
@@ -764,7 +764,7 @@
 }
 
 .ri-check.is-error .ri-check-mark {
-  color: #060a13;
+  color: #0a0a0c;
   background: var(--color-white);
   border-color: var(--color-white);
 }
@@ -845,4 +845,365 @@
   padding: 0;
   background: none;
   border: none;
+}
+
+/* ==========================================================================
+   Studio Workbench (Simple Physics 3-column) overrides for Rig Inspector
+   ========================================================================== */
+.ab-wb.ri-page {
+  --color-bg: #0e0e10;
+  --color-bg-elevated: #161618;
+  --color-panel: #1b1b1d;
+  --color-panel-alt: #1d1d1f;
+  --color-surface: #1d1d1f;
+  --color-border: #2c2c30;
+  --color-border-strong: #303034;
+  --color-accent: #f59e0b;
+  --color-accent-strong: #fbbf24;
+  --color-accent-dim: rgba(245, 158, 11, 0.16);
+  --color-accent-border: rgba(245, 158, 11, 0.45);
+  --color-on-accent: #0e0e10;
+  --color-text-primary: #e6edf3;
+  --color-text-secondary: #cbd5e1;
+  --color-text-muted: #94a3b8;
+  --color-success: #34d399;
+  --color-warning: #fbbf24;
+  --color-danger: #f87171;
+}
+
+.ab-wb.ri-page .ri-stage-panel {
+  position: relative;
+  top: auto;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+}
+
+.ab-wb.ri-page .ri-dropzone {
+  min-height: 0;
+}
+
+.ab-wb.ri-page .ri-stage {
+  position: relative;
+  flex: 1 1 auto;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  height: 100%;
+  gap: 0;
+}
+
+.ab-wb.ri-page #ri-stage.drag-active {
+  outline: 2px dashed #f59e0b;
+  outline-offset: -6px;
+}
+
+.ab-wb.ri-page .ri-viewports {
+  position: relative;
+  flex: 1 1 auto;
+  width: 100%;
+  height: 100%;
+  aspect-ratio: auto;
+  min-height: 440px;
+  max-height: none;
+}
+
+.ab-wb.ri-page .ri-viewport {
+  min-height: 440px;
+  background: transparent;
+  border: 0;
+  border-radius: 0;
+}
+
+.ab-wb.ri-page .ri-viewport-tag {
+  top: 56px;
+  left: 12px;
+  background: rgba(22, 22, 24, 0.9);
+  border: 1px solid #303034;
+  color: #cbd5e1;
+  font-size: 10.5px;
+  padding: 3px 8px;
+}
+
+.ab-wb.ri-page .ri-seg-inline {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+}
+
+.ab-wb.ri-page .ri-seg-btn {
+  padding: 5px 9px;
+  border-radius: 5px;
+  font-size: 11px;
+}
+
+.ab-wb.ri-page .ri-seg-btn.is-active {
+  background: rgba(245, 158, 11, 0.18);
+  border: 1px solid rgba(245, 158, 11, 0.55);
+  color: #fcd34d;
+}
+
+.ab-wb.ri-page .ri-toggles {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  padding: 0 4px;
+}
+
+.ab-wb.ri-page .ri-toggle {
+  gap: 6px;
+  font-size: 11px;
+  color: #cbd5e1;
+}
+
+.ab-wb.ri-page .switch {
+  width: 28px;
+  height: 16px;
+}
+
+.ab-wb.ri-page .switch-track::before {
+  width: 10px;
+  height: 10px;
+  left: 3px;
+  top: 3px;
+}
+
+.ab-wb.ri-page .switch input:checked + .switch-track {
+  background: #34d399;
+}
+
+.ab-wb.ri-page .switch input:checked + .switch-track::before {
+  transform: translateX(12px);
+}
+
+.ab-wb.ri-page .ri-hud {
+  position: absolute;
+  top: auto;
+  bottom: 12px;
+  left: 50%;
+  right: auto;
+  transform: translateX(-50%);
+  width: auto;
+  min-width: 0;
+  display: inline-flex;
+  flex-direction: row;
+  align-items: center;
+  gap: 8px;
+  padding: 5px 10px;
+  pointer-events: auto;
+  background: rgba(22, 22, 24, 0.94);
+  border: 1px solid #303034;
+  border-radius: 7px;
+}
+
+.ab-wb.ri-page .ri-hud-stats {
+  display: inline-flex;
+  flex-direction: row;
+  align-items: center;
+  gap: 10px;
+  margin: 0;
+}
+
+.ab-wb.ri-page .ri-hud-row {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 11px;
+}
+
+.ab-wb.ri-page .ri-hud-row dt {
+  color: #94a3b8;
+  font-size: 10.5px;
+}
+
+.ab-wb.ri-page .ri-hud-row dd {
+  margin: 0;
+  color: #f8fafc;
+  font-family: var(--wb-mono);
+  font-size: 11px;
+  font-weight: 600;
+}
+
+.ab-wb.ri-page .ri-steps {
+  margin: 0;
+  gap: 8px;
+}
+
+.ab-wb.ri-page .ri-steps li {
+  gap: 8px;
+  font-size: 11.5px;
+  line-height: 1.4;
+  color: #cbd5e1;
+}
+
+.ab-wb.ri-page .ri-step-num {
+  width: 18px;
+  height: 18px;
+  font-size: 10.5px;
+  background: #f59e0b;
+  color: #0e0e10;
+}
+
+.ab-wb.ri-page .ri-info-list {
+  margin: 0;
+  gap: 6px;
+}
+
+.ab-wb.ri-page .ri-info-list li {
+  padding-left: 12px;
+  font-size: 11.5px;
+  line-height: 1.4;
+  color: #cbd5e1;
+}
+
+.ab-wb.ri-page .ri-info-list li::before {
+  top: 6px;
+  width: 4px;
+  height: 4px;
+  background: #f59e0b;
+}
+
+.ab-wb.ri-page .ri-hierarchy-hint {
+  margin: 0;
+  font-size: 11px;
+}
+
+.ab-wb.ri-page .ri-tree {
+  max-height: 360px;
+  gap: 2px;
+}
+
+.ab-wb.ri-page .ri-tree-skin-name {
+  padding: 4px 0 2px;
+  font-size: 10.5px;
+  color: #fbbf24;
+}
+
+.ab-wb.ri-page .ri-tree-row {
+  padding: 4px 6px;
+  font-size: 11.5px;
+  color: #cbd5e1;
+  border-radius: 5px;
+}
+
+.ab-wb.ri-page .ri-tree-row:hover {
+  background: #262629;
+  color: #ffffff;
+}
+
+.ab-wb.ri-page .ri-tree-row-count {
+  font-size: 10px;
+  color: #94a3b8;
+}
+
+.ab-wb.ri-page .ri-stat-grid {
+  margin: 0;
+  gap: 6px;
+}
+
+.ab-wb.ri-page .ri-stat-tile {
+  padding: 7px 9px;
+  border-radius: 6px;
+  background: #111113;
+  border: 1px solid #2c2c30;
+}
+
+.ab-wb.ri-page .ri-stat-value {
+  font-family: var(--wb-mono);
+  font-size: 15px;
+  font-weight: 700;
+  color: #34d399;
+}
+
+.ab-wb.ri-page .ri-stat-tile.is-warn .ri-stat-value {
+  color: #fbbf24;
+}
+
+.ab-wb.ri-page .ri-stat-tile.is-error .ri-stat-value {
+  color: #f87171;
+}
+
+.ab-wb.ri-page .ri-stat-label {
+  font-size: 9.5px;
+  color: #94a3b8;
+}
+
+.ab-wb.ri-page .ri-model-details {
+  border-top: 0;
+  padding-top: 0;
+}
+
+.ab-wb.ri-page .ri-model-details-file {
+  font-family: var(--wb-mono);
+  font-size: 11px;
+  color: #f8fafc;
+  margin-bottom: 2px;
+}
+
+.ab-wb.ri-page .ri-model-details-grid {
+  grid-template-columns: 1fr;
+  gap: 0;
+}
+
+.ab-wb.ri-page .ri-model-details-row {
+  padding: 4px 0;
+  font-size: 11px;
+  border-bottom: 1px solid #262629;
+}
+
+.ab-wb.ri-page .ri-model-details-row:last-child {
+  border-bottom: 0;
+}
+
+.ab-wb.ri-page .ri-model-details-row dd {
+  font-family: var(--wb-mono);
+  font-size: 11px;
+}
+
+.ab-wb.ri-page .ri-check-list {
+  margin: 0;
+  gap: 5px;
+}
+
+.ab-wb.ri-page .ri-check {
+  font-size: 11px;
+  line-height: 1.4;
+  padding: 5px 8px;
+  border-radius: 5px;
+  background: #1d1d1f;
+  border: 1px solid #2c2c30;
+  color: #cbd5e1;
+  gap: 7px;
+}
+
+.ab-wb.ri-page .ri-check-mark {
+  width: 16px;
+  height: 16px;
+  font-size: 10.5px;
+}
+
+.ab-wb.ri-page .ri-check.is-ok .ri-check-mark {
+  color: #34d399;
+  border-color: rgba(52, 211, 153, 0.45);
+  background: rgba(52, 211, 153, 0.14);
+}
+
+.ab-wb.ri-page .ri-check.is-warn .ri-check-mark {
+  color: #0e0e10;
+  background: #f59e0b;
+  border-color: #f59e0b;
+}
+
+.ab-wb.ri-page .ri-check.is-error .ri-check-mark {
+  color: #0e0e10;
+  background: #f87171;
+  border-color: #f87171;
+}
+
+.ab-wb.ri-page #ri-restart-panel {
+  padding: 0;
+  background: transparent;
+  border: 0;
 }

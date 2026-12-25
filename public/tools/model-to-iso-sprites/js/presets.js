@@ -72,6 +72,38 @@ export function facingRotation(dir) {
   return Math.atan2(wx, wz);
 }
 
+/**
+ * View modes (18 Dec 2026, user: "Expanded View Modes — Front, Rear, Side (Left/Right), 4-Direction and 8-Direction
+ * orthographic views alongside the existing Isometric modes"). Isometric keeps its own 8/4/1 direction count and
+ * camera angle; the orthographic views look straight at the model from the side (0°), for platformers, portraits
+ * and top-down-free side views. Directions name where the model faces on screen: s = towards the camera.
+ */
+export const VIEW_MODES = [
+  { id: 'iso', label: 'Isometric (45° turn)' },
+  { id: 'front', label: 'Front · orthographic', dirs: ['s'] },
+  { id: 'rear', label: 'Rear · orthographic', dirs: ['n'] },
+  { id: 'left', label: 'Side (left) · orthographic', dirs: ['w'] },
+  { id: 'right', label: 'Side (right) · orthographic', dirs: ['e'] },
+  { id: 'ortho4', label: '4-Direction · orthographic', dirs: ['s', 'e', 'n', 'w'] },
+  { id: 'ortho8', label: '8-Direction · orthographic', dirs: ['s', 'se', 'e', 'ne', 'n', 'nw', 'w', 'sw'] },
+];
+export const isOrtho = (view) => !!view && view !== 'iso';
+export function viewMode(id) { return VIEW_MODES.find((v) => v.id === id) ?? VIEW_MODES[0]; }
+/** The directions a view renders; isometric uses its direction count. */
+export function viewDirections(view, dirCount = 8) {
+  return isOrtho(view) ? viewMode(view).dirs : DIRECTION_SETS[dirCount] ?? DIRECTION_SETS[8];
+}
+/** Camera angle (radians) a view really uses: orthographic views are straight on. */
+export function viewElevation(view, elevation) { return isOrtho(view) ? 0 : elevation; }
+/** Camera position for a view: isometric from the 45° corner, orthographic straight down +Z at the model. */
+export function viewCamera(view, elevation, d = 40) {
+  if (!isOrtho(view)) return cameraPosition(elevation, d);
+  return [0, Math.sin(elevation) * d, Math.cos(elevation) * d];
+}
+/** Orthographic facing: the camera is on +Z, so screen right is +X and "s" faces the camera. */
+const ORTHO_FACING = { s: 0, se: Math.PI / 4, e: Math.PI / 2, ne: (3 * Math.PI) / 4, n: Math.PI, nw: (-3 * Math.PI) / 4, w: -Math.PI / 2, sw: -Math.PI / 4 };
+export function facingFor(view, dir) { return isOrtho(view) ? ORTHO_FACING[dir] ?? 0 : facingRotation(dir); }
+
 export const STYLE_PRESETS = {
   clean: { outline: 2, lighting: 'soft', shadow: true, pixel: false, pixelScale: 2, levels: 6 },
   soft: { outline: 0, lighting: 'soft', shadow: true, pixel: false, pixelScale: 2, levels: 6 },

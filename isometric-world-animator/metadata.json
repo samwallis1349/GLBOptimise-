@@ -1,0 +1,8 @@
+{
+  "name": "AssetBench — Isometric World Animator",
+  "description": "Browser-based procedural animation workstation for bringing isometric game maps to life with WebGL shaders, smart masking, day/night cycles, and game-ready exports.",
+  "requestFramePermissions": [],
+  "majorCapabilities": [
+    "MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"
+  ]
+}

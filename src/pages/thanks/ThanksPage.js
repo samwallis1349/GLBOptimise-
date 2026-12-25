@@ -1,6 +1,7 @@
 import { APP_NAME } from '../../shared/config/app.js';
 import { MY_ORDERS_URL, SITE_PACK_DOWNLOADS_LIMIT } from '../../shared/config/billing.js';
 import { getToolById } from '../../shared/config/tools.js';
+import { getDesktopEdition } from '../../shared/config/desktopCatalog.js';
 import { activateLicense } from '../../services/LicenseService.js';
 
 /**
@@ -8,7 +9,7 @@ import { activateLicense } from '../../services/LicenseService.js';
  * made for this purchase (GET /api/checkout/result, worker/stripe.js), with Copy and "Use it in this browser". The
  * key is also printed on the receipt Stripe emails (worker/stripe.js handleCheckout). If the payment is still going through (e.g. a bank redirect), it checks again every 3 seconds.
  */
-const PLAN_NAMES = { allaccess: 'Lifetime', fullaccess: 'Full Access', team: 'Team', tool: 'Individual tool', sitepack: 'Site Pack' };
+const PLAN_NAMES = { allaccess: 'Lifetime', fullaccess: 'Full Access', team: 'Team', tool: 'Individual tool', desktop: 'Windows Desktop Edition', sitepack: 'Site Pack' };
 const esc = (v) => String(v ?? '').replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
 
 export function render(container) {
@@ -33,7 +34,44 @@ export function render(container) {
 
   let tries = 0;
   const show = (r) => {
+    if (r.plan === 'coffee' || r.isTip) {
+      section.querySelector('.tool-page__description').textContent = 'Coffee received — thank you!';
+      document.title = `Thank you for the coffee! | ${APP_NAME}`;
+      body.innerHTML = `
+        <p><strong>☕ Thank you so much for buying the dev a coffee!</strong></p>
+        <p class="text-secondary">Your £3 tip helps keep Asset Bench's browser tools fast, private, and actively updated. Stripe has emailed your receipt.</p>
+        <div class="thanks-actions">
+          <a class="btn btn--primary" href="/">Back to Asset Bench →</a>
+          <a class="btn btn--secondary" href="/tools">Browse all tools</a>
+        </div>`;
+      return;
+    }
     const tool = r.tool ? getToolById(r.tool) : null;
+    if (r.plan === 'desktop') {
+      const ed = r.tool ? getDesktopEdition(r.tool) : null;
+      const appName = ed?.desktopName || tool?.name || r.tool || 'AssetBench Tool';
+      const dlHref = `/api/desktop/download?tool=${encodeURIComponent(r.tool || '')}&session_id=${encodeURIComponent(id)}`;
+      section.querySelector('.tool-page__description').textContent = `${appName} — Windows Edition`;
+      body.innerHTML = `
+        <p><strong>${esc(appName)} — Windows Desktop Edition</strong> (one-time purchase, up to ${Number(r.limit) || 2} Windows PCs, offline ready).</p>
+        <p>Your Windows Edition licence key:</p>
+        <p class="thanks-key"><code data-el="key">${esc(r.key)}</code></p>
+        <div class="thanks-actions">
+          <a class="btn btn--primary" href="${esc(dlHref)}">⬇ Download Windows Installer (.exe)</a>
+          <button type="button" class="btn btn--secondary" data-act="copy">Copy licence key</button>
+          <a class="btn btn--secondary" href="/desktop">AssetBench Desktop →</a>
+        </div>
+        <ol class="text-secondary" style="margin:14px 0;padding-left:20px;line-height:1.7">
+          <li>Download and run the Windows 10/11 installer above.</li>
+          <li>Launch <strong>${esc(appName)}</strong> and paste your licence key once to activate.</li>
+          <li>After activation, all local processing and project libraries work completely offline.</li>
+        </ol>
+        <p class="text-secondary">Your key is also on your Stripe receipt. Lost it or reinstalling later? Visit <a href="${MY_ORDERS_URL}">Your keys and orders</a> or <a href="/desktop">AssetBench Desktop</a>.</p>`;
+      body.querySelector('[data-act="copy"]').addEventListener('click', async (e) => {
+        try { await navigator.clipboard.writeText(r.key); e.target.textContent = 'Copied ✓'; } catch { e.target.textContent = 'Select and copy it above'; }
+      });
+      return;
+    }
     const dl = Number(r.downloads) || SITE_PACK_DOWNLOADS_LIMIT;
     const what = r.plan === 'tool'
       ? `unlimited downloads on ${tool?.name ?? 'your tool'} forever`

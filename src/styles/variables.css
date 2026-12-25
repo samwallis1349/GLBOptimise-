@@ -4,60 +4,83 @@
  * referenced from here — never scatter raw values in components.
  */
 :root {
-  /* Palette: 65% deep navy / charcoal, 20% slate and neutral surfaces,
-     10% red, 5% violet and lime accents. */
-  --navy-950: #060a13;
-  --navy-900: #0a1120;
-  --navy-850: #0d1628;
-  --navy-800: #111c31;
-  --slate-700: #1e293b;
-  --slate-600: #334155;
-  --slate-400: #94a3b8;
+  /* Carbon Gold palette (default) — pure matte carbon-obsidian surfaces,
+     razor-thin glass hairlines, machined amber-gold primary accent, and warm champagne highlights. */
+  --navy-950: #09090a;
+  --navy-900: #0e0e10;
+  --navy-850: #141417;
+  --navy-800: #1c1c20;
+  --slate-700: #24242e;
+  --slate-600: #343442;
+  --slate-400: #adaaa4;
   --violet: #a78bfa;
-  --lime: #a3e635;
+  --lime: #34d399;
 
-  /* Brand — unified Retarget Baker palette (Midnight Navy + Warm Amber Gold + Crimson CTA) */
+  /* Brand — Carbon Gold (Matte Carbon + Machined Amber-Gold + Warm Champagne Highlight) */
   --bg: var(--navy-950);
-  --accent: #ef4444;
-  --accent-strong: #fbbf24;
-  --accent-muted: rgba(251, 191, 36, 0.14);
-  --label: #fbbf24;
+  --accent: #f0a63a;
+  --accent-rgb: 240, 166, 58;
+  --accent-ink: #0c0a04;
+  --accent-strong: #ecd6a8;
+  --accent-strong-rgb: 236, 214, 168;
+  --accent-muted: rgba(240, 166, 58, 0.13);
+  --label: #ecd6a8;
 
-  /* Backgrounds — deep midnight navy page, navy-slate surfaces layered on top for depth. */
+  /* Default scheme tokens so components reading --sc-* stay 100% consistent on default load */
+  --sc-bg-rgb: 9, 9, 10;
+  --sc-bg: #09090a;
+  --sc-bg-2: #0e0e10;
+  --sc-panel: #141417;
+  --sc-panel-2: #1c1c20;
+  --sc-line: rgba(255, 255, 255, 0.08);
+  --sc-line-strong: rgba(255, 255, 255, 0.16);
+  --sc-btn: #f0a63a;
+  --sc-btn-ink: #0c0a04;
+  --sc-hi: #ecd6a8;
+  --sc-hi-rgb: 236, 214, 168;
+  --sc-btn-rgb: 240, 166, 58;
+  --sc-text: #f5f5f7;
+  --sc-text-2: #adaaa4;
+  --sc-text-3: #84817b;
+  --sc-on: #ffffff;
+  --sc-glass: rgba(255, 255, 255, 0.045);
+  --sc-glass-2: rgba(255, 255, 255, 0.09);
+
+  /* Backgrounds — deep matte carbon page, layered neutral obsidian surfaces */
   --bg-secondary: var(--navy-900);
   --panel: var(--navy-850);
   --panel-elevated: var(--navy-800);
 
-  /* Slate scale, for neutrals between the navy page and white. */
+  /* Neutral scale */
   --grey: var(--navy-800);
   --grey-strong: var(--slate-700);
   --grey-muted: var(--slate-400);
 
-  /* Borders */
-  --border: rgba(148, 163, 184, 0.14);
-  --border-hover: rgba(251, 191, 36, 0.55);
+  /* Hairline borders */
+  --border: rgba(255, 255, 255, 0.08);
+  --border-hover: rgba(240, 166, 58, 0.48);
 
-  /* Text */
-  --text-primary: #e6edf7;
-  --text-secondary: #a5b4c8;
-  --text-muted: #6b7c94;
+  /* Typography — crisp studio white on matte carbon */
+  --text-primary: #f5f5f7;
+  --text-secondary: #adaaa4;
+  --text-muted: #84817b;
 
   /* Status */
-  --success: #fbbf24;
-  --warning: #fbbf24;
-  --danger: #ef4444;
+  --success: #34d399;
+  --warning: #f5c451;
+  --danger: #f87171;
 
-  /* Unified Retarget Baker category accents — consistent warm amber gold across every section */
-  --cat-amber: #fbbf24;
-  --cat-purple: #fbbf24;
-  --cat-cyan: #fbbf24;
-  --cat-blue: #fbbf24;
-  --cat-pink: #fbbf24;
-  --cat-yellow: #fbbf24;
+  /* Unified category accents */
+  --cat-amber: #f0a63a;
+  --cat-purple: #f0a63a;
+  --cat-cyan: #ecd6a8;
+  --cat-blue: #38bdf8;
+  --cat-pink: #f0a63a;
+  --cat-yellow: #ecd6a8;
 
   /* Radius */
-  --radius-sm: 6px;
-  --radius-md: 10px;
+  --radius-sm: 8px;
+  --radius-md: 12px;
   --radius-lg: 16px;
 
   /* Spacing scale */
@@ -76,16 +99,26 @@
   --header-height: 64px;
   --footer-height: 72px;
 
-  /* Shadows — restrained, not decorative */
-  --shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.35);
-  --shadow-md: 0 4px 16px rgba(0, 0, 0, 0.4);
+  /* Shadows — crisp studio elevation */
+  --shadow-sm: 0 2px 6px rgba(0, 0, 0, 0.42);
+  --shadow-md: 0 12px 32px rgba(0, 0, 0, 0.5);
 
   /* Motion */
-  --transition-fast: 120ms ease;
+  --transition-fast: 130ms ease;
   --transition-medium: 200ms ease;
 
-  /* Warm amber glow variants (Retarget Baker palette) */
-  --accent-glow-soft: rgba(251, 191, 36, 0.08);
-  --accent-glow-mid: rgba(251, 191, 36, 0.16);
-  --accent-glow-strong: rgba(251, 191, 36, 0.45);
+  /* Restrained studio ambient glow */
+  --accent-glow-soft: rgba(240, 166, 58, 0.08);
+  --accent-glow-mid: rgba(240, 166, 58, 0.16);
+  --accent-glow-strong: rgba(240, 166, 58, 0.36);
+
+  /* Machined silver / brushed titanium metallic accents */
+  --silver-100: #f5f5f7;
+  --silver-200: #d4d4dc;
+  --silver-300: #adaaa4;
+  --silver-400: #84817b;
+  --silver-border: rgba(255, 255, 255, 0.1);
+  --silver-border-strong: rgba(255, 255, 255, 0.22);
+  --silver-sheen: linear-gradient(180deg, rgba(255, 255, 255, 0.06) 0%, rgba(255, 255, 255, 0.015) 48%, rgba(255, 255, 255, 0) 100%);
+  --silver-rim: linear-gradient(90deg, transparent 0%, rgba(255, 255, 255, 0.18) 20%, rgba(255, 255, 255, 0.42) 50%, rgba(255, 255, 255, 0.18) 80%, transparent 100%);
 }

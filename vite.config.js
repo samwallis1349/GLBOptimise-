@@ -84,6 +84,10 @@ export default defineConfig({
     // 16 Nov (user: "our news and banners have gone"): `npm run dev` has no Worker, so /api/banner fell through to
     // index.html and every advert card hid itself. Borrow the live site's banners (reading only needs no key).
     proxy: {
+      // 23 Dec (user: "locally host it"): the optimiser's auto-rig goes to your local Worker (npx wrangler dev, port 8787).
+      // Listed before '/api/ai' so it wins; the live site has no /api/ai/autorig until you deploy.
+      '/api/ai/autorig': { target: 'http://127.0.0.1:8787', changeOrigin: true },
+      '/api/ai/asset-identify': { target: 'http://127.0.0.1:8787', changeOrigin: true }, // Arranger AI names & sizes (local Worker)
       '/api/ai': { target: 'https://www.assetbench.co.uk', changeOrigin: true },
       '/api/lair-inbox': { target: 'https://www.assetbench.co.uk', changeOrigin: true },
       '/api/banner': { target: 'https://www.assetbench.co.uk', changeOrigin: true },

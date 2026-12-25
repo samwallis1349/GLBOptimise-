@@ -4,8 +4,6 @@ import { iconSvg } from '../utils/icons.js';
 import { toolClip } from '../config/toolClips.js';
 import { TOOL_PRICE_LABEL, toolProduct } from '../config/toolProducts.js';
 import { isToolWidgetOpen, onToolWidgetChange, openToolWidget } from './ToolWidget.js';
-import { cachedUsageRuns } from '../../services/UsageService.js';
-import { runDataIllustrationHtml } from './ToolRunsBadge.js';
 
 /**
  * Renders a single tool card from a tool registry entry
@@ -123,7 +121,6 @@ export function ToolCard(tool, { index: displayIndex, featured = false, headline
     });
     footer.appendChild(popBtn);
   }
-  footer.insertAdjacentHTML('beforeend', runDataIllustrationHtml(tool.id, cachedUsageRuns()[tool.id] ?? 0));
 
   attachHoverClip(card, toolClip(tool.id));
 
@@ -142,23 +139,39 @@ function attachHoverClip(card, clip) {
   if (!clip || !canHover) return;
   const visual = card.querySelector('.tool-card__visual');
   let video = null;
+  let hovering = false;
+  let preloadObserver = null;
+  const ensureVideo = () => {
+    if (video) return video;
+    video = document.createElement('video');
+    video.className = 'tool-card__clip';
+    video.src = clip.src;
+    video.muted = true;
+    video.loop = true;
+    video.playsInline = true;
+    video.preload = 'auto';
+    video.setAttribute('aria-hidden', 'true');
+    video.addEventListener('playing', () => {
+      if (hovering) card.classList.add('is-playing');
+    });
+    visual.appendChild(video);
+    return video;
+  };
+
+  if (typeof IntersectionObserver === 'function') {
+    preloadObserver = new IntersectionObserver(([entry]) => {
+      if (!entry.isIntersecting) return;
+      ensureVideo();
+      preloadObserver.disconnect();
+    }, { rootMargin: '320px 0px', threshold: 0 });
+    preloadObserver.observe(card);
+  }
   card.addEventListener('pointerenter', () => {
-    if (!video) {
-      video = document.createElement('video');
-      video.className = 'tool-card__clip';
-      video.src = clip.src;
-      video.muted = true;
-      video.loop = true;
-      video.playsInline = true;
-      video.preload = 'auto';
-      video.setAttribute('aria-hidden', 'true');
-      video.addEventListener('playing', () => card.classList.add('is-playing'));
-      visual.appendChild(video);
-    }
-    video.currentTime = 0;
-    video.play().catch(() => {});
+    hovering = true;
+    ensureVideo().play().catch(() => {});
   });
   card.addEventListener('pointerleave', () => {
+    hovering = false;
     if (!video) return;
     video.pause();
     card.classList.remove('is-playing');

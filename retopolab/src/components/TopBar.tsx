@@ -48,14 +48,14 @@ export const TopBar: React.FC<TopBarProps> = ({
   const isCustomFile = Boolean(asset && asset.fileFormat !== 'sample');
 
   return (
-    <header className="px-5 py-3.5 border-b border-[#94a3b8]/[0.16] bg-[#0a1120] flex flex-wrap items-center justify-between gap-4 select-none">
+    <header className="px-5 py-3.5 border-b border-[#94a3b8]/[0.16] bg-[#0f131d] flex flex-wrap items-center justify-between gap-4 select-none">
       {/* Left: Official Asset Bench Emblem + Wordmark + RETOPO LAB / ASSETBENCH.CO.UK */}
       <div className="flex items-center gap-3.5 min-w-0">
         <div className="flex items-center gap-2.5 shrink-0">
           <AssetBenchLogo size="md" />
           <div className="text-[16px] font-extrabold tracking-[0.02em] leading-none whitespace-nowrap">
             <span className="text-[#e6edf7]">ASSET</span>{' '}
-            <span className="text-[#ef4444]">BENCH</span>
+            <span className="text-[#f43f5e]">BENCH</span>
           </div>
         </div>
 
@@ -64,7 +64,7 @@ export const TopBar: React.FC<TopBarProps> = ({
         <div className="min-w-0">
           <div className="text-[17px] sm:text-[19px] font-extrabold tracking-[0.04em] leading-none uppercase truncate">
             <span className="text-[#e6edf7]">RETOPO</span>{' '}
-            <span className="text-[#ef4444]">LAB</span>
+            <span className="text-[#f59e0b]">LAB</span>
           </div>
           <div className="text-[10px] font-mono font-semibold tracking-[0.22em] text-[#38bdf8] mt-1 leading-none">
             ASSETBENCH.CO.UK
@@ -73,7 +73,7 @@ export const TopBar: React.FC<TopBarProps> = ({
       </div>
 
       {/* Right: Technical Segmented Sample & Utility Bar */}
-      <nav className="bg-[#060a13] border border-[#94a3b8]/[0.16] p-1 flex items-center gap-0.5 overflow-x-auto max-w-full">
+      <nav className="bg-[#0b0e15] border border-[#94a3b8]/[0.16] p-1 flex items-center gap-0.5 overflow-x-auto max-w-full">
         {isCustomFile && (
           <div className="flex items-center gap-1.5 px-3 py-1.5 border border-[#38bdf8]/70 bg-[#38bdf8]/14 text-[#38bdf8] text-[12px] font-semibold whitespace-nowrap shrink-0">
             <FileBox className="w-3.5 h-3.5" />
@@ -91,11 +91,11 @@ export const TopBar: React.FC<TopBarProps> = ({
               onClick={() => onLoadSample(id)}
               className={`flex items-center gap-1.5 px-3 py-1.5 text-[12px] font-medium transition-colors whitespace-nowrap shrink-0 cursor-pointer disabled:opacity-40 border ${
                 active
-                  ? 'border-[#ef4444] bg-[#ef4444]/18 text-white font-semibold shadow-[0_0_12px_rgba(239,68,68,0.22)]'
-                  : 'border-transparent text-[#a5b4c8] hover:text-[#e6edf7] hover:bg-[#111c31]'
+                  ? 'border-[#f59e0b] bg-[#f59e0b]/18 text-white font-semibold shadow-[0_0_12px_rgba(245, 158, 11,0.22)]'
+                  : 'border-transparent text-[#a5b4c8] hover:text-[#e6edf7] hover:bg-[#151b29]'
               }`}
             >
-              <Icon className={`w-3.5 h-3.5 ${active ? 'text-[#ef4444]' : 'opacity-80'}`} />
+              <Icon className={`w-3.5 h-3.5 ${active ? 'text-[#f59e0b]' : 'opacity-80'}`} />
               <span>{label}</span>
             </button>
           );
@@ -108,7 +108,7 @@ export const TopBar: React.FC<TopBarProps> = ({
           className={`flex items-center gap-1.5 px-3 py-1.5 text-[12px] font-medium transition-colors whitespace-nowrap shrink-0 cursor-pointer disabled:opacity-40 border ${
             qualityDrawerOpen
               ? 'border-[#38bdf8] bg-[#38bdf8]/16 text-[#38bdf8] font-semibold'
-              : 'border-transparent text-[#a5b4c8] hover:text-[#e6edf7] hover:bg-[#111c31]'
+              : 'border-transparent text-[#a5b4c8] hover:text-[#e6edf7] hover:bg-[#151b29]'
           }`}
         >
           <ClipboardCheck className="w-3.5 h-3.5 opacity-85" />
@@ -122,7 +122,7 @@ export const TopBar: React.FC<TopBarProps> = ({
           className={`flex items-center gap-1.5 px-3 py-1.5 text-[12px] font-medium transition-colors whitespace-nowrap shrink-0 cursor-pointer disabled:opacity-40 border ${
             result
               ? 'border-[#34d399]/70 bg-[#34d399]/14 text-[#34d399] hover:border-[#34d399] hover:bg-[#34d399]/24 font-semibold'
-              : 'border-transparent text-[#a5b4c8] hover:text-[#e6edf7] hover:bg-[#111c31]'
+              : 'border-transparent text-[#a5b4c8] hover:text-[#e6edf7] hover:bg-[#151b29]'
           }`}
         >
           <Download className="w-3.5 h-3.5 opacity-85" />

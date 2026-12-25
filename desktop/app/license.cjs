@@ -2,34 +2,49 @@ const fs = require('node:fs');
 const path = require('node:path');
 
 /**
- * Lemon Squeezy licence lock for one desktop tool. Mirrors the website's
- * src/services/LicenseService.js, with three differences:
- *  - a key only unlocks the one product this app was built for;
- *  - the saved licence is bound to this PC's machine ID, so copying the
- *    app folder or licence file to another PC locks it again;
- *  - it runs in Electron's main process, out of reach of the page.
+ * AssetBench Windows Desktop Licence Manager (runs exclusively in Electron main process).
  *
- * Buyers need to be online once to activate. After that the app works
- * offline, and a refund or disabled key locks it on the next online launch.
+ * Talks directly to AssetBench's own Stripe-backed licence API:
+ *   POST https://www.assetbench.co.uk/api/licenses/{activate|validate|deactivate}
+ *
+ * Security & UX guarantees:
+ *  - Tool-scoped: only unlocks the exact `toolId` this desktop edition was built for
+ *    (requires meta.store_id === 'assetbench', meta.product_id === 'desktop', meta.tool_id === toolId).
+ *  - Machine-bound: stored licence is tied to the hashed Windows MachineGuid so copying
+ *    licence.json to another PC stays locked.
+ *  - Offline friendly: requires online activation once, then runs offline indefinitely
+ *    while periodically revalidating whenever internet access is available (every launch
+ *    or 7-day cadence). Refunds or revoked keys lock cleanly on the next online check.
+ *  - Supports reinstallation on the same PC, device limits (2 PCs), deactivation, and
+ *    key recovery via https://www.assetbench.co.uk/keys.
  */
 
-const LICENSE_API = 'https://api.lemonsqueezy.com/v1/licenses';
+const DEFAULT_LICENSE_API = 'https://www.assetbench.co.uk/api/licenses';
+const REVALIDATE_INTERVAL_MS = 7 * 24 * 3600 * 1000;
 
 function friendlyError(message) {
   if (/activation limit/i.test(message || '')) {
-    return 'This key is already active on another PC. Open the app there and choose Licence → Remove licence from this PC, then try again.';
+    return 'This licence key is already active on 2 PCs. Open the app on an existing PC and choose Licence → Remove licence from this PC, then try again.';
   }
   if (/not found/i.test(message || '')) {
-    return "That key wasn't recognised. Copy it exactly as it appears in your receipt email.";
+    return "That licence key wasn't recognised. Copy it exactly as shown on your receipt or at assetbench.co.uk/keys.";
   }
-  return message || 'That licence key is not valid.';
+  if (/no longer active|refund|disput|disabled|expired/i.test(message || '')) {
+    return 'This licence key is no longer active.';
+  }
+  return message || 'That licence key is not valid for this Windows Edition.';
 }
 
-/**
- * @param {{ storeId: number, productId: number, productName: string, file: string,
- *           machineId: string, instanceName: string, fetch?: typeof fetch }} options
- */
-function createLicense({ storeId, productId, productName, file, machineId, instanceName, fetch = globalThis.fetch }) {
+function createLicense({
+  toolId,
+  productName,
+  file,
+  machineId,
+  instanceName,
+  apiBase = DEFAULT_LICENSE_API,
+  storeId = 'assetbench',
+  fetch = globalThis.fetch,
+}) {
   function read() {
     try {
       return JSON.parse(fs.readFileSync(file, 'utf8'));
@@ -47,67 +62,134 @@ function createLicense({ storeId, productId, productName, file, machineId, insta
     fs.rmSync(file, { force: true });
   }
 
-  async function post(action, params) {
-    const response = await fetch(`${LICENSE_API}/${action}`, {
+  async function post(action, body) {
+    const response = await fetch(`${apiBase.replace(/\/$/, '')}/${action}`, {
       method: 'POST',
-      headers: { Accept: 'application/json' },
-      body: new URLSearchParams(params),
+      headers: { Accept: 'application/json', 'Content-Type': 'application/json' },
+      body: JSON.stringify(body),
     });
     const data = await response.json().catch(() => null);
-    return { ok: response.ok, data };
+    return { ok: response.ok, status: response.status, data };
   }
 
-  const isThisProduct = (meta) => meta?.store_id === storeId && meta?.product_id === productId;
+  /** Strict tool-scoped desktop match (never lets one tool key unlock another tool). */
+  function isThisDesktopTool(meta) {
+    if (!meta || meta.store_id !== storeId) return false;
+    if (meta.product_id !== 'desktop') return false;
+    return Boolean(toolId && meta.tool_id === toolId);
+  }
 
   function isUnlocked() {
     const stored = read();
-    return Boolean(stored?.key && stored.valid && stored.productId === productId && stored.machineId === machineId);
+    return Boolean(
+      stored?.key &&
+      stored.valid === true &&
+      stored.plan === 'desktop' &&
+      stored.toolId === toolId &&
+      stored.machineId === machineId
+    );
+  }
+
+  function getStatus() {
+    const stored = read();
+    if (!isUnlocked()) {
+      return { unlocked: false, toolId, productName };
+    }
+    return {
+      unlocked: true,
+      toolId,
+      productName,
+      maskedKey: `${stored.key.slice(0, 8)}-••••-••••-${stored.key.slice(-4)}`,
+      activatedAt: stored.activatedAt || null,
+      checkedAt: stored.checkedAt || null,
+      activationLimit: stored.activationLimit || 2,
+      activationUsage: stored.activationUsage || 1,
+      offlineMode: Boolean(stored.lastCheckOffline),
+    };
   }
 
   async function activate(licenseKey) {
-    const key = String(licenseKey || '').trim();
-    if (!key) return { ok: false, error: 'Enter a licence key.' };
-    if (isUnlocked() && read().key === key) return { ok: true };
+    const key = String(licenseKey || '').trim().toUpperCase();
+    if (!key) return { ok: false, error: 'Enter your licence key.' };
+    if (isUnlocked() && read()?.key === key) return { ok: true, status: getStatus() };
 
     let result;
     try {
-      result = await post('activate', { license_key: key, instance_name: instanceName });
+      result = await post('activate', {
+        license_key: key,
+        instance_name: instanceName,
+        tool_id: toolId,
+        machine_id: machineId,
+      });
     } catch {
-      return { ok: false, error: 'Could not reach the licence server. Check your internet connection and try again.' };
+      return { ok: false, error: 'Could not reach assetbench.co.uk to activate. Check your internet connection and try again.' };
     }
+
     if (!result.ok || !result.data?.activated) {
       return { ok: false, error: friendlyError(result.data?.error) };
     }
 
     const instanceId = result.data.instance?.id ?? null;
-    if (!isThisProduct(result.data.meta)) {
-      // Valid key for some other product — hand the activation straight back.
+    if (!isThisDesktopTool(result.data.meta)) {
       if (instanceId) post('deactivate', { license_key: key, instance_id: instanceId }).catch(() => {});
-      return { ok: false, error: `That key is for a different product. Use the key from your ${productName} receipt.` };
+      const isWebKey = result.data.meta?.product_id && result.data.meta.product_id !== 'desktop';
+      return {
+        ok: false,
+        error: isWebKey
+          ? `That key is for a web plan, not ${productName}. Enter your ${productName} Windows Edition key (£9.99 one-time purchase).`
+          : `That key is for a different AssetBench Windows Edition. Enter the key from your ${productName} receipt.`,
+      };
     }
 
-    write({ key, instanceId, productId, machineId, valid: true, checkedAt: Date.now() });
-    return { ok: true };
+    const now = Date.now();
+    write({
+      key,
+      instanceId,
+      plan: 'desktop',
+      toolId,
+      machineId,
+      valid: true,
+      proof: result.data.proof || null,
+      activationLimit: result.data.license_key?.activation_limit ?? 2,
+      activationUsage: result.data.license_key?.activation_usage ?? 1,
+      activatedAt: now,
+      checkedAt: now,
+      lastCheckOffline: false,
+    });
+    return { ok: true, status: getStatus() };
   }
 
-  /** Re-checks the saved key; never locks a paying buyer out over a network failure. */
-  async function revalidate() {
+  /** Periodic background validation — never locks out legitimate offline users. */
+  async function revalidate({ force = false } = {}) {
     const stored = read();
     if (!stored?.key || stored.machineId !== machineId) return isUnlocked();
+    const age = Date.now() - (Number(stored.checkedAt) || 0);
+    if (!force && age < REVALIDATE_INTERVAL_MS && stored.valid === true) {
+      return isUnlocked();
+    }
     try {
-      const params = { license_key: stored.key };
-      if (stored.instanceId) params.instance_id = stored.instanceId;
-      const result = await post('validate', params);
+      const payload = { license_key: stored.key, tool_id: toolId };
+      if (stored.instanceId) payload.instance_id = stored.instanceId;
+      const result = await post('validate', payload);
       if (typeof result.data?.valid === 'boolean') {
-        write({ ...stored, valid: result.data.valid && isThisProduct(result.data.meta), checkedAt: Date.now() });
+        const stillValid = result.data.valid && isThisDesktopTool(result.data.meta);
+        write({
+          ...stored,
+          valid: stillValid,
+          proof: result.data.proof || stored.proof || null,
+          activationLimit: result.data.license_key?.activation_limit ?? stored.activationLimit ?? 2,
+          activationUsage: result.data.license_key?.activation_usage ?? stored.activationUsage ?? 1,
+          checkedAt: Date.now(),
+          lastCheckOffline: false,
+        });
       }
     } catch {
-      /* offline — trust the last known state */
+      // Offline: preserve existing valid local activation so users can work offline.
+      write({ ...stored, lastCheckOffline: true });
     }
     return isUnlocked();
   }
 
-  /** Frees this PC's activation so the key can move to another PC. */
   async function deactivate() {
     const stored = read();
     if (!stored?.key) return { ok: true };
@@ -119,16 +201,16 @@ function createLicense({ storeId, productId, productName, file, machineId, insta
     try {
       result = await post('deactivate', { license_key: stored.key, instance_id: stored.instanceId });
     } catch {
-      return { ok: false, error: 'Could not reach the licence server. Check your internet connection and try again.' };
+      return { ok: false, error: 'Could not reach assetbench.co.uk. Connect to the internet to free this activation slot.' };
     }
     if (!result.data?.deactivated && !/not found/i.test(result.data?.error || '')) {
-      return { ok: false, error: result.data?.error || 'Could not remove the licence from this PC. Try again.' };
+      return { ok: false, error: result.data?.error || 'Could not remove licence from this PC.' };
     }
     clear();
     return { ok: true };
   }
 
-  return { isUnlocked, activate, revalidate, deactivate };
+  return { isUnlocked, getStatus, activate, revalidate, deactivate, REVALIDATE_INTERVAL_MS };
 }
 
-module.exports = { createLicense };
+module.exports = { createLicense, DEFAULT_LICENSE_API, REVALIDATE_INTERVAL_MS };

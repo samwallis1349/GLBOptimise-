@@ -98,6 +98,7 @@ export function mountFileViewer(slot, {
   compactInfo = false,
   spin = false,
   front = false,
+  physics = false,
 } = {}) {
   if (!slot) return () => {};
   let startClip = initialModel?.clip ?? null;
@@ -136,6 +137,7 @@ export function mountFileViewer(slot, {
             <button type="button" class="vfv__btn is-on" data-toggle="grid" aria-pressed="true">Grid</button>
             <button type="button" class="vfv__btn${spin && !reduceMotion ? ' is-on' : ''}" data-toggle="spin" aria-pressed="${spin && !reduceMotion}">Spin</button>
             <button type="button" class="vfv__btn" data-toggle="bones" aria-pressed="false" hidden>Bones</button>
+            ${physics ? '<button type="button" class="vfv__btn" data-toggle="gravity" aria-pressed="false" title="Drop the model under gravity. Click again to put it back.">⤓ Gravity</button>' : ''}
             <select class="vfv__clips" data-clips hidden aria-label="Animation"></select>
             <label class="vfv__btn vfv__btn--load">Open another<input type="file" accept="${ACCEPT}" multiple data-file hidden></label>
           </span>
@@ -165,8 +167,52 @@ export function mountFileViewer(slot, {
     n.classList.toggle('is-bad', bad);
   };
 
+  function setGravityUi(on) {
+    const btn = $('[data-toggle="gravity"]');
+    if (!btn) return;
+    btn.classList.toggle('is-on', on);
+    btn.setAttribute('aria-pressed', String(on));
+    btn.textContent = on ? '↺ Put back' : '⤓ Gravity';
+  }
+
+  // Shared GravityDrop (src/shared/physics/gravityDrop.js). Rapier only downloads on the first press.
+  async function toggleGravity(v) {
+    if (!v?.model || v.gravityBusy) return;
+    if (v.gravity?.active) {
+      v.gravity.reset();
+      setGravityUi(false);
+      v.requestRender();
+      return;
+    }
+    v.gravityBusy = true;
+    const btn = $('[data-toggle="gravity"]');
+    if (btn) btn.textContent = 'Loading physics…';
+    try {
+      if (!v.gravity) {
+        const { GravityDrop } = await import('../../shared/physics/gravityDrop.js');
+        v.gravity = new GravityDrop({ floorY: 0 });
+      }
+      if (view !== v || !v.model) return;
+      const res = await v.gravity.drop([v.model]);
+      if (view !== v) return;
+      setGravityUi(res.started);
+      if (!res.started) setNote("Couldn't build a collider for this model.", true);
+      v.requestRender();
+    } catch (e) {
+      setGravityUi(false);
+      setNote(`Physics couldn't start: ${e.message}`, true);
+    } finally {
+      v.gravityBusy = false;
+    }
+  }
+
   function disposeCurrentModel(v, revokeUrlsFn) {
     if (!v) return;
+    if (v.gravity) {
+      v.gravity.dispose();
+      v.gravity = null;
+      setGravityUi(false);
+    }
     if (v.bones) {
       v.scene.remove(v.bones);
       v.bones.geometry?.dispose?.();
@@ -301,11 +347,13 @@ export function mountFileViewer(slot, {
       onLeave: null,
       requestRender: () => {},
       syncLoop: () => {},
+      gravity: null,
+      gravityBusy: false,
     };
     view = v;
 
     const canRun = () => Boolean(view === v && !unmounted && root.isConnected && inViewport && !document.hidden);
-    const needsLoop = () => Boolean(v.animPlaying || controls.autoRotate || interacting);
+    const needsLoop = () => Boolean(v.animPlaying || controls.autoRotate || interacting || v.gravity?.running);
 
     const loop = () => {
       if (!canRun()) {
@@ -314,6 +362,7 @@ export function mountFileViewer(slot, {
       }
       const dt = Math.min(clock.getDelta(), 0.05);
       if (v.animPlaying) v.mixer?.update(dt);
+      if (v.gravity?.running) v.gravity.step(dt);
       const changed = controls.update();
       renderer.render(scene, camera);
       if (needsLoop() || changed) {
@@ -613,6 +662,10 @@ export function mountFileViewer(slot, {
     if (z && view?.model) {
       const { camera, controls } = view;
       if (z.dataset.zoom === 'reset') {
+        if (view.gravity?.active) {
+          view.gravity.reset();
+          setGravityUi(false);
+        }
         frame(view);
         view.requestRender();
         return;
@@ -627,6 +680,10 @@ export function mountFileViewer(slot, {
     }
     const b = e.target.closest('[data-toggle]');
     if (!b || !view) return;
+    if (b.dataset.toggle === 'gravity') {
+      toggleGravity(view);
+      return;
+    }
     if (b.dataset.toggle === 'play') {
       view.animPlaying = !view.animPlaying;
       view.animPinned = view.animPlaying;

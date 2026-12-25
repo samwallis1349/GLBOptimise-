@@ -10,7 +10,9 @@
 
 import { TOOLS } from './tools.js';
 import { GUIDES, getGuideBySlug } from './guides.js';
-import { SEED_NEWS_ARTICLES } from '../news/seedNews.js';
+import { NEWS_CATEGORIES, SEED_NEWS_ARTICLES, normalizeNewsCategorySlug } from '../news/seedNews.js';
+import { getImagePack, imagePackDescription } from './imagePacks.js';
+import { FREE_ALLOWANCES } from './pricing.js';
 
 /**
  * Vault model listings, for the /vault/models/<id> pages' metadata. Filled by the build
@@ -24,12 +26,14 @@ export const SITE_URL = 'https://www.assetbench.co.uk';
 export const SITE_NAME = 'Asset Bench';
 const DEFAULT_IMAGE = `${SITE_URL}/branding/assetbench-og-1200x630.png`;
 
+const LIVE_TOOL_COUNT = TOOLS.filter((t) => t.status !== 'paused').length;
+
 /** Must match the homepage tags in index.html. */
 export const HOME_SEO = {
   path: '/',
   title: 'GLB Optimiser, 3D Converters & Game Asset Tools — Asset Bench',
   description:
-    '30+ free-to-try browser tools for game-ready assets: compress and convert GLB/FBX models, reduce polygons, generate LODs, pack PBR textures, make isometric sprites and more. Nothing is uploaded — 3 free downloads on every tool.',
+    `${LIVE_TOOL_COUNT} browser tools for game-ready 3D & 2D assets: optimise GLB/FBX models, cut polys, encode KTX2, bake animations & make sprites. ${FREE_ALLOWANCES.toolDownloads} free downloads per tool.`,
 };
 
 /** Non-tool pages, in sitemap order. */
@@ -41,6 +45,15 @@ export const STATIC_PAGES = [
     title: `All Tools — Browser-based asset tools | ${SITE_NAME}`,
     description:
       'Every Asset Bench tool in one place: optimise GLBs, reduce polys, compress textures, clean up line art, make sprites and thumbnails — try them free in your browser, nothing uploaded.',
+    changefreq: 'weekly',
+    priority: '0.9',
+  },
+  {
+    path: '/desktop',
+    name: 'AssetBench Desktop',
+    title: `AssetBench Desktop — Windows Editions (£9.99 One-Time) | ${SITE_NAME}`,
+    description:
+      'Download standalone Windows 10 & Windows 11 desktop editions of AssetBench creative tools. £9.99 one-time payment per tool, 100% local offline processing, native file workflows and verified updates.',
     changefreq: 'weekly',
     priority: '0.9',
   },
@@ -83,18 +96,18 @@ export const STATIC_PAGES = [
   {
     path: '/pricing',
     name: 'Pricing',
-    title: `Pricing — Basic Free, Individual Tool £4.99, Full Access £7.99/mo & Lifetime £39.99 | ${SITE_NAME}`,
-    description: 'Start free on Basic (3 downloads per tool, no card). Unlock an Individual tool forever for £4.99 once, get Full Access for £7.99/month (cancel any time), or pay once for Lifetime (£39.99) — every tool, extensions & 1,000 Cloud API ops/month.',
+    title: `Pricing — Free, £4.99 Tool, £7.99/mo & £39.99 | ${SITE_NAME}`,
+    description: 'Start free with 3 downloads per tool. Unlock one tool for £4.99 once, Full Access for £7.99/mo, or Lifetime for £39.99 with 1,000 API ops & 50 Pro AI credits/mo.',
     changefreq: 'monthly',
     priority: '0.6',
   },
   {
     path: '/shop',
     name: 'Shop',
-    title: `Shop — 3D Models, Free Colouring Pages & Merch Studio | ${SITE_NAME}`,
-    description: 'Shop Asset Bench: rigged & static 3D models ready for Unity, Unreal, Godot, Blender and Visual Studio, free printable colouring pages, Studio orders and Merch Studio.',
-    changefreq: 'weekly',
-    priority: '0.8',
+    title: `Shop — 30° Isometric Game Maps, 3D Models & Sprite Packs | ${SITE_NAME}`,
+    description: 'Shop Asset Bench: 30° true isometric edgeless game map packs (ready to animate, dark doorways, lights off), rigged 3D character kits for Unity/Unreal/Godot, free colouring pages & Merch Studio.',
+    changefreq: 'daily',
+    priority: '0.9',
   },
   {
     path: '/robot-lair',
@@ -107,8 +120,9 @@ export const STATIC_PAGES = [
   {
     path: '/vault',
     name: 'Vault Archive',
-    title: `Asset Bench Vault — 3D Characters & Isometric Asset Packs | ${SITE_NAME}`,
-    description: 'Browse the Asset Bench Vault archive: 3D game characters, static GLB models, free CC0 isometric sprite libraries and printable colouring pages.',
+    canonicalPath: '/shop', // SEO-02: /vault duplicates /shop; consolidate canonical to /shop
+    title: `Asset Bench Vault — 3D Characters & Asset Packs | ${SITE_NAME}`,
+    description: 'Browse the Asset Bench Vault: 3D game characters, static GLB models, free CC0 isometric sprite libraries and printable colouring pages.',
     changefreq: 'monthly',
     priority: '0.5',
   },
@@ -174,6 +188,22 @@ export function pageSeo(path) {
       };
     }
   }
+  // Newsroom categories (/news/category/<slug>)
+  if (path.startsWith('/news/category/')) {
+    const rawSlug = path.slice('/news/category/'.length);
+    const canonical = normalizeNewsCategorySlug(rawSlug);
+    const cat = canonical ? NEWS_CATEGORIES.find((c) => c.slug === canonical) : null;
+    if (cat) {
+      return {
+        path: `/news/category/${cat.slug}`,
+        name: `${cat.shortName} News`,
+        title: `${cat.shortName} News — AssetBench Newsroom`,
+        description: cat.description,
+        image: DEFAULT_IMAGE,
+        url: `${SITE_URL}/news/category/${cat.slug}`,
+      };
+    }
+  }
   // Newsroom articles (/news/<slug>)
   if (path.startsWith('/news/')) {
     const slug = path.slice('/news/'.length);
@@ -189,21 +219,45 @@ export function pageSeo(path) {
       };
     }
   }
+  // AI Image Packs (/shop/ai-images-*)
+  if (path.startsWith('/shop/')) {
+    const slug = path.slice('/shop/'.length);
+    const imgPack = getImagePack(slug);
+    if (imgPack) {
+      return {
+        path,
+        name: imgPack.name,
+        title: `${imgPack.name} — ${imgPack.count} AI Images (£${Number(imgPack.priceGbp).toFixed(0)}) | ${SITE_NAME}`,
+        description: imagePackDescription(imgPack).slice(0, 160),
+        image: `${SITE_URL}${imgPack.cover}`,
+        url: `${SITE_URL}${path}`,
+      };
+    }
+  }
   // Vault / Shop model product sheets (/vault/models/<id> or /shop/<id>): each is its own page with the model's name.
-  const model = MODEL_ASSETS().find((a) => (`/vault/models/${a.id}` === path || `/shop/${a.id}` === path) && a.model);
+  const model = MODEL_ASSETS().find((a) => (`/vault/models/${a.id}` === path || `/shop/${a.id}` === path) && (a.model || a.kind === 'character-kit'));
   if (model) {
+    const isRigged = Boolean(model.clips?.length || model.sub === 'rigged' || model.kind === 'character-kit');
+    const isFree = Number(model.price) === 0;
+    const priceLabel = isFree ? 'Free' : `£${Number(model.price ?? 3).toFixed(2)}`;
+    // SEO-07: Prerendered title matches live free/paid price so search results match the rendered page.
+    const title = isRigged
+      ? (isFree ? `${model.name} — Free Rigged 3D Character | ${SITE_NAME}` : `${model.name} — 3D Character Pack (${priceLabel}) | ${SITE_NAME}`)
+      : `${model.name} — Free 3D Model (GLB) | ${SITE_NAME}`;
+    const rawDesc = isRigged
+      ? (model.tagline || model.description || '')
+      : `${model.tagline || model.name} Free game-ready static GLB (${Number(model.specs?.triangles || 0).toLocaleString('en-GB')} tris, PBR textures) for Unity, Unreal & Godot.`;
     return {
       path,
       name: model.name,
-      // 21 Nov: un-rigged models (no clips) are free GLB models, not character packs.
-      title: (model.clips?.length || model.sub === 'rigged') ? `${model.name} — 3D character pack | ${SITE_NAME}` : `${model.name} — free 3D model (GLB) | ${SITE_NAME}`,
-      description: ((model.clips?.length || model.sub === 'rigged') ? (model.description || model.tagline || '') : `${model.tagline || model.name} A free, game-ready static GLB model (${Number(model.specs?.triangles || 0).toLocaleString('en-GB')} triangles, PBR textures, no rig) for Unity, Unreal, Godot, Blender and three.js.`).slice(0, 300),
+      title,
+      description: rawDesc.slice(0, 160),
       image: `${SITE_URL}/vault/${model.id}.webp`,
       url: `${SITE_URL}${path}`,
     };
   }
   const page = tool ? toolSeo(tool) : (STATIC_PAGES.find((p) => p.path === path) ?? HOME_SEO);
-  return { image: DEFAULT_IMAGE, ...page, url: `${SITE_URL}${page.path}` };
+  return { image: DEFAULT_IMAGE, ...page, url: `${SITE_URL}${page.canonicalPath ?? page.path}` };
 }
 
 export { GUIDES };

@@ -13,7 +13,9 @@ main {
 .ab-header {
   height: var(--header-height);
   border-bottom: 1px solid var(--border);
-  background: var(--bg-secondary);
+  background: rgba(var(--sc-bg-rgb, 9, 10, 13), 0.84);
+  backdrop-filter: blur(16px);
+  -webkit-backdrop-filter: blur(16px);
   position: sticky;
   top: 0;
   z-index: 20;
@@ -80,8 +82,10 @@ main {
   background: none;
   border: 1px solid var(--border);
   border-radius: var(--radius-sm);
-  width: 36px;
-  height: 36px;
+  min-width: 44px;
+  min-height: 44px;
+  width: 44px;
+  height: 44px;
   align-items: center;
   justify-content: center;
   color: var(--text-primary);
@@ -89,7 +93,7 @@ main {
 
 /* Slim share prompt just above the footer on every route (16 Nov review: it was a third bar under the menu). */
 .share-banner {
-  margin-top: var(--space-8, 64px);
+  margin-top: var(--space-4, 16px);
   border-top: 1px solid var(--border);
   min-height: 44px;
   display: flex;
@@ -107,7 +111,7 @@ main {
 
 .share-banner__button {
   padding: 3px 9px;
-  border: 1px solid rgba(239, 68, 68, 0.35);
+  border: 1px solid rgba(var(--sc-btn-rgb, 45, 212, 191), 0.4);
   border-radius: 999px;
   background: var(--accent-muted);
   color: var(--accent);
@@ -144,7 +148,7 @@ main {
 .ab-header__nav a[data-path='/vault'] {
   padding: 4px 12px;
   border-radius: 999px;
-  border: 1px solid rgba(239, 68, 68, 0.45);
+  border: 1px solid rgba(var(--sc-btn-rgb, 45, 212, 191), 0.45);
   background: var(--accent-muted);
   color: var(--accent-strong);
   font-weight: 600;
@@ -154,11 +158,20 @@ main {
 .ab-header__nav a[data-path='/vault'].is-active {
   background: var(--accent);
   border-color: var(--accent);
-  color: var(--navy-950);
+  color: var(--sc-btn-ink, #041517);
 }
 
 @media (max-width: 719px) {
   /* Phones: the menu folds away except the Vault pill. */
+  .ab-header__inner {
+    gap: var(--space-2);
+  }
+
+  .ab-header__right {
+    gap: var(--space-2);
+    min-width: 0;
+  }
+
   .ab-header__nav {
     flex: 0 1 auto;
     margin-left: auto;
@@ -173,11 +186,28 @@ main {
   }
 }
 
+/* CX-02 / CX-03: Prevent header right-edge overflow on narrow phones (390px) and enforce 44px touch targets. */
+@media (max-width: 520px) {
+  .ab-header__try-api {
+    display: none !important;
+  }
+
+  .ab-header__basket {
+    min-height: 44px;
+  }
+
+  .home-cat-nav__pill,
+  .fisheye-nav {
+    min-height: 44px;
+    min-width: 44px;
+  }
+}
+
 /* Footer */
 .ab-footer {
   border-top: 1px solid var(--border);
   background: var(--bg-secondary);
-  padding: var(--space-6) 0;
+  padding: var(--space-4, 20px) 0;
 }
 
 .ab-footer__inner {
@@ -374,7 +404,7 @@ main {
   padding: var(--space-4);
   border: 1px solid var(--border);
   border-radius: 14px;
-  background: #11192a;
+  background: var(--panel);
   color: var(--text-secondary);
   text-decoration: none;
   transition: border-color .15s ease;
@@ -454,7 +484,7 @@ main {
 .hero-finder__search:hover,
 .hero-finder__search:focus-visible {
   border-color: var(--accent);
-  box-shadow: 0 0 0 4px var(--accent-muted), 0 0 22px rgba(239, 68, 68, 0.18);
+  box-shadow: 0 0 0 4px var(--accent-muted), 0 0 22px rgba(var(--sc-btn-rgb, 45, 212, 191), 0.18);
   color: var(--text-primary);
   outline: none;
 }
@@ -608,12 +638,13 @@ main {
 }
 
 .support-panel {
-  background: linear-gradient(105deg, rgba(255, 255, 255, 0.025), transparent 58%), #090f1c;
+  background: linear-gradient(105deg, rgba(255, 255, 255, 0.025), transparent 58%), var(--panel);
 }
 
 .cta-panel--start {
   border-color: var(--border);
-  background: linear-gradient(105deg, rgba(239, 68, 68, 0.035), transparent 58%), #090f1c;
+  background: linear-gradient(105deg, rgba(var(--sc-btn-rgb, 45, 212, 191), 0.06), transparent 58%), var(--panel);
+  margin: 16px auto 8px;
 }
 
 .cta-panel__intro {
@@ -711,7 +742,7 @@ main {
 
 .cta-panel--start .cta-panel__icon {
   color: var(--accent);
-  background: rgba(239, 68, 68, 0.09);
+  background: rgba(var(--sc-btn-rgb, 45, 212, 191), 0.1);
 }
 
 .cta-panel--start .cta-panel__action > .btn {
@@ -721,9 +752,9 @@ main {
   gap: 10px;
   min-width: 200px;
   border-radius: 999px;
-  border-color: #ffbf00;
-  background: linear-gradient(100deg, #ffc400, #ff9f0a);
-  color: #0d1422;
+  border-color: var(--accent);
+  background: var(--accent);
+  color: var(--sc-btn-ink, #041517);
 }
 
 .cta-panel--start .cta-panel__action > .btn svg {
@@ -750,8 +781,10 @@ main {
    (src/shared/effects/CommandPalette.js), not a live text field itself. */
 .ab-header__search {
   position: relative;
-  flex: 1;
-  max-width: 320px;
+  flex: 1 1 0;
+  min-width: 0;
+  max-width: 280px;
+  overflow: hidden;
   display: flex;
   align-items: center;
   gap: var(--space-2);
@@ -759,8 +792,8 @@ main {
   border: 1px solid var(--border);
   border-radius: var(--radius-sm);
   color: var(--text-muted);
-  font-size: 18.34px;
-  padding: 7px 8px 7px 10px;
+  font-size: 15.5px;
+  padding: 7px 10px;
   cursor: pointer;
   transition: border-color var(--transition-fast), color var(--transition-fast);
 }
@@ -772,6 +805,9 @@ main {
 
 .ab-header__search-placeholder {
   flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
   text-align: left;
 }
 
@@ -865,7 +901,7 @@ main {
 }
 
 .ab-header__search {
-  min-width: 150px;
+  min-width: 0;
 }
 
 .ab-header__active-tool {
@@ -1041,11 +1077,14 @@ body .vlt-eyebrow:not(.vlt-eyebrow--free) {
   .ab-header__nav { display: none; }
   .ab-header__menu-toggle { display: inline-flex; }
 }
-@media (max-width: 1079px) {
+@media (max-width: 1380px) {
+  .ab-header__inner { gap: var(--space-4); }
+  .ab-header__nav { gap: var(--space-4); }
+}
+@media (max-width: 1219px) {
   .ab-header__search { display: none; }
 }
 @media (max-width: 1520px) {
-  .ab-header__search { min-width: 120px; }
   .ab-header__search-kbd { display: none; }
   /* "/ Tool name" after the links only where it fits; the page title says it anyway. */
   .ab-header__active-tool { display: none; }
@@ -1148,20 +1187,47 @@ body.is-home .hero-compact + .fisheye-band { margin-top: 6px; }
 }
 
 /* 20 Nov sales pass: the All Access offer up in the compact hero, so it's seen before the tools. */
+.hero-compact__cta-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin-top: 10px;
+}
 .hero-compact__offer {
   display: inline-flex;
   align-items: center;
   gap: 6px;
-  margin-top: 10px;
   padding: 7px 14px;
   border-radius: 999px;
   background: var(--accent);
-  color: #fff;
+  color: var(--sc-btn-ink, #041517);
   font-size: 14px;
   text-decoration: none;
   white-space: nowrap;
 }
-.hero-compact__offer:hover { filter: brightness(1.1); color: #fff; }
+.hero-compact__offer:hover { filter: brightness(1.08); color: var(--sc-btn-ink, #041517); }
+.hero-compact__coffee {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 6px 12px;
+  border-radius: 999px;
+  border: 1px solid rgba(245, 158, 11, 0.45);
+  background: rgba(245, 158, 11, 0.12);
+  color: #fcd34d;
+  font-size: 13px;
+  font-weight: 600;
+  text-decoration: none;
+  white-space: nowrap;
+  transition: background 140ms ease, border-color 140ms ease, transform 140ms ease;
+}
+.hero-compact__coffee:hover {
+  background: rgba(245, 158, 11, 0.22);
+  border-color: #f59e0b;
+  color: #fef3c7;
+  transform: translateY(-1px);
+}
 
 /* 20 Nov: the Mockup Studio under the third row of tools (HomePage.js mockupStudio). */
 .home-mockup-studio { grid-column: 1 / -1; margin: 6px 0; }
@@ -1177,17 +1243,17 @@ body.is-home .hero-compact + .fisheye-band { margin-top: 6px; }
   border-radius: 999px;
   font-size: 13px;
   font-weight: 700;
-  color: #fbbf24;
-  background: rgba(251, 191, 36, 0.12);
-  border: 1px solid rgba(251, 191, 36, 0.42);
+  color: var(--accent-strong);
+  background: rgba(var(--sc-hi-rgb, 103, 232, 249), 0.12);
+  border: 1px solid rgba(var(--sc-hi-rgb, 103, 232, 249), 0.42);
   text-decoration: none;
   white-space: nowrap;
   transition: background 0.16s ease, border-color 0.16s ease, color 0.16s ease;
 }
 .home-mockup-studio__link:hover {
-  background: rgba(251, 191, 36, 0.22);
-  border-color: rgba(251, 191, 36, 0.78);
-  color: #fff;
+  background: rgba(var(--sc-hi-rgb, 103, 232, 249), 0.22);
+  border-color: rgba(var(--sc-hi-rgb, 103, 232, 249), 0.78);
+  color: var(--sc-on, #fff);
 }
 .home-mockup-studio__frame { display: block; width: 100%; height: 780px; border: 0; border-radius: 16px; background: transparent; box-shadow: none; }
 @media (max-width: 760px) { .home-mockup-studio__frame { height: 1500px; } }
@@ -1340,10 +1406,10 @@ body.is-tool-widget main :is(.alpha-cutout-frame, .app-icon-generator-frame, .ap
   align-items: center;
   gap: 8px;
   padding: 8px 14px;
-  border: 1px solid rgba(251, 191, 36, 0.45);
+  border: 1px solid rgba(var(--sc-btn-rgb, 45, 212, 191), 0.45);
   border-radius: 0 !important;
-  background: linear-gradient(180deg, rgba(251, 191, 36, 0.14), rgba(13, 22, 40, 0.92));
-  color: #fbbf24;
+  background: linear-gradient(180deg, rgba(var(--sc-btn-rgb, 45, 212, 191), 0.14), rgba(var(--sc-bg-rgb, 9, 10, 13), 0.92));
+  color: var(--accent-strong);
   font: 700 12px var(--font-sans, "Inter", system-ui, sans-serif);
   letter-spacing: 0.04em;
   text-transform: uppercase;
@@ -1353,17 +1419,17 @@ body.is-tool-widget main :is(.alpha-cutout-frame, .app-icon-generator-frame, .ap
   transition: border-color 0.15s, background 0.15s, color 0.15s;
 }
 .tool-tutorial-btn:hover {
-  border-color: #fbbf24;
-  background: rgba(251, 191, 36, 0.22);
-  color: #ffffff;
+  border-color: var(--accent);
+  background: rgba(var(--sc-btn-rgb, 45, 212, 191), 0.22);
+  color: var(--sc-on, #ffffff);
 }
 .tool-tutorial-btn__q {
   display: inline-grid;
   place-items: center;
   width: 18px;
   height: 18px;
-  border: 1px solid rgba(251, 191, 36, 0.65);
-  background: rgba(251, 191, 36, 0.16);
+  border: 1px solid rgba(var(--sc-btn-rgb, 45, 212, 191), 0.6);
+  background: rgba(var(--sc-btn-rgb, 45, 212, 191), 0.16);
   font: 800 11px var(--font-mono, monospace);
 }
 

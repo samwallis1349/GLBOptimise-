@@ -1,5 +1,7 @@
 import * as THREE from 'three';
+import studioWorkbenchCssUrl from '../../styles/studio-workbench.css?url';
 import cssUrl from './character-equipment-animator.css?url';
+import { wbHeader, wbPipeline } from '../../shared/components/StudioWorkbench.js';
 import {
   ATTACHMENT_SLOTS,
   HAND_ORIENTATION_PRESETS,
@@ -22,6 +24,15 @@ import {
 import { DEFAULT_MOTION_PARAMS, SecondaryMotionSimulator } from './physics.js';
 import { buildCharacterBodyColliders, buildEquipmentProbes } from './collisions.js';
 import {
+  EQUIPMENT_PHYSICS_PRESETS,
+  PreviewMotionDriver,
+  detectBoneChains,
+  getEquipmentPresetById,
+  loadSavedPhysicsPresets,
+  saveCustomPhysicsPreset,
+} from './boneChains.js';
+import {
+  bakeEquipmentClips,
   exportCombinedAnimatedGlb,
   restoreNodeTransforms,
   snapshotNodeTransforms,
@@ -113,7 +124,7 @@ const ICONS = {
 };
 
 export function mount(container) {
-  const sheet = injectStylesheet(cssUrl);
+  const stylesheets = [studioWorkbenchCssUrl, cssUrl].map(injectStylesheet);
 
   const state = {
     disposed: false,
@@ -127,8 +138,11 @@ export function mount(container) {
     characterThumb: '',
     characterBindSnapshot: null,
 
-    // Equipment
-    equipmentSource: null, // pristine loaded scene for re-rigging
+    // Equipment (supports 1 or more independently attached pieces)
+    pieces: [],
+    activePieceIndex: -1,
+    addingExtraPiece: false,
+    equipmentSource: null, // pristine loaded scene for re-rigging (active piece)
     equipmentInfo: null,
     equipmentFilename: '',
     equipmentThumb: '',
@@ -138,14 +152,16 @@ export function mount(container) {
     rigMode: 'auto', // 'auto' | 'flexible' | 'rigid'
     equipmentRig: null, // output of buildEquipmentRig()
     rigPreviewThumb: '',
+    boneChains: null, // detectBoneChains() output for active piece
 
     // Attachment
     socketGroup: null,
     selectedSlot: 'spine',
     selectedBoneName: '',
     attachmentTransform: { posX: 0, posY: 0.05, posZ: -0.14, rotX: 0, rotY: 0, rotZ: 0, scale: 1.0 },
+    inspectorTab: 'attachment', // 'attachment' | 'physics'
 
-    // Animation
+    // Animation & Live Preview
     mixer: null,
     activeClipIndex: -1,
     activeAction: null,
@@ -154,6 +170,14 @@ export function mount(container) {
     playbackSpeed: 1.0,
     clipThumbs: new Map(),
     exportClipSelection: new Set(),
+    previewDriver: new PreviewMotionDriver(),
+    activePreviewAction: null, // null | 'idle' | 'walk' | 'run' | 'jump' | 'turn' | 'stop'
+
+    // Baking & Preview Baked
+    bakedClips: new Map(), // clipName -> { clip, bakedTrackCount, fps, duration, bakedAt }
+    bakeDirty: false,
+    baking: false,
+    previewBaked: false,
 
     // Motion & Collisions
     motion: { ...DEFAULT_MOTION_PARAMS },
@@ -162,6 +186,7 @@ export function mount(container) {
     equipProbes: [],
     showCollisions: false,
     lastContactText: 'Clear',
+    selectedConstraintBone: '',
 
     // Export
     exporting: false,
@@ -177,198 +202,195 @@ export function mount(container) {
   const thumbRenderer = new ThumbnailRenderer();
 
   container.innerHTML = `
-    <div class="cea-page">
-      <div class="cea-studio">
-        <!-- A. TOP HEADER -->
-        <div class="cea-topbar">
-          <div class="cea-brand-group">
-            <a class="cea-logo" href="/" title="AssetBench Home">
-              ${ICONS.cubeLogo}
-              <span class="cea-logo__asset">Asset</span><span class="cea-logo__bench">Bench</span>
-            </a>
-            <span class="cea-divider" aria-hidden="true"></span>
-            <div class="cea-title-stack">
-              <h1 class="cea-tool-title">Character <span>Equipment Creator</span></h1>
-              <span class="cea-title-sub">ASSETBENCH.CO.UK · ATTACH. RIG. ANIMATE. EXPORT.</span>
+    <div class="cea-page ab-wb cea-studio" id="cea-workbench">
+      <!-- A. TOP HEADER (48px) -->
+      ${wbHeader({
+        title: 'CHARACTER EQUIPMENT ANIMATOR',
+        subtitle: 'ASSETBENCH.CO.UK · ATTACH · RIG · ANIMATE · EXPORT',
+        statusId: 'ceaHeaderStatus',
+        statusText: 'Attach. Rig. Animate. Export.',
+        actionId: 'ceaAboutBtn',
+        actionLabel: 'ⓘ About',
+      })}
+
+      <!-- B. FOUR-STEP PIPELINE BAR (40px) -->
+      ${wbPipeline(
+        [
+          { num: 1, label: 'Import', extraClass: 'cea-step', attrs: 'data-step="1"', countAttr: 'data-check="1" hidden' },
+          { num: 2, label: 'Rig &amp; Attach', active: true, extraClass: 'cea-step', attrs: 'data-step="2"', countAttr: 'data-check="2" hidden' },
+          { num: 3, label: 'Animate', extraClass: 'cea-step', attrs: 'data-step="3"', countAttr: 'data-check="3" hidden' },
+          { num: 4, label: 'Export', extraClass: 'cea-step', attrs: 'data-step="4"', countAttr: 'data-check="4" hidden' },
+        ],
+        'Workflow steps',
+        'cea-steps'
+      )}
+
+      <div class="cea-pipeline" id="ceaPipeline" aria-label="Production pipeline">
+        <span class="cea-pipe-node" data-pipe="char"><span class="cea-pipe-dot"></span>Character GLB</span>
+        <span class="cea-pipe-sep">→</span>
+        <span class="cea-pipe-node" data-pipe="equip"><span class="cea-pipe-dot"></span>Equipment GLB</span>
+        <span class="cea-pipe-sep">→</span>
+        <span class="cea-pipe-node" data-pipe="rig"><span class="cea-pipe-dot"></span>Equipment Rig</span>
+        <span class="cea-pipe-sep">→</span>
+        <span class="cea-pipe-node" data-pipe="socket"><span class="cea-pipe-dot"></span>Socket Attachment</span>
+        <span class="cea-pipe-sep">→</span>
+        <span class="cea-pipe-node" data-pipe="anim"><span class="cea-pipe-dot"></span>Animation</span>
+        <span class="cea-pipe-sep">→</span>
+        <span class="cea-pipe-node" data-pipe="combined"><span class="cea-pipe-dot"></span>Combined Character</span>
+        <span class="cea-pipe-sep">→</span>
+        <span class="cea-pipe-node" data-pipe="export"><span class="cea-pipe-dot"></span>Export</span>
+      </div>
+
+      <!-- MAIN 3-COLUMN WORKSPACE -->
+      <div class="ab-wb__body cea-workspace">
+        <!-- C. LEFT RAIL: ASSETS & RIGGING -->
+        <aside class="ab-wb__rail ab-wb__rail--left ab-wb__scroll cea-col-left">
+          <!-- Character GLB Card -->
+          <section class="ab-wb__card cea-card" id="ceaCharCard">
+            <div class="ab-wb__card-head cea-card-head">
+              <h2 class="ab-wb__card-title cea-card-title">${ICONS.person} Character GLB</h2>
             </div>
-          </div>
-          <div class="cea-topbar-right">
-            <span class="cea-slogan">Attach. Rig. Animate. Export.</span>
-            <button type="button" class="cea-about-btn" id="ceaAboutBtn" title="How Character Equipment Animator works">ⓘ About</button>
-          </div>
-        </div>
-
-        <!-- B. FOUR-STEP NAVIGATION + COMPACT PIPELINE CONVEYOR -->
-        <div class="cea-stepper-bar">
-          <nav class="cea-steps" aria-label="Workflow steps">
-            <button type="button" class="cea-step" data-step="1"><span class="cea-step__num">1</span><span class="cea-step__label">Import</span><span class="cea-step__check" data-check="1" hidden>✓</span></button>
-            <span class="cea-step-arrow" aria-hidden="true">→</span>
-            <button type="button" class="cea-step is-active" data-step="2"><span class="cea-step__num">2</span><span class="cea-step__label">Rig &amp; Attach</span><span class="cea-step__check" data-check="2" hidden>✓</span></button>
-            <span class="cea-step-arrow" aria-hidden="true">→</span>
-            <button type="button" class="cea-step" data-step="3"><span class="cea-step__num">3</span><span class="cea-step__label">Animate</span><span class="cea-step__check" data-check="3" hidden>✓</span></button>
-            <span class="cea-step-arrow" aria-hidden="true">→</span>
-            <button type="button" class="cea-step" data-step="4"><span class="cea-step__num">4</span><span class="cea-step__label">Export</span><span class="cea-step__check" data-check="4" hidden>✓</span></button>
-          </nav>
-
-          <div class="cea-pipeline" id="ceaPipeline" aria-label="Production pipeline">
-            <span class="cea-pipe-node" data-pipe="char"><span class="cea-pipe-dot"></span>Character GLB</span>
-            <span class="cea-pipe-sep">→</span>
-            <span class="cea-pipe-node" data-pipe="equip"><span class="cea-pipe-dot"></span>Equipment GLB</span>
-            <span class="cea-pipe-sep">→</span>
-            <span class="cea-pipe-node" data-pipe="rig"><span class="cea-pipe-dot"></span>Equipment Rig</span>
-            <span class="cea-pipe-sep">→</span>
-            <span class="cea-pipe-node" data-pipe="socket"><span class="cea-pipe-dot"></span>Socket Attachment</span>
-            <span class="cea-pipe-sep">→</span>
-            <span class="cea-pipe-node" data-pipe="anim"><span class="cea-pipe-dot"></span>Animation</span>
-            <span class="cea-pipe-sep">→</span>
-            <span class="cea-pipe-node" data-pipe="combined"><span class="cea-pipe-dot"></span>Combined Character</span>
-            <span class="cea-pipe-sep">→</span>
-            <span class="cea-pipe-node" data-pipe="export"><span class="cea-pipe-dot"></span>Export</span>
-          </div>
-        </div>
-
-        <!-- MAIN WORKSPACE -->
-        <div class="cea-workspace">
-          <!-- C. LEFT PANEL: ASSETS & RIGGING -->
-          <aside class="cea-col-left">
-            <!-- Character GLB Card -->
-            <section class="cea-card" id="ceaCharCard">
-              <div class="cea-card-head">
-                <h2 class="cea-card-title">${ICONS.person} Character GLB</h2>
-              </div>
-              <input type="file" id="ceaCharInput" accept=".glb,.gltf,.fbx" hidden />
-              <div id="ceaCharBody"></div>
-            </section>
-
-            <!-- Equipment GLB Card -->
-            <section class="cea-card" id="ceaEquipCard">
-              <div class="cea-card-head">
-                <h2 class="cea-card-title">${ICONS.pack} Equipment GLB</h2>
-              </div>
-              <input type="file" id="ceaEquipInput" accept=".glb,.gltf,.fbx,.obj" hidden />
-              <div id="ceaEquipBody"></div>
-            </section>
-
-            <!-- Rigging Tools Card -->
-            <section class="cea-card" id="ceaRigCard">
-              <div class="cea-card-head">
-                <h2 class="cea-card-title">${ICONS.wrench} Rigging Tools</h2>
-              </div>
-              <button type="button" class="cea-btn-amber" id="ceaAddPointBtn">+ Add Rig Point</button>
-              <p class="cea-rig-hint" id="ceaRigHint">Drag points on the mesh to build the rig</p>
-              <div class="cea-rig-preview-row">
-                <div class="cea-rig-thumb" id="ceaRigThumb">
-                  <span class="cea-asset-thumb__empty">Rig preview</span>
-                </div>
-                <div class="cea-rig-stats" id="ceaRigStats">
-                  <div class="cea-rig-stat"><span class="cea-rig-stat-badge">✓</span><span>0 Points</span></div>
-                  <div class="cea-rig-stat"><span class="cea-rig-stat-badge">✓</span><span>Bones: 0</span></div>
-                  <div class="cea-rig-stat"><span class="cea-rig-stat-badge">✓</span><span>Weights: —</span></div>
-                </div>
-              </div>
-              <div class="cea-rig-subactions">
-                <button type="button" class="cea-btn-mini" id="ceaAutoPtsBtn" title="Auto-place starter rig points">Auto Pts</button>
-                <button type="button" class="cea-btn-mini" id="ceaDelPtBtn" title="Remove selected rig point">Del Point</button>
-                <button type="button" class="cea-btn-mini" id="ceaClearPtsBtn" title="Reset to single root point">Clear</button>
-              </div>
-              <button type="button" class="cea-btn-generate" id="ceaGenRigBtn">${ICONS.wand} Generate Rig</button>
-            </section>
-          </aside>
-
-          <!-- D. CENTRAL 3D VIEWPORT -->
-          <section class="cea-viewport-shell" id="ceaViewportShell">
-            <div class="cea-viewport-host" id="ceaViewportHost"></div>
-            <div class="cea-poster-overlay" id="ceaPosterOverlay" style="position:absolute;inset:0;z-index:18;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;background:radial-gradient(circle at 50% 42%,rgba(245,158,11,0.14),rgba(10,12,18,0.92) 72%);padding:24px;text-align:center;">
-              <img src="/vault/benchbot-mascot-sm.webp?v=20261211" alt="BenchBot character preview" width="200" height="200" decoding="async" style="width:180px;height:180px;object-fit:contain;filter:drop-shadow(0 14px 28px rgba(0,0,0,0.55));" />
-              <div style="max-width:340px;">
-                <p style="margin:0 0 6px;font-size:15px;font-weight:700;color:#f8fafc;">Load a character &amp; equipment to start rigging</p>
-                <p style="margin:0;font-size:12.5px;color:#94a3b8;">Drop your own GLBs on the left, or load our rigged BenchBot &amp; Backpack demo in one click.</p>
-              </div>
-              <button type="button" class="cea-btn-amber" id="ceaLoadDemoBtn" style="width:auto;padding:10px 20px;">▶ Load Demo Robot &amp; Backpack</button>
-            </div>
-            <canvas class="cea-axis-cube" id="ceaAxisCanvas" width="96" height="96" title="Click to reset camera view"></canvas>
-
-            <div class="cea-vp-toast" id="ceaToast"></div>
-
-            <!-- Clearly labelled in-viewport Object Selection, Transform & Place in Hand toolbar -->
-            <div class="cea-vp-transform-bar" role="toolbar" aria-label="Viewport object transform controls">
-              <button type="button" class="cea-tbar-btn cea-tbar-btn--select" id="ceaSelectObjBtn" title="Select ONLY the equipment object to drag & reposition it cleanly (Q)">${ICONS.selectObj} Select Object</button>
-              <span class="cea-tbar-sep" aria-hidden="true"></span>
-              <button type="button" class="cea-tbar-btn" data-gizmo="move" title="Move equipment in 3D viewport (W)">${ICONS.move} Move</button>
-              <button type="button" class="cea-tbar-btn" data-gizmo="rotate" title="Rotate equipment in 3D viewport (E)">${ICONS.rotate} Rotate</button>
-              <button type="button" class="cea-tbar-btn" data-gizmo="scale" title="Scale equipment in 3D viewport (R)">${ICONS.scale} Scale</button>
-              <button type="button" class="cea-tbar-btn is-active" data-gizmo="rig" title="Drag amber rig points on mesh (G)">${ICONS.rigNode} Rig Pts</button>
-              <span class="cea-tbar-sep" aria-hidden="true"></span>
-              <button type="button" class="cea-tbar-btn cea-tbar-btn--hand" id="ceaHandMenuBtn" title="Snap equipment into character's hand in chosen orientation">${ICONS.hand} Place in Hand ▾</button>
-            </div>
-
-            <div class="cea-hand-popover" id="ceaHandPopover" hidden>
-              <div class="cea-hand-pop-head">
-                <span>Place Object in Hand</span>
-                <button type="button" class="cea-reset-link" id="ceaCloseHandPop">✕</button>
-              </div>
-              <div id="ceaHandPresetList"></div>
-              <div class="cea-hand-pop-foot">
-                <button type="button" class="cea-btn-mini" id="ceaFlip180Btn" title="Flip equipment orientation 180°">↻ Flip 180°</button>
-                <button type="button" class="cea-btn-mini" id="ceaTurn90Btn" title="Rotate equipment 90° around Y">⟳ Turn 90°</button>
-              </div>
-            </div>
-
-            <div class="cea-vp-actions">
-              <button type="button" class="cea-vp-icon-btn" id="ceaFullscreenBtn" title="Toggle fullscreen">${ICONS.fullscreen}</button>
-              <button type="button" class="cea-vp-icon-btn" id="ceaScreenshotBtn" title="Capture viewport screenshot (PNG)">${ICONS.camera}</button>
-              <button type="button" class="cea-vp-icon-btn" id="ceaSettingsBtn" title="Viewport display settings">${ICONS.gear}</button>
-            </div>
-
-            <div class="cea-vp-popover" id="ceaVpPopover" hidden>
-              <div class="cea-vp-popover-title">Viewport Overlays</div>
-              <label class="cea-check-row"><span>Show Rig Points &amp; Gizmo</span><input type="checkbox" id="ceaOptRig" checked /></label>
-              <label class="cea-check-row"><span>Attachment Marker</span><input type="checkbox" id="ceaOptMarker" checked /></label>
-              <label class="cea-check-row"><span>Character Skeleton</span><input type="checkbox" id="ceaOptSkel" /></label>
-              <label class="cea-check-row"><span>Collision Hulls</span><input type="checkbox" id="ceaOptCollisions" /></label>
-              <label class="cea-check-row"><span>Ground Grid</span><input type="checkbox" id="ceaOptGrid" checked /></label>
-              <div class="cea-vp-pop-btns">
-                <button type="button" class="cea-btn-mini" id="ceaFrameCharBtn">Frame Hero</button>
-                <button type="button" class="cea-btn-mini" id="ceaFocusEquipBtn">Zoom Gear</button>
-              </div>
-            </div>
-
-            <div class="cea-vp-dock">
-              <span class="cea-vp-brand" aria-label="AssetBench"><img src="/branding/asset-bench-logo.png" alt="" width="16" height="16" decoding="async" /><span>ASSETBENCH</span></span>
-              <span class="cea-vp-dock-sep" aria-hidden="true"></span>
-              <div class="cea-vp-hint" id="ceaVpHint">${ICONS.mouse} <span>Drag to adjust rig points</span></div>
-              <span class="cea-vp-dock-sep" aria-hidden="true"></span>
-              <button type="button" class="cea-dock-btn is-active" data-cam-view="hero" title="3/4 Hero profile view">3/4 Hero</button>
-              <button type="button" class="cea-dock-btn" data-cam-view="back" title="Back view for backpacks & capes">Back</button>
-              <button type="button" class="cea-dock-btn" data-cam-view="gear" title="Close-up on equipment rig">Gear</button>
-            </div>
-
-            <!-- Contextual Step 4 Export Drawer -->
-            <div class="cea-export-drawer" id="ceaExportDrawer" hidden>
-              <h4>
-                <span>Export &amp; Bake Options</span>
-                <button type="button" class="cea-reset-link" id="ceaCloseExportDrawer">✕</button>
-              </h4>
-              <div class="cea-field-label">
-                <span>Include Animations</span>
-                <button type="button" class="cea-reset-link" id="ceaToggleAllClips">All / None</button>
-              </div>
-              <div class="cea-clip-checklist" id="ceaExportClipList"></div>
-              <div class="cea-asset-actions">
-                <button type="button" class="cea-btn-mini" id="ceaVerifyReimportBtn" disabled>Re-import Verify</button>
-                <button type="button" class="cea-btn-mini" id="ceaPreviewExportedBtn" disabled>Load Exported</button>
-              </div>
-              <div class="cea-verify-box" id="ceaVerifyBox" hidden></div>
-            </div>
+            <input type="file" id="ceaCharInput" accept=".glb,.gltf,.fbx" hidden />
+            <div id="ceaCharBody"></div>
           </section>
 
-          <!-- E. RIGHT PANEL: ATTACHMENT & MOVEMENT -->
-          <aside class="cea-col-right">
-            <section class="cea-card" id="ceaAttachCard">
-              <div class="cea-card-head">
-                <h2 class="cea-card-title">${ICONS.attachCube} Attachment Settings</h2>
-              </div>
+          <!-- Equipment GLB Card -->
+          <section class="ab-wb__card cea-card" id="ceaEquipCard">
+            <div class="ab-wb__card-head cea-card-head">
+              <h2 class="ab-wb__card-title cea-card-title">${ICONS.pack} Equipment GLB</h2>
+            </div>
+            <input type="file" id="ceaEquipInput" accept=".glb,.gltf,.fbx,.obj" hidden />
+            <div id="ceaEquipBody"></div>
+          </section>
 
+          <!-- Rigging Tools Card -->
+          <section class="ab-wb__card ab-wb__card--amber cea-card" id="ceaRigCard">
+            <div class="ab-wb__card-head cea-card-head">
+              <h2 class="ab-wb__card-title ab-wb__card-title--amber cea-card-title">${ICONS.wrench} Rigging Tools</h2>
+            </div>
+            <button type="button" class="ab-wb__btn ab-wb__btn--amber ab-wb__btn--block cea-btn-amber" id="ceaAddPointBtn">+ Add Rig Point</button>
+            <p class="cea-rig-hint" id="ceaRigHint">Drag points on the mesh to build the rig</p>
+            <div class="cea-rig-preview-row">
+              <div class="cea-rig-thumb" id="ceaRigThumb">
+                <span class="cea-asset-thumb__empty">Rig preview</span>
+              </div>
+              <div class="cea-rig-stats" id="ceaRigStats">
+                <div class="cea-rig-stat"><span class="cea-rig-stat-badge">✓</span><span>0 Points</span></div>
+                <div class="cea-rig-stat"><span class="cea-rig-stat-badge">✓</span><span>Bones: 0</span></div>
+                <div class="cea-rig-stat"><span class="cea-rig-stat-badge">✓</span><span>Weights: —</span></div>
+              </div>
+            </div>
+            <div class="cea-rig-subactions">
+              <button type="button" class="cea-btn-mini" id="ceaAutoPtsBtn" title="Auto-place starter rig points">Auto Pts</button>
+              <button type="button" class="cea-btn-mini" id="ceaDelPtBtn" title="Remove selected rig point">Del Point</button>
+              <button type="button" class="cea-btn-mini" id="ceaClearPtsBtn" title="Reset to single root point">Clear</button>
+            </div>
+            <button type="button" class="ab-wb__btn ab-wb__btn--block cea-btn-generate" id="ceaGenRigBtn">${ICONS.wand} Generate Rig</button>
+          </section>
+        </aside>
+
+        <!-- D. CENTRAL 3D STAGE -->
+        <main class="ab-wb__stage cea-viewport-shell" id="ceaViewportShell">
+          <div class="cea-viewport-host" id="ceaViewportHost"></div>
+          <div class="cea-poster-overlay" id="ceaPosterOverlay">
+            <img src="/vault/benchbot-mascot-sm.webp?v=20261211" alt="BenchBot character preview" width="200" height="200" decoding="async" class="cea-poster-img" />
+            <div class="cea-poster-copy">
+              <p class="ab-wb__drop-title">Load a character &amp; equipment to start rigging</p>
+              <p class="ab-wb__drop-sub">Drop your own GLBs on the left, or load our rigged BenchBot &amp; Backpack demo in one click.</p>
+            </div>
+            <button type="button" class="ab-wb__btn ab-wb__btn--amber ab-wb__btn--lg cea-btn-amber" id="ceaLoadDemoBtn">▶ Load Demo Robot &amp; Backpack</button>
+          </div>
+          <canvas class="cea-axis-cube" id="ceaAxisCanvas" width="96" height="96" title="Click to reset camera view"></canvas>
+
+          <div class="cea-vp-toast" id="ceaToast"></div>
+
+          <!-- Top Floating Viewport Toolbar (.ab-wb__vbar) -->
+          <div class="ab-wb__vbar cea-vp-transform-bar" role="toolbar" aria-label="Viewport object transform controls">
+            <button type="button" class="ab-wb__vbtn cea-tbar-btn cea-tbar-btn--select" id="ceaSelectObjBtn" title="Select ONLY the equipment object to drag & reposition it cleanly (Q)">${ICONS.selectObj} Select Object</button>
+            <span class="ab-wb__vsep cea-tbar-sep" aria-hidden="true"></span>
+            <button type="button" class="ab-wb__vbtn cea-tbar-btn" data-gizmo="move" title="Move equipment in 3D viewport (W)">${ICONS.move} Move</button>
+            <button type="button" class="ab-wb__vbtn cea-tbar-btn" data-gizmo="rotate" title="Rotate equipment in 3D viewport (E)">${ICONS.rotate} Rotate</button>
+            <button type="button" class="ab-wb__vbtn cea-tbar-btn" data-gizmo="scale" title="Scale equipment in 3D viewport (R)">${ICONS.scale} Scale</button>
+            <button type="button" class="ab-wb__vbtn cea-tbar-btn is-active" data-gizmo="rig" title="Drag amber rig points on mesh (G)">${ICONS.rigNode} Rig Pts</button>
+            <span class="ab-wb__vsep cea-tbar-sep" aria-hidden="true"></span>
+            <button type="button" class="ab-wb__vbtn cea-tbar-btn cea-tbar-btn--hand" id="ceaHandMenuBtn" title="Snap equipment into character's hand in chosen orientation">${ICONS.hand} Place in Hand ▾</button>
+          </div>
+
+          <div class="cea-hand-popover" id="ceaHandPopover" hidden>
+            <div class="cea-hand-pop-head">
+              <span>Place Object in Hand</span>
+              <button type="button" class="cea-reset-link" id="ceaCloseHandPop">✕</button>
+            </div>
+            <div id="ceaHandPresetList"></div>
+            <div class="cea-hand-pop-foot">
+              <button type="button" class="cea-btn-mini" id="ceaFlip180Btn" title="Flip equipment orientation 180°">↻ Flip 180°</button>
+              <button type="button" class="cea-btn-mini" id="ceaTurn90Btn" title="Rotate equipment 90° around Y">⟳ Turn 90°</button>
+            </div>
+          </div>
+
+          <div class="cea-vp-actions">
+            <button type="button" class="cea-vp-icon-btn" id="ceaFullscreenBtn" title="Toggle fullscreen">${ICONS.fullscreen}</button>
+            <button type="button" class="cea-vp-icon-btn" id="ceaScreenshotBtn" title="Capture viewport screenshot (PNG)">${ICONS.camera}</button>
+            <button type="button" class="cea-vp-icon-btn" id="ceaSettingsBtn" title="Viewport display settings">${ICONS.gear}</button>
+          </div>
+
+          <div class="cea-vp-popover" id="ceaVpPopover" hidden>
+            <div class="cea-vp-popover-title">Viewport Overlays</div>
+            <label class="cea-check-row"><span>Show Rig Points &amp; Gizmo</span><input type="checkbox" id="ceaOptRig" checked /></label>
+            <label class="cea-check-row"><span>Attachment Marker</span><input type="checkbox" id="ceaOptMarker" checked /></label>
+            <label class="cea-check-row"><span>Character Skeleton</span><input type="checkbox" id="ceaOptSkel" /></label>
+            <label class="cea-check-row"><span>Collision Hulls</span><input type="checkbox" id="ceaOptCollisions" /></label>
+            <label class="cea-check-row"><span>Ground Grid</span><input type="checkbox" id="ceaOptGrid" checked /></label>
+            <div class="cea-vp-pop-btns">
+              <button type="button" class="cea-btn-mini" id="ceaFrameCharBtn">Frame Hero</button>
+              <button type="button" class="cea-btn-mini" id="ceaFocusEquipBtn">Zoom Gear</button>
+            </div>
+          </div>
+
+          <!-- Bottom Floating Viewport Dock (.ab-wb__vfoot) -->
+          <div class="ab-wb__vfoot cea-vp-dock">
+            <span class="ab-wb__vfoot-brand cea-vp-brand" aria-label="AssetBench"><img src="/branding/asset-bench-logo.png" alt="" width="16" height="16" decoding="async" /><span>ASSETBENCH</span></span>
+            <span class="ab-wb__vsep cea-vp-dock-sep" aria-hidden="true"></span>
+            <div class="ab-wb__vfoot-hint cea-vp-hint" id="ceaVpHint">${ICONS.mouse} <span>Drag to adjust rig points</span></div>
+            <span class="ab-wb__vsep cea-vp-dock-sep" aria-hidden="true"></span>
+            <button type="button" class="ab-wb__vbtn cea-dock-btn is-active" data-cam-view="hero" title="3/4 Hero profile view">3/4 Hero</button>
+            <button type="button" class="ab-wb__vbtn cea-dock-btn" data-cam-view="back" title="Back view for backpacks &amp; capes">Back</button>
+            <button type="button" class="ab-wb__vbtn cea-dock-btn" data-cam-view="gear" title="Close-up on equipment rig">Gear</button>
+          </div>
+
+          <!-- Contextual Step 4 Export Drawer -->
+          <div class="cea-export-drawer" id="ceaExportDrawer" hidden>
+            <h4>
+              <span>Export &amp; Bake Options</span>
+              <button type="button" class="cea-reset-link" id="ceaCloseExportDrawer">✕</button>
+            </h4>
+            <div class="cea-field-label">
+              <span>Include Animations</span>
+              <button type="button" class="cea-reset-link" id="ceaToggleAllClips">All / None</button>
+            </div>
+            <div class="cea-clip-checklist ab-wb__scroll" id="ceaExportClipList"></div>
+            <div class="cea-asset-actions">
+              <button type="button" class="cea-btn-mini" id="ceaVerifyReimportBtn" disabled>Re-import Verify</button>
+              <button type="button" class="cea-btn-mini" id="ceaPreviewExportedBtn" disabled>Load Exported</button>
+            </div>
+            <div class="cea-verify-box" id="ceaVerifyBox" hidden></div>
+          </div>
+        </main>
+
+        <!-- E. RIGHT INSPECTOR: SOCKET ATTACHMENT & COMPACT PHYSICS TAB -->
+        <aside class="ab-wb__rail ab-wb__rail--right ab-wb__scroll cea-col-right">
+          <section class="ab-wb__card cea-card" id="ceaAttachCard">
+            <div class="cea-inspector-tabs" role="tablist" aria-label="Inspector sections">
+              <button type="button" class="cea-tab-btn is-active" id="ceaTabAttach" role="tab" aria-selected="true" data-inspector-tab="attachment">
+                ${ICONS.attachCube} Attachment
+              </button>
+              <button type="button" class="cea-tab-btn" id="ceaTabPhysics" role="tab" aria-selected="false" data-inspector-tab="physics">
+                <span class="cea-tab-dot" id="ceaPhysTabDot"></span> Physics
+              </button>
+            </div>
+
+            <!-- TAB 1: ATTACHMENT SETTINGS (PRESERVED WORKFLOW) -->
+            <div class="cea-tab-panel" id="ceaPanelAttachment" role="tabpanel">
               <label class="cea-field-label" for="ceaBoneSelect"><span>Attach To Bone</span></label>
               <div class="cea-select-wrap">
                 <span class="cea-select-icon">${ICONS.bone}</span>
@@ -401,22 +423,34 @@ export function mount(container) {
               </div>
               <div class="cea-scale-row">
                 ${ICONS.link}
-                <span class="cea-scale-val" id="ceaScaleVal">1.00</span>
+                <span class="ab-wb__val-badge cea-scale-val" id="ceaScaleVal">1.00</span>
                 <input type="range" class="cea-slider" id="ceaScaleSlider" min="0.1" max="3.0" step="0.01" value="1.00" />
               </div>
 
-              <!-- MOVEMENT BEHAVIOUR -->
-              <div class="cea-section-sub-row" id="ceaMotionSection">
-                <span class="cea-section-sub">Movement Behaviour</span>
-                <div class="cea-overdrive-controls">
-                  <button type="button" class="cea-overdrive-btn" id="ceaOverdriveBtn" title="Unlock extreme parameter limits (up to 400% motion, 8x scale, 0.02 damping, unclamped physics)">🔥 Go Too Far</button>
-                  <button type="button" class="cea-chaos-btn" id="ceaChaosBtn" hidden title="Push parameters to extreme cartoon overdrive">⚡ Max</button>
+              <button type="button" class="cea-btn-mini" id="ceaJumpPhysicsBtn" style="margin-top:4px;width:100%;">Open Physics &amp; Secondary Motion →</button>
+            </div>
+
+            <!-- TAB 2: COMPACT PHYSICS & SECONDARY MOTION TAB -->
+            <div class="cea-tab-panel" id="ceaPanelPhysics" role="tabpanel" hidden>
+              <!-- Master Physics On/Off + Rigid / Flexible mode -->
+              <div class="cea-phys-top-row" id="ceaMotionSection">
+                <label class="cea-switch-wrap" title="Enable or disable secondary motion physics on this equipment piece">
+                  <input type="checkbox" id="ceaPhysEnabledChk" checked />
+                  <span>Physics</span>
+                </label>
+                <div class="cea-seg-toggle" role="group" aria-label="Physics simulation type">
+                  <button type="button" id="ceaPhysModeRigid" data-phys-mode="rigid" title="Rigid equipment bounce, sway &amp; gravity (backpacks, shields, armour)">Rigid</button>
+                  <button type="button" id="ceaPhysModeFlex" class="is-active" data-phys-mode="flexible" title="Secondary bone chain bending (straps, ropes, belts, loose fabric)">Flexible</button>
                 </div>
               </div>
-              <div class="cea-overdrive-banner" id="ceaOverdriveBanner" hidden>
-                <span>Limits unlocked: <strong>400%</strong> · <strong>8×</strong> scale</span>
-                <label title="Bypass soft angle and bounce clamps"><input type="checkbox" id="ceaUnclampedChk" /> Unclamped</label>
+
+              <!-- Equipment Physics Preset + Save -->
+              <div class="cea-preset-bar">
+                <select class="cea-compact-select" id="ceaEquipPresetSelect" aria-label="Equipment physics preset"></select>
+                <button type="button" class="cea-btn-mini" id="ceaSavePresetBtn" title="Save current physics settings as a reusable preset">Save</button>
               </div>
+
+              <!-- Motion Style Quick Cards -->
               <div class="cea-presets" role="radiogroup" aria-label="Movement preset">
                 <button type="button" class="cea-preset-card is-active" data-preset="static">
                   ${ICONS.staticBox}
@@ -430,88 +464,192 @@ export function mount(container) {
                   ${ICONS.bounceArrows}
                   <span>Bounce</span>
                 </button>
-                <button type="button" class="cea-preset-card" data-preset="gravity" title="World gravity sag, pendulum hang &amp; body collision (ideal for backpacks, capes, pouches)">
+                <button type="button" class="cea-preset-card" data-preset="gravity" title="World gravity sag, pendulum hang &amp; body collision">
                   ${ICONS.gravityDrop}
                   <span>Gravity</span>
                 </button>
               </div>
 
+              <!-- Basic Sliders (Live Adjustable) -->
               <div class="cea-slider-group">
                 <div class="cea-slider-item">
-                  <div class="cea-field-label"><span>Movement Strength</span></div>
-                  <div class="cea-slider-row">
-                    <input type="range" class="cea-slider" id="ceaStrengthSlider" min="0" max="100" step="1" value="60" />
-                    <span class="cea-pct-pill" id="ceaStrengthVal">60%</span>
+                  <div class="cea-field-label"><span>Movement Strength</span><span class="cea-slider-mini-val" id="ceaStrengthVal">60%</span></div>
+                  <input type="range" class="cea-slider" id="ceaStrengthSlider" min="0" max="100" step="1" value="60" />
+                </div>
+
+                <div class="cea-slider-grid-2">
+                  <div class="cea-slider-item">
+                    <div class="cea-field-label"><span>Stiffness</span><span class="cea-slider-mini-val" id="ceaStiffVal">14 Hz</span></div>
+                    <input type="range" class="cea-slider" id="ceaStiffSlider" min="4" max="32" step="1" value="14" />
+                  </div>
+                  <div class="cea-slider-item">
+                    <div class="cea-field-label"><span>Damping</span><span class="cea-slider-mini-val" id="ceaDampVal">0.36</span></div>
+                    <input type="range" class="cea-slider" id="ceaDampSlider" min="0.12" max="0.95" step="0.02" value="0.36" />
                   </div>
                 </div>
-                <div class="cea-slider-item">
-                  <div class="cea-field-label"><span>Bounce Amount</span></div>
-                  <div class="cea-slider-row">
-                    <input type="range" class="cea-slider" id="ceaBounceSlider" min="0" max="100" step="1" value="40" />
-                    <span class="cea-pct-pill" id="ceaBounceVal">40%</span>
-                  </div>
-                </div>
-                <div class="cea-slider-item">
-                  <div class="cea-field-label"><span>Side-to-Side Sway</span></div>
-                  <div class="cea-slider-row">
-                    <input type="range" class="cea-slider" id="ceaSwaySlider" min="0" max="100" step="1" value="40" />
-                    <span class="cea-pct-pill" id="ceaSwayVal">40%</span>
-                  </div>
-                </div>
-                <div class="cea-slider-item">
-                  <div class="cea-field-label"><span>Gravity Pull (Backpack / Hang)</span></div>
-                  <div class="cea-slider-row">
+
+                <div class="cea-slider-grid-2">
+                  <div class="cea-slider-item">
+                    <div class="cea-field-label"><span>Gravity</span><span class="cea-slider-mini-val" id="ceaGravityVal">65%</span></div>
                     <input type="range" class="cea-slider" id="ceaGravitySlider" min="0" max="100" step="1" value="65" />
-                    <span class="cea-pct-pill" id="ceaGravityVal">65%</span>
                   </div>
+                  <div class="cea-slider-item">
+                    <div class="cea-field-label"><span>Swing Limit</span><span class="cea-slider-mini-val" id="ceaMaxAngVal">22°</span></div>
+                    <input type="range" class="cea-slider" id="ceaMaxAngSlider" min="5" max="45" step="1" value="22" />
+                  </div>
+                </div>
+
+                <div class="cea-slider-grid-2">
+                  <div class="cea-slider-item">
+                    <div class="cea-field-label"><span>Bounce</span><span class="cea-slider-mini-val" id="ceaBounceVal">40%</span></div>
+                    <input type="range" class="cea-slider" id="ceaBounceSlider" min="0" max="100" step="1" value="40" />
+                  </div>
+                  <div class="cea-slider-item">
+                    <div class="cea-field-label"><span>Side Sway</span><span class="cea-slider-mini-val" id="ceaSwayVal">40%</span></div>
+                    <input type="range" class="cea-slider" id="ceaSwaySlider" min="0" max="100" step="1" value="40" />
+                  </div>
+                </div>
+
+                <div class="cea-slider-item">
+                  <div class="cea-field-label"><span>Max Displacement</span><span class="cea-slider-mini-val" id="ceaMaxDispVal">9.5 cm</span></div>
+                  <input type="range" class="cea-slider" id="ceaMaxDispSlider" min="1" max="25" step="0.5" value="9.5" />
                 </div>
               </div>
 
-              <!-- Weapon / Shield / Backpack Body & Floor Collision -->
+              <!-- Master Collision Row -->
               <div class="cea-collision-box" id="ceaCollisionBox">
                 <div class="cea-collision-head">
-                  <span class="cea-collision-title">Equipment Collision</span>
+                  <label class="cea-col-chk" title="Master toggle for character body, floor &amp; equipment collisions">
+                    <input type="checkbox" id="ceaColMasterChk" checked />
+                    <span class="cea-collision-title">Collision</span>
+                  </label>
                   <span class="cea-contact-badge" id="ceaContactBadge">Clear</span>
                 </div>
-                <div class="cea-collision-row">
-                  <label class="cea-col-chk" title="Stop weapons, shields &amp; backpacks from clipping through torso, arms, head &amp; legs">
-                    <input type="checkbox" id="ceaBodyColChk" checked />
-                    <span>Body</span>
-                  </label>
-                  <label class="cea-col-chk" title="Prevent weapons, shields &amp; capes from sinking through the floor">
-                    <input type="checkbox" id="ceaFloorColChk" checked />
-                    <span>Floor</span>
-                  </label>
-                  <button type="button" class="cea-hulls-btn" id="ceaShowHullsBtn" title="Visualize character body capsules &amp; equipment collision spheres">Show Hulls</button>
+              </div>
+
+              <!-- Live Preview Movement Actions -->
+              <div class="cea-phys-box">
+                <div class="cea-phys-box-head">
+                  <span class="cea-phys-box-title">Preview Movement</span>
+                  <button type="button" class="cea-reset-link" id="ceaPauseSimBtn" title="Pause or resume physics simulation">Pause Sim</button>
+                </div>
+                <div class="cea-action-grid" role="group" aria-label="Preview character actions">
+                  <button type="button" class="cea-action-pill" data-preview-action="idle">Idle</button>
+                  <button type="button" class="cea-action-pill" data-preview-action="walk">Walk</button>
+                  <button type="button" class="cea-action-pill" data-preview-action="run">Run</button>
+                  <button type="button" class="cea-action-pill" data-preview-action="jump">Jump</button>
+                  <button type="button" class="cea-action-pill" data-preview-action="turn">Turn</button>
+                  <button type="button" class="cea-action-pill" data-preview-action="stop">Stop</button>
+                </div>
+                <div class="cea-phys-util-row">
+                  <button type="button" class="cea-phys-util-btn" id="ceaComparePhysBtn" title="Quickly toggle physics ON/OFF to compare movement">Compare: ON</button>
+                  <button type="button" class="cea-phys-util-btn" id="ceaResetSimBtn" title="Zero velocities &amp; settle equipment back to rest">Reset Sim</button>
+                </div>
+                <button type="button" class="cea-phys-util-btn" id="ceaResetPhysBtn" title="Restore default physics settings for this equipment piece">Reset Settings</button>
+              </div>
+
+              <!-- Animation Baking (Keyframes -> GLB) -->
+              <div class="cea-phys-box cea-phys-box--bake">
+                <div class="cea-phys-box-head">
+                  <span class="cea-phys-box-title">Animation Baking</span>
+                  <span class="cea-bake-badge" id="ceaBakeStatus">Live Sim</span>
+                </div>
+                <div class="cea-bake-row">
+                  <button type="button" class="ab-wb__btn ab-wb__btn--amber cea-btn-amber" id="ceaBakeBtn" style="padding:6px 10px;font-size:11.5px;">Bake Physics</button>
+                  <select class="cea-speed-select" id="ceaFpsSelect" aria-label="Bake frame rate" title="Keyframes per second">
+                    <option value="24">24 fps</option>
+                    <option value="30" selected>30 fps</option>
+                    <option value="60">60 fps</option>
+                  </select>
+                </div>
+                <div class="cea-phys-util-row">
+                  <button type="button" class="cea-phys-util-btn" id="ceaPreviewBakedBtn" disabled title="Play actual baked keyframe tracks with live physics bypassed">Preview Baked</button>
+                  <button type="button" class="cea-phys-util-btn" id="ceaClearBakeBtn" disabled title="Undo and clear generated physics keyframes">Undo / Clear</button>
                 </div>
               </div>
 
               <!-- Collapsible Advanced Settings -->
               <div class="cea-advanced">
-                <button type="button" class="cea-advanced-toggle" id="ceaAdvToggle" aria-expanded="false">
-                  <span>Advanced Settings</span>
+                <button type="button" class="ab-wb__fold-btn cea-advanced-toggle" id="ceaAdvToggle" aria-expanded="false">
+                  <span>Advanced Physics</span>
                   <span id="ceaAdvArrow">⌄</span>
                 </button>
                 <div class="cea-advanced-body" id="ceaAdvBody" hidden>
-                  <div class="cea-slider-item">
-                    <div class="cea-field-label"><span>Spring Stiffness</span><span id="ceaStiffVal">14 Hz</span></div>
-                    <input type="range" class="cea-slider" id="ceaStiffSlider" min="4" max="32" step="1" value="14" />
+                  <div class="cea-adv-subhead">Secondary Bone Chains</div>
+                  <div class="cea-chain-list ab-wb__scroll" id="ceaChainList">
+                    <div class="cea-chain-empty">Load equipment with 2+ bones to configure chains.</div>
                   </div>
                   <div class="cea-slider-item">
-                    <div class="cea-field-label"><span>Damping Ratio</span><span id="ceaDampVal">0.36</span></div>
-                    <input type="range" class="cea-slider" id="ceaDampSlider" min="0.12" max="0.95" step="0.02" value="0.36" />
-                  </div>
-                  <div class="cea-slider-item">
-                    <div class="cea-field-label"><span>Chain Flex (Multi-Bone)</span><span id="ceaFlexVal">1.0x</span></div>
+                    <div class="cea-field-label"><span>Chain Flexibility</span><span class="cea-slider-mini-val" id="ceaFlexVal">1.0x</span></div>
                     <input type="range" class="cea-slider" id="ceaFlexSlider" min="0" max="2" step="0.1" value="1.0" />
                   </div>
-                  <div class="cea-slider-item">
-                    <div class="cea-field-label"><span>Max Angle Clamp</span><span id="ceaMaxAngVal">22°</span></div>
-                    <input type="range" class="cea-slider" id="ceaMaxAngSlider" min="5" max="45" step="1" value="22" />
+
+                  <div class="cea-adv-subhead">Individual Bone Constraints</div>
+                  <div class="cea-bone-constraint-box" id="ceaBoneConstraintBox">
+                    <select class="cea-compact-select" id="ceaBoneConstraintSelect" aria-label="Select bone for constraints"></select>
+                    <label class="cea-check-row">
+                      <span>Simulate This Bone</span>
+                      <input type="checkbox" id="ceaBoneEnabledChk" checked />
+                    </label>
+                    <div class="cea-slider-item">
+                      <div class="cea-field-label"><span>Bone Max Angle</span><span class="cea-slider-mini-val" id="ceaBoneMaxAngVal">Auto</span></div>
+                      <input type="range" class="cea-slider" id="ceaBoneMaxAngSlider" min="0" max="60" step="1" value="0" title="0 = inherit global Swing Limit" />
+                    </div>
+                    <div class="cea-slider-grid-2">
+                      <div class="cea-slider-item">
+                        <div class="cea-field-label"><span>Stiffness</span><span class="cea-slider-mini-val" id="ceaBoneStiffVal">100%</span></div>
+                        <input type="range" class="cea-slider" id="ceaBoneStiffSlider" min="25" max="250" step="5" value="100" />
+                      </div>
+                      <div class="cea-slider-item">
+                        <div class="cea-field-label"><span>Flex</span><span class="cea-slider-mini-val" id="ceaBoneFlexVal">100%</span></div>
+                        <input type="range" class="cea-slider" id="ceaBoneFlexSlider" min="0" max="250" step="5" value="100" />
+                      </div>
+                    </div>
+                  </div>
+
+                  <div class="cea-adv-subhead">Collision Geometry</div>
+                  <div class="cea-collision-row">
+                    <label class="cea-col-chk" title="Character torso, head, arm &amp; leg capsules">
+                      <input type="checkbox" id="ceaBodyColChk" checked />
+                      <span>Body</span>
+                    </label>
+                    <label class="cea-col-chk" title="Ground floor plane collision">
+                      <input type="checkbox" id="ceaFloorColChk" checked />
+                      <span>Floor</span>
+                    </label>
+                    <label class="cea-col-chk" title="Peer equipment &amp; sibling chain collision">
+                      <input type="checkbox" id="ceaEquipColChk" checked />
+                      <span>Equip</span>
+                    </label>
+                    <button type="button" class="cea-hulls-btn" id="ceaShowHullsBtn" title="Visualize character body capsules &amp; equipment collision spheres">Show Hulls</button>
                   </div>
                   <div class="cea-slider-item">
-                    <div class="cea-field-label"><span>Collision Clearance</span><span id="ceaPadVal">15 mm</span></div>
+                    <div class="cea-field-label"><span>Collision Clearance</span><span class="cea-slider-mini-val" id="ceaPadVal">15 mm</span></div>
                     <input type="range" class="cea-slider" id="ceaPadSlider" min="0" max="60" step="2" value="15" />
+                  </div>
+
+                  <div class="cea-adv-subhead">Wind &amp; Solver</div>
+                  <div class="cea-slider-grid-2">
+                    <div class="cea-slider-item">
+                      <div class="cea-field-label"><span>Wind</span><span class="cea-slider-mini-val" id="ceaWindVal">0%</span></div>
+                      <input type="range" class="cea-slider" id="ceaWindSlider" min="0" max="100" step="1" value="0" />
+                    </div>
+                    <div class="cea-slider-item">
+                      <div class="cea-field-label"><span>Direction</span><span class="cea-slider-mini-val" id="ceaWindDirVal">0°</span></div>
+                      <input type="range" class="cea-slider" id="ceaWindDirSlider" min="0" max="360" step="15" value="0" />
+                    </div>
+                  </div>
+                  <div class="cea-field-label">
+                    <span>Simulation Quality</span>
+                    <select class="cea-speed-select" id="ceaQualitySelect">
+                      <option value="low">Low (60 Hz)</option>
+                      <option value="medium" selected>Medium (120 Hz)</option>
+                      <option value="high">High (180 Hz)</option>
+                    </select>
+                  </div>
+                  <div class="cea-slider-item">
+                    <div class="cea-field-label"><span>Simulation Substeps</span><span class="cea-slider-mini-val" id="ceaSubstepsVal">6</span></div>
+                    <input type="range" class="cea-slider" id="ceaSubstepsSlider" min="1" max="12" step="1" value="6" />
                   </div>
                   <div class="cea-field-label">
                     <span>Rigging Mode</span>
@@ -521,54 +659,59 @@ export function mount(container) {
                       <option value="rigid">Rigid</option>
                     </select>
                   </div>
-                  <div class="cea-field-label">
-                    <span>Bake Sample Rate</span>
-                    <select class="cea-speed-select" id="ceaFpsSelect">
-                      <option value="30" selected>30 fps</option>
-                      <option value="60">60 fps</option>
-                    </select>
+
+                  <div class="cea-section-sub-row">
+                    <span class="cea-section-sub" style="font-size:11px;">Extreme Limits</span>
+                    <div class="cea-overdrive-controls">
+                      <button type="button" class="cea-overdrive-btn" id="ceaOverdriveBtn" title="Unlock extreme parameter limits">🔥 Go Too Far</button>
+                      <button type="button" class="cea-chaos-btn" id="ceaChaosBtn" hidden title="Push parameters to extreme cartoon overdrive">⚡ Max</button>
+                    </div>
+                  </div>
+                  <div class="cea-overdrive-banner" id="ceaOverdriveBanner" hidden>
+                    <span>Limits unlocked: <strong>400%</strong> · <strong>8×</strong> scale</span>
+                    <label title="Bypass soft angle and bounce clamps"><input type="checkbox" id="ceaUnclampedChk" /> Unclamped</label>
                   </div>
                 </div>
               </div>
-            </section>
-          </aside>
+            </div>
+          </section>
+        </aside>
+      </div>
+
+      <!-- 3 & 4. BOTTOM ANIMATION PREVIEW & EXPORT BAR (76px) -->
+      <footer class="ab-wb__bottom cea-bottom-bar">
+        <div class="ab-wb__bottom-left cea-anim-controls-wrap">
+          <div class="ab-wb__bottom-label cea-anim-title">Animation Preview</div>
+          <div class="cea-transport">
+            <button type="button" class="cea-play-btn" id="ceaPlayBtn" title="Play animation">${ICONS.play}</button>
+            <button type="button" class="cea-ctrl-btn" id="ceaPauseBtn" title="Pause animation">${ICONS.pause}</button>
+            <button type="button" class="cea-ctrl-btn" id="ceaRestartBtn" title="Restart animation">${ICONS.restart}</button>
+            <button type="button" class="cea-ctrl-btn is-active" id="ceaLoopBtn" title="Toggle loop">${ICONS.loop}</button>
+            <select class="cea-speed-select" id="ceaSpeedSelect" aria-label="Playback speed">
+              <option value="0.25">0.25x</option>
+              <option value="0.5">0.5x</option>
+              <option value="1" selected>1.0x</option>
+              <option value="1.5">1.5x</option>
+              <option value="2">2.0x</option>
+            </select>
+          </div>
         </div>
 
-        <!-- 3 & 4. BOTTOM ANIMATION PREVIEW & EXPORT PANEL -->
-        <footer class="cea-bottom-bar">
-          <div class="cea-anim-controls-wrap">
-            <div class="cea-anim-title">Animation Preview</div>
-            <div class="cea-transport">
-              <button type="button" class="cea-play-btn" id="ceaPlayBtn" title="Play animation">${ICONS.play}</button>
-              <button type="button" class="cea-ctrl-btn" id="ceaPauseBtn" title="Pause animation">${ICONS.pause}</button>
-              <button type="button" class="cea-ctrl-btn" id="ceaRestartBtn" title="Restart animation">${ICONS.restart}</button>
-              <button type="button" class="cea-ctrl-btn is-active" id="ceaLoopBtn" title="Toggle loop">${ICONS.loop}</button>
-              <select class="cea-speed-select" id="ceaSpeedSelect" aria-label="Playback speed">
-                <option value="0.25">0.25x</option>
-                <option value="0.5">0.5x</option>
-                <option value="1" selected>1.0x</option>
-                <option value="1.5">1.5x</option>
-                <option value="2">2.0x</option>
-              </select>
+        <div class="ab-wb__strip ab-wb__scroll cea-clips-strip" id="ceaClipsStrip" role="list" aria-label="Detected character animations"></div>
+
+        <div class="ab-wb__bottom-right cea-export-card" id="ceaExportCard">
+          <div class="cea-export-preview" id="ceaExportPreview">
+            <span class="cea-asset-thumb__empty">Preview</span>
+          </div>
+          <div class="ab-wb__ready-stack cea-export-cta-col">
+            <button type="button" class="ab-wb__btn ab-wb__btn--amber cea-export-btn" id="ceaExportBtn">${ICONS.download} Export GLB</button>
+            <div class="cea-export-status" id="ceaExportStatus">
+              <span class="cea-export-status__icon is-warn">•</span>
+              <span>Loading assets…</span>
             </div>
           </div>
-
-          <div class="cea-clips-strip" id="ceaClipsStrip" role="list" aria-label="Detected character animations"></div>
-
-          <div class="cea-export-card" id="ceaExportCard">
-            <div class="cea-export-preview" id="ceaExportPreview">
-              <span class="cea-asset-thumb__empty">Preview</span>
-            </div>
-            <div class="cea-export-cta-col">
-              <button type="button" class="cea-export-btn" id="ceaExportBtn">${ICONS.download} Export GLB</button>
-              <div class="cea-export-status" id="ceaExportStatus">
-                <span class="cea-export-status__icon is-warn">•</span>
-                <span>Loading assets…</span>
-              </div>
-            </div>
-          </div>
-        </footer>
-      </div>
+        </div>
+      </footer>
 
       <!-- About Modal -->
       <div class="cea-modal-backdrop" id="ceaAboutModal" hidden>
@@ -581,7 +724,7 @@ export function mount(container) {
             <li><strong>Animate:</strong> Choose <em>Static</em>, <em>Sway</em>, or <em>Bounce</em> and preview live against every animation clip detected in your character.</li>
             <li><strong>Export:</strong> Bake secondary spring motion directly into standard glTF animation tracks and download one game-ready combined GLB.</li>
           </ol>
-          <button type="button" class="cea-btn-amber" id="ceaCloseAboutBtn">Got it</button>
+          <button type="button" class="ab-wb__btn ab-wb__btn--amber ab-wb__btn--block cea-btn-amber" id="ceaCloseAboutBtn">Got it</button>
         </div>
       </div>
     </div>
@@ -638,6 +781,13 @@ export function mount(container) {
     verifyBox: container.querySelector('#ceaVerifyBox'),
 
     attachCard: container.querySelector('#ceaAttachCard'),
+    tabAttach: container.querySelector('#ceaTabAttach'),
+    tabPhysics: container.querySelector('#ceaTabPhysics'),
+    physTabDot: container.querySelector('#ceaPhysTabDot'),
+    panelAttachment: container.querySelector('#ceaPanelAttachment'),
+    panelPhysics: container.querySelector('#ceaPanelPhysics'),
+    jumpPhysicsBtn: container.querySelector('#ceaJumpPhysicsBtn'),
+
     boneSelect: container.querySelector('#ceaBoneSelect'),
     posX: container.querySelector('#ceaPosX'),
     posY: container.querySelector('#ceaPosY'),
@@ -649,6 +799,12 @@ export function mount(container) {
     scaleVal: container.querySelector('#ceaScaleVal'),
     resetAttachBtn: container.querySelector('#ceaResetAttachBtn'),
 
+    physEnabledChk: container.querySelector('#ceaPhysEnabledChk'),
+    physModeRigid: container.querySelector('#ceaPhysModeRigid'),
+    physModeFlex: container.querySelector('#ceaPhysModeFlex'),
+    equipPresetSelect: container.querySelector('#ceaEquipPresetSelect'),
+    savePresetBtn: container.querySelector('#ceaSavePresetBtn'),
+
     strengthSlider: container.querySelector('#ceaStrengthSlider'),
     strengthVal: container.querySelector('#ceaStrengthVal'),
     bounceSlider: container.querySelector('#ceaBounceSlider'),
@@ -657,12 +813,45 @@ export function mount(container) {
     swayVal: container.querySelector('#ceaSwayVal'),
     gravitySlider: container.querySelector('#ceaGravitySlider'),
     gravityVal: container.querySelector('#ceaGravityVal'),
+    maxDispSlider: container.querySelector('#ceaMaxDispSlider'),
+    maxDispVal: container.querySelector('#ceaMaxDispVal'),
+
+    colMasterChk: container.querySelector('#ceaColMasterChk'),
     bodyColChk: container.querySelector('#ceaBodyColChk'),
     floorColChk: container.querySelector('#ceaFloorColChk'),
+    equipColChk: container.querySelector('#ceaEquipColChk'),
     showHullsBtn: container.querySelector('#ceaShowHullsBtn'),
     contactBadge: container.querySelector('#ceaContactBadge'),
     padSlider: container.querySelector('#ceaPadSlider'),
     padVal: container.querySelector('#ceaPadVal'),
+
+    pauseSimBtn: container.querySelector('#ceaPauseSimBtn'),
+    comparePhysBtn: container.querySelector('#ceaComparePhysBtn'),
+    resetSimBtn: container.querySelector('#ceaResetSimBtn'),
+    resetPhysBtn: container.querySelector('#ceaResetPhysBtn'),
+
+    bakeStatus: container.querySelector('#ceaBakeStatus'),
+    bakeBtn: container.querySelector('#ceaBakeBtn'),
+    previewBakedBtn: container.querySelector('#ceaPreviewBakedBtn'),
+    clearBakeBtn: container.querySelector('#ceaClearBakeBtn'),
+
+    chainList: container.querySelector('#ceaChainList'),
+    boneConstraintSelect: container.querySelector('#ceaBoneConstraintSelect'),
+    boneEnabledChk: container.querySelector('#ceaBoneEnabledChk'),
+    boneMaxAngSlider: container.querySelector('#ceaBoneMaxAngSlider'),
+    boneMaxAngVal: container.querySelector('#ceaBoneMaxAngVal'),
+    boneStiffSlider: container.querySelector('#ceaBoneStiffSlider'),
+    boneStiffVal: container.querySelector('#ceaBoneStiffVal'),
+    boneFlexSlider: container.querySelector('#ceaBoneFlexSlider'),
+    boneFlexVal: container.querySelector('#ceaBoneFlexVal'),
+
+    windSlider: container.querySelector('#ceaWindSlider'),
+    windVal: container.querySelector('#ceaWindVal'),
+    windDirSlider: container.querySelector('#ceaWindDirSlider'),
+    windDirVal: container.querySelector('#ceaWindDirVal'),
+    qualitySelect: container.querySelector('#ceaQualitySelect'),
+    substepsSlider: container.querySelector('#ceaSubstepsSlider'),
+    substepsVal: container.querySelector('#ceaSubstepsVal'),
 
     advToggle: container.querySelector('#ceaAdvToggle'),
     advArrow: container.querySelector('#ceaAdvArrow'),
@@ -708,17 +897,183 @@ export function mount(container) {
     toastTimer = setTimeout(() => el.toast.classList.remove('is-visible'), ms);
   }
 
-  function getCollisionContext() {
+  let pieceIdSeq = 1;
+
+  function makeEquipmentPieceRecord(partial = {}) {
+    const seq = pieceIdSeq++;
+    const isPrimary = state.pieces.length === 0;
+    return {
+      id: `piece_${seq}`,
+      seq,
+      socketName: isPrimary ? 'AB_Equipment_Socket' : `AB_Equipment_Socket_${seq}`,
+      rigName: isPrimary ? 'AB_Equipment_Rig' : `AB_Equipment_Rig_${seq}`,
+      bonePrefix: isPrimary ? '' : `P${seq}_`,
+      equipmentSource: null,
+      equipmentInfo: null,
+      equipmentFilename: '',
+      equipmentThumb: '',
+      rigPoints: [],
+      selectedPointId: null,
+      rigDirty: false,
+      rigMode: 'auto',
+      equipmentRig: null,
+      rigPreviewThumb: '',
+      boneChains: null,
+      socketGroup: null,
+      selectedSlot: 'spine',
+      selectedBoneValue: 'slot:spine',
+      attachmentTransform: { posX: 0, posY: 0.05, posZ: -0.14, rotX: 0, rotY: 0, rotZ: 0, scale: 1.0 },
+      motion: { ...DEFAULT_MOTION_PARAMS },
+      simulator: new SecondaryMotionSimulator(),
+      equipProbes: [],
+      ...partial,
+    };
+  }
+
+  function commitActivePiece() {
+    const p = state.pieces[state.activePieceIndex];
+    if (!p) return;
+    p.equipmentSource = state.equipmentSource;
+    p.equipmentInfo = state.equipmentInfo;
+    p.equipmentFilename = state.equipmentFilename;
+    p.equipmentThumb = state.equipmentThumb;
+    p.rigPoints = state.rigPoints;
+    p.selectedPointId = state.selectedPointId;
+    p.rigDirty = state.rigDirty;
+    p.rigMode = state.rigMode;
+    p.equipmentRig = state.equipmentRig;
+    p.rigPreviewThumb = state.rigPreviewThumb;
+    p.boneChains = state.boneChains;
+    p.socketGroup = state.socketGroup;
+    p.selectedSlot = state.selectedSlot;
+    p.selectedBoneValue = el.boneSelect?.value || `slot:${state.selectedSlot}`;
+    p.attachmentTransform = state.attachmentTransform;
+    p.motion = state.motion;
+    p.simulator = state.simulator;
+    p.equipProbes = state.equipProbes;
+  }
+
+  function loadPieceIntoState(index) {
+    commitActivePiece();
+    if (index < 0 || index >= state.pieces.length) {
+      state.activePieceIndex = -1;
+      state.equipmentSource = null;
+      state.equipmentInfo = null;
+      state.equipmentFilename = '';
+      state.equipmentThumb = '';
+      state.rigPoints = [];
+      state.selectedPointId = null;
+      state.rigDirty = false;
+      state.rigMode = 'auto';
+      state.equipmentRig = null;
+      state.rigPreviewThumb = '';
+      state.boneChains = null;
+      state.socketGroup = null;
+      state.selectedSlot = 'spine';
+      state.attachmentTransform = { posX: 0, posY: 0.05, posZ: -0.14, rotX: 0, rotY: 0, rotZ: 0, scale: 1.0 };
+      state.motion = { ...DEFAULT_MOTION_PARAMS };
+      state.simulator = new SecondaryMotionSimulator();
+      state.equipProbes = [];
+      viewport.setEquipmentAttachment(null, null, false);
+      renderEquipmentCard();
+      refreshRigUI();
+      syncPhysicsUI();
+      return;
+    }
+
+    state.activePieceIndex = index;
+    const p = state.pieces[index];
+    state.equipmentSource = p.equipmentSource;
+    state.equipmentInfo = p.equipmentInfo;
+    state.equipmentFilename = p.equipmentFilename;
+    state.equipmentThumb = p.equipmentThumb;
+    state.rigPoints = p.rigPoints;
+    state.selectedPointId = p.selectedPointId;
+    state.rigDirty = p.rigDirty;
+    state.rigMode = p.rigMode;
+    state.equipmentRig = p.equipmentRig;
+    state.rigPreviewThumb = p.rigPreviewThumb;
+    state.boneChains = p.boneChains;
+    state.socketGroup = p.socketGroup;
+    state.selectedSlot = p.selectedSlot;
+    state.attachmentTransform = p.attachmentTransform;
+    state.motion = p.motion;
+    state.simulator = p.simulator;
+    state.equipProbes = p.equipProbes;
+
+    if (el.boneSelect && p.selectedBoneValue && el.boneSelect.querySelector(`option[value="${CSS.escape(p.selectedBoneValue)}"]`)) {
+      el.boneSelect.value = p.selectedBoneValue;
+    } else if (el.boneSelect && el.boneSelect.querySelector(`option[value="slot:${p.selectedSlot}"]`)) {
+      el.boneSelect.value = `slot:${p.selectedSlot}`;
+    }
+
+    if (p.socketGroup && p.equipmentRig) {
+      viewport.setEquipmentAttachment(
+        state.characterRoot ? p.socketGroup : null,
+        state.characterRoot ? p.equipmentRig.container : p.socketGroup,
+        !state.characterRoot,
+      );
+      viewport.syncRigPoints(p.rigPoints, p.selectedPointId);
+      viewport.rebuildCollisionOverlay(state.bodyColliders, p.equipProbes);
+    }
+
+    syncTransformInputsFromState();
+    applyOverdriveRanges();
+    renderEquipmentCard();
+    refreshRigUI();
+    syncPhysicsUI();
+  }
+
+  function applyUniqueRigNames(rig, piece) {
+    if (!rig || !piece) return;
+    if (rig.container) rig.container.name = piece.rigName;
+    if (piece.bonePrefix && rig.bones?.length) {
+      for (const bone of rig.bones) {
+        if (bone.name && !bone.name.startsWith(`AB_Equip_${piece.bonePrefix}`)) {
+          if (/^AB_Equip_/i.test(bone.name)) {
+            bone.name = bone.name.replace(/^AB_Equip_/i, `AB_Equip_${piece.bonePrefix}`);
+          } else {
+            bone.name = `AB_Equip_${piece.bonePrefix}${bone.name}`;
+          }
+        }
+      }
+    }
+  }
+
+  function getCollisionContext(pieceOverride = null) {
+    const activePiece = pieceOverride || state.pieces[state.activePieceIndex] || null;
+    const peerEquipProbes = [];
+    for (const other of state.pieces) {
+      if (!other || other === activePiece || !other.equipmentRig?.bones?.length || !other.equipProbes?.length) continue;
+      peerEquipProbes.push({
+        rig: other.equipmentRig,
+        probes: other.equipProbes,
+        label: other.equipmentFilename.replace(/\.[^.]+$/, '') || 'Equipment',
+      });
+    }
     return {
       bodyColliders: state.bodyColliders,
-      equipProbes: state.equipProbes,
-      activeSlot: state.selectedSlot,
+      equipProbes: activePiece ? activePiece.equipProbes : state.equipProbes,
+      activeSlot: activePiece ? activePiece.selectedSlot : state.selectedSlot,
+      peerEquipProbes,
     };
   }
 
   function rebuildCollisions() {
     state.bodyColliders = state.characterRoot ? buildCharacterBodyColliders(state.characterRoot) : null;
-    state.equipProbes = state.equipmentRig ? buildEquipmentProbes(state.equipmentRig) : [];
+    for (const p of state.pieces) {
+      if (p.equipmentRig) {
+        p.boneChains = detectBoneChains(p.equipmentRig);
+        p.equipProbes = buildEquipmentProbes(p.equipmentRig, {
+          boneToChainId: p.boneChains.boneToChainId,
+          pieceId: p.id,
+        });
+      } else {
+        p.equipProbes = [];
+      }
+    }
+    const cur = state.pieces[state.activePieceIndex];
+    state.equipProbes = cur ? cur.equipProbes : (state.equipmentRig ? buildEquipmentProbes(state.equipmentRig) : []);
     viewport.rebuildCollisionOverlay(state.bodyColliders, state.equipProbes);
   }
 
@@ -730,30 +1085,65 @@ export function mount(container) {
     viewport.setVisibilityOptions({ showCollisions: state.showCollisions });
   }
 
+  function clearPreviewDriver() {
+    if (state.characterRoot) {
+      state.previewDriver.clear(state.characterRoot);
+    }
+    state.activePreviewAction = null;
+    container.querySelectorAll('[data-preview-action]').forEach((b) => b.classList.remove('is-active'));
+  }
+
+  function markBakeDirty() {
+    if (state.bakedClips.size > 0) {
+      state.bakeDirty = true;
+      if (state.previewBaked) {
+        setPreviewBaked(false, { silent: true });
+      }
+      refreshBakeUI();
+    }
+  }
+
   // Initialize 3D Viewport
   const viewport = new EquipmentViewport(el.viewportHost, el.axisCanvas, {
     onFrame(dt, vp) {
       const draggingObj = vp ? vp.isDraggingEquipment() : false;
+      const effDt = dt * state.playbackSpeed;
       // Hold character pose steady while user is actively dragging/repositioning the object
       if (state.mixer && state.playing && state.activeAction && !draggingObj) {
-        state.mixer.update(dt * state.playbackSpeed);
+        state.mixer.update(effDt);
       }
-      const colCtx = getCollisionContext();
-      if (state.socketGroup && state.equipmentRig && state.characterRoot && !draggingObj) {
-        state.simulator.step(dt * state.playbackSpeed, state.socketGroup, state.equipmentRig, state.motion, colCtx);
+      if (state.characterRoot && state.playing && state.previewDriver.activeAction && !draggingObj && !state.previewBaked) {
+        state.previewDriver.step(effDt, state.characterRoot);
       }
+
+      // Live physics simulation (bypassed when Preview Baked is active so exact baked keyframes play)
+      if (state.characterRoot && !draggingObj && !state.previewBaked) {
+        commitActivePiece();
+        if (state.pieces.length > 0) {
+          for (const piece of state.pieces) {
+            if (!piece.socketGroup || !piece.equipmentRig) continue;
+            piece.simulator.step(effDt, piece.socketGroup, piece.equipmentRig, piece.motion, getCollisionContext(piece));
+          }
+        } else if (state.socketGroup && state.equipmentRig) {
+          state.simulator.step(effDt, state.socketGroup, state.equipmentRig, state.motion, getCollisionContext());
+        }
+      }
+
       const contacts = state.simulator.lastContacts || [];
       if (state.showCollisions) {
         vp?.updateCollisionOverlay(state.bodyColliders, state.equipmentRig, state.equipProbes, contacts, state.selectedSlot);
       }
       // Update live contact badge only when text changes (0 DOM churn)
-      const nextText = contacts.length
-        ? `Hit: ${contacts[0].partName}`
-        : (state.motion.bodyCollision || state.motion.floorCollision ? 'Clear' : 'Off');
+      const colAny = state.motion.bodyCollision || state.motion.floorCollision || state.motion.equipCollision;
+      const nextText = state.previewBaked
+        ? 'Baked'
+        : contacts.length
+          ? `Hit: ${contacts[0].partName}`
+          : (colAny ? 'Clear' : 'Off');
       if (nextText !== state.lastContactText && el.contactBadge) {
         state.lastContactText = nextText;
         el.contactBadge.textContent = nextText;
-        el.contactBadge.classList.toggle('is-hit', contacts.length > 0);
+        el.contactBadge.classList.toggle('is-hit', contacts.length > 0 && !state.previewBaked);
       }
     },
     onObjectSelectionChanged(selected) {
@@ -840,6 +1230,20 @@ export function mount(container) {
 
   // ------------------------------------------------------------------ UI SYNC
 
+  function setInspectorTab(tab) {
+    const next = tab === 'physics' ? 'physics' : 'attachment';
+    state.inspectorTab = next;
+    el.tabAttach.classList.toggle('is-active', next === 'attachment');
+    el.tabAttach.setAttribute('aria-selected', String(next === 'attachment'));
+    el.tabPhysics.classList.toggle('is-active', next === 'physics');
+    el.tabPhysics.setAttribute('aria-selected', String(next === 'physics'));
+    el.panelAttachment.hidden = next !== 'attachment';
+    el.panelPhysics.hidden = next !== 'physics';
+    if (next === 'physics') {
+      syncPhysicsUI();
+    }
+  }
+
   function setStep(stepNum) {
     state.activeStep = stepNum;
     container.querySelectorAll('.cea-step').forEach((btn) => {
@@ -853,6 +1257,12 @@ export function mount(container) {
     el.attachCard.classList.toggle('is-step-focus', stepNum === 2 || stepNum === 3);
     el.exportCard.classList.toggle('is-step-focus', stepNum === 4);
     el.exportDrawer.hidden = stepNum !== 4;
+
+    if (stepNum === 3) {
+      setInspectorTab('physics');
+    } else if (stepNum === 2) {
+      setInspectorTab('attachment');
+    }
 
     if (stepNum !== 2 && state.addPointMode) {
       setAddPointMode(false);
@@ -961,7 +1371,10 @@ export function mount(container) {
           <strong>Drop Equipment GLB</strong>
           <span>Backpack, sword, shield, helmet, cape…</span>
         </div>`;
-      el.equipBody.querySelector('#ceaEquipEmptyDrop')?.addEventListener('click', () => el.equipInput.click());
+      el.equipBody.querySelector('#ceaEquipEmptyDrop')?.addEventListener('click', () => {
+        state.addingExtraPiece = false;
+        el.equipInput.click();
+      });
       return;
     }
 
@@ -969,6 +1382,14 @@ export function mount(container) {
     const rigLabel = state.equipmentRig
       ? (state.equipmentRig.mode === 'preserved' ? 'Preserved' : state.equipmentRig.mode === 'rigid' ? 'Rigid' : 'Auto')
       : 'Pending';
+
+    const piecePillsHtml = state.pieces.length > 1
+      ? `<div class="cea-piece-strip" role="tablist" aria-label="Attached equipment pieces">
+          ${state.pieces.map((p, idx) => `
+            <button type="button" class="cea-piece-pill ${idx === state.activePieceIndex ? 'is-active' : ''}" data-piece-idx="${idx}" title="${escapeHtml(p.equipmentFilename)}">${escapeHtml(p.equipmentFilename.replace(/\.[^.]+$/, ''))}</button>
+          `).join('')}
+        </div>`
+      : '';
 
     el.equipBody.innerHTML = `
       <div class="cea-asset-row">
@@ -982,17 +1403,31 @@ export function mount(container) {
           </div>
           <div class="cea-asset-specs">
             <span>Skeleton: ${info.hasExistingSkeleton ? `<span class="cea-spec-ok">Yes (${info.boneCount})</span>` : 'No'}</span>
-            <span>Rig: <span class="cea-spec-amber">${rigLabel}</span></span>
+            <span>Rig: <span class="cea-spec-amber">${rigLabel}</span>${state.pieces.length > 1 ? ` · #${state.activePieceIndex + 1}/${state.pieces.length}` : ''}</span>
           </div>
-          <div class="cea-asset-actions">
-            <button type="button" class="cea-btn-mini" id="ceaEquipChangeBtn">${ICONS.folder} Change</button>
-            <button type="button" class="cea-btn-mini" id="ceaEquipRemoveBtn">${ICONS.trash} Remove</button>
+          <div class="cea-asset-actions cea-asset-actions--3">
+            <button type="button" class="cea-btn-mini" id="ceaEquipChangeBtn" title="Replace this equipment piece">${ICONS.folder} Swap</button>
+            <button type="button" class="cea-btn-mini" id="ceaEquipAddBtn" title="Attach an additional equipment piece with independent physics">+ Add</button>
+            <button type="button" class="cea-btn-mini" id="ceaEquipRemoveBtn" title="Remove this equipment piece">${ICONS.trash} Del</button>
           </div>
         </div>
-      </div>`;
+      </div>${piecePillsHtml}`;
 
-    el.equipBody.querySelector('#ceaEquipChangeBtn').addEventListener('click', () => el.equipInput.click());
+    el.equipBody.querySelector('#ceaEquipChangeBtn').addEventListener('click', () => {
+      state.addingExtraPiece = false;
+      el.equipInput.click();
+    });
+    el.equipBody.querySelector('#ceaEquipAddBtn').addEventListener('click', () => {
+      state.addingExtraPiece = true;
+      el.equipInput.click();
+    });
     el.equipBody.querySelector('#ceaEquipRemoveBtn').addEventListener('click', removeEquipment);
+    el.equipBody.querySelectorAll('[data-piece-idx]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        loadPieceIntoState(Number(btn.dataset.pieceIdx));
+        showToast(`Editing ${state.equipmentFilename} (independent physics & socket)`);
+      });
+    });
   }
 
   function refreshRigUI() {
@@ -1253,6 +1688,197 @@ export function mount(container) {
     syncTransformInputsFromState();
   }
 
+  function populateEquipmentPresetDropdown() {
+    if (!el.equipPresetSelect) return;
+    const curVal = state.motion.equipmentPreset || 'custom';
+    el.equipPresetSelect.innerHTML = '';
+
+    const customOpt = document.createElement('option');
+    customOpt.value = 'custom';
+    customOpt.textContent = 'Preset: Custom';
+    el.equipPresetSelect.appendChild(customOpt);
+
+    const builtInGrp = document.createElement('optgroup');
+    builtInGrp.label = 'Equipment Presets';
+    for (const p of EQUIPMENT_PHYSICS_PRESETS) {
+      const opt = document.createElement('option');
+      opt.value = p.id;
+      opt.textContent = p.label;
+      builtInGrp.appendChild(opt);
+    }
+    el.equipPresetSelect.appendChild(builtInGrp);
+
+    const saved = loadSavedPhysicsPresets();
+    if (saved.length) {
+      const savedGrp = document.createElement('optgroup');
+      savedGrp.label = 'Saved Presets';
+      for (const s of saved) {
+        const opt = document.createElement('option');
+        opt.value = s.id;
+        opt.textContent = `★ ${s.name}`;
+        savedGrp.appendChild(opt);
+      }
+      el.equipPresetSelect.appendChild(savedGrp);
+    }
+
+    if (el.equipPresetSelect.querySelector(`option[value="${CSS.escape(curVal)}"]`)) {
+      el.equipPresetSelect.value = curVal;
+    } else {
+      el.equipPresetSelect.value = 'custom';
+    }
+  }
+
+  function renderBoneChainsUI() {
+    if (!el.chainList || !el.boneConstraintSelect) return;
+    const rig = state.equipmentRig;
+    if (!rig?.bones?.length) {
+      el.chainList.innerHTML = `<div class="cea-chain-empty">Load &amp; rig equipment to configure bone chains.</div>`;
+      el.boneConstraintSelect.innerHTML = `<option value="">No bones</option>`;
+      return;
+    }
+
+    state.boneChains = detectBoneChains(rig);
+    const { chains } = state.boneChains;
+
+    if (!chains.length) {
+      el.chainList.innerHTML = `
+        <div class="cea-chain-empty">
+          Single-bone rigid rig (${rig.bones[0]?.name || 'Root'}). Add rig points or switch Rigging Mode to Flexible for secondary bone chains.
+        </div>`;
+    } else {
+      const activeSet = Array.isArray(state.motion.activeChains)
+        ? new Set(state.motion.activeChains)
+        : new Set(chains.map((c) => c.id));
+      el.chainList.innerHTML = '';
+      for (const ch of chains) {
+        const row = document.createElement('label');
+        row.className = 'cea-check-row';
+        const checked = activeSet.has(ch.id);
+        row.innerHTML = `<span>${escapeHtml(ch.name)} ${ch.autoFlexible ? '<small style="color:#34d399">flex</small>' : ''}</span><input type="checkbox" data-chain-id="${escapeHtml(ch.id)}" ${checked ? 'checked' : ''} />`;
+        row.querySelector('input').addEventListener('change', () => {
+          const enabledIds = [];
+          el.chainList.querySelectorAll('input[data-chain-id]').forEach((inp) => {
+            if (inp.checked) enabledIds.push(inp.dataset.chainId);
+          });
+          state.motion.activeChains = enabledIds;
+          markBakeDirty();
+        });
+        el.chainList.appendChild(row);
+      }
+    }
+
+    // Populate individual bone selector
+    const prevBone = state.selectedConstraintBone;
+    el.boneConstraintSelect.innerHTML = '';
+    rig.bones.forEach((b, idx) => {
+      const opt = document.createElement('option');
+      opt.value = b.name;
+      opt.textContent = idx === 0 ? `${b.name} (Root)` : b.name;
+      el.boneConstraintSelect.appendChild(opt);
+    });
+    if (prevBone && rig.bones.some((b) => b.name === prevBone)) {
+      el.boneConstraintSelect.value = prevBone;
+    } else {
+      state.selectedConstraintBone = rig.bones[Math.min(1, rig.bones.length - 1)]?.name || rig.bones[0]?.name || '';
+      el.boneConstraintSelect.value = state.selectedConstraintBone;
+    }
+    syncBoneConstraintUI();
+  }
+
+  function syncBoneConstraintUI() {
+    const boneName = el.boneConstraintSelect?.value || '';
+    state.selectedConstraintBone = boneName;
+    const bc = (state.motion.boneConstraints && state.motion.boneConstraints[boneName]) || {
+      enabled: true,
+      maxAngleDeg: null,
+      stiffnessScale: 1.0,
+      flexibility: 1.0,
+    };
+    const disabled = !boneName;
+    el.boneEnabledChk.disabled = disabled;
+    el.boneMaxAngSlider.disabled = disabled;
+    el.boneStiffSlider.disabled = disabled;
+    el.boneFlexSlider.disabled = disabled;
+
+    el.boneEnabledChk.checked = bc.enabled !== false;
+    const angVal = Number.isFinite(bc.maxAngleDeg) ? bc.maxAngleDeg : 0;
+    el.boneMaxAngSlider.value = String(angVal);
+    el.boneMaxAngVal.textContent = angVal > 0 ? `${angVal}°` : 'Auto';
+    setSliderFill(el.boneMaxAngSlider);
+
+    const stiffPct = Math.round((Number.isFinite(bc.stiffnessScale) ? bc.stiffnessScale : 1.0) * 100);
+    el.boneStiffSlider.value = String(stiffPct);
+    el.boneStiffVal.textContent = `${stiffPct}%`;
+    setSliderFill(el.boneStiffSlider);
+
+    const flexPct = Math.round((Number.isFinite(bc.flexibility) ? bc.flexibility : 1.0) * 100);
+    el.boneFlexSlider.value = String(flexPct);
+    el.boneFlexVal.textContent = `${flexPct}%`;
+    setSliderFill(el.boneFlexSlider);
+  }
+
+  function refreshBakeUI() {
+    const hasBaked = state.bakedClips.size > 0;
+    const totalTracks = [...state.bakedClips.values()].reduce((acc, b) => acc + (b.bakedTrackCount || 0), 0);
+    const fps = [...state.bakedClips.values()][0]?.fps || state.motion.sampleRate || 30;
+
+    el.bakeBtn.disabled = state.baking || !state.characterRoot || !state.equipmentRig;
+    el.bakeBtn.textContent = state.baking ? 'Baking…' : (hasBaked && state.bakeDirty ? 'Re-Bake Physics' : 'Bake Physics');
+    el.previewBakedBtn.disabled = !hasBaked || state.baking;
+    el.clearBakeBtn.disabled = !hasBaked || state.baking;
+
+    el.previewBakedBtn.classList.toggle('is-active', state.previewBaked);
+    el.previewBakedBtn.textContent = state.previewBaked ? '✓ Previewing Bake' : 'Preview Baked';
+
+    el.bakeStatus.classList.remove('is-baked', 'is-preview');
+    if (state.baking) {
+      el.bakeStatus.textContent = 'Baking…';
+    } else if (state.previewBaked) {
+      el.bakeStatus.textContent = `Baked @ ${fps}fps`;
+      el.bakeStatus.classList.add('is-preview');
+    } else if (hasBaked) {
+      el.bakeStatus.textContent = state.bakeDirty ? `Outdated (${totalTracks} trk)` : `Baked · ${totalTracks} trk`;
+      el.bakeStatus.classList.add('is-baked');
+    } else {
+      el.bakeStatus.textContent = 'Live Sim';
+    }
+  }
+
+  function syncPhysicsUI() {
+    const m = state.motion;
+    const activePhysics = m.enabled !== false && m.preset !== 'static';
+
+    if (el.physEnabledChk) el.physEnabledChk.checked = m.enabled !== false;
+    if (el.physTabDot) el.physTabDot.classList.toggle('is-on', activePhysics);
+
+    const effMode = m.mode === 'rigid' ? 'rigid' : 'flexible';
+    el.physModeRigid?.classList.toggle('is-active', effMode === 'rigid');
+    el.physModeFlex?.classList.toggle('is-active', effMode === 'flexible');
+
+    container.querySelectorAll('.cea-preset-card').forEach((c) => {
+      c.classList.toggle('is-active', c.dataset.preset === m.preset);
+    });
+
+    if (el.colMasterChk) el.colMasterChk.checked = !!(m.bodyCollision || m.floorCollision || m.equipCollision);
+    if (el.bodyColChk) el.bodyColChk.checked = m.bodyCollision !== false;
+    if (el.floorColChk) el.floorColChk.checked = m.floorCollision !== false;
+    if (el.equipColChk) el.equipColChk.checked = m.equipCollision !== false;
+
+    if (el.comparePhysBtn) {
+      el.comparePhysBtn.textContent = activePhysics ? 'Compare: Phys ON' : 'Compare: Phys OFF';
+      el.comparePhysBtn.classList.toggle('is-active', activePhysics);
+      el.comparePhysBtn.classList.toggle('is-warn', !activePhysics);
+    }
+    if (el.pauseSimBtn) {
+      el.pauseSimBtn.textContent = m.paused ? 'Resume Sim' : 'Pause Sim';
+    }
+
+    populateEquipmentPresetDropdown();
+    syncMotionSlidersUI();
+    renderBoneChainsUI();
+    refreshBakeUI();
+  }
+
   function syncMotionSlidersUI() {
     el.strengthSlider.value = String(state.motion.strength);
     el.strengthVal.textContent = `${state.motion.strength}%`;
@@ -1293,6 +1919,49 @@ export function mount(container) {
     el.maxAngSlider.value = String(state.motion.maxAngleDeg);
     el.maxAngVal.textContent = `${state.motion.maxAngleDeg}°`;
     setSliderFill(el.maxAngSlider);
+
+    if (el.maxDispSlider) {
+      const cm = Number(((Number(state.motion.maxDisplacement) || 0.095) * 100).toFixed(1));
+      el.maxDispSlider.value = String(cm);
+      el.maxDispVal.textContent = `${cm.toFixed(1)} cm`;
+      setSliderFill(el.maxDispSlider);
+    }
+
+    if (el.padSlider) {
+      const mm = Math.round((Number(state.motion.collisionPadding) || 0.015) * 1000);
+      el.padSlider.value = String(mm);
+      el.padVal.textContent = `${mm} mm`;
+      setSliderFill(el.padSlider);
+    }
+
+    if (el.windSlider) {
+      const w = Math.round(Number(state.motion.windStrength) || 0);
+      el.windSlider.value = String(w);
+      el.windVal.textContent = `${w}%`;
+      setSliderFill(el.windSlider);
+    }
+
+    if (el.windDirSlider) {
+      const deg = Math.round(Number(state.motion.windAngleDeg) || 0);
+      el.windDirSlider.value = String(deg);
+      el.windDirVal.textContent = `${deg}°`;
+      setSliderFill(el.windDirSlider);
+    }
+
+    if (el.qualitySelect) {
+      el.qualitySelect.value = state.motion.quality || 'medium';
+    }
+
+    if (el.substepsSlider) {
+      const sub = Math.round(Number(state.motion.substeps) || 6);
+      el.substepsSlider.value = String(sub);
+      el.substepsVal.textContent = String(sub);
+      setSliderFill(el.substepsSlider);
+    }
+
+    if (el.fpsSelect) {
+      el.fpsSelect.value = String(state.motion.sampleRate || 30);
+    }
   }
 
   function applyAttachmentTransform() {
@@ -1332,8 +2001,9 @@ export function mount(container) {
       return;
     }
 
+    const curPiece = state.pieces[state.activePieceIndex];
     const socket = new THREE.Group();
-    socket.name = 'AB_Equipment_Socket';
+    socket.name = curPiece ? curPiece.socketName : 'AB_Equipment_Socket';
     socket.add(state.equipmentRig.container);
     state.socketGroup = socket;
 
@@ -1363,9 +2033,16 @@ export function mount(container) {
     }
 
     viewport.syncRigPoints(state.rigPoints, state.selectedPointId);
-    state.equipProbes = buildEquipmentProbes(state.equipmentRig);
+    state.boneChains = detectBoneChains(state.equipmentRig);
+    state.equipProbes = buildEquipmentProbes(state.equipmentRig, {
+      boneToChainId: state.boneChains.boneToChainId,
+      pieceId: curPiece?.id || 'primary',
+    });
+    commitActivePiece();
     viewport.rebuildCollisionOverlay(state.bodyColliders, state.equipProbes);
     state.simulator.reset(state.socketGroup, state.equipmentRig, getCollisionContext());
+    markBakeDirty();
+    syncPhysicsUI();
     refreshCombinedPreviewThumb();
     refreshPipelineAndSteps();
   }
@@ -1389,8 +2066,10 @@ export function mount(container) {
       rig.weightStatus = check.ok ? 'OK' : `Warn (${check.invalid})`;
     }
 
+    applyUniqueRigNames(rig, state.pieces[state.activePieceIndex]);
     state.equipmentRig = rig;
     state.rigDirty = false;
+    state.motion.mode = rig.bones.length > 1 ? (state.motion.mode === 'rigid' ? 'rigid' : 'flexible') : 'rigid';
 
     attachEquipmentToCharacter(false);
     renderEquipmentCard();
@@ -1443,15 +2122,21 @@ export function mount(container) {
     });
   }
 
-  function playClip(idx, forcePlay = true) {
+  function playClip(idx, forcePlay = true, { keepPreviewDriver = false } = {}) {
     const entries = state.characterInfo?.clipEntries || [];
     if (!state.mixer || !entries.length || idx < 0 || idx >= entries.length) return;
 
+    if (!keepPreviewDriver) {
+      clearPreviewDriver();
+    }
+
     state.activeClipIndex = idx;
     const entry = entries[idx];
+    const bakedRecord = state.previewBaked ? state.bakedClips.get(entry.name) : null;
+    const clipToPlay = bakedRecord?.clip || entry.clip;
 
     state.mixer.stopAllAction();
-    const action = state.mixer.clipAction(entry.clip);
+    const action = state.mixer.clipAction(clipToPlay);
     action.reset();
     action.setLoop(state.loop ? THREE.LoopRepeat : THREE.LoopOnce, Infinity);
     action.clampWhenFinished = !state.loop;
@@ -1467,7 +2152,16 @@ export function mount(container) {
 
     // Advance slightly so pose is immediately visible even if paused
     state.mixer.update(0.016);
-    state.simulator.reset(state.socketGroup, state.equipmentRig);
+    if (!state.previewBaked) {
+      for (const piece of state.pieces) {
+        if (piece.socketGroup && piece.equipmentRig) {
+          piece.simulator.reset(piece.socketGroup, piece.equipmentRig, getCollisionContext(piece));
+        }
+      }
+      if (!state.pieces.length) {
+        state.simulator.reset(state.socketGroup, state.equipmentRig, getCollisionContext());
+      }
+    }
 
     el.clipsStrip.querySelectorAll('.cea-clip-card').forEach((c, i) => {
       c.classList.toggle('is-active', i === idx);
@@ -1514,7 +2208,16 @@ export function mount(container) {
   // ------------------------------------------------------------------ LOADERS
 
   function setCharacter(loaded, filename) {
-    // Detach equipment socket first so it survives character replacement
+    clearPreviewDriver();
+    state.bakedClips.clear();
+    state.bakeDirty = false;
+    state.previewBaked = false;
+
+    // Detach all equipment sockets first so they survive character replacement
+    commitActivePiece();
+    for (const p of state.pieces) {
+      if (p.socketGroup) p.socketGroup.parent?.remove(p.socketGroup);
+    }
     if (state.socketGroup) state.socketGroup.parent?.remove(state.socketGroup);
 
     if (state.mixer) {
@@ -1583,17 +2286,33 @@ export function mount(container) {
       renderAnimationStrip();
     }
 
-    // Re-attach equipment if already loaded
-    if (state.equipmentRig) {
+    // Re-attach all equipment pieces if already loaded
+    if (state.pieces.length > 0) {
+      const savedIdx = state.activePieceIndex;
+      for (let i = 0; i < state.pieces.length; i++) {
+        loadPieceIntoState(i);
+        if (state.equipmentRig) attachEquipmentToCharacter(true);
+      }
+      if (savedIdx >= 0 && savedIdx < state.pieces.length) loadPieceIntoState(savedIdx);
+    } else if (state.equipmentRig) {
       attachEquipmentToCharacter(true);
     }
 
     renderCharacterCard();
     refreshCombinedPreviewThumb();
+    refreshBakeUI();
     refreshPipelineAndSteps();
   }
 
   function removeCharacter() {
+    clearPreviewDriver();
+    state.bakedClips.clear();
+    state.bakeDirty = false;
+    state.previewBaked = false;
+    commitActivePiece();
+    for (const p of state.pieces) {
+      if (p.socketGroup) p.socketGroup.parent?.remove(p.socketGroup);
+    }
     if (state.socketGroup) state.socketGroup.parent?.remove(state.socketGroup);
     if (state.mixer) {
       state.mixer.stopAllAction();
@@ -1616,16 +2335,41 @@ export function mount(container) {
     renderAnimationStrip();
     if (state.equipmentRig) attachEquipmentToCharacter(false);
     refreshCombinedPreviewThumb();
+    refreshBakeUI();
     refreshPipelineAndSteps();
     showToast('Character removed');
   }
 
-  function setEquipment(loaded, filename, { autoGenerate = true } = {}) {
-    if (state.equipmentSource) disposeObject3D(state.equipmentSource);
-    if (state.equipmentRig?.container) {
-      state.equipmentRig.container.parent?.remove(state.equipmentRig.container);
-      disposeObject3D(state.equipmentRig.container);
+  function setEquipment(loaded, filename, { autoGenerate = true, addNew = false } = {}) {
+    commitActivePiece();
+    const shouldAdd = addNew || state.pieces.length === 0;
+
+    if (!shouldAdd) {
+      // Replace currently active piece cleanly
+      if (state.socketGroup) state.socketGroup.parent?.remove(state.socketGroup);
+      if (state.equipmentSource) disposeObject3D(state.equipmentSource);
+      if (state.equipmentRig?.container) {
+        state.equipmentRig.container.parent?.remove(state.equipmentRig.container);
+        disposeObject3D(state.equipmentRig.container);
+        state.equipmentRig = null;
+      }
+    } else {
+      // Create a brand new independent equipment piece
+      const newPiece = makeEquipmentPieceRecord({
+        selectedSlot: state.pieces.length === 0 ? 'spine' : 'leftHand',
+        selectedBoneValue: state.pieces.length === 0 ? 'slot:spine' : 'slot:leftHand',
+      });
+      state.pieces.push(newPiece);
+      state.activePieceIndex = state.pieces.length - 1;
+      state.equipmentSource = null;
       state.equipmentRig = null;
+      state.socketGroup = null;
+      state.selectedSlot = newPiece.selectedSlot;
+      state.motion = newPiece.motion;
+      state.simulator = newPiece.simulator;
+      if (el.boneSelect && el.boneSelect.querySelector(`option[value="${newPiece.selectedBoneValue}"]`)) {
+        el.boneSelect.value = newPiece.selectedBoneValue;
+      }
     }
 
     const eqScene = loaded.scene;
@@ -1665,46 +2409,52 @@ export function mount(container) {
         hasExistingSkeleton: state.equipmentInfo.hasExistingSkeleton,
         rigMode: state.rigMode,
       });
+      applyUniqueRigNames(state.equipmentRig, state.pieces[state.activePieceIndex]);
+      state.motion.mode = state.equipmentRig.bones.length > 1 ? 'flexible' : 'rigid';
       state.rigDirty = false;
       attachEquipmentToCharacter(true);
     } else {
       state.rigDirty = true;
+      commitActivePiece();
       viewport.syncRigPoints(state.rigPoints, state.selectedPointId);
     }
 
     renderEquipmentCard();
     refreshRigPreviewThumb();
+    syncPhysicsUI();
     refreshPipelineAndSteps();
   }
 
-  function removeEquipment() {
+  function removeEquipment({ removeAll = false } = {}) {
     if (state.addPointMode) setAddPointMode(false);
-    if (state.socketGroup) {
-      state.socketGroup.parent?.remove(state.socketGroup);
-      state.socketGroup = null;
-    }
-    if (state.equipmentRig?.container) {
-      disposeObject3D(state.equipmentRig.container);
-      state.equipmentRig = null;
-    }
-    if (state.equipmentSource) {
-      disposeObject3D(state.equipmentSource);
-      state.equipmentSource = null;
-    }
-    state.equipmentInfo = null;
-    state.equipmentFilename = '';
-    state.equipmentThumb = '';
-    state.rigPoints = [];
-    state.selectedPointId = null;
-    state.rigPreviewThumb = '';
-    state.rigDirty = false;
+    commitActivePiece();
 
-    viewport.setEquipmentAttachment(null, null, false);
-    renderEquipmentCard();
-    refreshRigUI();
+    const disposePiece = (p) => {
+      if (!p) return;
+      if (p.socketGroup) p.socketGroup.parent?.remove(p.socketGroup);
+      if (p.equipmentRig?.container) disposeObject3D(p.equipmentRig.container);
+      if (p.equipmentSource) disposeObject3D(p.equipmentSource);
+    };
+
+    if (removeAll) {
+      for (const p of state.pieces) disposePiece(p);
+      state.pieces = [];
+      state.activePieceIndex = -1;
+    } else if (state.activePieceIndex >= 0 && state.activePieceIndex < state.pieces.length) {
+      disposePiece(state.pieces[state.activePieceIndex]);
+      state.pieces.splice(state.activePieceIndex, 1);
+      state.activePieceIndex = state.pieces.length > 0 ? Math.min(state.activePieceIndex, state.pieces.length - 1) : -1;
+    } else {
+      if (state.socketGroup) state.socketGroup.parent?.remove(state.socketGroup);
+      if (state.equipmentRig?.container) disposeObject3D(state.equipmentRig.container);
+      if (state.equipmentSource) disposeObject3D(state.equipmentSource);
+    }
+
+    loadPieceIntoState(state.activePieceIndex);
+    markBakeDirty();
     refreshCombinedPreviewThumb();
     refreshPipelineAndSteps();
-    showToast('Equipment removed');
+    showToast(removeAll ? 'All equipment removed' : 'Equipment removed');
   }
 
   // ------------------------------------------------------------------ EVENTS
@@ -1752,12 +2502,15 @@ export function mount(container) {
 
   bindAssetDrop(el.equipCard, el.equipInput, async (file) => {
     try {
+      const addNew = state.addingExtraPiece;
+      state.addingExtraPiece = false;
       showToast(`Loading equipment ${file.name}…`);
       const loaded = await loadModelFromFile(file);
       if (state.disposed) return;
-      setEquipment(loaded, file.name, { autoGenerate: true });
-      showToast(`Loaded ${file.name} (${state.equipmentInfo.hasExistingSkeleton ? 'existing skeleton preserved' : 'ready to rig'})`);
+      setEquipment(loaded, file.name, { autoGenerate: true, addNew });
+      showToast(`${addNew ? 'Added' : 'Loaded'} ${file.name} (${state.equipmentInfo.hasExistingSkeleton ? 'existing skeleton preserved' : 'ready to rig'})`);
     } catch (err) {
+      state.addingExtraPiece = false;
       showToast(`Equipment load failed: ${err.message}`, 4000);
     }
   });
@@ -2036,18 +2789,130 @@ export function mount(container) {
     showToast('Reset attachment transform');
   });
 
+  // Inspector Tab switching (Attachment | Physics)
+  container.querySelectorAll('[data-inspector-tab]').forEach((btn) => {
+    btn.addEventListener('click', () => setInspectorTab(btn.dataset.inspectorTab));
+  });
+  el.jumpPhysicsBtn?.addEventListener('click', () => setInspectorTab('physics'));
+
+  // Physics On/Off master switch & Rigid / Flexible mode toggle
+  el.physEnabledChk?.addEventListener('change', () => {
+    state.motion.enabled = el.physEnabledChk.checked;
+    if (state.motion.enabled && state.motion.preset === 'static') {
+      state.motion.preset = 'gravity';
+    }
+    if (!state.motion.enabled) {
+      state.simulator.reset(state.socketGroup, state.equipmentRig, getCollisionContext());
+    }
+    markBakeDirty();
+    syncPhysicsUI();
+    refreshPipelineAndSteps();
+    showToast(state.motion.enabled ? 'Physics enabled for active equipment' : 'Physics disabled (locked to rest pose)');
+  });
+
+  container.querySelectorAll('[data-phys-mode]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      const mode = btn.dataset.physMode === 'rigid' ? 'rigid' : 'flexible';
+      state.motion.mode = mode;
+      if (state.motion.enabled && state.motion.preset === 'static') {
+        state.motion.preset = 'gravity';
+      }
+      if (mode === 'flexible' && state.equipmentRig && state.equipmentRig.bones.length <= 1 && !state.equipmentInfo?.hasExistingSkeleton && state.equipmentSource) {
+        // Automatically offer multi-bone rig so flexible secondary bone chains bend right away
+        if (state.rigPoints.length <= 1) {
+          state.rigPoints = createAutoRigPoints(state.equipmentInfo.box, 5);
+          state.selectedPointId = state.rigPoints[0]?.id || null;
+        }
+        state.rigMode = 'flexible';
+        el.rigModeSelect.value = 'flexible';
+        generateRig(false);
+      }
+      markBakeDirty();
+      syncPhysicsUI();
+      showToast(mode === 'rigid' ? 'Rigid equipment physics active (single-body bounce & sway)' : 'Flexible secondary-bone chain physics active');
+    });
+  });
+
+  // Equipment Physics Preset dropdown & Save Preset button
+  el.equipPresetSelect?.addEventListener('change', () => {
+    const id = el.equipPresetSelect.value;
+    if (!id || id === 'custom') {
+      state.motion.equipmentPreset = 'custom';
+      return;
+    }
+    let chosen = getEquipmentPresetById(id);
+    if (!chosen && id.startsWith('custom:')) {
+      const saved = loadSavedPhysicsPresets().find((s) => s.id === id);
+      if (saved) chosen = { id: saved.id, label: saved.name, params: saved.params };
+    }
+    if (!chosen) return;
+    Object.assign(state.motion, chosen.params, { equipmentPreset: chosen.id, paused: false });
+    if (state.motion.mode === 'flexible' && state.equipmentRig && state.equipmentRig.bones.length <= 1 && !state.equipmentInfo?.hasExistingSkeleton && state.equipmentSource) {
+      if (state.rigPoints.length <= 1) {
+        state.rigPoints = createAutoRigPoints(state.equipmentInfo.box, 5);
+        state.selectedPointId = state.rigPoints[0]?.id || null;
+      }
+      state.rigMode = 'flexible';
+      el.rigModeSelect.value = 'flexible';
+      generateRig(false);
+    }
+    state.simulator.reset(state.socketGroup, state.equipmentRig, getCollisionContext());
+    markBakeDirty();
+    syncPhysicsUI();
+    refreshPipelineAndSteps();
+    showToast(`Applied physics preset: ${chosen.label}`);
+  });
+
+  el.savePresetBtn?.addEventListener('click', () => {
+    const defaultName = (state.equipmentFilename || 'Equipment').replace(/\.[^.]+$/, '') + ' Physics';
+    const name = typeof window !== 'undefined' && typeof window.prompt === 'function'
+      ? window.prompt('Save current physics settings as preset:', defaultName)
+      : defaultName;
+    if (!name || !name.trim()) return;
+    const saved = saveCustomPhysicsPreset(name, {
+      enabled: state.motion.enabled,
+      mode: state.motion.mode,
+      preset: state.motion.preset,
+      strength: state.motion.strength,
+      bounce: state.motion.bounce,
+      sway: state.motion.sway,
+      gravity: state.motion.gravity,
+      stiffness: state.motion.stiffness,
+      damping: state.motion.damping,
+      chainFlex: state.motion.chainFlex,
+      maxAngleDeg: state.motion.maxAngleDeg,
+      maxDisplacement: state.motion.maxDisplacement,
+      bodyCollision: state.motion.bodyCollision,
+      floorCollision: state.motion.floorCollision,
+      equipCollision: state.motion.equipCollision,
+      collisionPadding: state.motion.collisionPadding,
+      windStrength: state.motion.windStrength,
+      windAngleDeg: state.motion.windAngleDeg,
+      quality: state.motion.quality,
+      substeps: state.motion.substeps,
+    });
+    if (saved) {
+      state.motion.equipmentPreset = saved.id;
+      populateEquipmentPresetDropdown();
+      showToast(`Saved physics preset "${saved.name}"`);
+    }
+  });
+
   // Movement behaviour presets
   container.querySelectorAll('.cea-preset-card').forEach((card) => {
     card.addEventListener('click', () => {
       const preset = card.dataset.preset;
       state.motion.preset = preset;
+      state.motion.equipmentPreset = 'custom';
+      if (preset !== 'static') state.motion.enabled = true;
       container.querySelectorAll('.cea-preset-card').forEach((c) => c.classList.toggle('is-active', c === card));
       if (preset === 'static') {
         state.simulator.reset(state.socketGroup, state.equipmentRig, getCollisionContext());
       } else if (preset === 'gravity' && state.motion.gravity < 50) {
         state.motion.gravity = 85;
-        syncMotionSlidersUI();
       }
+      markBakeDirty();
+      syncPhysicsUI();
       refreshPipelineAndSteps();
       showToast(`Movement preset: ${preset.toUpperCase()}`);
     });
@@ -2059,10 +2924,12 @@ export function mount(container) {
     slider.addEventListener('input', () => {
       const v = Number(slider.value) || 0;
       state.motion[key] = v;
+      state.motion.equipmentPreset = 'custom';
       labelEl.textContent = `${v}%`;
       labelEl.classList.toggle('is-extreme', v > 100);
       slider.classList.toggle('is-extreme', v > 100);
       setSliderFill(slider);
+      markBakeDirty();
     });
   };
   bindPctSlider(el.strengthSlider, el.strengthVal, 'strength');
@@ -2070,19 +2937,260 @@ export function mount(container) {
   bindPctSlider(el.swaySlider, el.swayVal, 'sway');
   bindPctSlider(el.gravitySlider, el.gravityVal, 'gravity');
 
+  // Max Displacement slider (cm -> metres)
+  if (el.maxDispSlider) {
+    setSliderFill(el.maxDispSlider);
+    el.maxDispSlider.addEventListener('input', () => {
+      const cm = Number(el.maxDispSlider.value) || 1;
+      state.motion.maxDisplacement = cm / 100;
+      state.motion.equipmentPreset = 'custom';
+      el.maxDispVal.textContent = `${cm.toFixed(1)} cm`;
+      setSliderFill(el.maxDispSlider);
+      markBakeDirty();
+    });
+  }
+
   // Equipment collision toggles & debug hulls visualizer
+  el.colMasterChk?.addEventListener('change', () => {
+    const on = el.colMasterChk.checked;
+    state.motion.bodyCollision = on;
+    state.motion.floorCollision = on;
+    state.motion.equipCollision = on;
+    el.bodyColChk.checked = on;
+    el.floorColChk.checked = on;
+    if (el.equipColChk) el.equipColChk.checked = on;
+    markBakeDirty();
+    showToast(on ? 'Collisions ON (Body + Floor + Equipment)' : 'All collisions OFF');
+  });
   el.bodyColChk.addEventListener('change', () => {
     state.motion.bodyCollision = el.bodyColChk.checked;
+    if (el.colMasterChk) el.colMasterChk.checked = !!(state.motion.bodyCollision || state.motion.floorCollision || state.motion.equipCollision);
+    markBakeDirty();
     showToast(state.motion.bodyCollision ? 'Body collision ON — gear bounces off torso, arms & legs' : 'Body collision OFF');
   });
   el.floorColChk.addEventListener('change', () => {
     state.motion.floorCollision = el.floorColChk.checked;
+    if (el.colMasterChk) el.colMasterChk.checked = !!(state.motion.bodyCollision || state.motion.floorCollision || state.motion.equipCollision);
+    markBakeDirty();
     showToast(state.motion.floorCollision ? 'Floor collision ON — gear stays above ground' : 'Floor collision OFF');
+  });
+  el.equipColChk?.addEventListener('change', () => {
+    state.motion.equipCollision = el.equipColChk.checked;
+    if (el.colMasterChk) el.colMasterChk.checked = !!(state.motion.bodyCollision || state.motion.floorCollision || state.motion.equipCollision);
+    markBakeDirty();
+    showToast(state.motion.equipCollision ? 'Equipment-to-equipment & chain collision ON' : 'Equipment collision OFF');
   });
   el.showHullsBtn.addEventListener('click', () => {
     setShowCollisions(!state.showCollisions);
     showToast(state.showCollisions ? 'Showing body capsules (green) & equipment colliders (amber)' : 'Collision hulls hidden');
   });
+
+  // Live Preview Movement Actions (Idle, Walk, Run, Jump, Turn, Stop)
+  function triggerPreviewAction(actionType) {
+    if (!state.characterRoot) {
+      showToast('Load a character GLB (or click Load Demo) to preview movement');
+      return;
+    }
+    if (state.previewBaked) {
+      setPreviewBaked(false, { silent: true });
+    }
+    state.activePreviewAction = actionType;
+    state.playing = true;
+    state.motion.paused = false;
+    updateTransportButtons();
+
+    container.querySelectorAll('[data-preview-action]').forEach((b) => {
+      b.classList.toggle('is-active', b.dataset.previewAction === actionType);
+    });
+
+    const entries = state.characterInfo?.clipEntries || [];
+    const matchClipIdx = (cat) => entries.findIndex(
+      (c) => c.category === cat || new RegExp(`\\b${cat}`, 'i').test(c.name || ''),
+    );
+
+    if (actionType === 'turn' || actionType === 'stop') {
+      // Combine with idle/walk clip if present, plus snappy procedural turn/stop driver
+      const baseIdx = actionType === 'stop'
+        ? (matchClipIdx('run') >= 0 ? matchClipIdx('run') : matchClipIdx('walk'))
+        : matchClipIdx('idle');
+      if (baseIdx >= 0 && state.mixer) {
+        playClip(baseIdx, true, { keepPreviewDriver: true });
+      }
+      state.previewDriver.start(actionType, state.characterRoot, { proceduralFallback: true });
+      showToast(actionType === 'turn' ? 'Previewing Turn — watch lateral swing & strap lag' : 'Previewing Stop — watch momentum overshoot & clean settle');
+    } else {
+      const idx = matchClipIdx(actionType);
+      if (idx >= 0 && state.mixer) {
+        state.previewDriver.clear(state.characterRoot);
+        playClip(idx, true, { keepPreviewDriver: true });
+        showToast(`Previewing ${entries[idx].shortLabel} clip`);
+      } else {
+        // Procedural motion fallback so Idle / Walk / Run / Jump always animate even without matching clip
+        state.previewDriver.start(actionType, state.characterRoot, { proceduralFallback: true });
+        showToast(`Previewing procedural ${actionType.toUpperCase()} motion`);
+      }
+    }
+    syncPhysicsUI();
+  }
+
+  container.querySelectorAll('[data-preview-action]').forEach((btn) => {
+    btn.addEventListener('click', () => triggerPreviewAction(btn.dataset.previewAction));
+  });
+
+  el.pauseSimBtn?.addEventListener('click', () => {
+    state.motion.paused = !state.motion.paused;
+    syncPhysicsUI();
+    showToast(state.motion.paused ? 'Physics simulation paused' : 'Physics simulation resumed');
+  });
+
+  el.comparePhysBtn?.addEventListener('click', () => {
+    const currentlyActive = state.motion.enabled !== false && state.motion.preset !== 'static';
+    if (currentlyActive) {
+      state.motion.enabled = false;
+      state.simulator.reset(state.socketGroup, state.equipmentRig, getCollisionContext());
+      showToast('Comparison: Physics OFF (original static attachment)');
+    } else {
+      state.motion.enabled = true;
+      if (state.motion.preset === 'static') state.motion.preset = 'gravity';
+      showToast('Comparison: Physics ON (live secondary motion)');
+    }
+    syncPhysicsUI();
+    refreshPipelineAndSteps();
+  });
+
+  el.resetSimBtn?.addEventListener('click', () => {
+    state.motion.paused = false;
+    for (const piece of state.pieces) {
+      if (piece.socketGroup && piece.equipmentRig) {
+        piece.simulator.reset(piece.socketGroup, piece.equipmentRig, getCollisionContext(piece));
+      }
+    }
+    if (!state.pieces.length) {
+      state.simulator.reset(state.socketGroup, state.equipmentRig, getCollisionContext());
+    }
+    syncPhysicsUI();
+    showToast('Simulation reset to rest pose');
+  });
+
+  el.resetPhysBtn?.addEventListener('click', () => {
+    const keepFps = state.motion.sampleRate || 30;
+    const defaultMode = state.equipmentRig?.bones?.length > 1 ? 'flexible' : 'rigid';
+    Object.assign(state.motion, {
+      ...DEFAULT_MOTION_PARAMS,
+      enabled: true,
+      mode: defaultMode,
+      preset: 'gravity',
+      sampleRate: keepFps,
+      boneConstraints: {},
+      activeChains: null,
+    });
+    state.simulator.reset(state.socketGroup, state.equipmentRig, getCollisionContext());
+    markBakeDirty();
+    applyOverdriveRanges();
+    syncPhysicsUI();
+    showToast('Physics settings reset to defaults');
+  });
+
+  // Animation Baking: Bake Physics, Preview Baked, Undo / Clear Bake
+  function buildPiecesExportPayload() {
+    commitActivePiece();
+    if (state.pieces.length > 0) {
+      return state.pieces
+        .filter((p) => p.equipmentRig?.bones?.length)
+        .map((p) => ({
+          id: p.id,
+          label: p.equipmentFilename.replace(/\.[^.]+$/, '') || 'Equipment',
+          socketGroup: p.socketGroup,
+          socketName: p.socketName,
+          rigName: p.rigName,
+          rig: p.equipmentRig,
+          motionParams: p.motion,
+          activeSlot: p.selectedSlot,
+        }));
+    }
+    return null;
+  }
+
+  function setPreviewBaked(enabled, { silent = false } = {}) {
+    const next = Boolean(enabled) && state.bakedClips.size > 0;
+    state.previewBaked = next;
+    if (next) {
+      clearPreviewDriver();
+    }
+    if (state.characterInfo?.clipEntries?.length && state.activeClipIndex >= 0) {
+      playClip(state.activeClipIndex, state.playing);
+    }
+    refreshBakeUI();
+    if (!silent) {
+      showToast(next ? 'Previewing BAKED keyframes (runtime physics bypassed)' : 'Returned to live physics simulation');
+    }
+  }
+
+  function clearBakedPhysics() {
+    state.bakedClips.clear();
+    state.bakeDirty = false;
+    if (state.previewBaked) {
+      setPreviewBaked(false, { silent: true });
+    }
+    refreshBakeUI();
+    showToast('Cleared baked physics keyframes (original animations restored)');
+  }
+
+  el.bakeBtn?.addEventListener('click', async () => {
+    if (!state.characterRoot || !state.equipmentRig || state.baking) return;
+    if (state.equipmentSource && state.rigDirty) {
+      generateRig(false);
+    }
+    clearPreviewDriver();
+    state.baking = true;
+    refreshBakeUI();
+
+    try {
+      const entries = state.characterInfo?.clipEntries || [];
+      const selectedClips = entries
+        .filter((e) => state.exportClipSelection.has(e.name))
+        .map((e) => e.clip);
+      const clipsToBake = selectedClips.length > 0 ? selectedClips : entries.map((e) => e.clip);
+      const fps = Number(el.fpsSelect?.value || state.motion.sampleRate || 30);
+
+      const { bakedClipsMap, totalBakedTracks, clipCount } = await bakeEquipmentClips({
+        characterRoot: state.characterRoot,
+        characterBindSnapshot: state.characterBindSnapshot,
+        equipmentRig: state.equipmentRig,
+        equipmentPieces: buildPiecesExportPayload(),
+        clips: clipsToBake,
+        motionParams: state.motion,
+        activeSlot: state.selectedSlot,
+        fps,
+        onProgress: (msg) => {
+          el.bakeStatus.textContent = msg.slice(0, 22);
+        },
+      });
+
+      state.bakedClips = bakedClipsMap;
+      state.bakeDirty = false;
+      state.baking = false;
+      refreshBakeUI();
+      if (totalBakedTracks > 0) {
+        setPreviewBaked(true, { silent: true });
+        showToast(`Baked ${totalBakedTracks} physics tracks across ${clipCount} clip${clipCount === 1 ? '' : 's'} @ ${fps}fps — previewing baked keyframes!`);
+      } else {
+        showToast('Baked with Physics OFF / Static — enable physics to record secondary motion');
+      }
+    } catch (err) {
+      console.error('[EquipmentAnimator] Bake failed:', err);
+      state.baking = false;
+      refreshBakeUI();
+      showToast(`Bake failed: ${err.message}`, 4000);
+    }
+  });
+
+  el.previewBakedBtn?.addEventListener('click', () => {
+    if (!state.bakedClips.size) return;
+    setPreviewBaked(!state.previewBaked);
+  });
+
+  el.clearBakeBtn?.addEventListener('click', clearBakedPhysics);
 
   // Collapsible Advanced Settings
   el.advToggle.addEventListener('click', () => {
@@ -2097,8 +3205,10 @@ export function mount(container) {
     slider.addEventListener('input', () => {
       const v = Number(slider.value);
       state.motion[key] = v;
+      state.motion.equipmentPreset = 'custom';
       labelEl.textContent = fmt(v);
       setSliderFill(slider);
+      markBakeDirty();
     });
   };
   bindAdvSlider(el.stiffSlider, el.stiffVal, 'stiffness', (v) => `${v} Hz`);
@@ -2111,6 +3221,59 @@ export function mount(container) {
     state.motion.collisionPadding = mm / 1000;
     el.padVal.textContent = `${mm} mm`;
     setSliderFill(el.padSlider);
+    markBakeDirty();
+  });
+
+  // Wind, Quality & Substeps controls
+  bindAdvSlider(el.windSlider, el.windVal, 'windStrength', (v) => `${v}%`);
+  bindAdvSlider(el.windDirSlider, el.windDirVal, 'windAngleDeg', (v) => `${v}°`);
+  el.qualitySelect?.addEventListener('change', () => {
+    state.motion.quality = el.qualitySelect.value || 'medium';
+    markBakeDirty();
+  });
+  bindAdvSlider(el.substepsSlider, el.substepsVal, 'substeps', (v) => String(v));
+
+  // Individual Bone Constraints controls
+  const ensureBoneConstraint = (boneName) => {
+    if (!state.motion.boneConstraints) state.motion.boneConstraints = {};
+    if (!state.motion.boneConstraints[boneName]) {
+      state.motion.boneConstraints[boneName] = { enabled: true, maxAngleDeg: null, stiffnessScale: 1.0, flexibility: 1.0 };
+    }
+    return state.motion.boneConstraints[boneName];
+  };
+  el.boneConstraintSelect?.addEventListener('change', syncBoneConstraintUI);
+  el.boneEnabledChk?.addEventListener('change', () => {
+    const bn = el.boneConstraintSelect.value;
+    if (!bn) return;
+    ensureBoneConstraint(bn).enabled = el.boneEnabledChk.checked;
+    markBakeDirty();
+  });
+  el.boneMaxAngSlider?.addEventListener('input', () => {
+    const bn = el.boneConstraintSelect.value;
+    if (!bn) return;
+    const deg = Number(el.boneMaxAngSlider.value) || 0;
+    ensureBoneConstraint(bn).maxAngleDeg = deg > 0 ? deg : null;
+    el.boneMaxAngVal.textContent = deg > 0 ? `${deg}°` : 'Auto';
+    setSliderFill(el.boneMaxAngSlider);
+    markBakeDirty();
+  });
+  el.boneStiffSlider?.addEventListener('input', () => {
+    const bn = el.boneConstraintSelect.value;
+    if (!bn) return;
+    const pct = Number(el.boneStiffSlider.value) || 100;
+    ensureBoneConstraint(bn).stiffnessScale = pct / 100;
+    el.boneStiffVal.textContent = `${pct}%`;
+    setSliderFill(el.boneStiffSlider);
+    markBakeDirty();
+  });
+  el.boneFlexSlider?.addEventListener('input', () => {
+    const bn = el.boneConstraintSelect.value;
+    if (!bn) return;
+    const pct = Number(el.boneFlexSlider.value) || 100;
+    ensureBoneConstraint(bn).flexibility = pct / 100;
+    el.boneFlexVal.textContent = `${pct}%`;
+    setSliderFill(el.boneFlexSlider);
+    markBakeDirty();
   });
 
   el.rigModeSelect.addEventListener('change', () => {
@@ -2122,6 +3285,7 @@ export function mount(container) {
 
   el.fpsSelect.addEventListener('change', () => {
     state.motion.sampleRate = Number(el.fpsSelect.value) || 30;
+    markBakeDirty();
   });
 
   // Animation transport controls
@@ -2182,6 +3346,7 @@ export function mount(container) {
     if (state.equipmentSource && (!state.equipmentRig || state.rigDirty)) {
       generateRig(false);
     }
+    clearPreviewDriver();
 
     state.exporting = true;
     refreshPipelineAndSteps();
@@ -2191,11 +3356,14 @@ export function mount(container) {
         .filter((e) => state.exportClipSelection.has(e.name))
         .map((e) => e.clip);
 
+      const usePrebaked = !state.bakeDirty && state.bakedClips.size > 0 ? state.bakedClips : null;
       const { arrayBuffer, stats } = await exportCombinedAnimatedGlb({
         characterRoot: state.characterRoot,
         characterBindSnapshot: state.characterBindSnapshot,
         equipmentRig: state.equipmentRig,
+        equipmentPieces: buildPiecesExportPayload(),
         selectedClips,
+        prebakedClips: usePrebaked,
         motionParams: state.motion,
         activeSlot: state.selectedSlot,
         onProgress: (msg) => {
@@ -2222,8 +3390,8 @@ export function mount(container) {
       el.verifyBox.hidden = false;
       el.verifyBox.innerHTML = `
         <strong>✓ Verified Combined GLB (${(stats.byteLength / 1024).toFixed(0)} KB)</strong><br/>
-        Meshes: ${verified.meshCount} · Bones: ${verified.totalBones} (${verified.equipBones} equip)<br/>
-        Clips: ${verified.clipCount} · Baked Equip Tracks: ${verified.equipTrackCount}
+        Meshes: ${verified.meshCount} · Materials: ${verified.materialCount} · Bones: ${verified.totalBones} (${verified.equipBones} equip)<br/>
+        Clips: ${verified.clipCount} · Baked Equip Tracks: ${verified.equipTrackCount} (${verified.animatedEquipTrackCount} active)
       `;
 
       showToast(`Exported ${outName} (${(stats.byteLength / 1024).toFixed(0)} KB)`);
@@ -2258,7 +3426,7 @@ export function mount(container) {
     if (!state.lastExportedBuffer) return;
     try {
       const verified = await verifyExportedGlb(state.lastExportedBuffer);
-      removeEquipment();
+      removeEquipment({ removeAll: true });
       setCharacter({ scene: verified.scene, animations: verified.animations }, state.lastExportFilename || 'exported-combined.glb');
       showToast('Re-imported exported GLB into viewport! Play clips to inspect baked motion.');
     } catch (err) {
@@ -2314,6 +3482,7 @@ export function mount(container) {
   renderCharacterCard();
   renderEquipmentCard();
   refreshRigUI();
+  syncPhysicsUI();
   setStep(2);
 
   // Load demo character (AssetBench Robot) + sample backpack GLB on user click (0 GLBs on initial page load)
@@ -2332,13 +3501,13 @@ export function mount(container) {
       if (posterOverlay) { posterOverlay.hidden = true; posterOverlay.style.display = 'none'; }
       setCharacter(charLoaded, SAMPLE_CHARACTER_NAME);
       setEquipment(equipLoaded, SAMPLE_EQUIPMENT_NAME, { autoGenerate: true });
-      // Default demo to Gravity preset with Body Collision ON so backpack gravity & collision are immediately visible
+      // Default demo to Backpack + Straps physics with Body Collision ON so secondary motion is immediately visible
+      state.motion.enabled = true;
+      state.motion.mode = 'flexible';
+      state.motion.equipmentPreset = 'backpack-straps';
       state.motion.preset = 'gravity';
       state.motion.gravity = 80;
-      container.querySelectorAll('.cea-preset-card').forEach((c) => {
-        c.classList.toggle('is-active', c.dataset.preset === 'gravity');
-      });
-      syncMotionSlidersUI();
+      syncPhysicsUI();
       setStep(2);
     } catch (err) {
       console.warn('[EquipmentAnimator] Could not load default samples:', err);
@@ -2352,21 +3521,38 @@ export function mount(container) {
   container.__ceaDebug = {
     getState: () => ({
       activeStep: state.activeStep,
+      inspectorTab: state.inspectorTab,
       characterFilename: state.characterFilename,
       equipmentFilename: state.equipmentFilename,
+      pieceCount: state.pieces.length,
+      activePieceIndex: state.activePieceIndex,
       boneCount: state.characterInfo?.boneCount ?? 0,
       clipCount: state.characterInfo?.clipEntries?.length ?? 0,
       rigPointsCount: state.rigPoints.length,
       equipBoneCount: state.equipmentRig?.bones?.length ?? 0,
+      detectedChainCount: state.boneChains?.chains?.length ?? 0,
       rigMode: state.equipmentRig?.mode ?? null,
       gizmoMode: state.gizmoMode,
       objectSelected: state.objectSelected,
       selectedSlot: state.selectedSlot,
       attachmentTransform: { ...state.attachmentTransform },
+      physicsEnabled: state.motion.enabled,
+      physicsMode: state.motion.mode,
+      equipmentPreset: state.motion.equipmentPreset,
       preset: state.motion.preset,
       gravity: state.motion.gravity,
+      windStrength: state.motion.windStrength,
+      maxDisplacement: state.motion.maxDisplacement,
+      quality: state.motion.quality,
+      substeps: state.motion.substeps,
+      paused: state.motion.paused,
+      activePreviewAction: state.activePreviewAction,
+      bakedClipCount: state.bakedClips.size,
+      previewBaked: state.previewBaked,
+      bakeDirty: state.bakeDirty,
       bodyCollision: state.motion.bodyCollision,
       floorCollision: state.motion.floorCollision,
+      equipCollision: state.motion.equipCollision,
       bodyCapsuleCount: state.bodyColliders?.capsules?.length ?? 0,
       equipProbeCount: state.equipProbes?.length ?? 0,
       contactsCount: state.simulator.lastContacts?.length ?? 0,
@@ -2375,10 +3561,13 @@ export function mount(container) {
             ok: state.lastExportVerify.ok,
             meshCount: state.lastExportVerify.meshCount,
             skinnedMeshCount: state.lastExportVerify.skinnedMeshCount,
+            materialCount: state.lastExportVerify.materialCount,
             totalBones: state.lastExportVerify.totalBones,
             equipBones: state.lastExportVerify.equipBones,
             clipCount: state.lastExportVerify.clipCount,
             equipTrackCount: state.lastExportVerify.equipTrackCount,
+            animatedEquipTrackCount: state.lastExportVerify.animatedEquipTrackCount,
+            hasNonZeroEquipMotion: state.lastExportVerify.hasNonZeroEquipMotion,
           }
         : null,
     }),
@@ -2408,10 +3597,16 @@ export function mount(container) {
     document.removeEventListener('click', onDocClick);
     if (state.mixer) state.mixer.stopAllAction();
     if (state.characterRoot) disposeObject3D(state.characterRoot);
-    if (state.equipmentSource) disposeObject3D(state.equipmentSource);
-    if (state.equipmentRig?.container) disposeObject3D(state.equipmentRig.container);
+    for (const p of state.pieces) {
+      if (p.equipmentSource) disposeObject3D(p.equipmentSource);
+      if (p.equipmentRig?.container) disposeObject3D(p.equipmentRig.container);
+    }
+    if (!state.pieces.length) {
+      if (state.equipmentSource) disposeObject3D(state.equipmentSource);
+      if (state.equipmentRig?.container) disposeObject3D(state.equipmentRig.container);
+    }
     viewport.dispose();
     thumbRenderer.dispose();
-    sheet.remove();
+    stylesheets.forEach((link) => link.remove());
   };
 }

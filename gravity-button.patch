@@ -1,0 +1,659 @@
+diff --git a/src/shared/physics/gravityDrop.js b/src/shared/physics/gravityDrop.js
+new file mode 100644
+index 0000000..166a2d1
+--- /dev/null
++++ b/src/shared/physics/gravityDrop.js
+@@ -0,0 +1,248 @@
++/**
++ * GravityDrop — the shared "apply gravity to this GLB" simulator.
++ *
++ * Built on the same Rapier engine and collider shapes as Asset Arranger's Drop
++ * (src/shared/physics/rapier.js + colliders.js), but with no dependency on any
++ * one viewer, so any tool with a three.js scene can use it:
++ *
++ *   const sim = new GravityDrop({ floorY: 0 });
++ *   await sim.drop([model]);          // lifts, tilts and lets it fall
++ *   // in your render loop:
++ *   const moving = sim.step(dt);      // false once everything has settled
++ *   sim.reset();                      // puts every object back exactly as it was
++ *   sim.dispose();
++ *
++ * Objects can sit anywhere in the scene graph: bodies live in world space and
++ * the result is written back into each object's parent space.
++ *
++ * Preview only: nothing is written into the model file.
++ */
++
++import * as THREE from 'three';
++import { computeColliderFromObject3D } from './colliders.js';
++import { buildRapierColliderDesc, loadRapier } from './rapier.js';
++
++const FIXED_DT = 1 / 60;
++const MAX_SUBSTEPS = 4;
++const MAX_SECONDS = 12;
++const EARTH_G = 9.81;
++
++const _pos = new THREE.Vector3();
++const _quat = new THREE.Quaternion();
++const _scale = new THREE.Vector3();
++const _m = new THREE.Matrix4();
++const _parentInv = new THREE.Matrix4();
++const _box = new THREE.Box3();
++const _size = new THREE.Vector3();
++
++export const DEFAULT_GRAVITY_OPTIONS = {
++  shape: 'convex', // 'convex' | 'box' | 'sphere' | 'capsule' (same names as colliders.js)
++  restitution: 0.3,
++  friction: 0.6,
++  lift: true, // raise objects resting on the floor so the drop is visible
++  tumble: true, // small tilt so the object lands and rolls instead of dropping flat
++};
++
++export class GravityDrop {
++  constructor({ floorY = 0 } = {}) {
++    this.floorY = floorY;
++    this.world = null;
++    this.entries = [];
++    /** @type {Map<THREE.Object3D, { position: THREE.Vector3, quaternion: THREE.Quaternion, scale: THREE.Vector3 }>} */
++    this.snapshots = new Map();
++    this.running = false;
++    this.elapsed = 0;
++    this.accumulator = 0;
++    this._disposed = false;
++  }
++
++  /** True between drop() and reset(): the objects are not in their original pose. */
++  get active() {
++    return this.snapshots.size > 0;
++  }
++
++  /**
++   * Starts a drop for the given objects. Resolves once the simulation is running.
++   * @param {THREE.Object3D[]} objects
++   * @param {Partial<typeof DEFAULT_GRAVITY_OPTIONS>} [options]
++   */
++  async drop(objects, options = {}) {
++    const opts = { ...DEFAULT_GRAVITY_OPTIONS, ...options };
++    const list = objects.filter((o) => o && o.visible !== false);
++    if (!list.length) return { started: false, count: 0 };
++
++    const RAPIER = await loadRapier();
++    if (this._disposed) return { started: false, count: 0 };
++
++    // Restart from the original pose if it was already dropped.
++    if (this.active) this._restore();
++    this.freeWorld();
++
++    for (const obj of list) {
++      this.snapshots.set(obj, {
++        position: obj.position.clone(),
++        quaternion: obj.quaternion.clone(),
++        scale: obj.scale.clone(),
++      });
++    }
++
++    // Size of the whole group, used to scale lift, ground and gravity so a 2 cm prop
++    // and a 180-unit FBX (centimetres) both fall at a speed that looks right.
++    _box.makeEmpty();
++    for (const obj of list) _box.expandByObject(obj);
++    _box.getSize(_size);
++    const height = Math.max(_size.y, 1e-3);
++    const span = Math.max(_size.x, _size.y, _size.z, 1e-3);
++    const unitScale = Math.max(1, height / 2);
++
++    if (opts.lift || opts.tumble) {
++      list.forEach((obj, i) => {
++        const bottom = new THREE.Box3().setFromObject(obj).min.y;
++        if (opts.lift && bottom < this.floorY + height * 0.05) {
++          setWorldY(obj, height * 0.6 + i * height * 0.1);
++        }
++        if (opts.tumble) {
++          obj.rotateX(0.32 * (i % 2 ? -1 : 1));
++          obj.rotateZ(0.18);
++          obj.updateMatrixWorld(true);
++        }
++      });
++    }
++
++    this.world = new RAPIER.World({ x: 0, y: -EARTH_G * unitScale, z: 0 });
++
++    // Thick static slab with its top exactly at floorY.
++    const half = Math.max(40, span * 50);
++    const thick = Math.max(0.5, span);
++    const ground = this.world.createRigidBody(RAPIER.RigidBodyDesc.fixed().setTranslation(0, this.floorY - thick, 0));
++    this.world.createCollider(
++      RAPIER.ColliderDesc.cuboid(half, thick, half).setFriction(0.85).setRestitution(clamp(opts.restitution, 0, 0.9)),
++      ground,
++    );
++
++    this.entries = [];
++    for (const obj of list) {
++      const desc = computeColliderFromObject3D(obj, opts.shape);
++      if (!desc) continue;
++      obj.updateMatrixWorld(true);
++      obj.matrixWorld.decompose(_pos, _quat, _scale);
++      const body = this.world.createRigidBody(
++        RAPIER.RigidBodyDesc.dynamic()
++          .setTranslation(_pos.x, _pos.y, _pos.z)
++          .setRotation({ x: _quat.x, y: _quat.y, z: _quat.z, w: _quat.w })
++          .setLinearDamping(0.15)
++          .setAngularDamping(0.25)
++          .setCcdEnabled(true)
++          .setCanSleep(true),
++      );
++      this.world.createCollider(
++        buildRapierColliderDesc(RAPIER, desc)
++          .setRestitution(clamp(opts.restitution, 0, 0.9))
++          .setFriction(clamp(opts.friction, 0.05, 1.5))
++          .setDensity(1.2),
++        body,
++      );
++      this.entries.push({ object: obj, body, worldScale: _scale.clone() });
++    }
++
++    this.elapsed = 0;
++    this.accumulator = 0;
++    this.running = this.entries.length > 0;
++    return { started: this.running, count: this.entries.length };
++  }
++
++  /**
++   * Advances the simulation and writes the result onto the objects.
++   * Returns true while anything is still moving, so callers keep rendering.
++   */
++  step(delta) {
++    if (!this.running || !this.world) return false;
++
++    this.accumulator += Math.min(delta, 0.06);
++    let n = 0;
++    while (this.accumulator >= FIXED_DT && n < MAX_SUBSTEPS) {
++      this.world.timestep = FIXED_DT;
++      this.world.step();
++      this.accumulator -= FIXED_DT;
++      this.elapsed += FIXED_DT;
++      n += 1;
++    }
++
++    let awake = 0;
++    for (const e of this.entries) {
++      const t = e.body.translation();
++      const r = e.body.rotation();
++      _pos.set(t.x, t.y, t.z);
++      _quat.set(r.x, r.y, r.z, r.w);
++      setWorldTransform(e.object, _pos, _quat, e.worldScale);
++      if (!e.body.isSleeping()) awake += 1;
++    }
++
++    if ((awake === 0 && this.elapsed > 0.6) || this.elapsed > MAX_SECONDS) {
++      this.running = false;
++      this.freeWorld();
++      return false;
++    }
++    return true;
++  }
++
++  /** Stops and puts every object back exactly where it was before drop(). */
++  reset() {
++    this.running = false;
++    this.freeWorld();
++    this._restore();
++  }
++
++  _restore() {
++    for (const [obj, snap] of this.snapshots) {
++      obj.position.copy(snap.position);
++      obj.quaternion.copy(snap.quaternion);
++      obj.scale.copy(snap.scale);
++      obj.updateMatrixWorld(true);
++    }
++    this.snapshots.clear();
++  }
++
++  freeWorld() {
++    if (this.world) {
++      try {
++        this.world.free();
++      } catch {
++        /* ignore double-free */
++      }
++      this.world = null;
++    }
++    this.entries = [];
++  }
++
++  /** Frees the engine. Leaves objects where they are (call reset() first to restore). */
++  dispose() {
++    this._disposed = true;
++    this.running = false;
++    this.freeWorld();
++    this.snapshots.clear();
++  }
++}
++
++function clamp(v, lo, hi) {
++  const n = Number(v);
++  return Number.isFinite(n) ? Math.min(hi, Math.max(lo, n)) : lo;
++}
++
++function setWorldTransform(obj, pos, quat, scale) {
++  _m.compose(pos, quat, scale);
++  if (obj.parent) {
++    obj.parent.updateMatrixWorld(true);
++    _parentInv.copy(obj.parent.matrixWorld).invert();
++    _m.premultiply(_parentInv);
++  }
++  _m.decompose(obj.position, obj.quaternion, obj.scale);
++  obj.updateMatrixWorld(true);
++}
++
++function setWorldY(obj, dy) {
++  obj.updateMatrixWorld(true);
++  obj.matrixWorld.decompose(_pos, _quat, _scale);
++  _pos.y += dy;
++  setWorldTransform(obj, _pos, _quat, _scale);
++}
+diff --git a/src/shared/physics/rapier.js b/src/shared/physics/rapier.js
+new file mode 100644
+index 0000000..bb58c88
+--- /dev/null
++++ b/src/shared/physics/rapier.js
+@@ -0,0 +1,52 @@
++/**
++ * Shared Rapier (WASM) helpers. Moved out of glb-builder/arranger/physicsSim.js
++ * so every tool's physics uses the same engine loader and the same collider
++ * shapes as Asset Arranger and GLB Optimiser.
++ *
++ * Rapier is dynamically imported on first use, so a page that never presses a
++ * physics button pays 0 KB for it.
++ */
++
++import * as THREE from 'three';
++
++let rapierPromise = null;
++
++export async function loadRapier() {
++  if (!rapierPromise) {
++    rapierPromise = import('@dimforge/rapier3d-compat').then(async (mod) => {
++      const RAPIER = mod.default || mod;
++      if (typeof RAPIER.init === 'function') await RAPIER.init();
++      return RAPIER;
++    });
++  }
++  return rapierPromise;
++}
++
++/**
++ * Turns a descriptor from colliders.js (computeColliderFromObject3D) into a
++ * Rapier ColliderDesc. Falls back to a box if a hull can't be built.
++ */
++export function buildRapierColliderDesc(RAPIER, desc) {
++  const [cx, cy, cz] = desc.center;
++  const [hx, hy, hz] = desc.halfExtents;
++
++  if (desc.shape === 'sphere' && desc.radius) {
++    return RAPIER.ColliderDesc.ball(desc.radius).setTranslation(cx, cy, cz);
++  }
++  if (desc.shape === 'capsule' && desc.radius && desc.halfHeight) {
++    const col = RAPIER.ColliderDesc.capsule(desc.halfHeight, desc.radius).setTranslation(cx, cy, cz);
++    if (desc.axis === 'x') {
++      const q = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 0, 1), -Math.PI / 2);
++      col.setRotation({ x: q.x, y: q.y, z: q.z, w: q.w });
++    } else if (desc.axis === 'z') {
++      const q = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(1, 0, 0), Math.PI / 2);
++      col.setRotation({ x: q.x, y: q.y, z: q.z, w: q.w });
++    }
++    return col;
++  }
++  if (desc.shape === 'convex' && desc.hullPoints && desc.hullPoints.length >= 12) {
++    const hull = RAPIER.ColliderDesc.convexHull(desc.hullPoints);
++    if (hull) return hull;
++  }
++  return RAPIER.ColliderDesc.cuboid(hx, hy, hz).setTranslation(cx, cy, cz);
++}
+diff --git a/src/tools/glb-builder/arranger/physicsSim.js b/src/tools/glb-builder/arranger/physicsSim.js
+index b44574e..295931f 100644
+--- a/src/tools/glb-builder/arranger/physicsSim.js
++++ b/src/tools/glb-builder/arranger/physicsSim.js
+@@ -4,25 +4,14 @@
+  * Reuses the shared collider generator (src/shared/physics/colliders.js) so
+  * Box, Sphere, Capsule and Convex Hull shapes match GLB Optimiser 1:1.
+  * Rapier WASM is dynamically imported on first Drop so initial page load pays 0 KB.
++ * Engine loader + collider builder live in src/shared/physics/rapier.js (shared with gravityDrop.js).
+  */
+ 
+ import * as THREE from 'three';
+ import { buildColliderWireframe, computeColliderFromObject3D } from '../../../shared/physics/colliders.js';
++import { buildRapierColliderDesc, loadRapier } from '../../../shared/physics/rapier.js';
+ import { worldBox } from './bounds.js';
+ 
+-let rapierPromise = null;
+-
+-async function loadRapier() {
+-  if (!rapierPromise) {
+-    rapierPromise = import('@dimforge/rapier3d-compat').then(async (mod) => {
+-      const RAPIER = mod.default || mod;
+-      if (typeof RAPIER.init === 'function') await RAPIER.init();
+-      return RAPIER;
+-    });
+-  }
+-  return rapierPromise;
+-}
+-
+ const FIXED_DT = 1 / 60;
+ const MAX_SUBSTEPS = 4;
+ 
+@@ -294,28 +283,3 @@ export class PhysicsSimulator {
+     this.snapshots.clear();
+   }
+ }
+-
+-function buildRapierColliderDesc(RAPIER, desc) {
+-  const [cx, cy, cz] = desc.center;
+-  const [hx, hy, hz] = desc.halfExtents;
+-
+-  if (desc.shape === 'sphere' && desc.radius) {
+-    return RAPIER.ColliderDesc.ball(desc.radius).setTranslation(cx, cy, cz);
+-  }
+-  if (desc.shape === 'capsule' && desc.radius && desc.halfHeight) {
+-    const col = RAPIER.ColliderDesc.capsule(desc.halfHeight, desc.radius).setTranslation(cx, cy, cz);
+-    if (desc.axis === 'x') {
+-      const q = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 0, 1), -Math.PI / 2);
+-      col.setRotation({ x: q.x, y: q.y, z: q.z, w: q.w });
+-    } else if (desc.axis === 'z') {
+-      const q = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(1, 0, 0), Math.PI / 2);
+-      col.setRotation({ x: q.x, y: q.y, z: q.z, w: q.w });
+-    }
+-    return col;
+-  }
+-  if (desc.shape === 'convex' && desc.hullPoints && desc.hullPoints.length >= 12) {
+-    const hull = RAPIER.ColliderDesc.convexHull(desc.hullPoints);
+-    if (hull) return hull;
+-  }
+-  return RAPIER.ColliderDesc.cuboid(hx, hy, hz).setTranslation(cx, cy, cz);
+-}
+diff --git a/src/tools/weapon-baker/index.js b/src/tools/weapon-baker/index.js
+index ba8edfe..b69d241 100644
+--- a/src/tools/weapon-baker/index.js
++++ b/src/tools/weapon-baker/index.js
+@@ -1,6 +1,8 @@
+ import * as THREE from 'three';
+ import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
+ import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
++import { DRACOLoader } from 'three/examples/jsm/loaders/DRACOLoader.js';
++import { MeshoptDecoder } from 'three/examples/jsm/libs/meshopt_decoder.module.js';
+ import { OBJLoader } from 'three/examples/jsm/loaders/OBJLoader.js';
+ import { FBXLoader } from 'three/examples/jsm/loaders/FBXLoader.js';
+ import { GLTFExporter } from 'three/examples/jsm/exporters/GLTFExporter.js';
+@@ -10,6 +12,7 @@ import variablesCssUrl from '../rig-inspector/styles/variables.css?url';
+ import weaponBakerCssUrl from './weapon-baker.css?url';
+ import toolIdentityCssUrl from '../../shared/components/toolIdentity.css?url';
+ import { renderToolIdentity } from '../../shared/components/ToolIdentity.js';
++import { COLLIDER_SHAPES, buildColliderWireframe, computeColliderFromObject3D } from '../../shared/physics/colliders.js';
+ import {
+   applySocketTransform,
+   computeAutoWeaponScale,
+@@ -29,6 +32,21 @@ function injectStylesheet(href) {
+   return link;
+ }
+ 
++// The default BenchBot (/vault/models/opt/) is meshopt-compressed, so GLTFLoader needs the
++// decoders set (same setup as pages/vault/modelViewer.js), otherwise startup fails with
++// "setMeshoptDecoder must be called before loading compressed files".
++let dracoLoader = null;
++function createGltfLoader() {
++  const loader = new GLTFLoader();
++  if (!dracoLoader) {
++    dracoLoader = new DRACOLoader();
++    dracoLoader.setDecoderPath('/draco/');
++  }
++  loader.setDRACOLoader(dracoLoader);
++  loader.setMeshoptDecoder(MeshoptDecoder);
++  return loader;
++}
++
+ function loadModelFromUrl(url, extHint = 'glb') {
+   return new Promise((resolve, reject) => {
+     const ext = (extHint || url.split('.').pop() || 'glb').toLowerCase().split('?')[0];
+@@ -37,7 +55,7 @@ function loadModelFromUrl(url, extHint = 'glb') {
+     } else if (ext === 'fbx') {
+       new FBXLoader().load(url, (fbx) => resolve({ scene: fbx, animations: fbx.animations || [] }), undefined, reject);
+     } else {
+-      new GLTFLoader().load(url, (gltf) => resolve({ scene: gltf.scene, animations: gltf.animations || [] }), undefined, reject);
++      createGltfLoader().load(url, (gltf) => resolve({ scene: gltf.scene, animations: gltf.animations || [] }), undefined, reject);
+     }
+   });
+ }
+@@ -137,6 +155,21 @@ export function mount(container) {
+           </label>
+         </section>
+ 
++        <section class="wb-section">
++          <h3 class="wb-section-title">5. Physics</h3>
++          <label class="wb-field">
++            <span>Collider</span>
++            <select id="wbPhysShape">
++              ${COLLIDER_SHAPES.map((sh) => `<option value="${sh.id}" title="${sh.description}">${sh.label}</option>`).join('')}
++            </select>
++          </label>
++          <div class="wb-row">
++            <button type="button" class="wb-btn-ghost" id="wbDropBtn">Drop Weapon</button>
++            <button type="button" class="wb-btn-ghost" id="wbPutBackBtn" disabled>Put Back</button>
++            <button type="button" class="wb-btn-ghost" id="wbColliderBtn">Show Collider</button>
++          </div>
++        </section>
++
+         <section class="wb-section">
+           <button type="button" class="wb-btn-primary" id="wbExportBtn" disabled>Bake &amp; Export GLB</button>
+         </section>
+@@ -163,6 +196,10 @@ export function mount(container) {
+   const boneSelect = container.querySelector('#wbBoneSelect');
+   const weaponGrid = container.querySelector('#wbWeaponGrid');
+   const exportBtn = container.querySelector('#wbExportBtn');
++  const physShape = container.querySelector('#wbPhysShape');
++  const dropBtn = container.querySelector('#wbDropBtn');
++  const putBackBtn = container.querySelector('#wbPutBackBtn');
++  const colliderBtn = container.querySelector('#wbColliderBtn');
+ 
+   const inputs = {
+     posX: container.querySelector('#wbPosX'),
+@@ -217,6 +254,8 @@ export function mount(container) {
+       back: { bone: null, holder: null, weaponId: null, weaponName: null, transform: defaultSocketTransform('back') },
+     },
+     manifest: [],
++    // 5. Physics: a copy of the active weapon dropped beside the character (the real socket is never moved).
++    phys: { sim: null, copy: null, wire: null, hiddenHolder: null, showCollider: false, startedAt: 0, reported: false, busy: false },
+     raf: 0,
+     disposed: false,
+   };
+@@ -289,7 +328,151 @@ export function mount(container) {
+     return Math.max(1e-4, (Math.abs(ws.x) + Math.abs(ws.y) + Math.abs(ws.z)) / 3);
+   }
+ 
++  // ---------------------------------------------------------------- 5. Physics
++  // Uses the shared GravityDrop (src/shared/physics/gravityDrop.js), the same Rapier engine and
++  // collider shapes as Asset Arranger. Rapier only downloads on the first Drop.
++
++  function removeColliderWire() {
++    const { wire } = state.phys;
++    if (!wire) return;
++    scene.remove(wire);
++    wire.geometry?.dispose?.();
++    wire.material?.dispose?.();
++    state.phys.wire = null;
++  }
++
++  function syncColliderWire() {
++    const { copy, wire } = state.phys;
++    if (!copy || !wire) return;
++    copy.updateMatrixWorld(true);
++    const p = new THREE.Vector3();
++    const q = new THREE.Quaternion();
++    copy.matrixWorld.decompose(p, q, new THREE.Vector3());
++    wire.position.copy(p);
++    wire.quaternion.copy(q);
++  }
++
++  function buildColliderWire() {
++    removeColliderWire();
++    const { copy } = state.phys;
++    if (!copy) return;
++    const desc = computeColliderFromObject3D(copy, physShape.value);
++    const wire = desc ? buildColliderWireframe(desc, 0x3ddc84) : null;
++    if (!wire) return;
++    wire.visible = state.phys.showCollider;
++    scene.add(wire);
++    state.phys.wire = wire;
++    syncColliderWire();
++  }
++
++  function putBackWeapon({ quiet = false } = {}) {
++    const ph = state.phys;
++    ph.sim?.reset();
++    removeColliderWire();
++    if (ph.copy) {
++      scene.remove(ph.copy);
++      ph.copy = null;
++    }
++    if (ph.hiddenHolder) {
++      ph.hiddenHolder.visible = true;
++      ph.hiddenHolder = null;
++    }
++    putBackBtn.disabled = true;
++    if (!quiet) setStatus('Weapon back in its socket.');
++  }
++
++  async function dropWeapon() {
++    const ph = state.phys;
++    if (ph.busy) return;
++    const slot = state.slots[state.activeSlot];
++    if (!slot.holder) {
++      setStatus('Equip a weapon in this socket first.', 'err');
++      return;
++    }
++    ph.busy = true;
++    dropBtn.disabled = true;
++    putBackWeapon({ quiet: true });
++    try {
++      if (!ph.sim) {
++        setStatus('Loading physics…');
++        const { GravityDrop } = await import('../../shared/physics/gravityDrop.js');
++        ph.sim = new GravityDrop({ floorY: 0 });
++      }
++      if (state.disposed || !slot.holder) return;
++
++      // World-space copy of the weapon as it sits in the hand right now.
++      slot.holder.updateMatrixWorld(true);
++      const copy = SkeletonUtils.clone(slot.holder);
++      const p = new THREE.Vector3();
++      const q = new THREE.Quaternion();
++      const sc = new THREE.Vector3();
++      slot.holder.matrixWorld.decompose(p, q, sc);
++      copy.position.copy(p);
++      copy.quaternion.copy(q);
++      copy.scale.copy(sc);
++      copy.visible = true;
++      copy.name = `PhysicsDrop_${slot.weaponName || 'weapon'}`;
++      scene.add(copy);
++      copy.updateMatrixWorld(true);
++
++      // Move it out in front of the character (towards the camera) so it lands in view, not inside the legs.
++      if (state.characterRoot) {
++        const charBox = new THREE.Box3().setFromObject(state.characterRoot);
++        const wBox = new THREE.Box3().setFromObject(copy);
++        const charCentre = charBox.getCenter(new THREE.Vector3());
++        const wCentre = wBox.getCenter(new THREE.Vector3());
++        copy.position.x += charCentre.x - wCentre.x;
++        copy.position.z += charBox.max.z + state.characterHeight * 0.12 - wBox.min.z;
++        copy.updateMatrixWorld(true);
++      }
++
++      slot.holder.visible = false;
++      ph.hiddenHolder = slot.holder;
++      ph.copy = copy;
++
++      const res = await ph.sim.drop([copy], { shape: physShape.value, lift: true, tumble: true });
++      if (!res.started) {
++        putBackWeapon({ quiet: true });
++        setStatus("Couldn't build a collider for this weapon.", 'err');
++        return;
++      }
++      buildColliderWire();
++      ph.startedAt = performance.now();
++      ph.reported = false;
++      putBackBtn.disabled = false;
++      setStatus(`Dropping ${slot.weaponName || 'weapon'}…`);
++    } catch (err) {
++      putBackWeapon({ quiet: true });
++      setStatus(`Physics couldn't start: ${err.message}`, 'err');
++    } finally {
++      ph.busy = false;
++      dropBtn.disabled = false;
++    }
++  }
++
++  /** One line once it settles: how long it took and how it came to rest. */
++  function reportSettled() {
++    const { copy } = state.phys;
++    if (!copy) return;
++    const secs = ((performance.now() - state.phys.startedAt) / 1000).toFixed(1);
++    const size = new THREE.Box3().setFromObject(copy).getSize(new THREE.Vector3());
++    const flat = size.y < Math.max(size.x, size.z) * 0.5;
++    setStatus(`Settled in ${secs}s · lying ${flat ? 'flat' : 'propped up'}, ${(size.y * 100).toFixed(1)} cm high`, 'ok');
++  }
++
++  dropBtn.addEventListener('click', dropWeapon);
++  putBackBtn.addEventListener('click', () => putBackWeapon());
++  colliderBtn.addEventListener('click', () => {
++    state.phys.showCollider = !state.phys.showCollider;
++    colliderBtn.textContent = state.phys.showCollider ? 'Hide Collider' : 'Show Collider';
++    if (state.phys.wire) state.phys.wire.visible = state.phys.showCollider;
++  });
++  physShape.addEventListener('change', () => {
++    if (state.phys.copy) dropWeapon();
++  });
++
+   function clearSlot(slotKey) {
++    if (state.phys.hiddenHolder && state.phys.hiddenHolder === state.slots[slotKey].holder) putBackWeapon({ quiet: true });
+     const slot = state.slots[slotKey];
+     if (slot.holder && slot.holder.parent) slot.holder.parent.remove(slot.holder);
+     slot.holder = null;
+@@ -343,6 +526,7 @@ export function mount(container) {
+   }
+ 
+   function setCharacter(loaded, name) {
++    putBackWeapon({ quiet: true });
+     if (state.characterRoot) scene.remove(state.characterRoot);
+     if (state.skelHelper) {
+       scene.remove(state.skelHelper);
+@@ -499,6 +683,8 @@ export function mount(container) {
+ 
+   exportBtn.addEventListener('click', async () => {
+     if (!state.characterRoot) return;
++    // A dropped weapon hides the real one, and hidden objects aren't exported, so put it back first.
++    putBackWeapon({ quiet: true });
+     exportBtn.disabled = true;
+     setStatus('Baking & exporting GLB…');
+     try {
+@@ -544,6 +730,13 @@ export function mount(container) {
+     state.raf = requestAnimationFrame(tick);
+     const dt = Math.min(clock.getDelta(), 0.1);
+     if (state.mixer && state.playing) state.mixer.update(dt);
++    if (state.phys.sim?.running) {
++      if (!state.phys.sim.step(dt) && !state.phys.reported) {
++        state.phys.reported = true;
++        reportSettled();
++      }
++      syncColliderWire();
++    }
+     controls.update();
+     renderer.render(scene, camera);
+   }
+@@ -578,6 +771,8 @@ export function mount(container) {
+   return () => {
+     state.disposed = true;
+     cancelAnimationFrame(state.raf);
++    removeColliderWire();
++    state.phys.sim?.dispose();
+     ro.disconnect();
+     controls.dispose();
+     renderer.dispose();

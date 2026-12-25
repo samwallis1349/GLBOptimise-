@@ -48,10 +48,12 @@ export const STRIPE_PLANS = {
   fullaccess: { id: 'fullaccess', name: 'Full Access', mode: 'subscription', limit: 2, apiPlan: 'fullaccess' },
   team: { id: 'team', name: 'Team', mode: 'subscription', limit: 25, apiPlan: 'all' },
   tool: { id: 'tool', name: 'Individual tool', mode: 'payment', limit: 2, apiPlan: null },
+  desktop: { id: 'desktop', name: 'Windows Desktop Edition', mode: 'payment', limit: 2, unitAmountPence: 999, currency: 'gbp', apiPlan: null, isDesktop: true },
   sitepack: { id: 'sitepack', name: 'Site Pack', mode: 'payment', limit: 2, downloads: 100, unitAmountPence: 500, currency: 'gbp', apiPlan: null },
+  coffee: { id: 'coffee', name: 'Buy Dev a Coffee', mode: 'payment', limit: 0, unitAmountPence: 300, currency: 'gbp', apiPlan: null, isTip: true },
 };
 
-const PLAN_ALIASES = { lifetime: 'allaccess', full_access: 'fullaccess', single_tool: 'tool' };
+const PLAN_ALIASES = { lifetime: 'allaccess', full_access: 'fullaccess', single_tool: 'tool', windows: 'desktop', desktop_edition: 'desktop' };
 export const resolvePlanId = (raw) => {
   const key = String(raw || '').trim().toLowerCase();
   const id = PLAN_ALIASES[key] ?? key;
@@ -83,6 +85,7 @@ export const PRICE_TO_PLAN = {
 
 const PRICE_ENV_KEYS = {
   tool: 'PRICE_SINGLE_TOOL',
+  desktop: 'PRICE_DESKTOP_EDITION',
   fullaccess: 'PRICE_FULL_ACCESS_MONTHLY',
   allaccess: 'PRICE_LIFETIME',
   team: 'PRICE_TEAM',
@@ -137,7 +140,9 @@ export const PRODUCT_NAMES = {
   fullaccess: 'Asset Bench Full Access (Monthly)',
   team: 'Asset Bench Team',
   tool: 'Asset Bench Single Tool',
+  desktop: 'Asset Bench Windows Desktop Edition',
   sitepack: 'Asset Bench Site Pack',
+  coffee: 'Buy the Asset Bench Dev a Coffee',
 };
 
 function configuredPriceId(env, planId) {
@@ -196,30 +201,38 @@ async function productFor(env, planId) {
   if (!found) throw new Error(`No active Stripe product named "${PRODUCT_NAMES[planId]}".`);
   return found;
 }
-async function lineItemFor(env, plan) {
+async function lineItemFor(env, plan, toolId = null) {
   const configured = configuredPriceId(env, plan.id);
   if (configured) return { price: configured, quantity: 1 };
   const hit = priceCache.get(plan.id);
-  if (hit && Date.now() - hit.at < 3600e3) return { price: hit.price, quantity: 1 };
-  try {
-    const product = await productFor(env, plan.id);
-    const price = typeof product.default_price === 'string' ? product.default_price : product.default_price?.id;
-    if (price) {
-      priceCache.set(plan.id, { price, at: Date.now() });
-      return { price, quantity: 1 };
+  if (!plan.isDesktop && hit && Date.now() - hit.at < 3600e3) return { price: hit.price, quantity: 1 };
+  if (!plan.isDesktop) {
+    try {
+      const product = await productFor(env, plan.id);
+      const price = typeof product.default_price === 'string' ? product.default_price : product.default_price?.id;
+      if (price) {
+        priceCache.set(plan.id, { price, at: Date.now() });
+        return { price, quantity: 1 };
+      }
+    } catch (err) {
+      if (!plan.unitAmountPence) throw err;
     }
-  } catch (err) {
-    // Allow plans with an explicit inline amount (e.g. £5 sitepack) to check out immediately even before a product is created in Stripe Dashboard.
-    if (!plan.unitAmountPence) throw err;
   }
   if (!plan.unitAmountPence) throw new Error(`The Stripe product for ${plan.id} has no default price.`);
+  const prettyTool = toolId ? toolId.replace(/-/g, ' ').replace(/\b\w/g, (c) => c.toUpperCase()) : '';
   return {
     price_data: {
       currency: plan.currency || 'gbp',
       unit_amount: plan.unitAmountPence,
       product_data: {
-        name: PRODUCT_NAMES[plan.id] || `Asset Bench ${plan.name}`,
-        description: plan.downloads ? `${plan.downloads} site-wide downloads across every Asset Bench tool` : undefined,
+        name: plan.isDesktop && prettyTool
+          ? `Asset Bench ${prettyTool} — Windows Edition`
+          : (PRODUCT_NAMES[plan.id] || `Asset Bench ${plan.name}`),
+        description: plan.isTip
+          ? 'One-off £3 tip to support Asset Bench indie development'
+          : plan.isDesktop
+            ? 'One-time £9.99 Windows 10/11 Desktop Edition licence (local offline processing, up to 2 PCs, free updates)'
+            : (plan.downloads ? `${plan.downloads} site-wide downloads across every Asset Bench tool` : undefined),
       },
     },
     quantity: 1,
@@ -266,7 +279,7 @@ export async function licenceForSession(env, session) {
   const key = await keyForSession(env, session);
   const { hash, record: existing } = await readRecord(env, key);
   if (existing) return { key, record: existing, created: false };
-  const tool = plan.id === 'tool' ? String(session.metadata?.tool || '') || null : null;
+  const tool = (plan.id === 'tool' || plan.id === 'desktop') ? String(session.metadata?.tool || '') || null : null;
   const record = {
     plan: plan.id,
     tool,
@@ -311,18 +324,22 @@ async function setStatusByHash(env, hash, status) {
 const SITE = 'https://www.assetbench.co.uk';
 async function emailKey(env, to, key, record) {
   if (!env.RESEND_API_KEY || !to) return false;
-  const dlLimit = record.plan === 'tool' ? null : (record.downloadsLimit ?? STRIPE_PLANS[record.plan]?.downloads ?? null);
-  const what = record.plan === 'tool'
-    ? `unlimited access to ${record.tool || 'your Asset Bench tool'}`
-    : record.plan === 'sitepack'
-      ? `your Asset Bench ${dlLimit || 100}-download Site Pack`
-      : `Asset Bench ${STRIPE_PLANS[record.plan].name}`;
-  const machines = `${record.limit} ${record.plan === 'team' ? 'machines' : 'devices'}`;
-  const packLine = record.plan === 'tool'
-    ? ' It unlocks unlimited downloads on that tool forever.'
-    : dlLimit
-      ? ` It includes ${dlLimit} downloads usable across every tool on Asset Bench.`
-      : '';
+  const dlLimit = (record.plan === 'tool' || record.plan === 'desktop') ? null : (record.downloadsLimit ?? STRIPE_PLANS[record.plan]?.downloads ?? null);
+  const what = record.plan === 'desktop'
+    ? `Asset Bench ${record.tool || 'tool'} — Windows Desktop Edition`
+    : record.plan === 'tool'
+      ? `unlimited access to ${record.tool || 'your Asset Bench tool'}`
+      : record.plan === 'sitepack'
+        ? `your Asset Bench ${dlLimit || 100}-download Site Pack`
+        : `Asset Bench ${STRIPE_PLANS[record.plan].name}`;
+  const machines = `${record.limit} ${record.plan === 'team' ? 'machines' : record.plan === 'desktop' ? 'Windows PCs' : 'devices'}`;
+  const packLine = record.plan === 'desktop'
+    ? ' Paste this key into the installed Windows application once to activate it; afterwards it works offline.'
+    : record.plan === 'tool'
+      ? ' It unlocks unlimited downloads on that tool forever.'
+      : dlLimit
+        ? ` It includes ${dlLimit} downloads usable across every tool on Asset Bench.`
+        : '';
   const text = `Thanks for buying ${what}.\n\nYour licence key:\n${key}\n\nPaste it into any Asset Bench tool's licence box (or the Pricing page) to activate it.${packLine} It works on up to ${machines}; remove one from the Pricing page to move it.${STRIPE_PLANS[record.plan].apiPlan ? '\n\nIt is also your Cloud API key: ' + SITE + '/docs/' : ''}\n\nKeep this email. Questions: ${SITE}/contact`;
   const html = `<div style="font-family:Segoe UI,Arial,sans-serif;max-width:520px;margin:auto;color:#15132b">
     <h2 style="margin:0 0 12px">Thanks for buying ${what}</h2>
@@ -368,16 +385,31 @@ export async function handleCheckout(request, env, toolIds = null) {
   const planId = resolvePlanId(url.searchParams.get('plan'));
   const plan = planId ? STRIPE_PLANS[planId] : null;
   if (!plan) return back('unknown-plan');
-  const tool = plan.id === 'tool' ? url.searchParams.get('tool') : null;
-  if (plan.id === 'tool' && (!tool || (toolIds && !toolIds.has(tool)))) return back('pick-a-tool');
+  const needsTool = plan.id === 'tool' || plan.id === 'desktop';
+  const tool = needsTool ? url.searchParams.get('tool') : null;
+  if (needsTool && (!tool || (toolIds && !toolIds.has(tool)))) return back('pick-a-tool');
   try {
-    const lineItem = await lineItemFor(env, plan);
+    const lineItem = await lineItemFor(env, plan, tool);
     const from = url.searchParams.get('from');
-    const cancel = from && from.startsWith('/') && !from.startsWith('//') ? `${origin}${from}` : `${origin}/pricing`;
+    const cancel = from && from.startsWith('/') && !from.startsWith('//') ? `${origin}${from}` : `${origin}${plan.isTip ? '/' : plan.isDesktop ? '/desktop' : '/pricing'}`;
+    // Lightweight one-off tip (e.g. £3 Buy Dev a Coffee): no licence key needed, direct Stripe Checkout
+    if (plan.isTip) {
+      const session = await stripe(env, 'POST', '/checkout/sessions', {
+        mode: 'payment',
+        line_items: { 0: lineItem },
+        success_url: `${origin}/thanks?session_id={CHECKOUT_SESSION_ID}&plan=coffee`,
+        cancel_url: cancel,
+        metadata: { plan: plan.id, kind: 'tip' },
+        payment_intent_data: { metadata: { plan: plan.id, kind: 'tip' } },
+      });
+      return Response.redirect(session.url, 303);
+    }
     // The key goes on the buyer's receipt: made now, printed on every invoice of this customer.
     const ref = crypto.randomUUID();
     const key = await keyForRef(env, ref);
-    const footer = `Your ${plan.name}${plan.id === 'tool' ? ' (unlimited)' : plan.downloads ? ` (${plan.downloads} downloads)` : ''} licence key: ${key} - paste it into any Asset Bench tool's licence box or at assetbench.co.uk/pricing. Keep this receipt: it is your proof of purchase and holds your key.`;
+    const footer = plan.isDesktop
+      ? `Your Windows Desktop Edition (${tool}) licence key: ${key} - download your installer at assetbench.co.uk/desktop and paste this key into the app to activate (up to 2 Windows PCs, works offline). Keep this receipt.`
+      : `Your ${plan.name}${plan.id === 'tool' ? ' (unlimited)' : plan.downloads ? ` (${plan.downloads} downloads)` : ''} licence key: ${key} - paste it into any Asset Bench tool's licence box or at assetbench.co.uk/pricing. Keep this receipt: it is your proof of purchase and holds your key.`;
     const fields = { 0: { name: 'Licence key', value: key } };
     const customer = await stripe(env, 'POST', '/customers', {
       description: `Asset Bench ${plan.name}`,
@@ -415,9 +447,17 @@ export async function handleCheckoutResult(request, env) {
     let session;
     try { session = await stripe(env, 'GET', `/checkout/sessions/${encodeURIComponent(id)}`); } catch (e) { return json({ ok: false, error: e.message }, 502); }
     if (!paid(session)) return json({ ok: false, pending: true, error: 'The payment has not gone through yet. This page will update by itself.' });
+    const plan = await resolveSessionPlan(env, session);
+    if (plan?.isTip || session?.metadata?.kind === 'tip') {
+      if (session.livemode && env.TRIALS) {
+        const sale = { productId: 'stripe:coffee', source: 'stripe', cents: Number(session.amount_total) || 300, currency: String(session.currency || 'gbp').toUpperCase(), createdAt: new Date().toISOString() };
+        await env.TRIALS.put(`site-sale:${session.id}`, JSON.stringify(sale), { metadata: sale });
+      }
+      return json({ ok: true, plan: 'coffee', isTip: true, status: 'paid' });
+    }
     ({ key, record } = await licenceForSession(env, session));
   }
-  const downloads = record.plan === 'tool' ? null : (record.downloadsLimit ?? STRIPE_PLANS[record.plan]?.downloads ?? null);
+  const downloads = (record.plan === 'tool' || record.plan === 'desktop') ? null : (record.downloadsLimit ?? STRIPE_PLANS[record.plan]?.downloads ?? null);
   return json({ ok: true, key, plan: record.plan, tool: record.tool, limit: record.limit, ...(downloads != null ? { downloads } : {}), status: record.status });
 }
 
@@ -433,7 +473,7 @@ export async function verifyStripeSignature(rawBody, header, secret, now = Date.
 }
 
 /** POST /api/stripe/webhook */
-export async function handleStripeWebhook(request, env, { onShopOrderPaid } = {}) {
+export async function handleStripeWebhook(request, env, { onShopOrderPaid, onGameSubmissionPaid, onPipelinePassPaid } = {}) {
   if (request.method !== 'POST') return json({ error: 'Method not allowed' }, 405);
   if (!env.STRIPE_WEBHOOK_SECRET || !env.TRIALS) return json({ error: 'Stripe webhook is not configured' }, 503);
   const raw = await request.text();
@@ -446,6 +486,22 @@ export async function handleStripeWebhook(request, env, { onShopOrderPaid } = {}
       if (paid(o) && o.metadata?.kind === 'shop_order' && o.metadata?.orderId && onShopOrderPaid) {
         await onShopOrderPaid(env, o.metadata.orderId, o);
         return json({ ok: true, action: 'shop_order' });
+      }
+      if (paid(o) && o.metadata?.kind === 'game_hosting' && o.metadata?.gameId && onGameSubmissionPaid) {
+        await onGameSubmissionPaid(env, o.metadata.gameId, o);
+        return json({ ok: true, action: 'game_hosting' });
+      }
+      // £2 premium pipeline run in the AI Game-Ready Optimiser (worker/api/autorig.js): marks its pass paid
+      if (paid(o) && o.metadata?.kind === 'pipeline_pass' && onPipelinePassPaid) {
+        await onPipelinePassPaid(env, o);
+        return json({ ok: true, action: 'pipeline_pass' });
+      }
+      if (paid(o) && (o.metadata?.kind === 'tip' || o.metadata?.plan === 'coffee')) {
+        if (o.livemode && env.TRIALS) {
+          const sale = { productId: 'stripe:coffee', source: 'stripe', cents: Number(o.amount_total) || 300, currency: String(o.currency || 'gbp').toUpperCase(), createdAt: new Date().toISOString() };
+          await env.TRIALS.put(`site-sale:${o.id}`, JSON.stringify(sale), { metadata: sale });
+        }
+        return json({ ok: true, action: 'tip' });
       }
       const plan = paid(o) ? await resolveSessionPlan(env, o) : null;
       if (!plan) return json({ ok: true, ignored: true });
@@ -476,6 +532,12 @@ export async function handleStripeWebhook(request, env, { onShopOrderPaid } = {}
       if (!o.refunded) return json({ ok: true, ignored: 'partial refund' }); // only a full refund takes the key away
       const pi = typeof o.payment_intent === 'string' ? o.payment_intent : o.payment_intent?.id;
       if (pi) await setStatusByHash(env, await env.TRIALS.get(`licpi:${pi}`), 'refunded');
+      return json({ ok: true });
+    }
+    case 'charge.dispute.created': {
+      // SEC-12: suspend the licence immediately on a card dispute/chargeback, matching charge.refunded.
+      const pi = typeof o.payment_intent === 'string' ? o.payment_intent : o.payment_intent?.id;
+      if (pi) await setStatusByHash(env, await env.TRIALS.get(`licpi:${pi}`), 'disputed');
       return json({ ok: true });
     }
     default:
@@ -516,20 +578,45 @@ export async function handleLicenses(request, env, action) {
       },
     };
   };
+  const makeProof = async (instanceId) => {
+    const exp = Date.now() + 14 * 86400 * 1000;
+    const sig = await hmac(env.LICENSE_SECRET || env.STRIPE_SECRET_KEY || 'assetbench', `proof:${hash}:${instanceId || ''}:${record.plan}:${record.tool || ''}:${exp}`);
+    return `${exp}.${sig.slice(0, 32)}`;
+  };
   if (action === 'validate') {
+    const requestedTool = body.tool_id ? String(body.tool_id).trim() : null;
+    if (record.plan === 'desktop' && requestedTool && record.tool && requestedTool !== record.tool) {
+      return json({ valid: false, error: `This licence key is for ${record.tool}, not ${requestedTool}.`, ...view() }, 200, CORS);
+    }
     const inst = body.instance_id ? record.instances.find((i) => i.id === body.instance_id) : null;
     const valid = record.status === 'active' && (!body.instance_id || Boolean(inst));
-    return json({ valid, error: valid ? null : record.status !== 'active' ? 'This license key is no longer active.' : 'instance_id not found.', ...(inst ? { instance: { id: inst.id, name: inst.name } } : {}), ...view() }, 200, CORS);
+    const proof = valid ? await makeProof(inst?.id || body.instance_id || '') : null;
+    return json({ valid, ...(proof ? { proof } : {}), error: valid ? null : record.status !== 'active' ? 'This license key is no longer active.' : 'instance_id not found.', ...(inst ? { instance: { id: inst.id, name: inst.name } } : {}), ...view() }, 200, CORS);
   }
   if (action === 'activate') {
     if (record.status !== 'active') return json({ activated: false, error: 'This license key is no longer active.', ...view() }, 400, CORS);
+    const requestedTool = body.tool_id ? String(body.tool_id).trim() : null;
+    if (record.plan === 'desktop' && requestedTool && record.tool && requestedTool !== record.tool) {
+      return json({ activated: false, error: `This Windows Edition key is for ${record.tool}, not ${requestedTool}.`, ...view() }, 400, CORS);
+    }
     if (downloadsLimit != null && getUsed() >= downloadsLimit) return json({ activated: false, error: `All ${downloadsLimit} downloads on this key have been used.`, ...view() }, 400, CORS);
+    const machineId = body.machine_id ? String(body.machine_id).slice(0, 128) : null;
+    // Reinstallation support: if the same Windows PC re-activates, reuse its existing activation slot.
+    const existingMachine = machineId ? record.instances.find((i) => i.machineId && i.machineId === machineId) : null;
+    if (existingMachine) {
+      existingMachine.name = String(body.instance_name || existingMachine.name || 'Desktop').slice(0, 60);
+      existingMachine.at = new Date().toISOString();
+      await writeRecord(env, hash, record);
+      const proof = await makeProof(existingMachine.id);
+      return json({ activated: true, reinstalled: true, proof, error: null, instance: { id: existingMachine.id, name: existingMachine.name }, ...view() }, 200, CORS);
+    }
     if (record.instances.length >= record.limit) return json({ activated: false, error: 'This license key has reached the activation limit.', ...view() }, 400, CORS);
-    const inst = { id: crypto.randomUUID(), name: String(body.instance_name || 'Browser').slice(0, 60), at: new Date().toISOString() };
+    const inst = { id: crypto.randomUUID(), name: String(body.instance_name || 'Browser').slice(0, 60), ...(machineId ? { machineId } : {}), at: new Date().toISOString() };
     record.instances.push(inst);
     await writeRecord(env, hash, record);
     await bump(env, 'key_activated'); // sales funnel counter (worker/api/stats.js)
-    return json({ activated: true, error: null, instance: { id: inst.id, name: inst.name }, ...view() }, 200, CORS);
+    const proof = await makeProof(inst.id);
+    return json({ activated: true, proof, error: null, instance: { id: inst.id, name: inst.name }, ...view() }, 200, CORS);
   }
   if (action === 'spend') {
     if (record.status !== 'active') return json({ ok: false, spent: false, error: 'This license key is no longer active.', ...view() }, 400, CORS);

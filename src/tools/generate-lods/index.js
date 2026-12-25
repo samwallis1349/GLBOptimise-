@@ -1,9 +1,8 @@
 import variablesCssUrl from './styles/variables.css?url';
 import generateLodsCssUrl from './styles/generate-lods.css?url';
-import toolIdentityCssUrl from '../../shared/components/toolIdentity.css?url';
+import studioWorkbenchCssUrl from '../../styles/studio-workbench.css?url';
 
 import { readGlb } from './glb/createIO.js';
-import { renderToolIdentity } from '../../shared/components/ToolIdentity.js';
 import { downloadArrayBuffer } from './utils/download.js';
 import { formatBytes, formatNumber } from './utils/formatting.js';
 import { HARD_FILE_LIMIT, MAX_LOD_LEVELS, MIN_LOD_LEVELS } from './config/limits.js';
@@ -70,18 +69,10 @@ let el = {};
  *   the next navigation.
  */
 export function mount(container) {
-  const stylesheets = [variablesCssUrl, generateLodsCssUrl, toolIdentityCssUrl].map(injectStylesheet);
+  const stylesheets = [variablesCssUrl, generateLodsCssUrl, studioWorkbenchCssUrl].map(injectStylesheet);
 
   state = freshState();
   container.innerHTML = generateLodsMarkup();
-
-  renderToolIdentity(document.getElementById('gl-identity'), {
-    mark: 'lod-stack',
-    eyebrow: 'One model, every distance',
-    title: 'Generate',
-    accentTitle: 'LODs',
-    description: 'Build a full Level-of-Detail chain from a single upload — each level simplified from the source, never from the last.',
-  });
 
   el = {
     dropzone: byId('gl-dropzone'),
@@ -126,12 +117,24 @@ export function mount(container) {
     notice: byId('gl-notice'),
     noticeText: byId('gl-notice-text'),
     noticeClose: byId('gl-notice-close'),
+    fileName: byId('gl-file-name'),
+    fileSub: byId('gl-file-sub'),
+    fileCheck: byId('gl-file-check'),
+    upload: byId('gl-upload'),
+    resetTop: byId('gl-reset-top'),
+    headerExport: byId('gl-header-export'),
+    bottomExport: byId('gl-bottom-export'),
+    bottomReady: byId('gl-bottom-ready'),
+    bottomMeta: byId('gl-bottom-meta'),
+    lodPlaceholder: byId('gl-lod-placeholder'),
+    compareSep: byId('gl-compare-sep'),
   };
 
   buildAdvancedPanel();
   wireUpload();
   wireControls();
   wireViewerBar();
+  wireWorkbenchChrome();
   selectPreset(DEFAULT_PRESET_ID);
 
   return () => {
@@ -232,7 +235,17 @@ async function loadFile(file) {
     el.dropzone.classList.add('hidden');
     el.stage.classList.remove('hidden');
     el.compareSeg.classList.add('hidden');
+    el.compareSep?.classList.add('hidden');
     el.lodTabs.classList.add('hidden');
+    if (el.lodPlaceholder) el.lodPlaceholder.hidden = false;
+    if (el.fileName) el.fileName.textContent = file.name;
+    if (el.fileSub) el.fileSub.textContent = `${formatNumber(stats.triangleCount)} tris · ${formatBytes(file.size)}`;
+    if (el.fileCheck) el.fileCheck.hidden = false;
+    if (el.headerExport) el.headerExport.disabled = true;
+    if (el.bottomExport) el.bottomExport.disabled = true;
+    if (el.bottomReady) el.bottomReady.textContent = 'Ready to generate LODs';
+    if (el.bottomMeta) el.bottomMeta.textContent = `${file.name} · ${state.levels.length} levels`;
+    setGlWbStep('chain');
     el.results.classList.add('hidden');
     el.breakdownPanel.classList.add('hidden');
     el.viewports.dataset.layout = 'single';
@@ -677,6 +690,13 @@ async function runGeneration() {
       el.viewportLodTag.textContent = `${selected.label} · ${Math.round(selected.keep * 100)}%`;
     }
     el.compareSeg.classList.remove('hidden');
+    el.compareSep?.classList.remove('hidden');
+    if (el.lodPlaceholder) el.lodPlaceholder.hidden = true;
+    if (el.headerExport) el.headerExport.disabled = false;
+    if (el.bottomExport) el.bottomExport.disabled = false;
+    if (el.bottomReady) el.bottomReady.textContent = '✓ Ready to export ZIP!';
+    if (el.bottomMeta) el.bottomMeta.textContent = `${state.results.length} LOD levels ready`;
+    setGlWbStep('export');
     setActiveCompare('side');
     setCompareLayout('side');
 
@@ -805,4 +825,26 @@ function showNotice(message) {
 }
 function hideNotice() {
   el.notice.classList.add('hidden');
+}
+
+
+function setGlWbStep(step) {
+  document.querySelectorAll('#gl-workbench [data-gl-step]').forEach((b) => {
+    b.classList.toggle('is-active', b.dataset.glStep === step);
+  });
+}
+
+function wireWorkbenchChrome() {
+  el.upload?.addEventListener('click', () => el.file?.click());
+  el.resetTop?.addEventListener('click', restart);
+  el.headerExport?.addEventListener('click', downloadAllZip);
+  el.bottomExport?.addEventListener('click', downloadAllZip);
+  document.querySelectorAll('#gl-workbench [data-gl-step]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      const s = btn.dataset.glStep;
+      if (s === 'load') el.file?.click();
+      else if (s === 'run' && !el.run.disabled) runGeneration();
+      else if (s === 'export' && state.results?.length) downloadAllZip();
+    });
+  });
 }

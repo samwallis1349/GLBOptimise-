@@ -3,11 +3,11 @@
 .vlt-workshop-band {
   position: relative;
   padding: 12px 0 16px;
-  border-bottom: 1px solid rgba(148, 163, 184, 0.14);
+  border-bottom: 1px solid var(--sc-line, rgba(148, 163, 184, 0.14));
   background:
-    radial-gradient(860px 260px at 14% 0%, rgba(34, 211, 238, 0.09), transparent 65%),
-    radial-gradient(720px 260px at 88% 8%, rgba(167, 139, 250, 0.09), transparent 65%),
-    #060a13;
+    radial-gradient(860px 260px at 14% 0%, rgba(var(--sc-btn-rgb, 245, 158, 11), 0.09), transparent 65%),
+    radial-gradient(720px 260px at 88% 8%, rgba(var(--sc-hi-rgb, 253, 230, 138), 0.08), transparent 65%),
+    var(--sc-bg, #0a0a0c);
 }
 
 .vlt-workshop-head {
@@ -24,11 +24,11 @@
   font-size: clamp(20px, 2.3vw, 26px);
   line-height: 1.1;
   letter-spacing: -0.02em;
-  color: #f1f5f9;
+  color: var(--sc-text, #f1f5f9);
 }
 
 .vlt-workshop-head__title span {
-  background: linear-gradient(90deg, #38bdf8, #a78bfa 55%, #fbbf24);
+  background: linear-gradient(90deg, var(--sc-btn, #f59e0b), var(--sc-hi, #fde68a));
   -webkit-background-clip: text;
   background-clip: text;
   color: transparent;
@@ -39,7 +39,7 @@
   margin: 0;
   font-size: 13px;
   line-height: 1.38;
-  color: #94a3b8;
+  color: var(--sc-text-2, #94a3b8);
 }
 
 /* 2-Column Split — Half-Height Matched (336px tall!) */

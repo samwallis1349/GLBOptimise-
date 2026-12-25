@@ -1,0 +1,25 @@
+{
+  "name": "assetbench-control-room",
+  "version": "1.0.0",
+  "description": "Private Cloudflare analytics dashboard for AssetBench (owner only)",
+  "scripts": {
+    "dev": "npm run build && concurrently -k \"wrangler dev --config wrangler.toml --port 8787\" \"vite\"",
+    "dev:worker": "npm run build && wrangler dev --config wrangler.toml --port 8787",
+    "build": "vite build",
+    "deploy": "npm run build && wrangler deploy --config wrangler.toml",
+    "hash-password": "node scripts/hash-password.mjs",
+    "test": "node --test test/*.test.js"
+  },
+  "license": "UNLICENSED",
+  "devDependencies": {
+    "concurrently": "^10.1.0",
+    "graphql": "^17.1.0",
+    "vite": "^6.4.6",
+    "wrangler": "^4.174.0"
+  },
+  "dependencies": {
+    "uplot": "^1.6.32"
+  },
+  "private": true,
+  "type": "module"
+}

@@ -1,5 +1,14 @@
 /* Self-hosted variable fonts (public/fonts, latin subset, from Fontsource).
-   Inter for text, Space Grotesk for headings, JetBrains Mono for code and numbers. */
+   Archivo (weight + width axes) for headings, Inter for text, JetBrains Mono for code; Space Grotesk stays for the tools. */
+@font-face {
+  font-family: 'Archivo';
+  font-style: normal;
+  font-display: swap;
+  font-weight: 100 900;
+  font-stretch: 62% 125%;
+  src: url('/fonts/archivo-latin-wdth-normal.woff2') format('woff2-variations');
+}
+
 @font-face {
   font-family: 'Inter';
   font-style: normal;
@@ -26,7 +35,7 @@
 
 :root {
   --font-body: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
-  --font-heading: 'Space Grotesk', var(--font-body);
+  --font-heading: 'Archivo', var(--font-body);
   --font-mono: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
 }
 
@@ -34,4 +43,5 @@ h1,
 h2,
 h3 {
   font-family: var(--font-heading);
+  font-stretch: 116%;
 }

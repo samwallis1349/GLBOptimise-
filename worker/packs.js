@@ -18,6 +18,25 @@
  */
 import { authorised } from './vault.js';
 import { stripe, hmac } from './stripe.js';
+import { bump } from './api/stats.js';
+import { IMAGE_PACK_PREFIX, getImagePack } from '../src/shared/config/imagePacks.js';
+import { getShopProduct } from '../src/shared/config/shopProducts.js';
+import { ASSETS } from '../src/pages/vault/vaultCatalog.js';
+
+async function recordPackDownload(env, { item, name, category, statMetric }) {
+  try {
+    const ops = [];
+    if (statMetric) ops.push(bump(env, statMetric));
+    if (env.USAGE) {
+      const stub = env.USAGE.get(env.USAGE.idFromName('site'));
+      ops.push(stub.fetch('https://usage/hit', {
+        method: 'POST',
+        body: JSON.stringify({ kind: 'item_download', item, name, category }),
+      }));
+    }
+    if (ops.length) await Promise.allSettled(ops);
+  } catch { /* counting must never break a download */ }
+}
 
 export const PACK_LINK = 'https://buy.stripe.com/5kQ4gzcTT9vO6rXfZzaVa07';
 export const PACK_LINK_ID = 'plink_1UeH6nDI4yFTZUk4lm1SyRvO';
@@ -128,7 +147,24 @@ async function purchase(request, env, url) {
     if (s.payment_status !== 'paid') return json({ ok: false, pending: true, error: 'Stripe has not confirmed the payment yet.' }, 202);
     id = String(s.client_reference_id || '');
     if (!ID.test(id)) return json({ ok: false, error: 'The payment does not say which character it was for. Reply to your Stripe receipt and we will send the pack.' }, 409);
-    name = id.split('-').map((w) => w[0].toUpperCase() + w.slice(1)).join(' ');
+    // SEC-02: The £3 payment link may only unlock £3 character/colouring packs, never £5 AI image packs, Studio orders, or higher-priced packs.
+    if (id.startsWith(IMAGE_PACK_PREFIX) || getImagePack(id) || getShopProduct(id)) {
+      return json({ ok: false, error: 'That item cannot be unlocked with the £3 character pack payment link.' }, 403);
+    }
+    const liveListings = env.TRIALS ? await env.TRIALS.get('vault_listings', 'json').catch(() => []) : [];
+    const catalogueItem = (Array.isArray(liveListings) ? liveListings.find((a) => a && a.id === id) : null)
+      || ASSETS.find((a) => a && a.id === id)
+      || null;
+    if (catalogueItem && Number.isFinite(Number(catalogueItem.price)) && Number(catalogueItem.price) > PACK_PENCE / 100) {
+      return json({ ok: false, error: 'That pack is priced higher than the £3 character pack payment link.' }, 403);
+    }
+    if (!env.PACKS || !(await env.PACKS.head(keyOf(id)))) {
+      return json({ ok: false, id, name: id.split('-').map((w) => w[0].toUpperCase() + w.slice(1)).join(' '), error: 'Your payment went through, but this pack is not uploaded yet. Reply to your Stripe receipt and we will send it.' }, 404);
+    }
+    if (!catalogueItem) {
+      return json({ ok: false, error: 'That pack is not an authorised £3 character pack.' }, 403);
+    }
+    name = catalogueItem.name || id.split('-').map((w) => w[0].toUpperCase() + w.slice(1)).join(' ');
     if (env.TRIALS) {
       await env.TRIALS.put(`packsession:${sessionId}`, JSON.stringify({ id, name, at: Date.now() }), { expirationTtl: 400 * 86400 });
       if (s.livemode) {
@@ -153,7 +189,15 @@ async function download(request, env, url) {
   const obj = env.PACKS ? await env.PACKS.get(keyOf(id)) : null;
   if (!obj) return new Response('Not found', { status: 404 });
   const suffix = id.endsWith('-colouring-page') ? 'ColouringPage.zip' : 'GameReady.zip';
-  const file = `${(obj.customMetadata?.name || id).replace(/[^\w.-]+/g, '_')}_${suffix}`;
+  // AI Image Packs & Character Kits download cleanly under their slug, e.g. modular-hero-kit.zip
+  const isKit = Boolean(ASSETS.find((a) => a.id === id && a.kind === 'character-kit'));
+  const file = (id.startsWith(IMAGE_PACK_PREFIX) || isKit) ? `${id}.zip` : `${(obj.customMetadata?.name || id).replace(/[^\w.-]+/g, '_')}_${suffix}`;
+  await recordPackDownload(env, {
+    item: `pack:${id}`,
+    name: obj.customMetadata?.name || id,
+    category: id.startsWith(IMAGE_PACK_PREFIX) ? 'Image Pack' : id.endsWith('-colouring-page') ? 'Colouring Pack' : 'Paid Pack',
+    statMetric: 'pack_download',
+  });
   return new Response(obj.body, {
     headers: {
       'Content-Type': 'application/zip',
@@ -175,6 +219,12 @@ async function freeDownload(request, env, url) {
   if (!obj) return new Response('Pack not found', { status: 404 });
   const suffix = id.endsWith('-colouring-page') ? 'ColouringPage.zip' : 'FreePack.zip';
   const file = `${(obj.customMetadata?.name || item.name || id).replace(/[^\w.-]+/g, '_')}_${suffix}`;
+  await recordPackDownload(env, {
+    item: `free-pack:${id}`,
+    name: obj.customMetadata?.name || item.name || id,
+    category: id.endsWith('-colouring-page') ? 'Free Colouring Page' : 'Free Pack',
+    statMetric: 'free_pack_download',
+  });
   return new Response(obj.body, {
     headers: {
       'Content-Type': 'application/zip',

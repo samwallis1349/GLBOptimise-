@@ -1,18 +1,20 @@
+import { FREE_ALLOWANCES, PLANS as CANONICAL_PLANS } from '../config/pricing.js';
+
 // v3: the three-product API with the poster; visitors who closed v2 see it once more.
 const DISMISSED_KEY = 'assetbench_api_launch_v3';
 
 /** Simplified 3-card overview for the launch modal. */
 const PRODUCTS = [
-  { name: 'Try in Sandbox', tag: '10 free downloads', what: 'Drop a 3D model or app icon, shrink or check it, and download the result.' },
+  { name: 'Try in Sandbox', tag: `${FREE_ALLOWANCES.sandboxDownloads} free API sandbox downloads`, what: 'Drop a 3D model or app icon, shrink or check it, and download the result.' },
   { name: 'Tell your AI', tag: 'Works in AI', what: 'Connect once, then say "Reduce model.glb with AssetBench" in Claude, Cursor or VS Code.' },
   { name: 'Make it game-ready', what: 'One call returns smaller models, LODs and store icons ready for Unity, Unreal or Roblox.' },
 ];
 
 /** worker/api/plans.js */
 const PLANS = [
-  { name: 'Basic', price: '£0', ops: '10 sandbox downloads · 100 API ops/mo', note: 'No card needed.' },
-  { name: 'Full Access', price: '£7.99/mo', ops: 'Unlimited downloads · 1,000 API ops/mo', note: 'Every website tool & extension. Cancel any time.', featured: true },
-  { name: 'Lifetime', price: '£39.99 once', ops: 'Unlimited downloads · 1,000 API ops/mo', note: 'Pay once. Every current & future tool forever.' },
+  { name: 'Basic', price: CANONICAL_PLANS.basic.label, ops: `${FREE_ALLOWANCES.toolDownloads} free downloads/tool · ${FREE_ALLOWANCES.sandboxDownloads} API sandbox · ${FREE_ALLOWANCES.cloudApiOpsFree} API ops/mo`, note: 'No card needed.' },
+  { name: 'Full Access', price: '£7.99/mo', ops: 'Unlimited downloads · 1,000 API ops/mo · 50 Pro AI/mo', note: 'Every website tool & extension. Cancel any time.', featured: true },
+  { name: 'Lifetime', price: '£39.99 once', ops: 'Unlimited downloads · 1,000 API ops/mo · 50 Pro AI/mo', note: 'Pay once. Every current & future tool forever.' },
 ];
 
 function seen(key) {
@@ -62,7 +64,7 @@ export function openApiLaunchModal() {
         </figure>
         <div class="api-launch__body">
           <h2 class="api-launch__title" id="api-launch-title">Shrink 3D models with your <em>AI</em> or Sandbox</h2>
-          <p class="api-launch__lede">Drop a model into the sandbox (10 free downloads), or just type <b>&ldquo;Reduce model.glb with AssetBench&rdquo;</b> into Claude, Cursor or VS Code. Nothing to install.</p>
+          <p class="api-launch__lede">Drop a model into the Cloud API sandbox (${FREE_ALLOWANCES.sandboxDownloads} free sandbox downloads; browser tools include ${FREE_ALLOWANCES.toolDownloads} free downloads each), or type <b>&ldquo;Reduce model.glb with AssetBench&rdquo;</b> into Claude, Cursor or VS Code.</p>
           <ul class="api-launch__products">
             ${PRODUCTS.map((p) => `<li><span class="api-launch__product-head"><b>${p.name}</b>${p.tag ? `<span class="api-launch__tag">${p.tag}</span>` : ''}</span><span>${p.what}</span></li>`).join('')}
           </ul>
@@ -127,7 +129,7 @@ export function openApiPanel() {
   overlay.innerHTML = `
     <div class="api-panel">
       <div class="api-panel__bar">
-        <span class="api-panel__title">AssetBench AI &amp; Sandbox <span class="api-panel__tag">10 free downloads · Works in AI</span></span>
+        <span class="api-panel__title">AssetBench AI &amp; Sandbox <span class="api-panel__tag">${FREE_ALLOWANCES.sandboxDownloads} free API sandbox downloads · Works in AI</span></span>
         <a class="api-panel__full" href="/docs/" target="_blank" rel="noopener">Open full page ↗</a>
         <button class="api-panel__close" type="button" aria-label="Close">✕</button>
       </div>

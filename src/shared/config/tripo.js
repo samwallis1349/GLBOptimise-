@@ -11,7 +11,7 @@
 
 import { getToolById } from './tools.js';
 
-export const TRIPO_URL = 'https://tripo.pxf.io/c/7253936/4027202/55781';
+export const TRIPO_URL = 'https://tripo.pxf.io/c/7253936/4206763/55781';
 // Our own short link: counts the click and forwards to TRIPO_URL (worker/index.js). Every button points here.
 export const TRIPO_GO_PATH = '/go/tripo';
 // Where a visitor whose ad blocker stops TRIPO_URL is sent instead (services/TripoLinks.js): no credit, but no dead page.
@@ -25,7 +25,8 @@ export const TRIPO_GUIDE_PATH = '/tripo-to-game-ready';
  */
 export const TRIPO_TOOLS = new Set([
   'mobile-ready-checker', 'thumbnail-maker', 'optimise-glb', 'reduce-polys', 'generate-lods',
-  'compress-textures', 'asset-pipeline', 'model-to-iso-sprites', 'character-workshop',
+  'compress-textures', 'asset-pipeline', 'model-to-iso-sprites', 'character-workshop', 'small-physics-engine',
+  'ai-game-ready-optimiser',
 ]);
 
 /** Attributes for every link out to Tripo: our /go/tripo, checked for a blocker on click (services/TripoLinks.js). */

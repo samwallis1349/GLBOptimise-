@@ -9,6 +9,7 @@
  */
 import Anthropic from '@anthropic-ai/sdk';
 import { TOOLS } from '../../src/shared/config/tools.js';
+import { PRO_AI_CREDITS } from '../../src/shared/config/pricing.js';
 
 const PLAN_MODEL = '@cf/meta/llama-3.1-8b-instruct-fast';
 const EMBED_MODEL = '@cf/baai/bge-small-en-v1.5';
@@ -22,12 +23,14 @@ const OPENAI_DAILY_CAP = 25; // Paid OpenAI colouring page cap per visitor per d
 // open ai free on the website for the lair, it'll run out when I run out"). Per visitor per day, so one person can't
 // drain the balance; when OpenAI refuses (balance gone) the lair falls back to the free AI by itself.
 const LAIR_FREE_OPENAI_DAILY_CAP = 5;
+const LAIR_SITE_OPENAI_DAILY_CAP = 20; // SEC-03: site-wide daily spend ceiling across all IPs for unauthenticated source=lair
 // Claude in the lair's AI rack (user, 4 Dec 2026: "add a claude option to the AI rack in free gift"). Claude doesn't
 // make pictures, so it looks at the visitor's picture and draws the colouring page as SVG line art. Needs the Worker
 // secret ANTHROPIC_API_KEY (npx wrangler secret put ANTHROPIC_API_KEY); without it the lair falls back to the free AI.
 // Roughly 2k tokens in + ~10-25k out (thinking + a detailed SVG): ~20-45p a page on Opus 5.5 at low effort.
 const CLAUDE_COLOURING_MODEL = 'claude-opus-5-5';
 const LAIR_FREE_CLAUDE_DAILY_CAP = 5;
+const LAIR_SITE_CLAUDE_DAILY_CAP = 20; // SEC-03: site-wide daily spend ceiling across all IPs for unauthenticated source=lair
 // the Christmas colouring page brief (user, 4 Dec 2026): the free AI's 'xmas' style uses it as is; Claude gets it
 // with how to hand the drawing back as SVG
 const CLAUDE_BRIEF = `Create a clean black-and-white children's colouring book page based on the uploaded character reference. Show the character in a heroic, joyful action pose—wide stance, arms flung out, leaping straight toward the viewer—bursting right through the open "25" door of a giant tilted Christmas advent calendar.
@@ -57,7 +60,7 @@ function cleanSvg(text) {
   if (!/xmlns=/.test(svg)) svg = svg.replace(/<svg/i, '<svg xmlns="http://www.w3.org/2000/svg"');
   return svg;
 }
-const PRO_MONTHLY_CREDITS = { allaccess: 50, fullaccess: 50, team: 100, tool: 20, default: 30 };
+const PRO_MONTHLY_CREDITS = PRO_AI_CREDITS;
 
 const SAFE_FALLBACK_PROMPT =
   'Black and white line art illustration on a pure solid white background. Clean confident black ink outlines only, fillable white shapes, zero colour, zero grey shading, zero gradients, colouring book page style.';
@@ -118,20 +121,54 @@ const STYLE_PROMPTS = {
     'Zero colour, zero grey wash, zero screentones, zero halftones, zero gradients, zero text or watermarks.',
 };
 
-function isAdminKey(request, env, form = null) {
+async function timingSafeEqual(a, b) {
+  if (typeof a !== 'string' || typeof b !== 'string' || !a || !b) return false;
+  const enc = new TextEncoder();
+  const [da, db] = await Promise.all([
+    crypto.subtle.digest('SHA-256', enc.encode(a)),
+    crypto.subtle.digest('SHA-256', enc.encode(b)),
+  ]);
+  const ua = new Uint8Array(da);
+  const ub = new Uint8Array(db);
+  let diff = a.length ^ b.length;
+  for (let i = 0; i < ua.length; i += 1) diff |= ua[i] ^ ub[i];
+  return diff === 0;
+}
+
+async function verifyTurnstileIfConfigured(request, env, token) {
+  if (!env?.TURNSTILE_SECRET_KEY) return true;
+  const t = String(token || request.headers.get('CF-Turnstile-Token') || '').trim();
+  if (!t) return false;
+  try {
+    const fd = new FormData();
+    fd.append('secret', env.TURNSTILE_SECRET_KEY);
+    fd.append('response', t);
+    const ip = request.headers.get('CF-Connecting-IP');
+    if (ip) fd.append('remoteip', ip);
+    const r = await fetch('https://challenges.cloudflare.com/turnstile/v0/siteverify', { method: 'POST', body: fd });
+    const data = await r.json().catch(() => null);
+    return Boolean(data?.success);
+  } catch {
+    return false;
+  }
+}
+
+async function isAdminKey(request, env, form = null) {
   const auth = request.headers.get('Authorization') || '';
   const bearer = auth.startsWith('Bearer ') ? auth.slice(7).trim() : '';
   const key = String(form?.get?.('license_key') || bearer || request.headers.get('X-Admin-Key') || '').trim();
   if (!key) return false;
-  return Boolean((env?.ADMIN_UNLOCK_KEY && key === env.ADMIN_UNLOCK_KEY) || (env?.API_ADMIN_KEY && key === env.API_ADMIN_KEY));
+  if (env?.ADMIN_UNLOCK_KEY && (await timingSafeEqual(key, env.ADMIN_UNLOCK_KEY))) return true;
+  if (env?.API_ADMIN_KEY && (await timingSafeEqual(key, env.API_ADMIN_KEY))) return true;
+  return false;
 }
 
-async function verifyProLicense(request, env, rawKey) {
+export async function verifyProLicense(request, env, rawKey) {
   const key = String(rawKey || '').trim();
   if (!key) return { allowed: false, reason: 'missing' };
 
   // Owner admin unlock key — unlimited for testing & owner use
-  if (env.ADMIN_UNLOCK_KEY && key === env.ADMIN_UNLOCK_KEY) {
+  if (env.ADMIN_UNLOCK_KEY && (await timingSafeEqual(key, env.ADMIN_UNLOCK_KEY))) {
     return { allowed: true, admin: true, plan: 'admin', limit: 9999, used: 0, remaining: 9999 };
   }
 
@@ -169,12 +206,12 @@ const CORS_HEADERS = {
   'Access-Control-Allow-Methods': 'POST, OPTIONS',
   'Access-Control-Allow-Headers': 'Content-Type, Authorization',
 };
-const json = (body, status = 200) => new Response(JSON.stringify(body), { status, headers: { 'Content-Type': 'application/json', 'Cache-Control': 'no-store', ...CORS_HEADERS } });
+export const json = (body, status = 200) => new Response(JSON.stringify(body), { status, headers: { 'Content-Type': 'application/json', 'Cache-Control': 'no-store', ...CORS_HEADERS } });
 const sha = async (text) => [...new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(text)))].map((b) => b.toString(16).padStart(2, '0')).join('');
-const clip = (v, n) => String(v ?? '').slice(0, n);
+export const clip = (v, n) => String(v ?? '').slice(0, n);
 
 /** True when this visitor still has AI calls left today (counted per hashed IP; no KV = no cap, e.g. tests). */
-async function underCap(request, env) {
+export async function underCap(request, env) {
   if (!env.TRIALS) return true;
   const day = new Date().toISOString().slice(0, 10);
   const who = await sha(`${request.headers.get('CF-Connecting-IP') || 'local'}|${env.TRIAL_SALT || 'ab'}`);
@@ -235,6 +272,73 @@ export async function fixPlan(request, env) {
     return json({ ok: true, steps, ai: true });
   } catch {
     return json({ ok: true, steps: fallback, ai: false });
+  }
+}
+
+const VALID_OPTIMISER_STEPS = ['cleanup', 'animations', 'textures', 'geometry-compress', 'simplify', 'lods'];
+
+/**
+ * POST /api/ai/optimiser-advice
+ * Explains what makes a 3D model heavy and suggests the step order for AI Game-Ready Optimiser.
+ * Sees ONLY compact stats JSON (never the 3D model file); runs on free Workers AI with 24h KV cache.
+ */
+export async function optimiserAdvice(request, env) {
+  const body = await request.json().catch(() => null);
+  if (!body || typeof body !== 'object' || !body.stats || !body.preset) {
+    return json({ error: 'Invalid request body: stats and preset are required.' }, 400);
+  }
+  const compact = { stats: body.stats, preset: body.preset };
+  const raw = JSON.stringify(compact);
+  if (raw.length > 32 * 1024) {
+    return json({ error: 'Stats payload exceeds 32 KB limit.' }, 413);
+  }
+  const key = `ai:optadv:v1:${await sha(raw)}`;
+  const cached = env.TRIALS && (await env.TRIALS.get(key, 'json'));
+  if (cached) return json({ ...cached, cached: true });
+  if (!env.AI || !(await underCap(request, env))) {
+    return json({ error: 'Workers AI unavailable or daily cap reached.' }, 503);
+  }
+  try {
+    const out = await env.AI.run(PLAN_MODEL, {
+      messages: [
+        {
+          role: 'system',
+          content:
+            'You are a concise 3D technical artist advising a browser-based game asset optimiser. Analyse ONLY the JSON stats and target preset. Never invent metrics not present in the JSON. Write a crisp 3 sentence British English summary explaining what makes this asset heavy and the best optimisation order (cleanup, animations, textures, geometry-compress, simplify, lods).',
+        },
+        {
+          role: 'user',
+          content: `STATS: ${JSON.stringify(body.stats)}\nTARGET_PRESET: ${JSON.stringify(body.preset)}`,
+        },
+      ],
+      response_format: {
+        type: 'json_schema',
+        json_schema: {
+          type: 'object',
+          properties: {
+            summary: { type: 'string' },
+            recommendedSteps: { type: 'array', items: { type: 'string' } },
+          },
+          required: ['summary', 'recommendedSteps'],
+        },
+      },
+      max_tokens: 320,
+    });
+    const parsed = typeof out?.response === 'string' ? JSON.parse(out.response) : out?.response;
+    const summary = clip(parsed?.summary, 520).trim();
+    const steps = (Array.isArray(parsed?.recommendedSteps) ? parsed.recommendedSteps : [])
+      .filter((s) => VALID_OPTIMISER_STEPS.includes(s));
+    if (!summary) return json({ error: 'Empty AI response' }, 503);
+    const payload = {
+      source: 'gemini',
+      summary,
+      recommendedSteps: steps.length ? [...new Set(steps)] : VALID_OPTIMISER_STEPS,
+      textureLabels: [],
+    };
+    if (env.TRIALS) await env.TRIALS.put(key, JSON.stringify(payload), { expirationTtl: CACHE_TTL });
+    return json(payload);
+  } catch {
+    return json({ error: 'Workers AI error' }, 503);
   }
 }
 
@@ -338,10 +442,17 @@ export async function colouringPage(request, env) {
   if (provider === 'claude') {
     if (String(formIn.get('source') || '') !== 'lair') return json({ ok: false, error: 'Claude colouring pages are made in the Robot Lair on the Shop page.' }, 400);
     if (!env.ANTHROPIC_API_KEY) return json({ ok: false, needsKey: true, error: 'Claude is not set up yet (no ANTHROPIC_API_KEY).' }, 503);
-    const adminKey = String(formIn.get('license_key') || '').trim();
-    const admin = Boolean(env.ADMIN_UNLOCK_KEY && adminKey && adminKey === env.ADMIN_UNLOCK_KEY);
-    if (!admin && !(await underOpenAiCap(request, env, LAIR_FREE_CLAUDE_DAILY_CAP, 'claude'))) {
-      return json({ ok: false, limit: true, error: `Daily Claude limit reached (${LAIR_FREE_CLAUDE_DAILY_CAP}/day).` }, 429);
+    const admin = await isAdminKey(request, env, formIn);
+    if (!admin) {
+      if (!(await verifyTurnstileIfConfigured(request, env, formIn.get('cf-turnstile-response')))) {
+        return json({ ok: false, error: 'Verification required before running Claude in the Robot Lair.' }, 403);
+      }
+      if (!(await underSiteCap(env, 'lair-claude', LAIR_SITE_CLAUDE_DAILY_CAP))) {
+        return json({ ok: false, limit: true, siteLimit: true, error: `Today's Robot Lair Claude allowance is full (${LAIR_SITE_CLAUDE_DAILY_CAP}/day site-wide). Try Free AI or check back tomorrow.` }, 429);
+      }
+      if (!(await underOpenAiCap(request, env, LAIR_FREE_CLAUDE_DAILY_CAP, 'claude'))) {
+        return json({ ok: false, limit: true, error: `Daily Claude limit reached (${LAIR_FREE_CLAUDE_DAILY_CAP}/day).` }, 429);
+      }
     }
     const type = String(file.type || 'image/jpeg').toLowerCase();
     const mediaType = ['image/png', 'image/jpeg', 'image/webp', 'image/gif'].includes(type) ? type : 'image/jpeg';
@@ -415,8 +526,18 @@ export async function colouringPage(request, env) {
         needsKey: true,
       }, 503);
     }
-    if (!pro.admin && !(await underOpenAiCap(request, env, pro.lair ? LAIR_FREE_OPENAI_DAILY_CAP : OPENAI_DAILY_CAP))) {
-      return json({ ok: false, error: `Daily Pro AI limit reached (${pro.lair ? LAIR_FREE_OPENAI_DAILY_CAP : OPENAI_DAILY_CAP}/day).`, limit: true }, 429);
+    if (!pro.admin) {
+      if (pro.lair) {
+        if (!(await verifyTurnstileIfConfigured(request, env, formIn.get('cf-turnstile-response')))) {
+          return json({ ok: false, error: 'Verification required before running Pro AI in the Robot Lair.' }, 403);
+        }
+        if (!(await underSiteCap(env, 'lair-openai', LAIR_SITE_OPENAI_DAILY_CAP))) {
+          return json({ ok: false, limit: true, siteLimit: true, error: `Today's Robot Lair Pro AI allowance is full (${LAIR_SITE_OPENAI_DAILY_CAP}/day site-wide). Try Free AI or check back tomorrow.` }, 429);
+        }
+      }
+      if (!(await underOpenAiCap(request, env, pro.lair ? LAIR_FREE_OPENAI_DAILY_CAP : OPENAI_DAILY_CAP, pro.lair ? 'lair-openai' : 'openai'))) {
+        return json({ ok: false, error: `Daily Pro AI limit reached (${pro.lair ? LAIR_FREE_OPENAI_DAILY_CAP : OPENAI_DAILY_CAP}/day).`, limit: true }, 429);
+      }
     }
 
     const reqModel = String(formIn.get('model') || OPENAI_COLOURING_MODEL);
@@ -478,7 +599,7 @@ export async function colouringPage(request, env) {
 
   // ---- FREE OPTION: Cloudflare Workers AI FLUX.2 Klein 4B ----
   if (!env.AI) return json({ ok: false, error: 'Workers AI is not enabled on this deployment.' }, 503);
-  const adminFree = isAdminKey(request, env, formIn);
+  const adminFree = await isAdminKey(request, env, formIn);
   if (!adminFree && !(await underColouringCap(request, env))) {
     return json({ ok: false, error: `Daily free AI limit reached (${COLOURING_DAILY_CAP}/day). Try again tomorrow or unlock Pro AI.`, limit: true }, 429);
   }
@@ -550,7 +671,7 @@ export async function colouringPage(request, env) {
   }
 }
 
-function extractJsonObject(text) {
+export function extractJsonObject(text) {
   const s = String(text || '');
   const m = s.match(/\{[\s\S]*\}/);
   if (!m) return null;
@@ -800,6 +921,67 @@ export async function bookCover(request, env) {
     return json({ ok: true, image: `data:${mime};base64,${b64}`, width, height, model: COLOURING_MODEL });
   } catch (err) {
     return json({ ok: false, error: err instanceof Error ? err.message : 'AI cover generation failed.' }, 502);
+  }
+}
+
+/** 7. Unbranded Optional AI Promotional Character Artwork for Chibi Isometric Sprite Packs */
+export async function chibiPromoArt(request, env) {
+  let formIn;
+  try {
+    formIn = await request.formData();
+  } catch {
+    return json({ ok: false, error: 'Expected multipart/form-data with an image file.' }, 400);
+  }
+  const file = formIn.get('image');
+  if (!file || typeof file.arrayBuffer !== 'function') {
+    return json({ ok: false, error: 'Missing character reference image.' }, 400);
+  }
+  if (file.size > 6 * 1024 * 1024) {
+    return json({ ok: false, error: 'Image too large (max 6 MB).' }, 413);
+  }
+  if (!env.AI) return json({ ok: false, error: 'Workers AI is not enabled on this deployment.' }, 503);
+  if (!(await underColouringCap(request, env))) {
+    return json({ ok: false, error: 'Daily free AI image limit reached.' }, 429);
+  }
+
+  const style = clip(formIn.get('style'), 24).trim().toLowerCase() || 'keyart';
+  const promptText = style === 'portrait'
+    ? 'Vibrant unbranded chibi RPG character promotional portrait artwork featuring this exact character with oversized cute head, chunky proportions, matching outfit and colours, clean colourful fantasy gradient backdrop, crisp cel-shaded game illustration, strictly no text, no letters, no logos, no watermarks, no branding.'
+    : 'Vibrant unbranded chibi RPG promotional key art featuring this exact character with oversized cute head, chunky proportions, matching clothing and gear, colourful handheld RPG adventure backdrop, crisp cel-shaded game illustration, strictly no text, no letters, no logos, no watermarks, no branding.';
+
+  const fileBytes = await file.arrayBuffer();
+  const fileName = file.name || 'character.png';
+  const fileType = file.type || 'image/png';
+
+  try {
+    const aiForm = new FormData();
+    aiForm.append('prompt', promptText);
+    aiForm.append('input_image_0', new Blob([fileBytes], { type: fileType }), fileName);
+    aiForm.append('width', '768');
+    aiForm.append('height', '768');
+    const formResponse = new Response(aiForm);
+    const contentType = formResponse.headers.get('content-type') || 'multipart/form-data';
+    const out = await env.AI.run(COLOURING_MODEL, {
+      multipart: { body: formResponse.body, contentType },
+    });
+    let b64 = '';
+    let mime = 'image/jpeg';
+    if (out && typeof out.image === 'string' && out.image.length > 0) {
+      b64 = out.image;
+      if (b64.startsWith('iVBOR')) mime = 'image/png';
+    } else if (out instanceof Uint8Array) {
+      b64 = bytesToBase64(out);
+      if (out[0] === 0x89 && out[1] === 0x50) mime = 'image/png';
+    } else if (out && typeof out.getReader === 'function') {
+      const bytes = new Uint8Array(await new Response(out).arrayBuffer());
+      b64 = bytesToBase64(bytes);
+      if (bytes[0] === 0x89 && bytes[1] === 0x50) mime = 'image/png';
+    } else {
+      return json({ ok: false, error: 'AI returned an unexpected image format.' }, 502);
+    }
+    return json({ ok: true, image: `data:${mime};base64,${b64}`, unbranded: true });
+  } catch (err) {
+    return json({ ok: false, error: err instanceof Error ? err.message : 'Promo artwork generation failed.' }, 502);
   }
 }
 
@@ -1231,7 +1413,7 @@ async function astraModels(env) {
   const image = env.OPENAI_IMAGE_MODEL || OPENAI_COLOURING_MODEL;
   return { plan, image };
 }
-async function underSiteCap(env, kind, cap) {
+export async function underSiteCap(env, kind, cap) {
   if (!env.TRIALS) return true;
   const key = `ai:cp:${kind}:${new Date().toISOString().slice(0, 10)}:site`;
   const n = Number(await env.TRIALS.get(key)) || 0;
@@ -1293,7 +1475,7 @@ export async function colouringPipeline(request, env) {
   if (!file || typeof file.arrayBuffer !== 'function') return json({ ok: false, error: 'Missing image file.' }, 400);
   if (file.size > 6 * 1024 * 1024) return json({ ok: false, error: 'Image too large (max 6 MB).' }, 413);
   if (!env.AI) return json({ ok: false, error: 'Workers AI is not enabled on this deployment.' }, 503);
-  const adminPipe = isAdminKey(request, env, form);
+  const adminPipe = await isAdminKey(request, env, form);
   if (!adminPipe && !(await underColouringCap(request, env))) return json({ ok: false, limit: true, error: `Daily free AI limit reached (${COLOURING_DAILY_CAP}/day). Try again tomorrow.` }, 429);
   const bytes = new Uint8Array(await file.arrayBuffer());
   const type = file.type || 'image/jpeg';

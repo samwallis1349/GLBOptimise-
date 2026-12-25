@@ -10,7 +10,7 @@
  *       └ model  (never modified: bones and nodes keep their own transforms)
  */
 import * as THREE from 'three';
-import { facingRotation } from './presets.js';
+import { facingFor } from './presets.js';
 import { makeInPlace } from '../../character-workshop/js/agent.js';
 
 const OUTLINE_COLOR = 0x1b1410;
@@ -187,7 +187,10 @@ export class Stage {
     this.updateOutlineThickness();
   }
 
-  setDirection(dir) { this.turn.rotation.y = facingRotation(dir); }
+  /** 'iso' or an orthographic view (presets VIEW_MODES): changes how a direction turns the model. */
+  setView(view = 'iso') { this.view = view; }
+
+  setDirection(dir) { this.turn.rotation.y = facingFor(this.view ?? 'iso', dir); }
 
   /** Poses the model: a clip at a time, or the rest pose when clip is null. */
   pose(clip, time = 0, inPlace = false) {

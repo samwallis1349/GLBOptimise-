@@ -1,11 +1,20 @@
+:root {
+  --ab-bg-grid: rgba(255, 255, 255, 0.022);
+}
+
+html[data-scheme="light"] {
+  --ab-bg-grid: rgba(15, 23, 42, 0.032);
+}
+
 body {
-  /* A restrained ambient light source, not a colour — a soft grey glow
-     top-centre with a faint warm amber cast top-right, fading to black.
-     Kept subtle enough that it reads as depth, not a tint. */
-  background:
-    radial-gradient(ellipse 1100px 550px at 50% -8%, rgba(255, 255, 255, 0.05), transparent 60%),
-    radial-gradient(ellipse 900px 500px at 100% -5%, rgba(239, 68, 68, 0.05), transparent 55%),
-    var(--bg);
+  /* Very faint background drafting grid + restrained obsidian studio top aura. */
+  background-color: var(--bg);
+  background-image:
+    radial-gradient(ellipse 1100px 520px at 50% -10%, rgba(var(--sc-btn-rgb, 45, 212, 191), 0.075), transparent 62%),
+    radial-gradient(ellipse 820px 440px at 96% -6%, rgba(var(--sc-hi-rgb, 103, 232, 249), 0.045), transparent 56%),
+    linear-gradient(to right, var(--ab-bg-grid) 1px, transparent 1px),
+    linear-gradient(to bottom, var(--ab-bg-grid) 1px, transparent 1px);
+  background-size: 100% 100%, 100% 100%, 56px 56px, 56px 56px;
   background-attachment: fixed;
   color: var(--text-primary);
   font-family: var(--font-body);

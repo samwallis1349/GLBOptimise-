@@ -1,6 +1,10 @@
 import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
-import { handleNewsApi, handleNewsRss } from '../worker/newsroom.js';
+import { handleNewsApi, handleNewsRss, serveNews } from '../worker/newsroom.js';
+import { NEWS_CATEGORIES } from '../src/shared/news/seedNews.js';
+import { pageSeo } from '../src/shared/config/seo.js';
+import { renderSitemap } from '../scripts/seo-pages.mjs';
+import { migrateArticlesDown, migrateArticlesUp } from '../scripts/migrations/2026-12-15-news-categories.mjs';
 
 function makeMockKv() {
   const store = new Map();
@@ -36,13 +40,13 @@ describe('AssetBench Newsroom Worker API & RSS', () => {
     const res = await handleNewsApi(new Request(url), env, url);
     assert.equal(res.status, 200);
     const body = await res.json();
-    assert.equal(body.data.length, 9, 'Should return the 9 published seed stories and hide the draft');
+    assert.equal(body.data.length, 10, 'Should return the 10 published seed stories and hide the draft');
     assert.ok(!body.data.some((a) => a.slug.includes('draft')));
 
     const abUrl = new URL('https://www.assetbench.co.uk/api/news?category=assetbench-updates');
     const abRes = await handleNewsApi(new Request(abUrl), env, abUrl);
     const abBody = await abRes.json();
-    assert.equal(abBody.data.length, 3);
+    assert.equal(abBody.data.length, 4);
 
     const qUrl = new URL('https://www.assetbench.co.uk/api/news?q=webgpu');
     const qRes = await handleNewsApi(new Request(qUrl), env, qUrl);
@@ -104,7 +108,7 @@ describe('AssetBench Newsroom Worker API & RSS', () => {
     const listUrl = new URL('https://www.assetbench.co.uk/api/news');
     const listRes = await handleNewsApi(new Request(listUrl), env, listUrl);
     const listBody = await listRes.json();
-    assert.equal(listBody.data.length, 10);
+    assert.equal(listBody.data.length, 11);
     assert.equal(listBody.data[0].slug, 'equipment-animator-adds-body-collision-gravity');
   });
 
@@ -177,5 +181,105 @@ describe('AssetBench Newsroom Worker API & RSS', () => {
     assert.equal(created.data.blocks.length, 2);
     assert.equal(created.data.blocks[0].text, 'Godot 4.5 ships native meshlet culling and faster GLTF skinning.');
     assert.equal(created.data.blocks[1].text, 'Developers report 35% lower draw-call overhead on mid-range GPUs.');
+    assert.equal(created.data.category, 'game-dev');
+  });
+
+  it('exposes the updated category tabs in exact order, merges Indie Dev into Game Dev, and renames Web Games', async () => {
+    const env = { TRIALS: makeMockKv() };
+    const catsUrl = new URL('https://www.assetbench.co.uk/api/news/categories');
+    const catsRes = await handleNewsApi(new Request(catsUrl), env, catsUrl);
+    assert.equal(catsRes.status, 200);
+    const { data: cats } = await catsRes.json();
+
+    assert.deepEqual(
+      cats.map((c) => c.shortName),
+      ['Releases', 'Game Dev', 'AI & Generative', '3D & Animation', 'Web Games', 'Digital Art', 'AssetBench']
+    );
+    assert.deepEqual(
+      cats.map((c) => c.slug),
+      ['releases', 'game-dev', 'ai-generative', '3d-modelling', 'web-games', 'digital-art', 'assetbench-updates']
+    );
+
+    // Releases starts empty; Game Dev includes merged Indie Dev + Game Development; Web Games keeps Browser & Three.js
+    const bySlug = Object.fromEntries(cats.map((c) => [c.slug, c.articleCount]));
+    assert.equal(bySlug.releases, 0);
+    assert.equal(bySlug['game-dev'], 2);
+    assert.equal(bySlug['web-games'], 1);
+    assert.equal(NEWS_CATEGORIES.some((c) => c.slug === 'indie-dev'), false);
+
+    // Querying legacy category slug on API normalizes to new category cleanly
+    const legacyRes = await handleNewsApi(
+      new Request('https://www.assetbench.co.uk/api/news?category=browser-threejs'),
+      env,
+      new URL('https://www.assetbench.co.uk/api/news?category=browser-threejs')
+    );
+    const legacyBody = await legacyRes.json();
+    assert.equal(legacyBody.data.length, 1);
+    assert.equal(legacyBody.data[0].category.slug, 'web-games');
+  });
+
+  it('returns permanent 301 redirects from old news category URLs to the new slugs', async () => {
+    const env = {
+      TRIALS: makeMockKv(),
+      ASSETS: { fetch: async () => new Response('ok', { status: 200 }) },
+    };
+    const cases = [
+      ['https://www.assetbench.co.uk/news/category/game-development', 'https://www.assetbench.co.uk/news/category/game-dev'],
+      ['https://www.assetbench.co.uk/news/category/indie-dev/', 'https://www.assetbench.co.uk/news/category/game-dev'],
+      ['https://www.assetbench.co.uk/news/category/browser-threejs', 'https://www.assetbench.co.uk/news/category/web-games'],
+      ['https://www.assetbench.co.uk/news/game-development', 'https://www.assetbench.co.uk/news/category/game-dev'],
+      ['https://www.assetbench.co.uk/news/indie-dev', 'https://www.assetbench.co.uk/news/category/game-dev'],
+      ['https://www.assetbench.co.uk/news/browser-threejs', 'https://www.assetbench.co.uk/news/category/web-games'],
+      ['https://www.assetbench.co.uk/news?category=game-development', 'https://www.assetbench.co.uk/news?category=game-dev'],
+      ['https://www.assetbench.co.uk/news?category=indie-dev', 'https://www.assetbench.co.uk/news?category=game-dev'],
+      ['https://www.assetbench.co.uk/news?category=browser-threejs', 'https://www.assetbench.co.uk/news?category=web-games'],
+    ];
+
+    for (const [from, expected] of cases) {
+      const url = new URL(from);
+      const res = await serveNews(new Request(url), env, url);
+      assert.equal(res.status, 301, `Expected 301 for ${from}`);
+      assert.equal(res.headers.get('location'), expected, `Wrong redirect target for ${from}`);
+    }
+  });
+
+  it('migrates legacy categories up and rolls them back losslessly without modifying post content', () => {
+    const sample = [
+      { id: 'a1', title: 'Engine Story', category: 'game-development', summary: 'Keep exact', blocks: [{ type: 'paragraph', text: 'Body 1' }] },
+      { id: 'a2', title: 'Indie Story', category: 'indie-dev', summary: 'Keep exact', blocks: [{ type: 'paragraph', text: 'Body 2' }] },
+      { id: 'a3', title: 'WebGPU Story', category: 'browser-threejs', summary: 'Keep exact', blocks: [{ type: 'paragraph', text: 'Body 3' }] },
+      { id: 'a4', title: 'AI Story', category: 'ai-generative', summary: 'Keep exact', blocks: [{ type: 'paragraph', text: 'Body 4' }] },
+    ];
+
+    const up = migrateArticlesUp(sample);
+    assert.deepEqual(up.moved, {
+      'game-development->game-dev': 1,
+      'indie-dev->game-dev': 1,
+      'browser-threejs->web-games': 1,
+    });
+    assert.deepEqual(up.articles.map((a) => a.category), ['game-dev', 'game-dev', 'web-games', 'ai-generative']);
+    // Ensure zero other fields changed
+    for (let i = 0; i < sample.length; i += 1) {
+      const { category: _c1, ...origRest } = sample[i];
+      const { category: _c2, ...nextRest } = up.articles[i];
+      assert.deepEqual(nextRest, origRest);
+    }
+
+    const down = migrateArticlesDown(up.articles, up.rollbackMap);
+    assert.deepEqual(down.articles, sample);
+  });
+
+  it('generates SEO metadata and sitemap entries for new categories and excludes legacy category slugs', () => {
+    const xml = renderSitemap({ lastmod: () => null });
+    for (const cat of NEWS_CATEGORIES) {
+      const catPath = `/news/category/${cat.slug}`;
+      assert.ok(xml.includes(`<loc>https://www.assetbench.co.uk${catPath}</loc>`), `Sitemap missing ${catPath}`);
+      const seo = pageSeo(catPath);
+      assert.equal(seo.url, `https://www.assetbench.co.uk${catPath}`);
+      assert.ok(seo.title.includes(cat.shortName));
+    }
+    assert.equal(xml.includes('/news/category/game-development'), false);
+    assert.equal(xml.includes('/news/category/indie-dev'), false);
+    assert.equal(xml.includes('/news/category/browser-threejs'), false);
   });
 });

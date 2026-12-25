@@ -251,6 +251,72 @@ export class Viewer {
     geo.dispose();
   }
 
+  /** World bounds of one glTF mesh (null = the whole model), with `size` its longest side. */
+  partBounds(index) {
+    const box = new THREE.Box3();
+    if (index == null) box.expandByObject(this.model, true);
+    else (this.meshObjects.get(index) || []).forEach((o) => { o.updateWorldMatrix(true, false); box.expandByObject(o, true); });
+    const s = box.getSize(new THREE.Vector3());
+    return { min: box.min, max: box.max, size: Math.max(s.x, s.y, s.z) || 1e-6 };
+  }
+
+  /** A canvas with the whole model marked ALL, then each mesh on its own and numbered, for the AI part namer. */
+  partSheet(indexes, cell = 256) {
+    const cols = Math.ceil(Math.sqrt(indexes.length + 1));
+    const sheet = document.createElement('canvas');
+    sheet.width = cols * cell;
+    sheet.height = Math.ceil((indexes.length + 1) / cols) * cell;
+    const ctx = sheet.getContext('2d');
+    ctx.fillStyle = '#c9ccd1';
+    ctx.fillRect(0, 0, sheet.width, sheet.height);
+    const { camera, controls, renderer, scene } = this;
+    const before = { position: camera.position.clone(), target: controls.target.clone(), near: camera.near, far: camera.far, ratio: renderer.getPixelRatio(), grid: this._grid?.visible };
+    const lights = scene.children.filter((o) => o.isLight);
+    const LAYER = 7; // layers aren't inherited, so a part shows without its parent or children
+    this._clearHighlightMaterials();
+    if (this._grid) this._grid.visible = false;
+    renderer.setPixelRatio(1);
+    renderer.setSize(cell, cell, false);
+    lights.forEach((l) => l.layers.enable(LAYER));
+    try {
+      [null, ...indexes].forEach((index, i) => {
+        const objects = index == null ? [] : this.meshObjects.get(index) || [];
+        objects.forEach((o) => o.layers.enable(LAYER));
+        camera.aspect = 1;
+        if (index == null) this._frameQuietly(); else this.focusMesh(index);
+        camera.updateProjectionMatrix();
+        camera.layers.set(index == null ? 0 : LAYER);
+        renderer.render(scene, camera);
+        objects.forEach((o) => o.layers.disable(LAYER));
+        const x = (i % cols) * cell, y = Math.floor(i / cols) * cell;
+        ctx.drawImage(renderer.domElement, x, y, cell, cell);
+        ctx.strokeStyle = '#111';
+        ctx.lineWidth = 2;
+        ctx.strokeRect(x, y, cell, cell);
+        const label = index == null ? 'ALL' : String(i);
+        ctx.font = 'bold 30px sans-serif';
+        ctx.fillStyle = '#111';
+        ctx.fillRect(x, y, ctx.measureText(label).width + 16, 38);
+        ctx.fillStyle = '#fff';
+        ctx.fillText(label, x + 8, y + 30);
+      });
+    } finally {
+      camera.layers.set(0);
+      lights.forEach((l) => l.layers.disable(LAYER));
+      if (this._grid) this._grid.visible = before.grid;
+      camera.position.copy(before.position);
+      controls.target.copy(before.target);
+      camera.near = before.near;
+      camera.far = before.far;
+      renderer.setPixelRatio(before.ratio);
+      this._resize();
+      controls.update();
+    }
+    return sheet;
+  }
+
+  _frameQuietly() { frameModel(this.camera, this.model, this.controls); }
+
   // ------------------------------------------------------------- animation
 
   playClip(index) {

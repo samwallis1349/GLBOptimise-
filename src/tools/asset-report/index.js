@@ -1,4 +1,5 @@
 import stylesUrl from './asset-report.css?url';
+import studioWorkbenchCssUrl from '../../styles/studio-workbench.css?url';
 import { AssetReportPage } from './AssetReportPage.js';
 import { ASSET_REPORT_CONFIG } from './config.js';
 import { collectAssets, analyseAsset } from '../../shared/glb/analyseGLB.js';
@@ -8,7 +9,7 @@ import { filesFromDrop } from './processing/gatherFiles.js';
 import { filterItems, sortItems, summarise } from './processing/library.js';
 import { toCsv, toJson, toMarkdown } from './processing/exporters.js';
 import { renderDetail, renderPrint, renderSummary, renderTable } from './ui/render.js';
-import { escapeHtml } from './ui/format.js';
+import { escapeHtml, formatBytes, formatNumber } from './ui/format.js';
 
 /**
  * Asset Report — batch audit of a GLB/glTF library. Assets are analysed one
@@ -35,16 +36,21 @@ function freshState() {
 }
 
 export function mount(container) {
-  const styleLink = document.createElement('link');
-  styleLink.rel = 'stylesheet';
-  styleLink.href = stylesUrl;
-  document.head.appendChild(styleLink);
+  const stylesheets = [stylesUrl, studioWorkbenchCssUrl].map((href) => {
+    const link = document.createElement('link');
+    link.rel = 'stylesheet';
+    link.href = href;
+    document.head.appendChild(link);
+    return link;
+  });
 
   state = freshState();
   container.innerHTML = '';
   container.appendChild(AssetReportPage());
   cacheElements();
   wireEvents();
+  wireWorkbenchChrome();
+  syncWorkbenchChrome(null);
 
   return () => {
     if (state.run) state.run.cancelled = true;
@@ -52,7 +58,7 @@ export function mount(container) {
     state.viewerHost?.remove();
     finishPrint();
     window.removeEventListener('afterprint', finishPrint);
-    styleLink.remove();
+    stylesheets.forEach((l) => l.remove());
     state = null;
   };
 }
@@ -212,6 +218,7 @@ function renderAll() {
   el.clear.disabled = !has || Boolean(state.run);
   if (!has) {
     el.detail.hidden = true;
+    syncWorkbenchChrome(null);
     return;
   }
   const summary = summarise(state.items, state.target);
@@ -221,26 +228,31 @@ function renderAll() {
   el.table.innerHTML = renderTable(visible, state.sort, state.target, state.selectedId);
   el.tableSub.textContent = visible.length === state.items.length ? 'Click a row for the full report' : `Showing ${visible.length} of ${state.items.length} · click a row for the full report`;
   renderDetailPanel();
+  syncWorkbenchChrome(summary);
 }
 
 function renderDetailPanel() {
   const item = state.items.find((i) => i.id === state.selectedId);
+  const emptyNote = document.getElementById('ar-detail-empty');
   if (!item) {
     el.detail.hidden = true;
     el.detail.innerHTML = '';
+    if (emptyNote) emptyNote.hidden = false;
     return;
   }
   let list = visibleItems();
   if (!list.includes(item)) list = sortItems(state.items, state.sort, state.target);
   el.detail.innerHTML = renderDetail(item, { index: list.indexOf(item), count: list.length });
   el.detail.hidden = false;
+  if (emptyNote) emptyNote.hidden = true;
 }
 
 function select(id, scroll = true) {
   state.selectedId = id;
   el.table.querySelectorAll('.ar-row').forEach((row) => row.classList.toggle('is-selected', Number(row.dataset.id) === id));
   renderDetailPanel();
-  if (scroll) el.detail.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  setActiveStep('detail');
+  if (scroll) el.detail.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
 }
 
 function step(delta) {
@@ -258,16 +270,19 @@ function stamp() {
 }
 
 function exportCsv() {
+  if (!state.items.length) return;
   const items = sortItems(state.items, { key: 'name', dir: 'asc' }, state.target);
   downloadBlob(new Blob([toCsv(items)], { type: 'text/csv;charset=utf-8' }), `asset-report-${stamp()}.csv`);
 }
 
 function exportJson() {
+  if (!state.items.length) return;
   const items = sortItems(state.items, { key: 'name', dir: 'asc' }, state.target);
   downloadBlob(new Blob([toJson(items, state.target)], { type: 'application/json' }), `asset-report-${stamp()}.json`);
 }
 
 async function copySummary() {
+  if (!state.items.length) return;
   const text = toMarkdown(sortItems(state.items, { key: 'name', dir: 'asc' }, state.target), state.target);
   try {
     await navigator.clipboard.writeText(text);
@@ -284,6 +299,7 @@ async function copySummary() {
 }
 
 function printReport() {
+  if (!state.items.length) return;
   const items = sortItems(state.items, { key: 'name', dir: 'asc' }, state.target);
   el.print.innerHTML = renderPrint(items, summarise(state.items, state.target), state.target);
   document.body.classList.add('ar-printing');
@@ -422,4 +438,191 @@ function showNotice(message) {
 
 function hideNotice() {
   el.notice.hidden = true;
+}
+
+function setActiveStep(stepId) {
+  document.querySelectorAll('[data-ar-step]').forEach((btn) => {
+    btn.classList.toggle('is-active', btn.dataset.arStep === stepId);
+  });
+}
+
+function setStageView(view) {
+  const sumSec = document.getElementById('ar-summary-section');
+  const tblSec = document.getElementById('ar-table-section');
+  if (sumSec) sumSec.hidden = view === 'table';
+  if (tblSec) tblSec.hidden = view === 'summary';
+  document.querySelectorAll('[data-ar-view]').forEach((btn) => {
+    btn.classList.toggle('is-active', btn.dataset.arView === view);
+  });
+}
+
+function syncWorkbenchChrome(summary) {
+  const has = state.items.length > 0;
+
+  const emptyStage = document.getElementById('ar-stage-empty');
+  if (emptyStage) emptyStage.hidden = has;
+
+  const fileCheck = document.getElementById('ar-file-check');
+  if (fileCheck) fileCheck.hidden = !has;
+
+  const headerExport = document.getElementById('ar-header-export');
+  if (headerExport) headerExport.disabled = !has;
+
+  const bottomExport = document.getElementById('ar-bottom-export');
+  if (bottomExport) bottomExport.disabled = !has;
+
+  [el.exportCsv, el.exportJson, el.copy, el.printBtn].forEach((btn) => {
+    if (btn) btn.disabled = !has;
+  });
+
+  const stageBadge = document.getElementById('ar-stage-badge');
+  if (stageBadge) stageBadge.textContent = `${state.items.length} asset${state.items.length === 1 ? '' : 's'}`;
+
+  const expCount = document.getElementById('ar-export-count');
+  if (expCount) expCount.textContent = `${state.items.length} file${state.items.length === 1 ? '' : 's'}`;
+
+  const telemetry = document.getElementById('ar-telemetry-summary');
+  if (telemetry) {
+    if (has && summary) {
+      telemetry.innerHTML = `
+        <div class="ab-wb__grid-2">
+          <div class="ab-wb__stat-box">
+            <span class="ab-wb__stat-k">Avg Health</span>
+            <span class="ab-wb__stat-v">${summary.avgScore}/100</span>
+          </div>
+          <div class="ab-wb__stat-box">
+            <span class="ab-wb__stat-k">Total Size</span>
+            <span class="ab-wb__stat-v ab-wb__stat-v--amber">${formatBytes(summary.bytes)}</span>
+          </div>
+        </div>
+        <div class="ab-wb__kv-list">
+          <div class="ab-wb__kv"><span class="ab-wb__kv-k">Audited</span><span class="ab-wb__kv-v">${formatNumber(summary.okCount)} / ${formatNumber(summary.total)}</span></div>
+          <div class="ab-wb__kv"><span class="ab-wb__kv-k">Within Budget</span><span class="ab-wb__kv-v ab-wb__kv-v--emerald">${summary.budgets.pass}</span></div>
+          <div class="ab-wb__kv"><span class="ab-wb__kv-k">Over Budget</span><span class="ab-wb__kv-v ${summary.budgets.fail ? 'ar-kv-danger' : ''}">${summary.budgets.fail}</span></div>
+          <div class="ab-wb__kv"><span class="ab-wb__kv-k">Est. GPU Mem</span><span class="ab-wb__kv-v ab-wb__kv-v--amber">${formatBytes(summary.gpuBytes)}</span></div>
+        </div>`;
+    } else {
+      telemetry.innerHTML = '<p class="ab-wb__note">Upload a batch of GLB, glTF, FBX or OBJ assets to compute average health, platform budgets &amp; GPU footprint.</p>';
+    }
+  }
+
+  const withErrors = state.items.filter((i) => i.status === 'ok' && i.analysis.health.counts.error > 0).length;
+  const setText = (id, text) => {
+    const node = document.getElementById(id);
+    if (node) node.textContent = text;
+  };
+  setText('ar-strip-all', `${state.items.length} total`);
+  setText('ar-strip-budget', `${summary ? summary.budgets.fail : 0} assets`);
+  setText('ar-strip-errors', `${withErrors} assets`);
+  setText('ar-strip-grade-a', `${summary ? summary.grades.A : 0} assets`);
+  setText('ar-strip-grade-f', `${summary ? summary.grades.F : 0} assets`);
+  setText('ar-strip-failed', `${summary ? summary.failed : 0} assets`);
+
+  setText('ar-bottom-meta', has && summary ? `${summary.total} assets · ${formatBytes(summary.bytes)}` : 'Drop assets to audit');
+  setText('ar-bottom-ready', has ? '✓ Ready to export report' : 'Load assets to audit');
+
+  // Sync active state on bottom quick filter cards
+  const noFilters = !state.filters.budget && !state.filters.errors && !state.filters.failed && state.filters.grades.size === 0;
+  document.querySelectorAll('[data-ar-bottom-filter]').forEach((btn) => {
+    const f = btn.dataset.arBottomFilter;
+    btn.classList.toggle('is-active', f === 'all' ? noFilters : Boolean(state.filters[f]));
+  });
+  document.querySelectorAll('[data-ar-bottom-grade]').forEach((btn) => {
+    btn.classList.toggle('is-active', state.filters.grades.has(btn.dataset.arBottomGrade));
+  });
+}
+
+function wireWorkbenchChrome() {
+  document.getElementById('ar-header-export')?.addEventListener('click', printReport);
+  document.getElementById('ar-bottom-export')?.addEventListener('click', printReport);
+  document.getElementById('ar-stage-add')?.addEventListener('click', () => {
+    if (!state.run) el.file.click();
+  });
+
+  // Center stage empty dropzone mirrors the left-rail dropzone
+  const emptyStage = document.getElementById('ar-stage-empty');
+  if (emptyStage) {
+    emptyStage.addEventListener('click', (e) => {
+      if (state.run) return;
+      const act = e.target.closest('[data-ar-empty-action]')?.dataset.arEmptyAction;
+      if (act === 'folder') el.folder.click();
+      else el.file.click();
+    });
+    emptyStage.addEventListener('keydown', (e) => {
+      if (!state.run && (e.key === 'Enter' || e.key === ' ')) {
+        e.preventDefault();
+        el.file.click();
+      }
+    });
+    emptyStage.addEventListener('dragover', (e) => {
+      e.preventDefault();
+      emptyStage.classList.add('drag-active');
+    });
+    emptyStage.addEventListener('dragleave', (e) => {
+      if (!emptyStage.contains(e.relatedTarget)) emptyStage.classList.remove('drag-active');
+    });
+    emptyStage.addEventListener('drop', async (e) => {
+      e.preventDefault();
+      emptyStage.classList.remove('drag-active');
+      addFiles(await filesFromDrop(e.dataTransfer));
+    });
+  }
+
+  document.querySelectorAll('[data-ar-view]').forEach((btn) => {
+    btn.addEventListener('click', () => setStageView(btn.dataset.arView));
+  });
+
+  document.querySelectorAll('[data-ar-step]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      const step = btn.dataset.arStep;
+      setActiveStep(step);
+      if (step === 'upload' && !state.run) el.file.click();
+      else if (step === 'target') el.target?.focus();
+      else if (step === 'summary') {
+        setStageView('summary');
+        document.getElementById('ar-summary-section')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+      } else if (step === 'table') {
+        setStageView('table');
+        document.getElementById('ar-table-section')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+      } else if (step === 'detail') {
+        document.getElementById('ar-inspector-rail')?.scrollTo({ top: 0, behavior: 'smooth' });
+      } else if (step === 'export') {
+        if (state.items.length) printReport();
+        else showNotice('Upload at least one asset before exporting a report.');
+      }
+    });
+  });
+
+  const syncChipPressed = () => {
+    el.page.querySelectorAll('.ar-chip').forEach((chip) => {
+      if (chip.dataset.grade) chip.setAttribute('aria-pressed', String(state.filters.grades.has(chip.dataset.grade)));
+      else if (chip.dataset.filter) chip.setAttribute('aria-pressed', String(Boolean(state.filters[chip.dataset.filter])));
+    });
+  };
+
+  document.querySelectorAll('[data-ar-bottom-filter]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      const f = btn.dataset.arBottomFilter;
+      if (f === 'all') {
+        state.filters.grades.clear();
+        state.filters.budget = false;
+        state.filters.errors = false;
+        state.filters.failed = false;
+      } else {
+        state.filters[f] = !state.filters[f];
+      }
+      syncChipPressed();
+      renderAll();
+    });
+  });
+
+  document.querySelectorAll('[data-ar-bottom-grade]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      const g = btn.dataset.arBottomGrade;
+      if (state.filters.grades.has(g)) state.filters.grades.delete(g);
+      else state.filters.grades.add(g);
+      syncChipPressed();
+      renderAll();
+    });
+  });
 }

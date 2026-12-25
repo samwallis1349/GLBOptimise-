@@ -1,6 +1,8 @@
 import stylesUrl from './inspect-glb.css?url';
+import studioWorkbenchCssUrl from '../../styles/studio-workbench.css?url';
 import { InspectGLBPage } from './InspectGLBPage.js';
 import { TABS } from './config.js';
+import { askForNames, downloadNamed, junkCount, namesState, onNamesInput, renderNames, toggleGroup } from './names.js';
 import {
   allNodeIndices, esc, findNode, fmtBytes, renderAnimations, renderIssues, renderJson, renderMaterials,
   renderMeshes, renderOverview, renderPhysics, renderScene, renderSkins, renderStrip, renderTextures,
@@ -30,6 +32,7 @@ function freshState() {
   return {
     analysis: null,
     physics: null,
+    names: null,
     asset: null,
     tab: 'overview',
     thumbs: new Map(), // texture index -> object URL
@@ -47,23 +50,27 @@ function freshState() {
 }
 
 export function mount(container) {
-  const styleLink = document.createElement('link');
-  styleLink.rel = 'stylesheet';
-  styleLink.href = stylesUrl;
-  document.head.appendChild(styleLink);
+  const stylesheets = [stylesUrl, studioWorkbenchCssUrl].map((href) => {
+    const link = document.createElement('link');
+    link.rel = 'stylesheet';
+    link.href = href;
+    document.head.appendChild(link);
+    return link;
+  });
 
   state = freshState();
   container.innerHTML = '';
   container.appendChild(InspectGLBPage());
   cacheElements();
   wireEvents();
+  wireWorkbenchChrome();
 
   return () => {
     state.loadToken++;
     state.viewer?.dispose();
     revokeThumbs();
     state = null;
-    styleLink.remove();
+    stylesheets.forEach((l) => l.remove());
   };
 }
 
@@ -101,6 +108,7 @@ async function openFiles(fileList) {
       analysis, physics, asset, selectedNode: null, highlight: null, collapsed: new Set(),
       expandedMeshes: new Set(), expandedClips: new Set(), playingClip: null,
       jsonText: JSON.stringify(analysis.rawJson, null, 2),
+      names: namesState(analysis.rawJson, asset.name),
     });
     state.thumbs = await buildThumbnails(asset, analysis);
     if (token !== state.loadToken) return;
@@ -114,6 +122,10 @@ async function openFiles(fileList) {
     el.workspace.hidden = false;
     el.fileName.textContent = asset.name;
     el.fileMeta.textContent = `${fmtBytes(analysis.file.bytes)} · ${analysis.file.kind.toUpperCase()}${analysis.file.generator ? ` · ${analysis.file.generator}` : ''}`;
+    const fc = document.getElementById('ig-file-check');
+    if (fc) fc.hidden = false;
+    const bm = document.getElementById('ig-bottom-meta');
+    if (bm) bm.textContent = `${asset.name} · ${fmtBytes(analysis.file.bytes)}`;
     el.strip.innerHTML = renderStrip(analysis);
     // ✨ the fix plan (shared/components/FixPlan.js): the errors and warnings that name a tool, worst first
     el.strip.parentElement.querySelector('.fix-plan')?.remove();
@@ -237,7 +249,7 @@ function updateTabCounts() {
   const p = state.physics;
   const counts = {
     meshes: a.meshes.length, materials: a.materials.length, textures: a.textures.length,
-    animations: a.animations.length, skins: a.skins.length,
+    animations: a.animations.length, skins: a.skins.length, names: junkCount(state.names),
     physics: p ? (p.counts.errors + p.counts.warnings || p.counts.colliders) : 0,
     issues: a.issues.length,
   };
@@ -253,7 +265,10 @@ function updateTabCounts() {
 function renderTab() {
   const a = state.analysis;
   if (!a) return;
-  document.querySelectorAll('.ig-tab').forEach((t) => t.setAttribute('aria-selected', String(t.dataset.tab === state.tab)));
+  document.querySelectorAll('.ig-tab').forEach((t) => {
+    t.setAttribute('aria-selected', String(t.dataset.tab === state.tab));
+    t.classList.toggle('is-active', t.dataset.tab === state.tab);
+  });
   const renderers = {
     overview: () => renderOverview(a),
     scene: () => renderScene(a, state),
@@ -262,6 +277,7 @@ function renderTab() {
     textures: () => renderTextures(a, state.thumbs),
     animations: () => renderAnimations(a, state),
     skins: () => renderSkins(a),
+    names: () => renderNames(state.names, state.playingClip),
     physics: () => renderPhysics(a, state.physics),
     issues: () => renderIssues(a),
     json: () => renderJson(state.jsonText),
@@ -299,7 +315,7 @@ function playClip(index) {
     state.playingClip = index;
   }
   syncPlayButton();
-  if (state.tab === 'animations') renderTab();
+  if (state.tab === 'animations' || state.tab === 'names') renderTab();
 }
 
 // ---------------------------------------------------------------- events
@@ -364,6 +380,13 @@ function wireEvents() {
 
   // Panel (delegated — its contents are re-rendered)
   el.panel.addEventListener('click', onPanelClick);
+  el.panel.addEventListener('input', (e) => {
+    if (state.tab === 'names' && onNamesInput(state.names, e.target, el.panel)) renderTab();
+  });
+  el.panel.addEventListener('focusin', (e) => { // the part being named lights up in the view
+    const key = e.target.closest('[data-name-key]')?.dataset.nameKey;
+    if (key) setHighlight(key.startsWith('part:') ? Number(key.slice(5)) : null);
+  });
   el.panel.addEventListener('mouseover', (e) => {
     const row = e.target.closest('.ig-mesh-row');
     if (row && state.highlight == null) state.viewer?.highlightMesh(Number(row.dataset.mesh));
@@ -437,8 +460,44 @@ function onPanelClick(e) {
   const fix = t.closest('[data-fix]');
   if (fix) return navigate(`/${fix.dataset.fix}`);
 
+  const names = t.closest('[data-names]');
+  if (names) return onNamesAction(names.dataset.names);
+  const group = t.closest('[data-names-toggle]');
+  if (group) {
+    toggleGroup(state.names, group.dataset.namesToggle);
+    return renderTab();
+  }
+  const namePlay = t.closest('[data-names-play]');
+  if (namePlay) return playClip(Number(namePlay.dataset.namesPlay));
+
   const json = t.closest('[data-json]');
   if (json) return onJsonAction(json);
+}
+
+async function onNamesAction(action) {
+  const n = state.names;
+  const redraw = () => state?.names === n && state.tab === 'names' && renderTab();
+  n.error = '';
+  if (action === 'download') {
+    try {
+      n.note = (await downloadNamed(n, state.asset)) || 'Downloaded.';
+    } catch (err) {
+      n.error = `Could not save the file: ${err.message}`;
+    }
+    return redraw();
+  }
+  if (n.busy) return;
+  n.busy = true;
+  setHighlight(null);
+  redraw();
+  try {
+    await askForNames(n, state.viewer);
+  } catch (err) {
+    n.error = `${err.message} The names below come from the file itself.`;
+  } finally {
+    n.busy = false;
+    redraw();
+  }
 }
 
 async function onJsonAction(button) {
@@ -476,4 +535,33 @@ function showNotice(message, isError = false) {
 
 function hideNotice() {
   el.notice.hidden = true;
+}
+
+
+function wireWorkbenchChrome() {
+  const openPicker = () => el.file?.click();
+  document.getElementById('ig-header-open')?.addEventListener('click', openPicker);
+  document.getElementById('ig-bottom-open')?.addEventListener('click', openPicker);
+
+  const syncBottomTabs = (tabId) => {
+    document.querySelectorAll('[data-ig-bottom-tab]').forEach((b) => {
+      b.classList.toggle('is-active', b.dataset.igBottomTab === tabId);
+    });
+    const titleEl = document.getElementById('ig-active-tab-title');
+    const found = TABS.find((t) => t.id === tabId);
+    if (titleEl && found) {
+      const textNode = titleEl.lastChild;
+      if (textNode && textNode.nodeType === 3) textNode.textContent = ` ${found.label}`;
+    }
+  };
+
+  document.querySelectorAll('.ig-tab').forEach((btn) => {
+    btn.addEventListener('click', () => syncBottomTabs(btn.dataset.tab));
+  });
+  document.querySelectorAll('[data-ig-bottom-tab]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      const target = document.querySelector(`.ig-tab[data-tab="${btn.dataset.igBottomTab}"]`);
+      target?.click();
+    });
+  });
 }

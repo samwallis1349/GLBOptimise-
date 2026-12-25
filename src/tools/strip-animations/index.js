@@ -1,10 +1,9 @@
 import variablesCssUrl from './styles/variables.css?url';
 import stripAnimationsCssUrl from './styles/strip-animations.css?url';
-import toolIdentityCssUrl from '../../shared/components/toolIdentity.css?url';
+import studioWorkbenchCssUrl from '../../styles/studio-workbench.css?url';
 
 import { readGlb } from './glb/createIO.js';
 import { exportGlb } from './glb/export.js';
-import { renderToolIdentity } from '../../shared/components/ToolIdentity.js';
 import { downloadArrayBuffer } from './utils/download.js';
 import { formatBytes, formatNumber } from './utils/formatting.js';
 import { HARD_FILE_LIMIT } from './config/limits.js';
@@ -47,18 +46,10 @@ let el = {};
  *   the next navigation.
  */
 export function mount(container) {
-  const stylesheets = [variablesCssUrl, stripAnimationsCssUrl, toolIdentityCssUrl].map(injectStylesheet);
+  const stylesheets = [variablesCssUrl, stripAnimationsCssUrl, studioWorkbenchCssUrl].map(injectStylesheet);
 
   state = freshState();
   container.innerHTML = stripAnimationsMarkup();
-
-  renderToolIdentity(document.getElementById('sa-identity'), {
-    mark: 'strip-clip',
-    eyebrow: 'Inspect, preview, remove',
-    title: 'Strip',
-    accentTitle: 'Animations',
-    description: 'Remove unwanted animation clips. Keep the rig intact.',
-  });
 
   el = {
     dropzone: byId('sa-dropzone'),
@@ -124,6 +115,15 @@ export function mount(container) {
     notice: byId('sa-notice'),
     noticeText: byId('sa-notice-text'),
     noticeClose: byId('sa-notice-close'),
+
+    fileName: byId('sa-file-name'),
+    fileSub: byId('sa-file-sub'),
+    fileCheck: byId('sa-file-check'),
+    resetTop: byId('sa-reset-top'),
+    headerExport: byId('sa-header-export'),
+    bottomExport: byId('sa-bottom-export'),
+    bottomReady: byId('sa-bottom-ready'),
+    bottomMeta: byId('sa-bottom-meta'),
   };
 
   wireUpload();
@@ -132,6 +132,7 @@ export function mount(container) {
   wireTransport();
   wireViewerBar();
   wireActions();
+  wireWorkbenchChrome();
 
   return () => {
     stopPlayback();
@@ -170,6 +171,19 @@ function wireUpload() {
     if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); open(); }
   });
   el.choose.addEventListener('click', open);
+  byId('sa-upload')?.addEventListener('click', open);
+  ['dragenter', 'dragover'].forEach((type) =>
+    el.stage.addEventListener(type, (e) => { e.preventDefault(); el.stage.classList.add('drag-active'); })
+  );
+  ['dragleave', 'dragend'].forEach((type) =>
+    el.stage.addEventListener(type, (e) => { if (!el.stage.contains(e.relatedTarget)) el.stage.classList.remove('drag-active'); })
+  );
+  el.stage.addEventListener('drop', async (e) => {
+    e.preventDefault();
+    el.stage.classList.remove('drag-active');
+    const file = e.dataTransfer?.files?.[0];
+    if (file) await loadFile(file);
+  });
   el.file.addEventListener('change', async () => {
     const file = el.file.files?.[0];
     el.file.value = '';
@@ -229,6 +243,14 @@ async function loadFile(file) {
     el.results.classList.add('hidden');
     el.detailsPanel.classList.add('hidden');
     disableTransport();
+
+    if (el.fileName) el.fileName.textContent = file.name;
+    if (el.fileSub) el.fileSub.textContent = `${formatNumber(analysis.clipCount)} clips · ${formatBytes(file.size)}`;
+    if (el.fileCheck) el.fileCheck.hidden = false;
+    if (el.headerExport) el.headerExport.disabled = true;
+    if (el.bottomExport) el.bottomExport.disabled = true;
+    if (el.bottomReady) el.bottomReady.textContent = 'Mark clips to strip';
+    setWbStep('inspect');
 
     const viewer = await ensureViewer();
     await viewer.load(buffer);
@@ -414,6 +436,17 @@ function renderSummary() {
   el.summaryKeep.textContent = formatNumber(keeping);
   el.summaryRemove.textContent = formatNumber(removing.length);
   el.summaryKeyframes.textContent = formatNumber(keyframes);
+  if (el.bottomMeta) {
+    el.bottomMeta.textContent = `${formatNumber(keeping)} kept · ${formatNumber(removing.length)} marked remove`;
+  }
+  if (!state.resultBuffer) {
+    setWbStep(removing.length > 0 ? 'mark' : 'inspect');
+    if (el.bottomReady) {
+      el.bottomReady.textContent = removing.length > 0
+        ? `Ready to strip ${removing.length} clip${removing.length === 1 ? '' : 's'}`
+        : 'Mark clips to strip';
+    }
+  }
 }
 
 function updateRunButton() {
@@ -474,9 +507,8 @@ function drawTimelineDensity(clip) {
   ctx.clearRect(0, 0, width, height);
   if (clip.duration <= 0) return;
 
-  const styles = getComputedStyle(document.documentElement);
-  ctx.strokeStyle = (styles.getPropertyValue('--color-accent') || '#ef4444').trim();
-  ctx.globalAlpha = 0.8;
+  ctx.strokeStyle = '#f59e0b';
+  ctx.globalAlpha = 0.85;
   ctx.lineWidth = 1;
   ctx.beginPath();
 
@@ -553,7 +585,7 @@ function wireQuickActions() {
 function togglePlayback(index) {
   if (state.playingIndex === index && state.viewer.isPlaying) {
     state.viewer.pause();
-    el.playIcon.parentElement.innerHTML = playIconSvg();
+    setPlayIcon(false);
     renderClipList();
     return;
   }
@@ -673,6 +705,57 @@ function wireActions() {
   el.restart.addEventListener('click', restart);
 }
 
+function setWbStep(step) {
+  document.querySelectorAll('#sa-workbench [data-wb-step]').forEach((b) => {
+    b.classList.toggle('is-active', b.dataset.wbStep === step);
+  });
+}
+
+function wireWorkbenchChrome() {
+  el.resetTop?.addEventListener('click', restart);
+  el.headerExport?.addEventListener('click', downloadResult);
+  el.bottomExport?.addEventListener('click', downloadResult);
+
+  document.querySelectorAll('#sa-workbench [data-wb-step]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      const s = btn.dataset.wbStep;
+      if (s === 'load') el.file.click();
+      else if (s === 'run' && !el.run.disabled) runStrip();
+      else if (s === 'export' && state.resultBuffer) downloadResult();
+    });
+  });
+
+  document.querySelectorAll('#sa-workbench [data-bottom-action]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      if (!state.analysis) return;
+      const action = btn.dataset.bottomAction;
+      if (action === 'keep-all') {
+        el.keepAll.click();
+      } else if (action === 'remove-all') {
+        el.removeAll.click();
+      } else if (action === 'invert') {
+        el.invert.click();
+      } else if (action === 'remove-empty') {
+        let marked = 0;
+        for (const clip of state.analysis.clips) {
+          if (clip.isEmpty) {
+            state.clipStatus.set(clip.index, 'remove');
+            marked += 1;
+          }
+        }
+        if (marked === 0) {
+          showNotice('No empty (0-keyframe) clips detected in this model.');
+        } else {
+          hideNotice();
+          renderClipList();
+          renderSummary();
+          updateRunButton();
+        }
+      }
+    });
+  });
+}
+
 const STAGES = ['REMOVING CLIPS', 'REBUILDING', 'VALIDATING', 'COMPLETE'];
 function setProgress(stageName) {
   const index = STAGES.indexOf(stageName);
@@ -737,6 +820,11 @@ async function runStrip() {
     state.resultRemovedNames = removedNames;
     state.resultPreservedNames = keptNames;
 
+    if (el.headerExport) el.headerExport.disabled = false;
+    if (el.bottomExport) el.bottomExport.disabled = false;
+    if (el.bottomReady) el.bottomReady.textContent = '✓ Ready to export!';
+    setWbStep('export');
+
     renderResults(removeIndices.length, outputBuffer, validation);
   } catch (err) {
     console.error('[StripAnimations] strip failed', err);
@@ -760,7 +848,11 @@ function renderResults(removedCount, outputBuffer, validation) {
   const sizeBefore = state.file.size;
   const sizeAfter = outputBuffer.byteLength;
   const before = state.analysis;
-  const after = validation.stats;
+  const after = validation.stats || {
+    clipCount: 0,
+    totalKeyframes: 0,
+    model: { boneCount: 0, meshCount: 0 },
+  };
 
   el.resultRows.innerHTML = [
     row('Animations', `${formatNumber(before.clipCount)} → ${formatNumber(after.clipCount)}`),
@@ -822,6 +914,18 @@ function restart() {
   disableTransport();
   el.run.disabled = true;
   el.runLabel.textContent = 'Remove selected animations';
+  el.summaryKeep.textContent = '0';
+  el.summaryRemove.textContent = '0';
+  el.summaryKeyframes.textContent = '0';
+
+  if (el.fileName) el.fileName.textContent = 'No model loaded';
+  if (el.fileSub) el.fileSub.textContent = 'Drop animated GLB / glTF';
+  if (el.fileCheck) el.fileCheck.hidden = true;
+  if (el.headerExport) el.headerExport.disabled = true;
+  if (el.bottomExport) el.bottomExport.disabled = true;
+  if (el.bottomReady) el.bottomReady.textContent = 'Load a model to begin';
+  if (el.bottomMeta) el.bottomMeta.textContent = 'Load a model to inspect clips';
+  setWbStep('load');
 }
 
 // ----------------------------------------------------------------- notice

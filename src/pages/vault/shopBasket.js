@@ -3,6 +3,7 @@
  * Persists items in localStorage, supports qty +/- steppers, free-item instant downloads,
  * and unified multi-item Stripe Checkout via POST /api/basket/checkout.
  */
+import { MERCH } from './vaultCatalog.js';
 
 const STORAGE_KEY = 'ab_shop_basket_v1';
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
@@ -30,11 +31,12 @@ export function addToBasket(item) {
   const items = loadBasket();
   const idx = items.findIndex((x) => x.id === item.id);
   const isFree = (Number(item.priceNum) || 0) === 0;
+  // single: a digital download sold once per order (AI Image Packs) - adding it again never raises the quantity
   if (idx >= 0) {
     items[idx] = {
       ...items[idx],
       ...item,
-      qty: isFree ? 1 : Math.min(20, (Number(items[idx].qty) || 1) + 1),
+      qty: isFree || item.single ? 1 : Math.min(20, (Number(items[idx].qty) || 1) + 1),
     };
   } else {
     items.unshift({
@@ -48,6 +50,7 @@ export function addToBasket(item) {
       actionHref: item.actionHref || `/shop/${item.slug || item.id}`,
       actionLabel: item.actionLabel || 'Open',
       download: item.download || '',
+      single: Boolean(item.single),
       qty: 1,
     });
   }
@@ -59,6 +62,7 @@ export function updateBasketQty(id, delta) {
   const items = loadBasket();
   const idx = items.findIndex((x) => x.id === id);
   if (idx < 0) return items;
+  if (items[idx].single && delta > 0) return items;
   const next = (Number(items[idx].qty) || 1) + delta;
   if (next <= 0) items.splice(idx, 1);
   else items[idx] = { ...items[idx], qty: Math.min(20, next) };
@@ -272,6 +276,7 @@ function createBasketDrawer(root) {
   try { savedEmail = localStorage.getItem('ab_basket_email_v1') || ''; } catch {}
   let statusMsg = null;
   let checkingOut = false;
+  let digitalConsent = false;
 
   const syncAllBadges = (count) => {
     document.querySelectorAll('[data-basket-count]').forEach((el) => {
@@ -289,7 +294,7 @@ function createBasketDrawer(root) {
       listEl.innerHTML = `
         <div class="shp-basket__empty">
           <p style="font-size:1.8rem;margin:0 0 8px">🛒</p>
-          <p style="margin:0 0 12px">Your checkout basket is empty.<br>Add 3D models, free animations, colouring pages, Studio orders, or merch from the Shop.</p>
+          <p style="margin:0 0 12px">Your checkout basket is empty.<br>Add 3D models, AI image packs, free animations, colouring pages, Studio orders, or merch from the Shop.</p>
           <a class="shp-basket__ghost" href="/shop" data-basket-close>Browse Shop →</a>
         </div>
       `;
@@ -312,7 +317,9 @@ function createBasketDrawer(root) {
             <strong title="${esc(item.name)}">${esc(item.name)}</strong>
             <span>${esc(item.category)} · <b>${linePrice}</b></span>
             <div class="shp-basket__controls">
-              ${priceNum > 0 ? `
+              ${priceNum > 0 && item.single ? `
+                <span>Instant download after payment</span>
+              ` : priceNum > 0 ? `
                 <div class="shp-basket__qty" aria-label="Quantity">
                   <button type="button" data-basket-dec="${esc(item.id)}" aria-label="Decrease quantity">−</button>
                   <span>${qty}</span>
@@ -330,6 +337,8 @@ function createBasketDrawer(root) {
       `;
     }).join('');
 
+    const merchIds = new Set(MERCH.map((m) => m.id));
+    const hasDigital = paidItems.some((x) => !merchIds.has(x.id));
     footEl.innerHTML = `
       ${statusMsg ? `<p class="shp-basket__msg${statusMsg.ok ? ' is-ok' : ''}">${esc(statusMsg.text)}</p>` : ''}
       <div class="shp-basket__rows">
@@ -342,7 +351,12 @@ function createBasketDrawer(root) {
       </div>
       ${paidItems.length ? `
         <input type="email" class="shp-basket__email" data-basket-email placeholder="Receipt &amp; download email (optional)" value="${esc(savedEmail)}" autocomplete="email" />
-        <button type="button" class="shp-basket__checkout" data-basket-checkout ${checkingOut ? 'disabled' : ''}>
+        ${hasDigital ? `
+        <label class="shp-basket__consent" style="display:flex;gap:8px;align-items:flex-start;font-size:12.5px;line-height:1.4;margin:10px 0 4px;cursor:pointer">
+          <input type="checkbox" data-basket-consent ${digitalConsent ? 'checked' : ''} style="margin-top:2px;flex:none" />
+          <span>I want my digital items delivered immediately after payment, and I understand I lose my 14-day right to cancel once the download is made available. <a href="/refunds" target="_blank" rel="noopener">Refund policy</a></span>
+        </label>` : ''}
+        <button type="button" class="shp-basket__checkout" data-basket-checkout ${checkingOut || (hasDigital && !digitalConsent) ? 'disabled' : ''}>
           ${checkingOut ? 'Starting Stripe Checkout…' : `🔒 Checkout with Stripe · £${total.toFixed(2)}`}
         </button>
       ` : `
@@ -376,6 +390,7 @@ function createBasketDrawer(root) {
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           email: savedEmail,
+          digitalConsent,
           items: items.map((x) => ({ id: x.id, qty: x.qty || 1 })),
         }),
       });
@@ -398,6 +413,14 @@ function createBasketDrawer(root) {
       render();
     }
   }
+
+  dialog.addEventListener('change', (e) => {
+    const box = e.target.closest && e.target.closest('[data-basket-consent]');
+    if (!box) return;
+    digitalConsent = box.checked;
+    const btn = footEl.querySelector('[data-basket-checkout]');
+    if (btn && !checkingOut) btn.disabled = !digitalConsent;
+  });
 
   dialog.addEventListener('click', (e) => {
     if (e.target === dialog || e.target.closest('[data-basket-close]')) {

@@ -12,8 +12,9 @@
  * 24-hour HMAC-signed R2 download links matching worker/packs.js.
  */
 
-import { ASSETS, MERCH, ANIMATION_PACKS, isModel } from '../src/pages/vault/vaultCatalog.js';
+import { ASSETS, MERCH, ANIMATION_PACKS, isModel, isNewsArtPack } from '../src/pages/vault/vaultCatalog.js';
 import { getShopProduct } from '../src/shared/config/shopProducts.js';
+import { getImagePack, imagePackDescription } from '../src/shared/config/imagePacks.js';
 import { stripe, hmac, shopOrigin } from './stripe.js';
 import { PACK_PENCE } from './packs.js';
 
@@ -62,6 +63,20 @@ async function resolveItem(raw, env, liveListings) {
     };
   }
 
+  // 1b. AI Image Packs (src/shared/config/imagePacks.js): paid ZIPs delivered by a signed R2 link after payment
+  const imagePack = getImagePack(id);
+  if (imagePack) {
+    return {
+      id: imagePack.id,
+      kind: 'image-pack',
+      name: `${imagePack.name}: ${imagePack.count} AI Images`,
+      category: 'AI Image Pack',
+      description: imagePackDescription(imagePack).slice(0, 220),
+      unitPence: Math.round(Number(imagePack.priceGbp) * 100),
+      qty: 1, // digital pack: quantity locked to 1
+    };
+  }
+
   // 2. Studio Orders (custom production products)
   const studio = getShopProduct(id);
   if (studio) {
@@ -85,6 +100,39 @@ async function resolveItem(raw, env, liveListings) {
     (Array.isArray(liveListings) ? liveListings.find((a) => a && a.id === id) : null);
 
   if (asset) {
+    // 🗺 isometric maps (16 Dec 2026): free ZIP or a paid pack ZIP (zipOnly: never falls back to a model link)
+    if (asset.cat === 'maps' && asset.sub === 'maps') {
+      const price = Number(asset.price);
+      if (price === 0 && asset.downloadZip) {
+        return { id: asset.id, kind: 'colouring', name: asset.name, category: 'Isometric Map', unitPence: 0, qty: 1, downloadUrl: asset.downloadZip, filename: `${asset.id}-pack.zip` };
+      }
+      if (!(price > 0)) return null;
+      return {
+        id: asset.id,
+        kind: 'pack',
+        name: `${asset.name} — Isometric Map`,
+        category: 'Isometric Map',
+        description: (asset.tagline || 'Empty isometric game map (PNG)').slice(0, 220),
+        unitPence: Math.round(price * 100),
+        qty: 1,
+        zipOnly: true,
+      };
+    }
+    // 📰 news art packs (18 Dec 2026): a paid ZIP of AI news pictures, sold like a map pack
+    if (isNewsArtPack(asset)) {
+      const price = Number(asset.price);
+      if (!(price > 0)) return null;
+      return {
+        id: asset.id,
+        kind: 'pack',
+        name: `${asset.name} — AI Art Pack`,
+        category: 'AI Art Pack',
+        description: (asset.tagline || 'AI-generated news pictures (PNG)').slice(0, 220),
+        unitPence: Math.round(price * 100),
+        qty: 1,
+        zipOnly: true,
+      };
+    }
     if (asset.sub === 'colouring-pages') {
       return {
         id: asset.id,
@@ -97,9 +145,9 @@ async function resolveItem(raw, env, liveListings) {
         filename: `${asset.id}-pack.zip`,
       };
     }
-    if (isModel(asset) || asset.model) {
+    if (asset.kind === 'character-kit' || isModel(asset) || asset.model) {
       const isFree = (asset.price ?? 0) === 0;
-      if (isFree) {
+      if (isFree && asset.model) {
         return {
           id: asset.id,
           kind: 'free-model',
@@ -111,14 +159,18 @@ async function resolveItem(raw, env, liveListings) {
           filename: `${asset.id}.glb`,
         };
       }
+      const unitPence = Number.isFinite(Number(asset.price)) && Number(asset.price) > 0
+        ? Math.round(Number(asset.price) * 100)
+        : PACK_PENCE;
       return {
         id: asset.id,
         kind: 'pack',
-        name: `${asset.name} — 3D Game-Ready Pack`,
+        name: asset.kind === 'character-kit' ? asset.name : `${asset.name} — 3D Game-Ready Pack`,
         category: '3D Character Pack',
-        description: 'Rigged & animated GLB/FBX game-ready character pack',
-        unitPence: PACK_PENCE,
+        description: (asset.tagline || 'Rigged & animated GLB/FBX game-ready character pack').slice(0, 220),
+        unitPence,
         qty: 1, // digital pack: quantity locked to 1
+        zipOnly: asset.kind === 'character-kit',
       };
     }
   }
@@ -216,6 +268,14 @@ async function createBasketCheckout(request, env) {
   });
 
   const hasPhysical = paidItems.some((x) => x.kind === 'merch');
+  // UK Consumer Contracts Regulations 2013: digital content only loses the 14-day
+  // cancellation right if the buyer expressly asks for immediate delivery and
+  // acknowledges losing that right. The basket checkbox sends digitalConsent.
+  const hasDigital = paidItems.some((x) => x.kind !== 'merch');
+  if (hasDigital && body?.digitalConsent !== true) {
+    return json({ ok: false, error: 'Please tick the box to confirm immediate delivery of your digital items before checkout.' }, 400);
+  }
+  const consentAt = new Date().toISOString();
   const params = {
     mode: 'payment',
     line_items,
@@ -228,7 +288,9 @@ async function createBasketCheckout(request, env) {
       source: 'shop_basket',
       basket_ref: basketRef,
       item_count: String(paidItems.length),
+      ...(hasDigital ? { digital_consent: 'immediate_delivery_waiver_accepted', digital_consent_at: consentAt } : {}),
     },
+    ...(hasDigital ? { custom_text: { submit: { message: 'Digital items are delivered immediately after payment. You agreed to immediate delivery and that your 14-day right to cancel ends once the download is made available.' } } } : {}),
   };
 
   try {
@@ -282,11 +344,33 @@ async function getBasketResult(request, env, url) {
   for (const p of manifest.paidItems || []) {
     if (p.kind === 'pack') {
       const hasZip = env.PACKS ? Boolean(await env.PACKS.head(`packs/${p.id}.zip`).catch(() => null)) : false;
+      if (hasZip) {
+        items.push({
+          ...p,
+          downloadUrl: await signedPackUrl(env, p.id, exp),
+          filename: `${p.id}.zip`,
+          expires: exp,
+        });
+      } else if (p.zipOnly) {
+        items.push({
+          ...p,
+          note: 'Your payment went through, but this pack is still syncing. Reply to your Stripe receipt and we will send it right away.',
+        });
+      } else {
+        items.push({
+          ...p,
+          downloadUrl: `/vault/models/${encodeURIComponent(p.id)}.glb`,
+          filename: `${p.id}.glb`,
+          expires: null,
+        });
+      }
+    } else if (p.kind === 'image-pack') {
+      const hasZip = env.PACKS ? Boolean(await env.PACKS.head(`packs/${p.id}.zip`).catch(() => null)) : false;
       items.push({
         ...p,
-        downloadUrl: hasZip ? await signedPackUrl(env, p.id, exp) : `/vault/models/${encodeURIComponent(p.id)}.glb`,
-        filename: hasZip ? `${p.id}-pack.zip` : `${p.id}.glb`,
-        expires: hasZip ? exp : null,
+        ...(hasZip
+          ? { downloadUrl: await signedPackUrl(env, p.id, exp), filename: `${p.id}.zip`, expires: exp }
+          : { note: 'Your payment went through, but this pack is not uploaded yet. Reply to your Stripe receipt and we will send it.' }),
       });
     } else {
       items.push(p);

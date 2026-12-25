@@ -19,14 +19,14 @@
   transform: translateY(1px);
 }
 
-/* 22 Nov (user: "bakers colours are red and white text"): Retarget Baker's primary button everywhere. */
 .btn--primary {
   background: var(--accent);
-  color: #fff;
+  color: var(--sc-btn-ink, #041517);
 }
 
 .btn--primary:hover {
-  background: #f87171;
+  background: var(--accent);
+  filter: brightness(1.08);
 }
 
 .btn--secondary {
@@ -96,9 +96,9 @@
 }
 
 .tool-card:hover {
-  border-color: rgba(239, 68, 68, 0.38);
+  border-color: rgba(var(--sc-btn-rgb, 45, 212, 191), 0.42);
   translate: 0 -4px;
-  box-shadow: 0 10px 30px rgba(0, 0, 0, 0.45), 0 0 0 1px rgba(239, 68, 68, 0.06);
+  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.5), 0 0 0 1px rgba(var(--sc-btn-rgb, 45, 212, 191), 0.1);
 }
 
 .tool-card:focus-visible {
@@ -207,9 +207,9 @@
 .tool-card__visual--photo {
   aspect-ratio: 1 / 1;
   padding: 0;
-  /* Amber light sitting behind the artwork, strongest under its centre. */
+  /* Studio light sitting behind the artwork, strongest under its centre. */
   background:
-    radial-gradient(120% 90% at 50% 62%, rgba(239, 68, 68, 0.1), transparent 68%),
+    radial-gradient(120% 90% at 50% 62%, rgba(var(--sc-btn-rgb, 45, 212, 191), 0.09), transparent 68%),
     var(--bg-secondary);
 }
 
@@ -240,7 +240,7 @@
     radial-gradient(115% 85% at 50% 45%, transparent 55%, rgba(0, 0, 0, 0.45) 100%);
 }
 
-/* Hover amber wash over the artwork. */
+/* Hover studio accent wash over the artwork. */
 .tool-card__visual::after {
   content: '';
   position: absolute;
@@ -249,7 +249,7 @@
   z-index: 2;
   opacity: 0;
   transition: opacity 220ms ease;
-  background: radial-gradient(90% 70% at 50% 70%, rgba(239, 68, 68, 0.16), transparent 70%);
+  background: radial-gradient(90% 70% at 50% 70%, rgba(var(--sc-btn-rgb, 45, 212, 191), 0.14), transparent 70%);
 }
 
 .tool-card:hover .tool-card__visual::after {
@@ -270,9 +270,9 @@
   background: linear-gradient(
     to bottom,
     transparent,
-    rgba(239, 68, 68, 0.13) 45%,
-    rgba(248, 113, 113, 0.5) 50%,
-    rgba(239, 68, 68, 0.13) 55%,
+    rgba(var(--sc-btn-rgb, 45, 212, 191), 0.13) 45%,
+    rgba(var(--sc-hi-rgb, 103, 232, 249), 0.45) 50%,
+    rgba(var(--sc-btn-rgb, 45, 212, 191), 0.13) 55%,
     transparent
   );
 }
@@ -303,8 +303,8 @@
   flex-shrink: 0;
   padding: 1px 6px;
   border-radius: var(--radius-sm);
-  border: 1px solid rgba(239, 68, 68, 0.25);
-  color: rgba(239, 68, 68, 0.72);
+  border: 1px solid rgba(var(--sc-btn-rgb, 45, 212, 191), 0.28);
+  color: rgba(var(--sc-hi-rgb, 103, 232, 249), 0.85);
   font-size: 12.17px;
   font-weight: 700;
   letter-spacing: 0.06em;
@@ -348,7 +348,7 @@
 }
 
 .tool-card__spec-dot {
-  color: rgba(239, 68, 68, 0.5);
+  color: rgba(var(--sc-btn-rgb, 45, 212, 191), 0.55);
   margin: 0 1px;
 }
 
@@ -396,7 +396,7 @@
 }
 
 .tool-card:hover .tool-card__feature {
-  border-color: rgba(239, 68, 68, 0.22);
+  border-color: rgba(var(--sc-btn-rgb, 45, 212, 191), 0.28);
   color: var(--text-primary);
 }
 
@@ -630,13 +630,13 @@
 
 .status-badge--foundation-ready {
   color: var(--accent);
-  border-color: rgba(239, 68, 68, 0.35);
+  border-color: rgba(var(--sc-btn-rgb, 45, 212, 191), 0.38);
   background: var(--accent-muted);
 }
 
 .status-badge--beta {
   color: var(--accent);
-  border-color: rgba(239, 68, 68, 0.35);
+  border-color: rgba(var(--sc-btn-rgb, 45, 212, 191), 0.38);
   background: var(--accent-muted);
 }
 
@@ -645,7 +645,7 @@
 .status-badge--processing,
 .status-badge--validating {
   color: var(--accent);
-  border-color: rgba(239, 68, 68, 0.35);
+  border-color: rgba(var(--sc-btn-rgb, 45, 212, 191), 0.38);
   background: var(--accent-muted);
 }
 
@@ -658,8 +658,8 @@
 
 .status-badge--warning {
   color: var(--warning);
-  border-color: rgba(239, 68, 68, 0.35);
-  background: var(--accent-muted);
+  border-color: rgba(245, 196, 81, 0.38);
+  background: rgba(245, 196, 81, 0.12);
 }
 
 .status-badge--failed,
@@ -3231,7 +3231,7 @@ html.has-consent-notice .promo-bot {
   height: min(92vh, 1000px);
   display: flex;
   flex-direction: column;
-  background: #060a13;
+  background: var(--bg);
   border: 1px solid var(--border-hover);
   border-radius: var(--radius-lg);
   overflow: hidden;

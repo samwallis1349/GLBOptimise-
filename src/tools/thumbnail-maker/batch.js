@@ -41,7 +41,7 @@ export function mountBatch(page,getViewer,showNotice,showWorkspace,singleBusy){
   }
   button('choose').onclick=()=>input.click();input.onchange=()=>{select([...input.files]);input.value='';};
   section.addEventListener('dragover',e=>e.preventDefault());section.addEventListener('drop',e=>{e.preventDefault();select([...e.dataTransfer.files]);});
-  function lock(value){page.querySelectorAll('.tm-controls input,.tm-controls select,.tm-controls button,#tm-choose,#tm-replace').forEach(e=>{if(value){e.dataset.batchDisabled=String(e.disabled);e.disabled=true;}else{e.disabled=e.dataset.batchDisabled==='true';delete e.dataset.batchDisabled;}});}
+  function lock(value){page.querySelectorAll('.tm-controls input,.tm-controls select,.tm-controls button,.tm-presets input,.tm-presets select,.tm-presets button,#tm-choose,#tm-replace,#tm-header-download,#tm-bottom-download').forEach(e=>{if(value){e.dataset.batchDisabled=String(e.disabled);e.disabled=true;}else{e.disabled=e.dataset.batchDisabled==='true';delete e.dataset.batchDisabled;}});}
   async function run(mode='pending'){
     if(running||zipping||previewBusy||singleBusy())return;
     if(mode==='all'){items.forEach(i=>{if(i.url)URL.revokeObjectURL(i.url);delete i.url;delete i.outputBytes;delete i.settings;delete i.error;i.status='queued';});store.close();store=new OutputStore();}

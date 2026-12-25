@@ -1,11 +1,12 @@
 import stylesUrl from './asset-compare.css?url';
+import studioWorkbenchCssUrl from '../../styles/studio-workbench.css?url';
 import { AssetComparePage } from './AssetComparePage.js';
 import { collectAssets, analyseAsset } from '../../shared/glb/analyseGLB.js';
 import { navigate } from '../../app/router.js';
 import { downloadBlob } from '../../shared/utils/download.js';
 import { compareAnalyses, toJson, toMarkdown } from './compare/diff.js';
 import { renderResults } from './compare/render.js';
-import { fmtBytes, fmtCount } from './compare/format.js';
+import { fmtBytes, fmtCount, fmtPct } from './compare/format.js';
 
 /**
  * Asset Compare — two models (A "before", B "after") analysed with the
@@ -37,10 +38,13 @@ export function mount(container) {
   leader = null;
   result = null;
 
-  const styleLink = document.createElement('link');
-  styleLink.rel = 'stylesheet';
-  styleLink.href = stylesUrl;
-  document.head.appendChild(styleLink);
+  const stylesheets = [stylesUrl, studioWorkbenchCssUrl].map((href) => {
+    const link = document.createElement('link');
+    link.rel = 'stylesheet';
+    link.href = href;
+    document.head.appendChild(link);
+    return link;
+  });
 
   container.innerHTML = '';
   container.appendChild(AssetComparePage());
@@ -48,6 +52,7 @@ export function mount(container) {
 
   viewers = {};
   wireEvents();
+  wireWorkbenchChrome();
   renderAll();
 
   return () => {
@@ -56,7 +61,7 @@ export function mount(container) {
     cleanups.splice(0).forEach((fn) => fn());
     KEYS.forEach((k) => viewers[k]?.dispose());
     viewers = {};
-    styleLink.remove();
+    stylesheets.forEach((l) => l.remove());
   };
 }
 
@@ -269,6 +274,8 @@ function setLayout(next) {
   el.stage.classList.toggle('is-side', next === 'side');
   el.stage.classList.toggle('is-slider', next === 'slider');
   document.querySelectorAll('.ac-seg-btn[data-layout]').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.layout === next)));
+  document.querySelectorAll('[data-ac-bottom-layout]').forEach((b) => b.classList.toggle('is-active', b.dataset.acBottomLayout === next));
+  setActiveStep(next === 'slider' ? 'slider' : 'side');
   el.sync.disabled = next === 'slider';
   // The two canvases now share one frame: line the cameras up.
   if (next === 'slider' && slots.a.hasModel && slots.b.hasModel) {
@@ -332,6 +339,7 @@ function renderAll() {
     const missing = KEYS.filter((k) => !slots[k].asset).map((k) => k.toUpperCase());
     el.results.innerHTML = `<p class="ac-hint">${loading ? 'Analysing…' : missing.length === 2 ? 'Add two versions of a model to compare them. Works with .glb, .gltf (with its .bin and textures) and .zip.' : `Add model ${missing.join(' and ')} to see the comparison.`}</p>`;
   }
+  syncWorkbenchChrome();
 }
 
 function renderSlot(key) {
@@ -538,5 +546,110 @@ function wireEvents() {
     if (exp.dataset.export === 'json') downloadJson();
     else if (exp.dataset.export === 'markdown') copyMarkdown();
     else saveImage();
+  });
+}
+
+function setActiveStep(stepId) {
+  document.querySelectorAll('[data-ac-step]').forEach((btn) => {
+    btn.classList.toggle('is-active', btn.dataset.acStep === stepId);
+  });
+}
+
+function syncWorkbenchChrome() {
+  const ready = Boolean(result && slots.a.analysis && slots.b.analysis);
+  const check = document.getElementById('ac-ready-check');
+  if (check) check.hidden = !ready;
+
+  const badge = document.getElementById('ac-inspector-badge');
+  if (badge) {
+    badge.textContent = ready ? result.verdict.headline : slots.a.loading || slots.b.loading ? 'Analysing…' : 'Waiting';
+    badge.className = `ab-wb__val-badge${ready ? (result.verdict.tone === 'better' ? ' ab-wb__kv-v--emerald' : ' ab-wb__kv-v--amber') : ''}`;
+  }
+
+  const telemetry = document.getElementById('ac-telemetry-summary');
+  if (telemetry) {
+    if (ready) {
+      const m = Object.fromEntries(result.metrics.map((x) => [x.key, x]));
+      const cls = (status) => (status === 'good' ? 'ab-wb__kv-v--emerald' : status === 'bad' ? 'ac-kv-danger' : 'ab-wb__kv-v--amber');
+      telemetry.innerHTML = `
+        <div class="ab-wb__grid-2">
+          <div class="ab-wb__stat-box">
+            <span class="ab-wb__stat-k">Size Δ</span>
+            <span class="ab-wb__stat-v ${m.fileBytes?.status === 'bad' ? 'ac-kv-danger' : ''}">${fmtPct(m.fileBytes?.pct)}</span>
+          </div>
+          <div class="ab-wb__stat-box">
+            <span class="ab-wb__stat-k">Triangles Δ</span>
+            <span class="ab-wb__stat-v ${m.triangles?.status === 'bad' ? 'ac-kv-danger' : 'ab-wb__stat-v--amber'}">${fmtPct(m.triangles?.pct)}</span>
+          </div>
+        </div>
+        <div class="ab-wb__kv-list">
+          <div class="ab-wb__kv"><span class="ab-wb__kv-k">File A → B</span><span class="ab-wb__kv-v">${fmtBytes(slots.a.analysis.file.bytes)} → ${fmtBytes(slots.b.analysis.file.bytes)}</span></div>
+          <div class="ab-wb__kv"><span class="ab-wb__kv-k">Health A → B</span><span class="ab-wb__kv-v ${cls(m.health?.status)}">${slots.a.analysis.health.grade} (${slots.a.analysis.health.score}) → ${slots.b.analysis.health.grade} (${slots.b.analysis.health.score})</span></div>
+          <div class="ab-wb__kv"><span class="ab-wb__kv-k">GPU Est. Δ</span><span class="ab-wb__kv-v ${cls(m.gpuTotal?.status)}">${fmtPct(m.gpuTotal?.pct)}</span></div>
+          <div class="ab-wb__kv"><span class="ab-wb__kv-k">Draw Calls</span><span class="ab-wb__kv-v ${cls(m.drawCalls?.status)}">${fmtCount(slots.a.analysis.totals.drawCalls)} → ${fmtCount(slots.b.analysis.totals.drawCalls)}</span></div>
+        </div>`;
+    } else {
+      const loaded = KEYS.filter((k) => slots[k].asset).length;
+      telemetry.innerHTML = `<p class="ab-wb__note">${loaded === 0 ? 'Load two versions of a model (A before, B after) to compare size, triangles, textures, GPU memory & health.' : 'One slot loaded — drop the second model to compute full diff telemetry.'}</p>`;
+    }
+  }
+
+  const bottomMeta = document.getElementById('ac-bottom-meta');
+  if (bottomMeta) {
+    bottomMeta.textContent = ready
+      ? `${slots.a.asset.name} vs ${slots.b.asset.name}`
+      : slots.a.asset || slots.b.asset
+        ? '1 of 2 models loaded'
+        : 'Load models A & B';
+  }
+  const bottomExport = document.getElementById('ac-bottom-export');
+  if (bottomExport) bottomExport.disabled = !ready;
+  const bottomReady = document.getElementById('ac-bottom-ready');
+  if (bottomReady) bottomReady.textContent = ready ? '✓ Diff ready to export' : 'Load A & B to compare';
+
+  document.querySelectorAll('[data-ac-bottom-tab]').forEach((btn) => {
+    btn.classList.toggle('is-active', ready && btn.dataset.acBottomTab === activeTab);
+  });
+}
+
+function wireWorkbenchChrome() {
+  document.getElementById('ac-header-load')?.addEventListener('click', () => el.bothFile?.click());
+  document.getElementById('ac-bottom-export')?.addEventListener('click', () => {
+    if (result) downloadJson();
+  });
+
+  document.querySelectorAll('[data-ac-step]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      const step = btn.dataset.acStep;
+      setActiveStep(step);
+      const rail = document.getElementById('ac-inspector-rail');
+      if (step === 'load') el.bothFile?.click();
+      else if (step === 'side') setLayout('side');
+      else if (step === 'slider') setLayout('slider');
+      else if (step === 'diff') rail?.scrollTo({ top: 0, behavior: 'smooth' });
+      else if (step === 'details') {
+        const tabs = el.results?.querySelector('.ac-tabs');
+        tabs?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+      } else if (step === 'export') {
+        if (result) downloadJson();
+        else showStatus('Load both Model A and Model B to export the diff.');
+      }
+    });
+  });
+
+  document.querySelectorAll('[data-ac-bottom-layout]').forEach((btn) => {
+    btn.addEventListener('click', () => setLayout(btn.dataset.acBottomLayout));
+  });
+
+  document.querySelectorAll('[data-ac-bottom-tab]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      activeTab = btn.dataset.acBottomTab;
+      if (result) {
+        renderAll();
+        el.results?.querySelector('.ac-tabs')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+      } else {
+        showStatus('Load both Model A and Model B to inspect item-level diffs.');
+      }
+    });
   });
 }

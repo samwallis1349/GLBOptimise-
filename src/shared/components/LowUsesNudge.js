@@ -7,8 +7,7 @@ import { onUsesChange, usesLeft } from '../../services/UsesService.js';
  * "You're running low": a small card in the corner, shown right after a download takes a tool down to
  * NUDGE_AT free downloads left (16 Nov 2026, user: "build card"). It replaces arriving to a feature pop-up with a
  * nudge at the moment the tool has proved useful. Once per tool, ever: shown or dismissed, it doesn't come back
- * for that tool. Never for a tool that's unlocked or free. Checkout links open Lemon Squeezy's pop-up
- * (services/LemonCheckout.js handles every checkout link).
+ * for that tool. Never for a tool that's unlocked or free. Checkout links go through Stripe Checkout.
  */
 export const NUDGE_AT = 3;
 const SEEN_KEY = 'assetbench_low_uses_nudge_v1'; // { [toolId]: shownAt }

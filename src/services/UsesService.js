@@ -3,11 +3,12 @@ import { sitePackDownloadsLeft, spendSitePackDownload } from './LicenseService.j
 /**
  * Free downloads across the site (3 free downloads per tool, no site-wide cap). Tools always open and fully
  * function; once a visitor has used their 3 free downloads on a tool, clicking download opens the pricing popup
- * (£3 once to unlock that tool unlimited, £5 site-wide 100-download pack, or £15 All Access forever).
+ * (£4.99 once to unlock that tool unlimited, £7.99/month Full Access, or £39.99 Lifetime).
  *
- * Counts live in this browser (localStorage) and against the visitor's network on the Worker (/api/uses, hashed IP),
- * and each tool's count is always the higher of the two, so clearing the browser or switching networks alone doesn't
- * reset them. Read synchronously after initUses(); services/DownloadGate.js spends them.
+ * Counts live in this browser (localStorage), an HttpOnly cookie backup, and against the visitor's network on the
+ * Worker (/api/uses, hashed IP), and each tool's count is always the higher of them. On live production origins,
+ * free downloads fail closed if `/api/uses` is blocked so Incognito + DevTools request blocking cannot hand out
+ * unlimited free uses.
  */
 
 export const FREE_USES = 3; // 3 free downloads per individual tool
@@ -19,6 +20,22 @@ const notify = (detail) => { if (typeof window !== 'undefined') window.dispatchE
 
 let counts = read();
 let readyPromise = null;
+let syncState = 'idle'; // 'idle' | 'ok' | 'blocked'
+
+function isLiveProductionOrigin() {
+  if (typeof window === 'undefined' || typeof location === 'undefined') return false;
+  return !/^(localhost|127\.0\.0\.1|\[::1\]|)$/.test(location.hostname || '');
+}
+
+export function usesSyncBlocked() {
+  return syncState === 'blocked';
+}
+
+export function __resetUsesStateForTest() {
+  counts = read();
+  readyPromise = null;
+  syncState = 'idle';
+}
 
 function read() {
   try {
@@ -53,14 +70,29 @@ async function sync(body) {
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(body),
     });
-    if (response.ok) merge((await response.json())?.counts);
+    if (response.ok) {
+      syncState = 'ok';
+      merge((await response.json())?.counts);
+      return true;
+    }
+    if (isLiveProductionOrigin()) {
+      syncState = 'blocked';
+      notify();
+    }
+    return false;
   } catch {
-    /* offline, or `vite dev` with no Worker: this browser's counts stand */
+    if (isLiveProductionOrigin()) {
+      // Fail closed on production when /api/uses is blocked (e.g. Incognito + DevTools request blocking)
+      syncState = 'blocked';
+      notify();
+    }
+    return false;
   }
 }
 
 /** Loads this visitor's counts from the Worker. Safe to call repeatedly. */
-export function initUses() {
+export function initUses(forceRetry = false) {
+  if (forceRetry) readyPromise = null;
   readyPromise ??= sync({ counts: { ...counts } });
   return readyPromise;
 }
@@ -84,8 +116,9 @@ export function freeUsesLeftTotal() {
   return FREE_USES_PER_TOOL;
 }
 
-/** Remaining free downloads for `toolId`: FREE_USES_PER_TOOL per tool. */
+/** Remaining free downloads for `toolId`: FREE_USES_PER_TOOL per tool (fails closed if /api/uses is blocked on production). */
 export function freeUsesLeft(toolId) {
+  if (isLiveProductionOrigin() && syncState !== 'ok') return 0;
   if (toolId == null) return FREE_USES_PER_TOOL;
   return Math.max(0, FREE_USES_PER_TOOL - usesOf(toolId));
 }

@@ -14,6 +14,7 @@ export const TABS = [
   { id: 'textures', label: 'Textures' },
   { id: 'animations', label: 'Animations' },
   { id: 'skins', label: 'Skins' },
+  { id: 'names', label: 'Names' },
   { id: 'physics', label: 'Physics' },
   { id: 'issues', label: 'Issues' },
   { id: 'json', label: 'JSON' },

@@ -1,8 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
-  anchorFromAlpha, drawOrder, gridFromWorld, itemRect, layoutJson, pixelAt,
-  sceneBounds, snapWorld, stepOnGrid, worldFromGrid,
+  anchorFromAlpha, drawOrder, gridFromWorld, itemRect, layoutJson, makeCamera, normaliseView, pixelAt,
+  sceneBounds, screenStep, snapWorld, stepOnGrid, viewItem, worldFromGrid,
 } from '../src/tools/iso-scene-builder/scene.js';
 
 const near = (a, b) => assert.ok(Math.abs(a - b) < 1e-9, `${a} ≈ ${b}`);
@@ -68,4 +68,42 @@ test('layout JSON lists objects in draw order with grid positions', () => {
   const out = layoutJson({ tile: 64, autoDepth: true, items: [a, b] }, objects);
   assert.equal(out.tile.height, 32);
   assert.deepEqual(out.objects.map((o) => [o.gridX, o.gridY, o.flipX]), [[0.5, 0.5, true], [1.5, 0.5, false]]);
+});
+
+test('the default view changes nothing, and every view round-trips', () => {
+  assert.deepEqual(makeCamera(undefined).to(32, 16), { x: 32, y: 16 });
+  for (const view of [{ yaw: 0, tilt: 30 }, { yaw: 90, tilt: 30 }, { yaw: 217, tilt: 15 }, { yaw: 300, tilt: 90 }]) {
+    const cam = makeCamera(view), p = cam.to(123, -45), back = cam.from(p.x, p.y);
+    near(back.x, 123); near(back.y, -45);
+  }
+  assert.deepEqual(normaliseView({ yaw: -90, tilt: 500 }), { yaw: 270, tilt: 90, mirror: true });
+});
+
+test('a quarter turn lands tiles on tiles and reverses depth at 180°', () => {
+  const p = worldFromGrid(2, 1, 64), turned = makeCamera({ yaw: 90, tilt: 30 }).to(p.x, p.y);
+  const g = gridFromWorld(turned.x, turned.y, 64);
+  near(g.gx, -1); near(g.gy, 2);
+  const cam = makeCamera({ yaw: 180, tilt: 30 });
+  const items = [{ uid: 'back', x: 0, y: 10, layer: 0 }, { uid: 'front', x: 0, y: 50, layer: 0 }];
+  assert.deepEqual(drawOrder(items.map((i) => viewItem(i, cam))).map((i) => i.uid), ['front', 'back']);
+});
+
+test('side views mirror objects unless that is off', () => {
+  const item = { x: 0, y: 0, flip: false };
+  assert.deepEqual([0, 90, 180, 270].map((yaw) => viewItem(item, makeCamera({ yaw, tilt: 30 })).flip), [false, true, false, true]);
+  assert.equal(viewItem(item, makeCamera({ yaw: 90, tilt: 30, mirror: false })).flip, false);
+});
+
+test('arrow steps follow the screen from every quarter turn', () => {
+  for (const yaw of [0, 90, 180, 270]) for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
+    const cam = makeCamera({ yaw, tilt: 30 }), { dgx, dgy } = screenStep(dx, dy, cam);
+    const s = stepOnGrid(0, 0, 64, dgx, dgy), p = cam.to(s.x, s.y);
+    near(p.x, dx * 64); near(p.y, dy * 32);
+  }
+});
+
+test('layout JSON keeps grid cells the same from another view', () => {
+  const items = [{ uid: 'a', objectId: 'o', ...worldFromGrid(2.5, 0.5, 64), scale: 1, flip: false, layer: 0 }];
+  const out = layoutJson({ tile: 64, autoDepth: true, items, view: { yaw: 90, tilt: 30 } }, new Map());
+  assert.deepEqual([out.objects[0].gridX, out.objects[0].gridY, out.objects[0].flipX, out.view.rotation], [2.5, 0.5, true, 90]);
 });

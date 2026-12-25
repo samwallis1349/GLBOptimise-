@@ -1,15 +1,43 @@
-import { ASSETS, MERCH, ANIMATION_PACKS, isModel } from './vaultCatalog.js';
+import { listedMapAngle, mapAnglePillHtml } from '../../shared/components/MapAnglePill.js';
+import { ASSETS, MERCH, ANIMATION_PACKS, isModel, isNewsArtPack } from './vaultCatalog.js';
 import { SHOP_CATEGORIES, SHOP_PRODUCTS, getShopProduct } from '../../shared/config/shopProducts.js';
 import { payMethodsHtml } from '../../shared/config/billing.js';
 import { render as renderModelPage } from './ModelPage.js';
 import { versionedUrl, VAULT_ASSET_VERSION } from './modelViewer.js';
-import { addToBasket, mountBasketDrawer } from './shopBasket.js';
+import { mountAnimationPackViewer } from './AnimationPackViewer.js';
+import { addToBasket, mountBasketDrawer, openGlobalBasket } from './shopBasket.js';
+import { getImagePack, imagePackPriceLabel, imagePackDescription, imagePackPreviews } from '../../shared/config/imagePacks.js';
 import './vault.css';
 import './workshop/shopWorkshop.css';
 
 const ORDERS_STORAGE_KEY = 'assetbench_shop_orders_v1';
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
 const img = (id, small = false, ver = VAULT_ASSET_VERSION) => versionedUrl(`/vault/${id}${small ? '-sm' : ''}.webp`, ver);
+
+/** Full-width HQ product banner stretching across the top of every listing page. */
+function heroBannerHtml(src, alt, { wide = false, zoomable = false, pill = '' } = {}) {
+  const modeClass = wide ? ' shp-hero-banner--wide' : ' shp-hero-banner--auto';
+  return `
+    <figure class="shp-hero-banner${modeClass}" data-hero-banner${zoomable ? ' data-hero-zoom role="button" tabindex="0"' : ''}>
+      <img class="shp-hero-banner__bg" src="${esc(src)}" alt="" aria-hidden="true" loading="eager" decoding="async" />
+      <img class="shp-hero-banner__img" src="${esc(src)}" alt="${esc(alt)}" loading="eager" decoding="sync" fetchpriority="high" />${pill}
+    </figure>
+  `;
+}
+
+function wireHeroBanner(root) {
+  const fig = root.querySelector('[data-hero-banner]');
+  const im = fig?.querySelector('.shp-hero-banner__img');
+  if (!fig || !im) return;
+  const sync = () => {
+    if (!im.naturalWidth || !im.naturalHeight) return;
+    const isWide = im.naturalWidth / im.naturalHeight >= 1.18;
+    fig.classList.toggle('shp-hero-banner--wide', isWide);
+    fig.classList.toggle('shp-hero-banner--auto', !isWide);
+  };
+  if (im.complete) sync();
+  else im.addEventListener('load', sync, { once: true });
+}
 
 export function isTestingItem(item) {
   if (!item) return true;
@@ -52,6 +80,8 @@ function renderColouringPage(container, item) {
         <span>${esc(item.name)}</span>
       </nav>
 
+      ${heroBannerHtml(masterSrc || pageSrc, item.name)}
+
       <div class="shp-item__grid">
         <div class="shp-item__media">
           ${masterSrc ? `
@@ -73,7 +103,10 @@ function renderColouringPage(container, item) {
         </div>
 
         <aside class="shp-item__info">
-          <span class="shp-cat-tag">🖍 Colouring Page</span>
+          <div class="shp-tag-row">
+            <span class="shp-cat-tag">🖍 Colouring Page</span>
+            <span class="shp-ai-badge">AI generated</span>
+          </div>
           <h1>${esc(item.name)}</h1>
           <div class="shp-item__price">Free</div>
           ${item.tagline ? `<p class="shp-item__desc">${esc(item.tagline)}</p>` : ''}
@@ -92,6 +125,7 @@ function renderColouringPage(container, item) {
     </div>
   `;
   container.appendChild(root);
+  wireHeroBanner(root);
 
   const basket = mountBasketDrawer(root);
   root.querySelector('[data-add-basket]')?.addEventListener('click', (e) => {
@@ -113,6 +147,101 @@ function renderColouringPage(container, item) {
   return () => basket.destroy();
 }
 
+/** 🗺 An isometric map listing (16 Dec 2026): free ZIP or paid pack, published from Habitat's Shop Agent. */
+function renderMapPage(container, item) {
+  // 📰 18 Dec 2026: news art packs use this page too, with their own words
+  const art = isNewsArtPack(item);
+  const unit = art ? 'image' : 'map';
+  const kindLabel = art ? 'AI Art Pack' : 'Isometric Map';
+  const ver = item.live || VAULT_ASSET_VERSION;
+  const pic = versionedUrl(`/vault/${item.id}.webp`, ver);
+  const priceNum = Number(item.price) || 0;
+  const isFree = priceNum === 0;
+  const priceLabel = isFree ? 'Free' : `£${priceNum.toFixed(2)}`;
+  const specs = item.specs && typeof item.specs === 'object' ? Object.entries(item.specs) : [];
+  // a map pack's watermarked previews, one per map (16 Dec 2026), uploaded by Habitat as gallery1..N
+  const gallery = Array.isArray(item.gallery) ? item.gallery.filter((g) => /^\/vault\/[a-z0-9-]+\.webp$/.test(g)).map((g) => versionedUrl(g, ver)) : [];
+  // 18 Dec 2026 (user: "put in description of every map listing its exact degree ... bold somewhere"): the measured
+  // viewing angle, shown in bold under the price and in the specs
+  const viewDeg = art ? '' : String(item.specs?.viewingAngle || (Number.isFinite(Number(item.angle)) ? `${Number(item.angle)}°` : ''));
+  const label = (k) => ({ format: 'Format', resolution: 'Resolution', view: 'View', viewingAngle: 'Viewing angle', madeWith: 'Made with', contents: 'Contents' })[k] || k.replace(/([A-Z])/g, ' $1').replace(/^./, (c) => c.toUpperCase());
+  document.title = `${item.name} — ${kindLabel} (${priceLabel}) · Asset Bench Shop`;
+  const root = document.createElement('div');
+  root.className = 'vlt shp-item-page';
+  root.innerHTML = `
+    <div class="container shp-item">
+      <nav class="shp-crumbs" aria-label="Breadcrumb">
+        <a href="/shop">← Shop</a>
+        <span aria-hidden="true">›</span>
+        <a href="/shop?tab=${art ? 'images' : 'maps'}">${art ? 'AI Art Packs' : 'Maps'}</a>
+        <span aria-hidden="true">›</span>
+        <span>${esc(item.name)}</span>
+      </nav>
+      ${heroBannerHtml(pic, item.name, { wide: true, pill: art ? '' : mapAnglePillHtml(listedMapAngle(item)) })}
+      <div class="shp-item__grid">
+        <div class="shp-item__media">
+          ${isFree ? '' : `<p class="shp-map-note">🔒 Watermarked previews. You get the full high-quality ${gallery.length > 1 ? `PNGs (all ${gallery.length} ${unit}s)` : 'PNG'}, with no watermark, when you buy.</p>`}
+          ${gallery.length > 1
+            ? `<div class="shp-map-gallery${gallery.length >= 4 ? ' shp-map-gallery--grid' : ''}">${gallery.map((g, n) => `<figure class="shp-item__single"><img src="${esc(g)}" alt="${esc(item.name)} — ${unit} ${n + 1} of ${gallery.length} (watermarked preview)" loading="${n < 2 ? 'eager' : 'lazy'}" />${art ? '' : mapAnglePillHtml(listedMapAngle(item, n))}<figcaption>${art ? 'Image' : 'Map'} ${n + 1} of ${gallery.length}</figcaption></figure>`).join('')}</div>`
+            : `<figure class="shp-item__single"><img src="${esc(pic)}" alt="${esc(item.name)}" loading="eager" />${art ? '' : mapAnglePillHtml(listedMapAngle(item))}</figure>`}
+        </div>
+        <aside class="shp-item__info">
+          <div class="shp-tag-row">
+            <span class="shp-cat-tag">${art ? '🖼 AI Art Pack' : '🗺 Isometric Map'}</span>
+            <span class="shp-ai-badge">AI generated</span>
+          </div>
+          <h1>${esc(item.name)}</h1>
+          <div class="shp-item__price">${esc(priceLabel)}${isFree ? '' : ' <small>one-off · instant download</small>'}</div>
+          ${viewDeg ? `<p class="shp-map-angle">📐 Viewing angle: <strong>${esc(viewDeg)}</strong> <small>camera tilt, measured from each map · true isometric is 30°</small></p>` : ''}
+          ${item.description || item.tagline ? `<p class="shp-item__desc">${esc(item.description || item.tagline)}</p>` : ''}
+          <dl class="shp-item__specs">
+            ${specs.map(([k, v]) => `<div><dt>${esc(label(k))}</dt><dd>${k === 'viewingAngle' || k === 'view' ? `<strong>${esc(v)}</strong>` : esc(v)}</dd></div>`).join('')}
+            ${item.license ? `<div><dt>Licence</dt><dd>${esc(item.license)}</dd></div>` : ''}
+            <div><dt>Delivery</dt><dd>${isFree ? 'Instant ZIP download' : 'Download link straight after payment (valid 24 hours)'}</dd></div>
+          </dl>
+          ${Array.isArray(item.tags) && item.tags.length ? `<p class="shp-item__hint">${item.tags.map((t) => `#${esc(t)}`).join(' ')}</p>` : ''}
+          <div class="shp-item__actions">
+            ${isFree
+              ? `<a class="vlt-btn vlt-btn--gold" href="${esc(item.downloadZip)}" download="${esc(item.id)}-pack.zip">⬇ Download Free Map (.zip)</a>`
+              : '<button type="button" class="vlt-btn vlt-btn--gold" data-buy-now>Buy now</button>'}
+            <button type="button" class="vlt-btn vlt-btn--ghost" data-add-basket>Add to basket</button>
+          </div>
+          ${art ? '' : `
+          <a class="shp-map-tool-ad" href="/model-to-iso-sprites">
+            <img class="shp-map-tool-ad__thumb" src="/thumbnails/model-to-iso-sprites.webp" alt="Model to Isometric Sprites tool" loading="lazy" />
+            <div class="shp-map-tool-ad__body">
+              <span class="shp-map-tool-ad__kicker">Matching Tool · 30° Iso Sprites</span>
+              <strong>Model → Isometric Sprites</strong>
+              <p>Turn your 3D GLB/FBX characters into matching 30° isometric, pixel art &amp; chibi sprites for this map.</p>
+              <span class="shp-map-tool-ad__cta">Open free in browser →</span>
+            </div>
+          </a>`}
+        </aside>
+      </div>
+    </div>
+  `;
+  container.appendChild(root);
+  wireHeroBanner(root);
+
+  const basket = mountBasketDrawer(root);
+  const add = () => addToBasket({
+    id: item.id,
+    slug: item.id,
+    name: item.name,
+    category: kindLabel,
+    priceLabel,
+    priceNum,
+    image: img(item.id, true, ver),
+    actionHref: isFree ? item.downloadZip : `/shop/${item.id}`,
+    actionLabel: isFree ? 'Download' : 'View',
+    download: isFree ? `${item.id}-pack.zip` : '',
+    ...(isFree ? {} : { single: true }),
+  });
+  root.querySelector('[data-add-basket]')?.addEventListener('click', (e) => { add(); e.currentTarget.textContent = '✓ Added to basket'; });
+  root.querySelector('[data-buy-now]')?.addEventListener('click', () => { add(); openGlobalBasket(); });
+  return () => basket.destroy();
+}
+
 function renderStudioProduct(container, p) {
   const cat = SHOP_CATEGORIES.find((c) => c.id === p.category);
   document.title = `${p.name} (£${p.priceGbp}) — Asset Bench Studio`;
@@ -128,6 +257,8 @@ function renderStudioProduct(container, p) {
         <span aria-hidden="true">›</span>
         <span>${esc(p.name)}</span>
       </nav>
+
+      ${heroBannerHtml(versionedUrl(p.image), p.name)}
 
       <div class="shp-item__grid shp-item__grid--studio">
         <div class="shp-item__media">
@@ -190,6 +321,7 @@ function renderStudioProduct(container, p) {
     </div>
   `;
   container.appendChild(root);
+  wireHeroBanner(root);
 
   const basket = mountBasketDrawer(root);
   const form = root.querySelector('[data-studio-form]');
@@ -302,6 +434,8 @@ function renderMerchProduct(container, m) {
         <span>${esc(m.name)}</span>
       </nav>
 
+      ${heroBannerHtml(artSrc, m.name)}
+
       <div class="shp-item__grid">
         <div class="shp-item__media">
           <figure class="shp-item__single">
@@ -310,7 +444,10 @@ function renderMerchProduct(container, m) {
         </div>
 
         <aside class="shp-item__info">
-          <span class="shp-cat-tag">👕 ${esc(m.kind || 'Merch')}</span>
+          <div class="shp-tag-row">
+            <span class="shp-cat-tag">👕 ${esc(m.kind || 'Merch')}</span>
+            <span class="shp-ai-badge">AI generated</span>
+          </div>
           <h1>${esc(m.name)}</h1>
           <div class="shp-item__price">${esc(priceLabel)}</div>
           ${m.description ? `<p class="shp-item__desc">${esc(m.description)}</p>` : `<p class="shp-item__desc">Preview this Asset Bench design on tees, hoodies, caps, totes, mugs and posters in the 3D Merch Studio.</p>`}
@@ -328,6 +465,7 @@ function renderMerchProduct(container, m) {
     </div>
   `;
   container.appendChild(root);
+  wireHeroBanner(root);
 
   const basket = mountBasketDrawer(root);
   root.querySelector('[data-add-basket]')?.addEventListener('click', (e) => {
@@ -363,29 +501,38 @@ function renderAnimationPack(container, pack) {
         <span>${esc(pack.name)}</span>
       </nav>
 
+      ${heroBannerHtml(posterSrc, pack.name)}
+
       <div class="shp-item__grid">
         <div class="shp-item__media">
-          <figure class="shp-item__single">
-            <img src="${esc(posterSrc)}" alt="${esc(pack.name)}" loading="eager" />
-          </figure>
+          <div data-apv-mount></div>
           <div class="shp-item__box">
-            <h2>All ${pack.clips.length} Included Animation Clips (.glb)</h2>
-            <p class="shp-item__hint" style="margin:0 0 12px">Download the complete bundle as one ZIP, or grab any individual GLB animation clip below.</p>
-            <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(175px,1fr));gap:8px;">
-              ${pack.clips.map((c) => {
+            <h2>All ${pack.clips.length} Included Animation Clips</h2>
+            <p class="shp-item__hint" style="margin:0 0 12px">Click any animation below to preview it live on the humanoid rig above, or tap ⬇ to download that individual clip.</p>
+            <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(190px,1fr));gap:8px;">
+              ${pack.clips.map((c, idx) => {
                 const ext = /\.fbx$/i.test(c.file) ? '.fbx' : '.glb';
                 return `
-                <a href="${esc(c.file)}" download="${esc(c.id)}${ext}"
-                   style="display:flex;align-items:center;justify-content:space-between;gap:8px;padding:9px 11px;border-radius:10px;border:1px solid rgba(255,255,255,0.1);background:rgba(255,255,255,0.03);color:inherit;text-decoration:none;font-size:13px;">
-                  <span><strong style="display:block;font-weight:600">${esc(c.name)}</strong><small style="opacity:0.62;font-size:11px">${esc(c.group)}</small></span>
-                  <span aria-hidden="true" style="color:#f59e0b;font-weight:700">⬇</span>
-                </a>`;
+                <div class="apv-list-card${idx === 0 ? ' is-playing' : ''}" data-clip-card="${idx}">
+                  <button type="button" class="apv-list-card__play" data-clip-preview="${idx}" title="Preview ${esc(c.name)} in humanoid viewport">
+                    <span class="apv-list-card__play-ico" aria-hidden="true">▶</span>
+                    <span style="min-width:0"><strong style="display:block;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${esc(c.name)}</strong><small style="opacity:0.62;font-size:11px">${esc(c.group)}</small></span>
+                  </button>
+                  <a class="apv-list-card__dl" href="${esc(c.file)}" download="${esc(c.id)}${ext}" title="Download ${esc(c.name)} (${ext})" aria-label="Download ${esc(c.name)}">⬇</a>
+                </div>`;
               }).join('')}
             </div>
           </div>
         </div>
 
         <aside class="shp-item__info">
+          <div class="apv-pack-thumb">
+            <img src="${esc(posterSrc)}" alt="${esc(pack.name)}" loading="eager" />
+            <div class="apv-pack-thumb__meta">
+              <strong>${esc(pack.categoryLabel || `Free Animations · ${pack.clips.length} Clips`)}</strong>
+              <span>${esc(pack.rig || 'Mixamo / Standard Humanoid')}</span>
+            </div>
+          </div>
           <span class="shp-cat-tag">🦴 Free Animations · ${pack.clips.length} Clips</span>
           <h1>${esc(pack.name)}</h1>
           <div class="shp-item__price">Free</div>
@@ -406,6 +553,21 @@ function renderAnimationPack(container, pack) {
     </div>
   `;
   container.appendChild(root);
+  wireHeroBanner(root);
+
+  const clipCards = Array.from(root.querySelectorAll('[data-clip-card]'));
+  const viewer = mountAnimationPackViewer(root.querySelector('[data-apv-mount]'), pack, {
+    onClipChange(idx) {
+      clipCards.forEach((card, i) => card.classList.toggle('is-playing', i === idx));
+    },
+  });
+
+  root.querySelectorAll('[data-clip-preview]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      const idx = Number(btn.dataset.clipPreview) || 0;
+      viewer.selectClip(idx, { pauseAutoCycle: true });
+    });
+  });
 
   const basket = mountBasketDrawer(root);
   root.querySelector('[data-add-basket]')?.addEventListener('click', (e) => {
@@ -424,6 +586,340 @@ function renderAnimationPack(container, pack) {
     e.currentTarget.textContent = '✓ Added to basket';
   });
 
+  return () => {
+    viewer.destroy();
+    basket.destroy();
+  };
+}
+
+function renderImagePack(container, p) {
+  const priceLabel = imagePackPriceLabel(p);
+  document.title = `${p.name}: ${p.count} AI Images (${priceLabel}) · Asset Bench Shop`;
+  const cover = versionedUrl(p.cover, '20261213');
+  const previews = imagePackPreviews(p).map((u) => versionedUrl(u, '20261213'));
+  const root = document.createElement('div');
+  root.className = 'vlt shp-item-page';
+  root.innerHTML = `
+    <div class="container shp-item">
+      <nav class="shp-crumbs" aria-label="Breadcrumb">
+        <a href="/shop">← Shop</a>
+        <span aria-hidden="true">›</span>
+        <a href="/shop?tab=images">AI Art Packs</a>
+        <span aria-hidden="true">›</span>
+        <span>${esc(p.name)}</span>
+      </nav>
+
+      ${heroBannerHtml(cover, `${p.name}: ${p.count} AI-generated images`, { wide: true })}
+
+      <div class="shp-item__grid">
+        <div class="shp-item__media">
+          <figure class="shp-item__single">
+            <img src="${esc(cover)}" alt="${esc(p.name)}: ${p.count} AI-generated images" loading="eager" />
+          </figure>
+        </div>
+
+        <aside class="shp-item__info">
+          <div class="shp-tag-row">
+            <span class="shp-cat-tag">🖼 AI Art Pack · ${p.count} images</span>
+            <span class="shp-ai-badge">AI generated</span>
+          </div>
+          <h1>${esc(p.name)}</h1>
+          <div class="shp-item__price">${esc(priceLabel)} <small>one-off · instant download</small></div>
+          <p class="shp-item__desc">${esc(imagePackDescription(p))}</p>
+          <dl class="shp-item__specs">
+            <div><dt>Images</dt><dd>${p.count} PNG files in one ZIP</dd></div>
+            <div><dt>Themes</dt><dd>${esc(p.themes.join(' · '))}</dd></div>
+            <div><dt>Content</dt><dd>AI generated content · hand-checked (no logos or watermarks in ZIP)</dd></div>
+            <div><dt>Licence</dt><dd>Commercial use · no reselling the images as they are</dd></div>
+            <div><dt>Delivery</dt><dd>Download link straight after payment (valid 24 hours)</dd></div>
+          </dl>
+          <div class="shp-item__actions">
+            <button type="button" class="vlt-btn vlt-btn--gold" data-buy-now>🔒 Buy now · ${esc(priceLabel)}</button>
+            <button type="button" class="vlt-btn vlt-btn--ghost" data-add-basket>Add to basket</button>
+          </div>
+        </aside>
+      </div>
+
+      <section class="shp-preview-gal" aria-label="Watermarked sample previews">
+        <div class="shp-preview-gal__head">
+          <div>
+            <h2>Browse Sample Images <span>(${previews.length} of ${p.count})</span></h2>
+            <p>Watermarked low-res previews for browsing — click any image to inspect. All ${p.count} full-resolution unwatermarked PNGs are delivered instantly in the ZIP.</p>
+          </div>
+          <span class="shp-preview-gal__pill">Watermarked Preview · Unwatermarked in ZIP</span>
+        </div>
+        <div class="shp-preview-gal__grid">
+          ${previews
+            .map(
+              (src, i) => `
+            <button type="button" class="shp-preview-card" data-preview-idx="${i}" aria-label="Preview sample ${i + 1} of ${previews.length}">
+              <img src="${esc(src)}" alt="${esc(p.name)} — watermarked sample ${i + 1}" loading="lazy" decoding="async" width="640" height="360" draggable="false" />
+              <span class="shp-preview-card__num">${String(i + 1).padStart(2, '0')}</span>
+            </button>`
+            )
+            .join('')}
+        </div>
+      </section>
+    </div>
+
+    <dialog class="shp-preview-lb" data-preview-lb aria-label="Watermarked image preview">
+      <div class="shp-preview-lb__box">
+        <div class="shp-preview-lb__bar">
+          <strong data-lb-label>${esc(p.name)} · Preview 01 / ${String(previews.length).padStart(2, '0')}</strong>
+          <div class="shp-preview-lb__acts">
+            <button type="button" class="shp-preview-lb__buy" data-lb-buy>🔒 Buy Full Pack · ${esc(priceLabel)}</button>
+            <button type="button" class="shp-preview-lb__close" data-lb-close aria-label="Close preview">× Close</button>
+          </div>
+        </div>
+        <div class="shp-preview-lb__stage">
+          <button type="button" class="shp-preview-lb__nav shp-preview-lb__nav--prev" data-lb-prev aria-label="Previous image">‹</button>
+          <img data-lb-img alt="" draggable="false" />
+          <button type="button" class="shp-preview-lb__nav shp-preview-lb__nav--next" data-lb-next aria-label="Next image">›</button>
+        </div>
+        <p class="shp-preview-lb__note">Watermarked preview · Purchasing unlocks all ${p.count} clean, full-resolution PNG files in one instant ZIP download.</p>
+      </div>
+    </dialog>
+  `;
+  container.appendChild(root);
+  wireHeroBanner(root);
+
+  const basket = mountBasketDrawer(root);
+  const add = () => addToBasket({
+    id: p.id,
+    slug: p.id,
+    name: `${p.name} (${p.count} AI images)`,
+    category: 'AI Image Pack',
+    priceLabel,
+    priceNum: Number(p.priceGbp),
+    image: cover,
+    actionHref: `/shop/${p.id}`,
+    actionLabel: 'View',
+    single: true,
+  });
+  root.querySelector('[data-add-basket]')?.addEventListener('click', (e) => {
+    add();
+    e.currentTarget.textContent = '✓ Added to basket';
+  });
+  // Buy now: puts the pack in the basket (no duplicates) and opens the basket to check out.
+  root.querySelector('[data-buy-now]')?.addEventListener('click', () => {
+    add();
+    openGlobalBasket();
+  });
+
+  // Watermarked gallery lightbox navigation
+  const lb = root.querySelector('[data-preview-lb]');
+  const lbImg = root.querySelector('[data-lb-img]');
+  const lbLabel = root.querySelector('[data-lb-label]');
+  let activeIdx = 0;
+
+  const showPreview = (idx) => {
+    activeIdx = ((idx % previews.length) + previews.length) % previews.length;
+    lbImg.src = previews[activeIdx];
+    lbImg.alt = `${p.name} — watermarked sample ${activeIdx + 1}`;
+    lbLabel.textContent = `${p.name} · Preview ${String(activeIdx + 1).padStart(2, '0')} / ${String(previews.length).padStart(2, '0')}`;
+    if (!lb.open) lb.showModal();
+  };
+
+  root.querySelectorAll('[data-preview-idx]').forEach((btn) => {
+    btn.addEventListener('click', () => showPreview(Number(btn.dataset.previewIdx) || 0));
+  });
+  root.querySelector('[data-lb-prev]')?.addEventListener('click', () => showPreview(activeIdx - 1));
+  root.querySelector('[data-lb-next]')?.addEventListener('click', () => showPreview(activeIdx + 1));
+  root.querySelector('[data-lb-close]')?.addEventListener('click', () => lb?.close());
+  root.querySelector('[data-lb-buy]')?.addEventListener('click', () => {
+    lb?.close();
+    add();
+    openGlobalBasket();
+  });
+  lb?.addEventListener('click', (e) => { if (e.target === lb) lb.close(); });
+  lb?.addEventListener('keydown', (e) => {
+    if (e.key === 'ArrowLeft') { e.preventDefault(); showPreview(activeIdx - 1); }
+    else if (e.key === 'ArrowRight') { e.preventDefault(); showPreview(activeIdx + 1); }
+  });
+  root.querySelector('.shp-preview-gal')?.addEventListener('contextmenu', (e) => {
+    if (e.target.tagName === 'IMG') e.preventDefault();
+  });
+  lbImg?.addEventListener('contextmenu', (e) => e.preventDefault());
+
+  return () => basket.destroy();
+}
+
+function renderCharacterKit(container, item) {
+  const priceNum = Number(item.price) || 5;
+  const priceLabel = `£${priceNum.toFixed(2).replace(/\.00$/, '')}`;
+  const cover = img(item.id, false, item.live || VAULT_ASSET_VERSION);
+  const previews = (item.previews || [{ label: item.name, src: cover }]).map((pr) => ({
+    label: pr.label,
+    src: versionedUrl(pr.src, item.live || VAULT_ASSET_VERSION),
+  }));
+  const heroes = Array.isArray(item.heroes) ? item.heroes : [];
+  const clips = Array.isArray(item.clips) ? item.clips : [];
+  const s = item.specs || {};
+  const unit = item.unitLabel || 'hero';
+  const units = `${unit}s`;
+  const kitBadge = item.kitBadge || `⚔️ 3D Character Kit · ${heroes.length || 4} Heroes`;
+  const variantsHeading = item.variantsHeading || `${heroes.length || 4} Included Heroes · One Shared Rig`;
+  const variantsNote = item.variantsNote || 'Every hero uses the exact same Mixamo-compatible humanoid skeleton, mesh & UV layout — swap outfits at runtime or share one Animator Controller.';
+
+  document.title = `${item.name} (${priceLabel}) — Rigged 3D Character Pack · Asset Bench Shop`;
+  const root = document.createElement('div');
+  root.className = 'vlt shp-item-page';
+  root.innerHTML = `
+    <div class="container shp-item">
+      <nav class="shp-crumbs" aria-label="Breadcrumb">
+        <a href="/shop">← Shop</a>
+        <span aria-hidden="true">›</span>
+        <a href="/shop?tab=characters">3D Characters</a>
+        <span aria-hidden="true">›</span>
+        <span>${esc(item.name)}</span>
+      </nav>
+
+      ${heroBannerHtml(cover, item.name, { wide: true, zoomable: true })}
+
+      <div class="shp-item__grid">
+        <div class="shp-item__media">
+          <figure class="shp-item__single" style="cursor:zoom-in" data-kit-main-wrap>
+            <img src="${esc(previews[0].src)}" alt="${esc(item.name)}" loading="eager" data-kit-main-img />
+          </figure>
+          <div class="shp-preview-gal__grid" style="margin-top:12px;grid-template-columns:repeat(auto-fill,minmax(130px,1fr));gap:8px;">
+            ${previews.map((pr, idx) => `
+              <button type="button" class="shp-preview-card${idx === 0 ? ' is-active' : ''}" data-kit-thumb="${idx}" aria-label="View ${esc(pr.label)}" style="aspect-ratio:16/10;">
+                <img src="${esc(pr.src)}" alt="${esc(pr.label)}" loading="lazy" decoding="async" style="object-fit:contain;background:#141a24;" />
+                <span class="shp-preview-card__num">${esc(pr.label.replace(/^[^—]+—\s*/i, ''))}</span>
+              </button>
+            `).join('')}
+          </div>
+
+          ${heroes.length ? `
+            <div class="shp-item__box" style="margin-top:18px;">
+              <h2>${esc(variantsHeading)}</h2>
+              <p class="shp-item__hint" style="margin:0 0 12px;">${esc(variantsNote)}</p>
+              <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(145px,1fr));gap:10px;">
+                ${heroes.map((h) => `
+                  <div style="border:1px solid var(--border,rgba(255,255,255,0.12));border-radius:10px;overflow:hidden;background:rgba(255,255,255,0.03);">
+                    <img src="${esc(versionedUrl(h.img, item.live || VAULT_ASSET_VERSION))}" alt="${esc(h.name)}" loading="lazy" style="width:100%;aspect-ratio:1;object-fit:contain;background:#141a24;display:block;" />
+                    <div style="padding:8px 10px;">
+                      <strong style="display:block;font-size:14px;">${esc(h.name)}</strong>
+                      <small style="opacity:0.72;font-size:12px;">${esc(h.role)}</small>
+                    </div>
+                  </div>
+                `).join('')}
+              </div>
+            </div>
+          ` : ''}
+
+          <div class="shp-item__box" style="margin-top:18px;">
+            <h2>What's Inside the ${esc(item.zipSizeLabel || 'ZIP')}</h2>
+            <ul class="shp-item__deliv">
+              <li><span>✓</span><strong>FBX/</strong> — ${heroes.length || 4} animated FBX ${esc(units)} (textures embedded) + ${heroes.length || 4} rigged no-animation FBX files ready for Mixamo or your own clips</li>
+              <li><span>✓</span><strong>GLB/</strong> — ${heroes.length || 4} single-file rigged &amp; animated glTF binaries for Godot 4, Three.js, Babylon.js &amp; web</li>
+              <li><span>✓</span><strong>Textures/</strong> — 2K PBR PNG maps per ${esc(unit)} (BaseColor, Normal, Roughness, Metallic)</li>
+              <li><span>✓</span><strong>Animations (${clips.length} per ${esc(unit)} · 30 fps)</strong> — ${esc(clips.join(', '))}</li>
+              <li><span>✓</span><strong>Docs &amp; Licence</strong> — Quick-start guides for Unity, Unreal Engine, Godot 4, Three.js &amp; Blender + commercial LICENSE.txt</li>
+            </ul>
+          </div>
+        </div>
+
+        <aside class="shp-item__info">
+          <div class="shp-tag-row">
+            <span class="shp-cat-tag">${esc(kitBadge)}</span>
+            <span class="shp-ai-badge">AI generated</span>
+          </div>
+          <h1>${esc(item.name)}</h1>
+          <div class="shp-item__price">${esc(priceLabel)} <small>one-off · instant ${esc(item.zipSizeLabel || 'ZIP')} download</small></div>
+          <p class="shp-item__desc">${esc(item.description || item.tagline)}</p>
+          <dl class="shp-item__specs">
+            <div><dt>Characters</dt><dd>${esc(s.characters || '4 heroes')}</dd></div>
+            <div><dt>Geometry</dt><dd>${esc(s.geometry || '9,871 quad faces / hero')}</dd></div>
+            <div><dt>Rig</dt><dd>${esc(s.rigDetails || 'Humanoid, Mixamo-compatible')}</dd></div>
+            <div><dt>Animations</dt><dd>${clips.length} clips per ${esc(unit)} (30 fps): ${esc(clips.join(' · '))}</dd></div>
+            <div><dt>Textures</dt><dd>${esc(s.textures || `2K PBR maps per ${unit}`)}</dd></div>
+            <div><dt>Formats</dt><dd>${esc(s.formats || 'FBX · GLB · PNG')}</dd></div>
+            <div><dt>Engines</dt><dd>${esc(s.compatibility || 'Unity, Unreal 5, Godot 4, Blender, Three.js')}</dd></div>
+            <div><dt>Content</dt><dd>AI generated (AI-assisted 3D, finished by seller)</dd></div>
+            <div><dt>Licence</dt><dd>${esc(s.licenceTerms || 'Commercial use · no resale')}</dd></div>
+            <div><dt>Delivery</dt><dd>Signed ZIP download straight after Stripe checkout (valid 24 hours)</dd></div>
+          </dl>
+          <div class="shp-item__actions">
+            <button type="button" class="vlt-btn vlt-btn--gold" data-buy-now>🔒 Buy now · ${esc(priceLabel)}</button>
+            <button type="button" class="vlt-btn vlt-btn--ghost" data-add-basket>Add to basket</button>
+          </div>
+          ${payMethodsHtml('sws-paymethods')}
+          <p class="shp-item__hint">Want to add even more moves? Drop any ${esc(unit)}'s FBX into <a href="/fbx-retarget-animation">FBX Retarget Animation →</a> or inspect clips in <a href="/animation-inspector">Animation Inspector →</a></p>
+        </aside>
+      </div>
+    </div>
+
+    <dialog class="shp-preview-lb" data-kit-lb aria-label="Preview gallery">
+      <div class="shp-preview-lb__box">
+        <div class="shp-preview-lb__bar">
+          <strong data-lb-label>${esc(previews[0].label)}</strong>
+          <div class="shp-preview-lb__acts">
+            <button type="button" class="shp-preview-lb__buy" data-lb-buy>🔒 Buy Full Kit · ${esc(priceLabel)}</button>
+            <button type="button" class="shp-preview-lb__close" data-lb-close aria-label="Close preview">× Close</button>
+          </div>
+        </div>
+        <div class="shp-preview-lb__stage">
+          <button type="button" class="shp-preview-lb__nav shp-preview-lb__nav--prev" data-lb-prev aria-label="Previous preview">‹</button>
+          <img data-lb-img alt="" />
+          <button type="button" class="shp-preview-lb__nav shp-preview-lb__nav--next" data-lb-next aria-label="Next preview">›</button>
+        </div>
+      </div>
+    </dialog>
+  `;
+  container.appendChild(root);
+  wireHeroBanner(root);
+
+  const basket = mountBasketDrawer(root);
+  const add = () => addToBasket({
+    id: item.id,
+    slug: item.id,
+    name: item.name,
+    category: '3D Character Kit',
+    priceLabel,
+    priceNum,
+    image: img(item.id, true, item.live || VAULT_ASSET_VERSION),
+    actionHref: `/shop/${encodeURIComponent(item.id)}`,
+    actionLabel: `Buy · ${priceLabel}`,
+    single: true,
+  });
+
+  root.querySelector('[data-add-basket]')?.addEventListener('click', (e) => {
+    add();
+    e.currentTarget.textContent = '✓ Added to basket';
+  });
+  root.querySelector('[data-buy-now]')?.addEventListener('click', () => {
+    add();
+    openGlobalBasket();
+  });
+
+  const mainImg = root.querySelector('[data-kit-main-img]');
+  const thumbs = [...root.querySelectorAll('[data-kit-thumb]')];
+  const lb = root.querySelector('[data-kit-lb]');
+  const lbImg = root.querySelector('[data-lb-img]');
+  const lbLabel = root.querySelector('[data-lb-label]');
+  let activeIdx = 0;
+
+  const setActive = (idx, openModal = false) => {
+    activeIdx = ((idx % previews.length) + previews.length) % previews.length;
+    const cur = previews[activeIdx];
+    if (mainImg) { mainImg.src = cur.src; mainImg.alt = cur.label; }
+    thumbs.forEach((t, i) => t.classList.toggle('is-active', i === activeIdx));
+    if (lbImg) { lbImg.src = cur.src; lbImg.alt = cur.label; }
+    if (lbLabel) lbLabel.textContent = `${cur.label} (${String(activeIdx + 1).padStart(2, '0')} / ${String(previews.length).padStart(2, '0')})`;
+    if (openModal && lb && !lb.open) lb.showModal();
+  };
+
+  thumbs.forEach((btn) => btn.addEventListener('click', () => setActive(Number(btn.dataset.kitThumb) || 0, false)));
+  root.querySelector('[data-kit-main-wrap]')?.addEventListener('click', () => setActive(activeIdx, true));
+  root.querySelector('[data-hero-zoom]')?.addEventListener('click', () => setActive(0, true));
+  root.querySelector('[data-hero-zoom]')?.addEventListener('keydown', (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); setActive(0, true); } });
+  root.querySelector('[data-lb-prev]')?.addEventListener('click', () => setActive(activeIdx - 1, true));
+  root.querySelector('[data-lb-next]')?.addEventListener('click', () => setActive(activeIdx + 1, true));
+  root.querySelector('[data-lb-close]')?.addEventListener('click', () => lb?.close());
+  root.querySelector('[data-lb-buy]')?.addEventListener('click', () => { lb?.close(); add(); openGlobalBasket(); });
+  lb?.addEventListener('click', (e) => { if (e.target === lb) lb.close(); });
+
   return () => basket.destroy();
 }
 
@@ -437,10 +933,32 @@ export function render(container, params = {}) {
     return renderAnimationPack(container, animPack);
   }
 
+  // 0b. AI Image Packs
+  const imagePack = getImagePack(slug);
+  if (imagePack) {
+    return renderImagePack(container, imagePack);
+  }
+
+  // 0c. Multi-Hero Character Kits (private R2 ZIP packs)
+  const charKit = ASSETS.find((a) => a.kind === 'character-kit' && a.id === slug && !isTestingItem(a));
+  if (charKit) {
+    return renderCharacterKit(container, charKit);
+  }
+
   // 1. 3D Models (built-in or live) -> full ModelPage with specs, 3D viewer & animation buttons
   const model = ASSETS.find((a) => isModel(a) && a.id === slug && !isTestingItem(a));
   if (model) {
     return renderModelPage(container, { id: model.id });
+  }
+
+  // 1b. 🗺 Isometric maps
+  const map = ASSETS.find((a) => a.cat === 'maps' && a.sub === 'maps' && a.id === slug && !isTestingItem(a) && (Number(a.price) > 0 || (Number(a.price) === 0 && a.downloadZip)));
+  if (map) {
+    return renderMapPage(container, map);
+  }
+  const newsArt = ASSETS.find((a) => isNewsArtPack(a) && a.id === slug && !isTestingItem(a) && Number(a.price) > 0);
+  if (newsArt) {
+    return renderMapPage(container, newsArt);
   }
 
   // 2. Colouring Pages
@@ -471,6 +989,7 @@ export function render(container, params = {}) {
     </section>
   `;
   container.appendChild(root);
+  wireHeroBanner(root);
   document.title = 'Product not found — Asset Bench Shop';
   return () => {};
 }

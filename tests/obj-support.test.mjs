@@ -45,7 +45,7 @@ test('all target 3D tools register acceptedFormats and OBJ flags in tools.js', (
   for (const id of ['optimise-glb', 'reduce-polys', 'generate-lods']) {
     assert.equal(getToolById(id).objOutput, true, `${id} must set objOutput: true`);
   }
-  const nativeObjTools = ['glb-builder', 'thumbnail-maker', 'motion-forge', 'mobile-ready-checker', 'model-to-iso-sprites', 'convert-files', 'variant-forge', 'texture-rewrapper', 'model-splitter', 'character-workshop', 'palm-bake'];
+  const nativeObjTools = ['glb-builder', 'thumbnail-maker', 'motion-forge', 'mobile-ready-checker', 'model-to-iso-sprites', 'convert-files', 'texture-rewrapper', 'model-splitter', 'character-workshop', 'palm-bake'];
   for (const id of nativeObjTools) {
     const t = getToolById(id);
     assert.ok(t?.acceptedFormats?.includes('OBJ'), `${id} acceptedFormats must include OBJ`);

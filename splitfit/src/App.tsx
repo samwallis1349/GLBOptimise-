@@ -1223,7 +1223,7 @@ export default function App() {
   }, [exportFormat, modelStats.name]);
 
   return (
-    <div className="relative h-screen w-screen overflow-hidden bg-[#0E1218] text-slate-100 select-none">
+    <div className="relative h-screen w-screen overflow-hidden bg-[#0b0e15] text-[#f1f5f9] select-none">
       {/* Full-Bleed Real-Time 3D Print Bed Viewport */}
       <SplitterViewport
         ref={viewportRef}
@@ -1290,10 +1290,10 @@ export default function App() {
           role="status"
           className={`pointer-events-none fixed top-16 left-1/2 -translate-x-1/2 z-30 rounded-lg border px-4 py-2 text-xs font-medium shadow-xl ${
             toast.tone === 'error'
-              ? 'border-red-500/50 bg-[#1B1215] text-red-200'
+              ? 'border-rose-500/50 bg-[#1a1017] text-rose-200'
               : toast.tone === 'success'
-                ? 'border-amber-500/50 bg-[#181611] text-amber-200'
-                : 'border-white/15 bg-[#151921] text-slate-200'
+                ? 'border-emerald-400/50 bg-[#0d1c19] text-emerald-300'
+                : 'border-[#222c42] bg-[#111622] text-[#f1f5f9]'
           }`}
         >
           {toast.message}

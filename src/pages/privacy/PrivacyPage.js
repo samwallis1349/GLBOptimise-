@@ -25,7 +25,7 @@ import { openPrivacyChoices } from '../../shared/components/ConsentBanner.js';
  * describes it.
  */
 
-const UPDATED = '21 November 2026'; // Google AdSense advertising disclosure updated
+const UPDATED = '23 December 2026'; // Added Meshy (premium pipeline in the AI Game-Ready Optimiser)
 const SITE = 'www.assetbench.co.uk';
 
 const ext = (href, text) => `<a href="${href}" target="_blank" rel="noopener noreferrer">${text}</a>`;
@@ -149,7 +149,7 @@ export function render(container) {
       <section class="privacy-page__summary" aria-labelledby="privacy-summary">
         <h2 id="privacy-summary">In short</h2>
         <ul>
-          <li>The files you open in our tools are processed in your browser and are not uploaded to us.</li>
+          <li>Core browser tools process your files locally on your device. Optional AI features and the Cloud API send the submitted file or prompt to our server and AI sub-processors solely to produce your result.</li>
           <li>To run the free downloads, our server keeps a one-way hashed form of your IP address with your download counts and first-visit time.</li>
           <li>While Analytics is on, we count how often each tool is opened, without storing who opened it.</li>
           <li>Payments go through Stripe, and donations through PayPal.</li>
@@ -161,10 +161,25 @@ export function render(container) {
 
       <h2 id="files">Your files</h2>
       <p>
-        ${APP_NAME}’s tools run inside your web browser. The models, textures and images you open are read and
-        processed on your own device, and our code does not send them to us or anyone else. Some tools keep a copy
-        of a model in your browser’s own storage so you can pass it to another tool (see
-        <a href="#storage">Browser storage</a>).
+        ${APP_NAME}’s core browser tools run inside your web browser. The models, textures and images you open in those
+        tools are read and processed on your own device. Some tools keep a temporary copy of a model in your browser’s
+        own storage so you can pass it to another tool (see <a href="#storage">Browser storage</a>).
+      </p>
+      <p>
+        <strong>Optional AI features and the Cloud API:</strong> if you choose to use an AI feature (such as
+        ColouringStudio AI generation, VectorForge AI, Pack PBR AI, Icon Generator AI, the Shop Listing Writer, AI naming in GLB Inspector, the Robot Lair, or the AI fix
+        plan / search) or call the AssetBench Cloud API (<code>/api/v1/*</code>), the submitted file, prompt or check
+        summary is sent over HTTPS to our Cloudflare Worker and, where you choose a third-party AI model, to the
+        relevant AI provider (Cloudflare Workers AI, OpenAI or Anthropic) solely to generate your output. Submitted
+        files are not retained by our code after the response is returned (except where you explicitly submit artwork
+        through the Robot Lair inbox).
+      </p>
+      <p>
+        <strong>Premium pipeline (Meshy):</strong> if you press “Send to Meshy” in the AI Game-Ready Optimiser, your
+        model, or pictures of it if you choose Remake, is sent through our Cloudflare Worker to Meshy, which rigs and
+        animates it. We keep the run’s progress for up to 3 days and the payment pass for up to 30 days, but not your
+        model. Meshy handles the files it receives under its own privacy policy. Nothing is sent unless you press that
+        button.
       </p>
       <p>
         Your browser still talks to servers to load the site itself, to run the free downloads and licence checks, and,
@@ -220,6 +235,21 @@ export function render(container) {
         signed up and when, on our Cloudflare storage, and use it only to email you about new free models and tool
         updates. Giving it is optional: the download works without it. To unsubscribe, reply to any of our emails
         or contact us, and we'll delete your address.
+      </p>
+
+      <h3>Indie Games Showcase (developers &amp; players)</h3>
+      <p>
+        Developers who submit a game on <a href="/games">/games</a> provide a studio name, contact email (used for
+        Stripe receipts and single-use passwordless magic-link sign-in via Resend), showcase cover/screenshot images
+        (stored in Cloudflare R2), and external HTTPS build links (stored AES-256-GCM encrypted in Cloudflare KV and
+        never exposed in public HTML or JSON). Signing into the Developer Portal sets one strictly necessary
+        <code>HttpOnly; Secure; SameSite=Lax</code> session cookie (<code>__ab_games_dev</code>) for 2 hours.
+      </p>
+      <p>
+        Players downloading games do not need an account. Our <code>/dl/</code> download gateway uses a salted one-way
+        hash of the visitor’s IP address solely to enforce hourly anti-abuse download limits and sends
+        <code>Referrer-Policy: no-referrer</code>. Optional game-update alert emails or safety reports are used only
+        for that purpose and deleted on request.
       </p>
 
       <h3>Donations</h3>
@@ -285,7 +315,7 @@ export function render(container) {
 
       <h2 id="cookies">Cookies and similar technologies</h2>
       <ul>
-        <li><strong>Necessary:</strong> the trial, licence and privacy-choice storage above, which the site needs to work. Cloudflare may also use strictly necessary security cookies to protect the site from abuse, as described in its ${ext('https://www.cloudflare.com/cookie-policy/', 'cookie policy')}.</li>
+        <li><strong>Necessary:</strong> the trial, licence and privacy-choice storage above, plus the 2-hour <code>__ab_games_dev</code> session cookie if you sign into the Indie Games Developer Portal. Cloudflare may also use strictly necessary security cookies to protect the site from abuse, as described in its ${ext('https://www.cloudflare.com/cookie-policy/', 'cookie policy')}.</li>
         <li><strong>Preferences:</strong> the other browser storage above, which remembers your settings and saved models on your device.</li>
         <li><strong>Analytics (on by default, with opt-out):</strong> Cloudflare Web Analytics, which Cloudflare says works without cookies, and aggregate tool-usage counts. Switch it off at any time using “Privacy choices” in the footer.</li>
         <li><strong>Advertising (your choice):</strong> none at the moment. If Google ads are added, Google and its partners may place or read cookies and similar technologies, as described under <a href="#advertising">Advertising</a>.</li>
@@ -315,13 +345,17 @@ export function render(container) {
         Area and Switzerland will also be asked through Google’s consent message.
       </p>
 
-      <h2 id="third-parties">Who else is involved</h2>
+      <h2 id="third-parties">Sub-processors and who else is involved</h2>
       <ul>
-        <li><strong>Cloudflare:</strong> hosts the site, runs the trial and usage-count server, stores trial records and provides visitor statistics.</li>
-        <li><strong>Stripe:</strong> takes payment for one-time licences and subscriptions (Full Access and Team), and sends receipts, which show your licence key.</li>
-        <li><strong>PayPal:</strong> processes donations.</li>
+        <li><strong>Cloudflare (Workers, KV, R2, Workers AI, Web Analytics):</strong> hosts the site, runs server endpoints, stores hashed trial/usage/licence records and private packs, provides free AI inference, and collects privacy-focused visitor statistics (${ext('https://www.cloudflare.com/privacypolicy/', 'privacy policy')}).</li>
+        <li><strong>Stripe:</strong> takes payment for one-time licences, subscriptions, Shop orders and packs, and issues receipts (${ext('https://stripe.com/privacy', 'privacy policy')}).</li>
+        <li><strong>OpenAI:</strong> processes image and prompt inputs only when you explicitly run an OpenAI-powered AI feature (such as Pro AI colouring or Robot Lair Sunburst) (${ext('https://openai.com/policies/privacy-policy', 'privacy policy')}).</li>
+        <li><strong>Anthropic:</strong> processes image and prompt inputs only when you explicitly run a Claude-powered AI feature (${ext('https://www.anthropic.com/legal/privacy', 'privacy policy')}).</li>
+        <li><strong>Meshy:</strong> remakes, rigs and animates a model only when you press “Send to Meshy” in the AI Game-Ready Optimiser (${ext('https://www.meshy.ai/privacy-policy', 'privacy policy')}).</li>
+        <li><strong>Resend:</strong> delivers transactional licence-key emails when you purchase or request a key resend (${ext('https://resend.com/legal/privacy-policy', 'privacy policy')}).</li>
+        <li><strong>PayPal:</strong> processes optional donations (${ext('https://www.paypal.com/uk/legalhub/privacy-full', 'privacy statement')}).</li>
         <li><strong>jsDelivr</strong> and <strong>Google Fonts</strong>: deliver code libraries and fonts used by some tools.</li>
-        <li><strong>Google AdSense</strong>: only once advertising is switched on (see <a href="#advertising">Advertising</a>).</li>
+        <li><strong>Google AdSense</strong>: serves advertising when enabled, with personalised ads gated on UK/EEA consent (see <a href="#advertising">Advertising</a>).</li>
       </ul>
       <p>
         These providers may process information outside the UK. Where they do, they are responsible for doing so

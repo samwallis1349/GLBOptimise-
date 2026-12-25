@@ -22,11 +22,14 @@ import { emitSitePulse } from './SitePulseBus.js';
 const USAGE_API = '/api/usage';
 const LOCAL_KEY = 'assetbench_usage_v1';
 const LOCAL_RUNS_KEY = 'assetbench_runs_local_v1';
+const LOCAL_DOWNLOADS_KEY = 'assetbench_downloads_local_v1';
 const SENT_KEY = 'assetbench_usage_sent_v2'; // { toolId: last open reported, ms }
 const VISIT_MS = 30 * 60 * 1000;
 const RUN_GAP_MS = 3000; // one pick that fires both change and drop counts once
+const DOWNLOAD_GAP_MS = 4000; // multi-file save (e.g. ZIP + PNGs) counts once
 const CACHE_KEY = 'assetbench_usage_cache_v1';
 const CACHE_RUNS_KEY = 'assetbench_runs_cache_v1';
+const CACHE_DOWNLOADS_KEY = 'assetbench_downloads_cache_v1';
 
 function read(key) {
   try {
@@ -95,6 +98,38 @@ export function recordToolRun(toolId) {
   report(toolId, 'run').catch(() => {});
 }
 
+const lastDownloadAt = new Map();
+/** Records one file download/export from a tool. Fire-and-forget. */
+export function recordToolDownload(toolId) {
+  if (!toolId) return;
+  const now = Date.now();
+  const key = `tool:${toolId}`;
+  if (now - (lastDownloadAt.get(key) || 0) < DOWNLOAD_GAP_MS) return;
+  lastDownloadAt.set(key, now);
+  if (!shouldCount()) return;
+  const localDownloads = read(LOCAL_DOWNLOADS_KEY);
+  localDownloads[toolId] = (localDownloads[toolId] ?? 0) + 1;
+  write(LOCAL_DOWNLOADS_KEY, localDownloads);
+  report(toolId, 'download').catch(() => {});
+}
+
+/** Records one non-tool download (Vault GLB, animation pack, extension ZIP, etc.). Fire-and-forget. */
+export function recordItemDownload(item, { name = '', category = 'Asset' } = {}) {
+  const cleanItem = String(item || '').trim().toLowerCase().replace(/[^a-z0-9._:/-]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 118);
+  if (!cleanItem) return;
+  const now = Date.now();
+  const key = `item:${cleanItem}`;
+  if (now - (lastDownloadAt.get(key) || 0) < DOWNLOAD_GAP_MS) return;
+  lastDownloadAt.set(key, now);
+  if (!shouldCount()) return;
+  fetch(USAGE_API, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ kind: 'item_download', item: cleanItem, name: String(name || cleanItem).slice(0, 120), category: String(category || 'Asset').slice(0, 48) }),
+    keepalive: true,
+  }).catch(() => {});
+}
+
 // One listener for every tool: a file picked (any <input type=file>) or dropped on the page while a tool
 // is on screen. Capture phase, so it still counts when a tool's drop zone stops the event.
 let installed = false;
@@ -124,12 +159,20 @@ export function cachedUsageCounts() {
 }
 
 let lastFetchedRuns = null;
+let lastFetchedDownloads = null;
 
 /** The last run counts seen, available synchronously for tool cards. */
 export function cachedUsageRuns() {
   if (lastFetchedRuns && Object.keys(lastFetchedRuns).length) return lastFetchedRuns;
   const cached = read(CACHE_RUNS_KEY);
   return Object.keys(cached).length ? cached : read(LOCAL_RUNS_KEY);
+}
+
+/** The last download counts seen per tool, available synchronously. */
+export function cachedUsageDownloads() {
+  if (lastFetchedDownloads && Object.keys(lastFetchedDownloads).length) return lastFetchedDownloads;
+  const cached = read(CACHE_DOWNLOADS_KEY);
+  return Object.keys(cached).length ? cached : read(LOCAL_DOWNLOADS_KEY);
 }
 
 /** Formats a run count cleanly (e.g. "0 runs", "1 run", "1,240 runs"). */
@@ -149,6 +192,10 @@ export async function fetchUsageCounts() {
     if (data.runs && typeof data.runs === 'object') {
       lastFetchedRuns = data.runs;
       write(CACHE_RUNS_KEY, data.runs);
+    }
+    if (data.downloads && typeof data.downloads === 'object') {
+      lastFetchedDownloads = data.downloads;
+      write(CACHE_DOWNLOADS_KEY, data.downloads);
     }
     return data.counts;
   } catch {

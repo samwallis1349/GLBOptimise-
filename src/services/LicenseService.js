@@ -21,6 +21,44 @@ const LICENSE_API = '/api/licenses';
 const STORAGE_KEY = 'assetbench_license_v1';
 const TOOL_STORAGE_KEY = 'assetbench_tool_licenses_v1';
 const SITE_PACK_STORAGE_KEY = 'assetbench_site_pack_v1';
+const OFFLINE_GRACE_MS = 7 * 86_400_000;
+const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+// In-memory server-verification ledger (cannot be spoofed via localStorage.setItem)
+const verifiedKeys = new Set();
+let validationBlocked = false;
+
+function isLiveProductionOrigin() {
+  if (typeof window === 'undefined' || typeof location === 'undefined') return false;
+  return !/^(localhost|127\.0\.0\.1|\[::1\]|)$/.test(location.hostname || '');
+}
+
+function isBrowserOffline() {
+  return typeof navigator !== 'undefined' && navigator.onLine === false;
+}
+
+/**
+ * Prevents trivial localStorage spoofing (e.g. `localStorage.setItem('assetbench_license_v1', '{"key":"x","valid":true}')`).
+ * - Always accepts keys freshly activated/revalidated by the Worker in this page session.
+ * - On live production origins, rejects obviously forged records lacking a server activation structure or when
+ *   the visitor deliberately blocks `/api/licenses/validate` while online.
+ * - Preserves 7-day offline grace for genuinely activated paying customers when truly offline.
+ */
+function isTrustedLicenseEntry(entry) {
+  if (!entry?.valid || !entry?.key) return false;
+  if (verifiedKeys.has(entry.key)) return true;
+  if (!isLiveProductionOrigin()) return true;
+  const hasServerShape = Boolean(entry.admin || (typeof entry.instanceId === 'string' && UUID_RE.test(entry.instanceId)));
+  const recentCheck = Number.isFinite(entry.checkedAt) && (Date.now() - entry.checkedAt) < OFFLINE_GRACE_MS;
+  if (!hasServerShape || !recentCheck) return false;
+  if (validationBlocked && !isBrowserOffline()) return false;
+  return true;
+}
+
+export function __resetLicenseVerificationForTest() {
+  verifiedKeys.clear();
+  validationBlocked = false;
+}
 
 function notifyLicenseChange() {
   if (typeof window !== 'undefined') window.dispatchEvent(new CustomEvent('assetbench:uses'));
@@ -92,7 +130,7 @@ function sitePackUsedOf(entry) {
 }
 
 function sitePackLeftOf(entry) {
-  if (!entry?.valid) return 0;
+  if (!isTrustedLicenseEntry(entry)) return 0;
   return Math.max(0, sitePackLimitOf(entry) - sitePackUsedOf(entry));
 }
 
@@ -209,7 +247,7 @@ export function toolDownloadsInfo(toolId) {
 /** True if this browser holds a valid unlimited single-tool licence for `toolId`. */
 export function hasToolLicense(toolId) {
   if (!toolId) return false;
-  return toolEntries(readToolLicenses()[toolId]).some((item) => Boolean(item?.valid));
+  return toolEntries(readToolLicenses()[toolId]).some((item) => isTrustedLicenseEntry(item));
 }
 
 /** Single-tool licences are unlimited and never exhaust. */
@@ -236,18 +274,18 @@ export function spendToolLicenseDownload() {
 /** True when this browser is unlocked with the owner's admin passcode (not a paying customer). */
 export function isAdminLicense() {
   const stored = readStored();
-  return Boolean(stored?.admin && stored?.valid);
+  return Boolean(stored?.admin && isTrustedLicenseEntry(stored));
 }
 
 export function hasStoredLicense() {
   const stored = readStored();
-  return Boolean(stored?.key && stored?.valid);
+  return isTrustedLicenseEntry(stored);
 }
 
 /** The stored license for display, e.g. { key, usage, limit }, or null. */
 export function getStoredLicense() {
   const stored = readStored();
-  return stored?.key && stored?.valid ? stored : null;
+  return isTrustedLicenseEntry(stored) ? stored : null;
 }
 
 export function clearStoredLicense() {
@@ -375,6 +413,7 @@ export async function activateLicense(licenseKey, requestedToolId = null) {
     const admin = await checkAdminCode(key);
     if (!admin.reachable) return { ok: false, error: 'Could not reach the license server. Check your connection and try again.' };
     if (!admin.ok) return { ok: false, error: admin.error || 'That key is not an Asset Bench license.' };
+    verifiedKeys.add(key);
     writeStored({ key, instanceId: null, admin: true, valid: true, usage: null, limit: null, checkedAt: Date.now() });
     notifyLicenseChange();
     return { ok: true };
@@ -392,12 +431,15 @@ export async function activateLicense(licenseKey, requestedToolId = null) {
   }
 
   const instanceId = result.data.instance?.id ?? null;
+  const proof = result.data.proof ?? null;
   const meta = result.data.meta;
 
   if (isOurProduct(meta)) {
+    verifiedKeys.add(key);
     writeStored({
       key,
       instanceId,
+      proof,
       plan: meta.product_id,
       valid: true,
       usage: result.data.license_key?.activation_usage ?? null,
@@ -419,8 +461,9 @@ export async function activateLicense(licenseKey, requestedToolId = null) {
       if (instanceId) postForm('deactivate', { license_key: key, instance_id: instanceId }).catch(() => {});
       return { ok: false, error: `All ${downloadsLimit} downloads on this key have been used.` };
     }
+    verifiedKeys.add(key);
     const existing = readSitePackLicense();
-    const fresh = { key, instanceId, valid: true, downloadsLimit, downloadsUsed, checkedAt: Date.now() };
+    const fresh = { key, instanceId, proof, valid: true, downloadsLimit, downloadsUsed, checkedAt: Date.now() };
     if (existing?.valid && existing.key !== key && sitePackLeftOf(existing) > 0) {
       const queued = Array.isArray(existing.queued) ? existing.queued.filter((q) => q?.valid && sitePackLeftOf(q) > 0) : [];
       writeSitePackLicense({ ...existing, queued: [...queued, fresh] });
@@ -450,8 +493,9 @@ export async function activateLicense(licenseKey, requestedToolId = null) {
       return { ok: false, error: `That key is for ${boundName}, not ${targetName}.` };
     }
 
+    verifiedKeys.add(key);
     const all = readToolLicenses();
-    all[toolId] = { key, instanceId, valid: true, unlimited: true, checkedAt: Date.now() };
+    all[toolId] = { key, instanceId, proof, valid: true, unlimited: true, checkedAt: Date.now() };
     writeToolLicenses(all);
     notifyLicenseChange();
     return { ok: true, toolId };
@@ -529,7 +573,16 @@ export async function revalidateStoredLicense() {
   if (stored.admin) {
     // Re-ask the Worker, so changing the ADMIN_UNLOCK_KEY secret locks every browser that used the old passcode.
     const admin = await checkAdminCode(stored.key);
-    if (admin.reachable && !admin.error) writeStored({ ...stored, valid: admin.ok, checkedAt: Date.now() });
+    if (admin.reachable && !admin.error) {
+      validationBlocked = false;
+      if (admin.ok) verifiedKeys.add(stored.key);
+      else verifiedKeys.delete(stored.key);
+      writeStored({ ...stored, valid: admin.ok, checkedAt: Date.now() });
+      notifyLicenseChange();
+    } else if (!admin.reachable && !isBrowserOffline()) {
+      validationBlocked = true;
+      notifyLicenseChange();
+    }
     return;
   }
 
@@ -537,10 +590,15 @@ export async function revalidateStoredLicense() {
     const params = { license_key: stored.key };
     if (stored.instanceId) params.instance_id = stored.instanceId;
     const result = await postForm('validate', params);
-    if (result.ok && typeof result.data?.valid === 'boolean') {
+    // Handle BOTH 200 and 404 ({ valid: false }) so forged/unknown keys pasted into localStorage are immediately revoked!
+    if (typeof result.data?.valid === 'boolean') {
+      validationBlocked = false;
       const nextValid = result.data.valid && isOurProduct(result.data.meta);
+      if (nextValid) verifiedKeys.add(stored.key);
+      else verifiedKeys.delete(stored.key);
       writeStored({
         ...stored,
+        proof: result.data.proof ?? stored.proof ?? null,
         plan: result.data.meta?.product_id ?? stored.plan ?? LICENSE_PRODUCT_ID,
         valid: nextValid,
         usage: result.data.license_key?.activation_usage ?? stored.usage,
@@ -550,7 +608,10 @@ export async function revalidateStoredLicense() {
       if (nextValid !== stored.valid) notifyLicenseChange();
     }
   } catch {
-    /* offline or API hiccup — trust the last known state */
+    if (!isBrowserOffline()) {
+      validationBlocked = true;
+      notifyLicenseChange();
+    }
   }
 }
 
@@ -564,10 +625,15 @@ async function revalidateToolLicenses() {
       const params = { license_key: item.key };
       if (item.instanceId) params.instance_id = item.instanceId;
       const result = await postForm('validate', params);
-      if (result.ok && typeof result.data?.valid === 'boolean') {
+      if (typeof result.data?.valid === 'boolean') {
+        validationBlocked = false;
+        const nextValid = result.data.valid && (toolForProduct(result.data.meta, toolId) === toolId || isSingleToolProduct(result.data.meta));
+        if (nextValid) verifiedKeys.add(item.key);
+        else verifiedKeys.delete(item.key);
         const next = {
           ...item,
-          valid: result.data.valid && (toolForProduct(result.data.meta, toolId) === toolId || isSingleToolProduct(result.data.meta)),
+          proof: result.data.proof ?? item.proof ?? null,
+          valid: nextValid,
           unlimited: true,
           checkedAt: Date.now(),
         };
@@ -575,7 +641,10 @@ async function revalidateToolLicenses() {
         return next;
       }
     } catch {
-      /* offline or API hiccup — trust the last known state */
+      if (!isBrowserOffline()) {
+        validationBlocked = true;
+        changed = true;
+      }
     }
     return item;
   };
@@ -602,7 +671,11 @@ async function revalidateSitePackLicenses() {
       const params = { license_key: item.key };
       if (item.instanceId) params.instance_id = item.instanceId;
       const result = await postForm('validate', params);
-      if (result.ok && typeof result.data?.valid === 'boolean') {
+      if (typeof result.data?.valid === 'boolean') {
+        validationBlocked = false;
+        const nextValid = result.data.valid && isSitePackProduct(result.data.meta);
+        if (nextValid) verifiedKeys.add(item.key);
+        else verifiedKeys.delete(item.key);
         const downloadsLimit = Number.isFinite(result.data.license_key?.downloads_limit) && result.data.license_key.downloads_limit > 0
           ? result.data.license_key.downloads_limit
           : sitePackLimitOf(item);
@@ -610,7 +683,8 @@ async function revalidateSitePackLicenses() {
         const downloadsUsed = Math.min(downloadsLimit, Math.max(sitePackUsedOf(item), serverUsed));
         const next = {
           ...item,
-          valid: result.data.valid && isSitePackProduct(result.data.meta),
+          proof: result.data.proof ?? item.proof ?? null,
+          valid: nextValid,
           downloadsLimit,
           downloadsUsed,
           checkedAt: Date.now(),
@@ -619,7 +693,10 @@ async function revalidateSitePackLicenses() {
         return next;
       }
     } catch {
-      /* offline or API hiccup — trust the last known state */
+      if (!isBrowserOffline()) {
+        validationBlocked = true;
+        changed = true;
+      }
     }
     return item;
   };

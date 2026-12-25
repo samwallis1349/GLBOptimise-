@@ -1053,7 +1053,7 @@ export default function App() {
   }, [activeClipIndex, clips]);
 
   return (
-    <div className="relative h-screen w-screen overflow-hidden bg-[#060A13] select-none">
+    <div className="relative h-screen w-screen overflow-hidden bg-[#0b0e15] select-none">
       {/* Top Bar */}
       <TopBar
         activeTab={activeTab}
@@ -1098,14 +1098,14 @@ export default function App() {
 
       {/* Studio Viewport HUD Pill */}
       <div className="pointer-events-none fixed top-[66px] left-3 sm:left-5 z-10 flex flex-wrap items-center gap-2 max-w-[calc(100vw-24px)]">
-        <div className="pointer-events-auto inline-flex flex-wrap items-center gap-x-2 gap-y-1 rounded-full border border-white/[0.09] bg-[#0D1628]/90 px-3 py-1.5 text-[11px] text-slate-400 shadow-lg">
+        <div className="pointer-events-auto inline-flex flex-wrap items-center gap-x-2 gap-y-1 rounded-full border border-white/[0.09] bg-[#111622]/90 px-3 py-1.5 text-[11px] text-slate-400 shadow-lg">
           {isTempBaked ? (
             <span className="inline-flex items-center gap-1.5 font-semibold text-emerald-300">
               <span className="h-2 w-2 rounded-full bg-emerald-400 animate-pulse" />
               <span>Temp Baked</span>
             </span>
           ) : (
-            <span className="inline-flex items-center gap-1.5 font-medium text-red-300">
+            <span className="inline-flex items-center gap-1.5 font-medium text-amber-300">
               <span className="h-1.5 w-1.5 rounded-full bg-red-400" />
               <span>Live Edit</span>
             </span>
@@ -1115,7 +1115,7 @@ export default function App() {
             {characterStats.name}
           </span>
           <span className="hidden sm:inline text-white/20" aria-hidden="true">·</span>
-          <span className="hidden sm:inline font-mono-tabular text-red-400/90">{targetBoneName}</span>
+          <span className="hidden sm:inline font-mono-tabular text-amber-400/90">{targetBoneName}</span>
           <span className="text-white/20" aria-hidden="true">·</span>
           <span className="font-mono-tabular">
             {items.length} {items.length === 1 ? 'item' : 'items'}
@@ -1128,7 +1128,7 @@ export default function App() {
               <button
                 type="button"
                 onClick={() => handleExitTempBakePreview()}
-                className="font-semibold text-red-300 hover:text-red-200 underline underline-offset-2 cursor-pointer"
+                className="font-semibold text-amber-300 hover:text-red-200 underline underline-offset-2 cursor-pointer"
               >
                 Back to Edit
               </button>
@@ -1145,10 +1145,10 @@ export default function App() {
           role="status"
           className={`fixed top-[66px] right-3 sm:right-5 z-30 max-w-xs sm:max-w-sm rounded-xl border px-3.5 py-2 text-xs font-medium shadow-xl ${
             notice.tone === 'error'
-              ? 'border-red-500/40 bg-[#1B1214]/95 text-red-200'
+              ? 'border-amber-500/40 bg-[#1B1214]/95 text-red-200'
               : notice.tone === 'success'
                 ? 'border-emerald-500/35 bg-[#111A16]/95 text-emerald-200'
-                : 'border-white/15 bg-[#0D1628]/95 text-slate-200'
+                : 'border-white/15 bg-[#111622]/95 text-slate-200'
           }`}
         >
           {notice.message}

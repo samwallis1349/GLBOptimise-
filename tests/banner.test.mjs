@@ -152,7 +152,7 @@ test('banner authorization rejects unauthorized modification when secret is set'
   assert.equal(auth.status, 200);
   assert.equal((await auth.json()).ok, true);
 
-  // Authorized POST via query param ?key=
+  // SEC-06: query param ?key= is rejected so secrets never leak into URLs/logs
   const authQuery = await worker.fetch(
     req('/api/banner?key=super-secret-key-123', {
       method: 'POST',
@@ -160,7 +160,18 @@ test('banner authorization rejects unauthorized modification when secret is set'
     }),
     env
   );
-  assert.equal(authQuery.status, 200);
+  assert.equal(authQuery.status, 401);
+
+  // Authorized POST via x-api-key header
+  const authHeader = await worker.fetch(
+    req('/api/banner', {
+      method: 'POST',
+      headers: { 'x-api-key': 'super-secret-key-123' },
+      body: JSON.stringify({ name: 'header-post', title: 'Header Auth Post' }),
+    }),
+    env
+  );
+  assert.equal(authHeader.status, 200);
 });
 
 test('banner media: upload a file, serve it whole and by byte range, advert stays inactive', async () => {

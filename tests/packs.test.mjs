@@ -33,6 +33,7 @@ const SESSIONS = {
   cs_test_noreferencesession001: { payment_status: 'paid', payment_link: PACK_LINK_ID, currency: 'gbp', amount_subtotal: 300, client_reference_id: null },
   cs_test_taxaddedsession000001: { payment_status: 'paid', payment_link: PACK_LINK_ID, currency: 'gbp', amount_subtotal: 300, amount_total: 360, client_reference_id: 'brass-knight' },
   cs_test_nopackstoredsession01: { payment_status: 'paid', payment_link: PACK_LINK_ID, currency: 'gbp', amount_subtotal: 300, client_reference_id: 'goggle-eyed-frog' },
+  cs_test_imagepackexploit00001: { payment_status: 'paid', payment_link: PACK_LINK_ID, currency: 'gbp', amount_subtotal: 300, client_reference_id: 'ai-images-neon-retro' },
 };
 function makeEnv() {
   let stripeCalls = 0;
@@ -99,6 +100,13 @@ test('packs: unpaid, other links, wrong amounts, no model and fake sessions are 
   assert.equal((await ask('cs_test_nopackstoredsession01'))[0], 404);
   assert.equal((await ask('cs_test_doesnotexist00000001'))[0], 502);
   assert.equal((await ask('not-a-session'))[0], 400);
+});
+
+test('SEC-02: £3 character pack link refuses £5 AI image packs even if stored in R2', async () => {
+  const { env } = makeEnv();
+  await call(env, '/api/vault/pack?id=ai-images-neon-retro', { method: 'PUT', body: new Uint8Array([80, 75, 3, 4]), headers: { Authorization: 'Bearer admin-test-key' } });
+  const res = await call(env, '/api/vault/purchase?session_id=cs_test_imagepackexploit00001');
+  assert.equal(res.status, 403);
 });
 
 test('packs: a tampered or expired download link is refused', async () => {

@@ -1,7 +1,11 @@
+import { getToolHost } from '../../shared/platform/toolHost.js';
+
 /**
- * The object bank — the user's own isometric PNGs, kept in IndexedDB on this
- * device so they are still there next visit. The current scene is autosaved
- * in the same database. Nothing is uploaded.
+ * Dual-platform object bank & scene persistence.
+ * - Windows Desktop Edition: stores assets & scene state directly inside the
+ *   local user data folder (%APPDATA%/AssetBench/iso-scene-builder/library/)
+ *   via the sandboxed Electron bridge. Zero browser quota limits, zero uploads.
+ * - Browser Edition: stores assets & scene state in IndexedDB on this device.
  */
 
 const DB_NAME = 'assetbench-iso-scene';
@@ -38,10 +42,32 @@ async function run(store, mode, work) {
   });
 }
 
-/** { id, name, blob, width, height, anchorX, anchorY, added } */
-export const listObjects = () => run(OBJECTS, 'readonly', (s) => s.getAll());
-export const putObject = (record) => run(OBJECTS, 'readwrite', (s) => s.put(record));
-export const deleteObject = (id) => run(OBJECTS, 'readwrite', (s) => s.delete(id));
+function desktopLib() {
+  return getToolHost('iso-scene-builder').library;
+}
 
-export const loadScene = () => run(SCENES, 'readonly', (s) => s.get('current'));
-export const saveScene = (scene) => run(SCENES, 'readwrite', (s) => s.put(scene, 'current'));
+/** { id, name, blob, width, height, anchorX, anchorY, added } */
+export const listObjects = () => {
+  const lib = desktopLib();
+  return lib ? lib.list() : run(OBJECTS, 'readonly', (s) => s.getAll());
+};
+
+export const putObject = (record) => {
+  const lib = desktopLib();
+  return lib ? lib.put(record) : run(OBJECTS, 'readwrite', (s) => s.put(record));
+};
+
+export const deleteObject = (id) => {
+  const lib = desktopLib();
+  return lib ? lib.remove(id) : run(OBJECTS, 'readwrite', (s) => s.delete(id));
+};
+
+export const loadScene = () => {
+  const lib = desktopLib();
+  return lib ? lib.loadState('current') : run(SCENES, 'readonly', (s) => s.get('current'));
+};
+
+export const saveScene = (scene) => {
+  const lib = desktopLib();
+  return lib ? lib.saveState('current', scene) : run(SCENES, 'readwrite', (s) => s.put(scene, 'current'));
+};

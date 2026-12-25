@@ -55,10 +55,7 @@ function getChannel() {
 }
 
 function widgetUrlForTool(tool, { popout = false, size = currentSizeKey } = {}) {
-  const base =
-    tool.id === 'line-studio'
-      ? `/tools/line-studio/index.html?standalone=true&widget=1&wsize=${encodeURIComponent(size)}`
-      : `${tool.route}?widget=1&wsize=${encodeURIComponent(size)}`;
+  const base = `${tool.route}?widget=1&wsize=${encodeURIComponent(size)}`;
   return popout ? `${base}&popout=1` : `${base}&embedded=1`;
 }
 

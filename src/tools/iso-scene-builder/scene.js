@@ -15,8 +15,85 @@ export const LAYER_MIN = -5;
 export const LAYER_MAX = 5;
 export const SCALE_MIN = 0.05;
 export const SCALE_MAX = 10;
+export const ANIM_PRESETS = ['none', 'float', 'bob', 'sway', 'pulse'];
 
 export const clamp = (value, min, max) => Math.min(max, Math.max(min, value));
+
+/**
+ * Pure per-object animation transform at `timeSec`. Returns world-space pixel
+ * offsets (dx, dy), scale multiplier, and slight rotation (radians) for living
+ * isometric world scenes. Shared identically between browser and Windows Desktop.
+ */
+export function evalItemMotion(item, timeSec = 0) {
+  const mode = item?.anim || 'none';
+  if (mode === 'none' || !timeSec) return { dx: 0, dy: 0, scaleMul: 1, rot: 0 };
+  const speed = Number(item.animSpeed) || 1;
+  const amp = Number(item.animAmp) || 1;
+  const phase = Number(item.animPhase) || 0;
+  const t = timeSec * speed * Math.PI * 2 + phase;
+  if (mode === 'float') return { dx: 0, dy: Math.sin(t * 0.5) * 6 * amp, scaleMul: 1, rot: 0 };
+  if (mode === 'bob') return { dx: 0, dy: -Math.abs(Math.sin(t)) * 8 * amp, scaleMul: 1, rot: 0 };
+  if (mode === 'sway') return { dx: Math.sin(t * 0.5) * 2.5 * amp, dy: 0, scaleMul: 1, rot: Math.sin(t * 0.5) * 0.045 * amp };
+  if (mode === 'pulse') return { dx: 0, dy: 0, scaleMul: 1 + Math.sin(t) * 0.05 * amp, rot: 0 };
+  return { dx: 0, dy: 0, scaleMul: 1, rot: 0 };
+}
+
+/** The angle a scene opens at: the classic 2:1 grid. Tilt 30° is what makes a tile twice as wide as tall. */
+export const DEFAULT_VIEW = Object.freeze({ yaw: 0, tilt: 30, mirror: true });
+export const TILT_MIN = 15;
+export const TILT_MAX = 90;
+export const VIEW_PRESETS = [
+  { id: 'iso', label: '2:1 Iso', tilt: 30 },
+  { id: 'true', label: 'True Iso', tilt: 35.3 },
+  { id: 'low', label: 'Low', tilt: 20 },
+  { id: 'high', label: 'High', tilt: 50 },
+  { id: 'top', label: 'Top-down', tilt: 90 },
+];
+
+/** A safe view from anything stored; scenes saved before views existed get the default. */
+export function normaliseView(view) {
+  const yaw = Number(view?.yaw), tilt = Number(view?.tilt ?? NaN);
+  return {
+    yaw: Number.isFinite(yaw) ? ((yaw % 360) + 360) % 360 : DEFAULT_VIEW.yaw,
+    tilt: Number.isFinite(tilt) ? clamp(tilt, TILT_MIN, TILT_MAX) : DEFAULT_VIEW.tilt,
+    mirror: view?.mirror !== false,
+  };
+}
+
+/**
+ * Camera between stored positions and what is drawn. Items always keep their
+ * default-view world position, so changing the angle never edits the scene.
+ * `to` maps stored → drawn, `from` maps drawn → stored. `mirrored` is true on
+ * the two side views, where a wall along one grid axis has to run along the other.
+ */
+export function makeCamera(view) {
+  const { yaw, tilt, mirror } = normaliseView(view);
+  const clean = (v) => Math.round(v * 1e12) / 1e12;
+  const cos = clean(Math.cos(yaw * Math.PI / 180)), sin = clean(Math.sin(yaw * Math.PI / 180));
+  const squash = clean(Math.sin(tilt * Math.PI / 180));
+  const quarter = Math.round(yaw / 90) % 4;
+  return {
+    yaw, tilt, squash, quarter,
+    mirrored: mirror && quarter % 2 === 1,
+    to: (x, y) => ({ x: x * cos - 2 * y * sin, y: (x * sin + 2 * y * cos) * squash }),
+    from: (x, y) => {
+      const depth = y / squash;
+      return { x: x * cos + depth * sin, y: (depth * cos - x * sin) / 2 };
+    },
+  };
+}
+
+/** The item as the camera sees it. Its image stays upright; only its position and mirroring change. */
+export function viewItem(item, camera) {
+  return { ...item, ...camera.to(item.x, item.y), flip: Boolean(item.flip) !== camera.mirrored };
+}
+
+/** Grid step for a screen direction (dx, dy), to the nearest quarter turn. */
+export function screenStep(dx, dy, camera) {
+  let x = dx, y = dy;
+  for (let i = 0; i < camera.quarter; i++) [x, y] = [y, -x];
+  return { dgx: x + y, dgy: y - x };
+}
 
 export function worldFromGrid(gx, gy, tile) {
   return { x: (gx - gy) * tile / 2, y: (gx + gy) * tile / 4 };
@@ -110,21 +187,28 @@ export function anchorFromAlpha(alpha, width, height, threshold = 16) {
 
 /** The layout JSON a game engine reads back: one entry per object, in draw order. */
 export function layoutJson(scene, objects) {
-  const ordered = drawOrder(scene.items, scene.autoDepth);
+  const camera = makeCamera(scene.view);
+  const ordered = drawOrder(scene.items.map((item) => viewItem(item, camera)), scene.autoDepth);
+  const stored = new Map(scene.items.map((item) => [item.uid, item]));
+  const isDefault = camera.yaw === DEFAULT_VIEW.yaw && camera.tilt === DEFAULT_VIEW.tilt;
   return {
     generator: 'Asset Bench Iso Scene Builder',
     version: 1,
     tile: { width: scene.tile, height: scene.tile / 2, projection: '2:1 dimetric' },
-    origin: 'World pixels; grid cell (0,0) has its top corner at x 0, y 0.',
+    view: { rotation: round(camera.yaw), tilt: round(camera.tilt), mirrored: camera.mirrored },
+    origin: isDefault
+      ? 'World pixels; grid cell (0,0) has its top corner at x 0, y 0.'
+      : 'x, y, flipX and drawIndex are as seen from this view; gridX and gridY are the same from every view. Grid corner (0,0) is at x 0, y 0. The tile size is for the default view (rotation 0, tilt 30).',
     objects: ordered.map((item, drawIndex) => {
       const object = objects.get(item.objectId);
-      const { gx, gy } = gridFromWorld(item.x, item.y, scene.tile);
+      const { gx, gy } = gridFromWorld(stored.get(item.uid).x, stored.get(item.uid).y, scene.tile);
       return {
         drawIndex,
         object: object?.name ?? item.objectId,
         x: round(item.x), y: round(item.y),
         gridX: round(gx), gridY: round(gy),
         scale: round(item.scale), flipX: item.flip, layer: item.layer,
+        ...(item.anim && item.anim !== 'none' ? { animation: { mode: item.anim, speed: round(Number(item.animSpeed) || 1), amplitude: round(Number(item.animAmp) || 1) } } : {}),
         anchor: object ? { x: round(object.anchorX), y: round(object.anchorY) } : null,
       };
     }),

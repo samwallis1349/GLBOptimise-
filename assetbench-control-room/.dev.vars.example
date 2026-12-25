@@ -1,0 +1,7 @@
+# Copy to .dev.vars for local development only. Never commit .dev.vars.
+CF_API_TOKEN=
+PASSWORD_HASH=
+CF_ZONE_ID=
+CF_ACCOUNT_ID=
+RUM_SITE_TAG_MAIN=
+RUM_SITE_TAG_HABITAT=

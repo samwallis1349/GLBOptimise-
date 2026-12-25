@@ -25,12 +25,12 @@ export function createLayerManager(hostEl, callbacks) {
   let highlightedId = null;
 
   hostEl.innerHTML = `
-    <div class="vf-palette-card">
-      <div class="vf-palette-head">
-        <span class="vf-palette-label">
+    <div class="ab-wb__card vf-palette-card">
+      <div class="ab-wb__card-head vf-palette-head">
+        <span class="ab-wb__card-title vf-palette-label">
           Colour Palette · <strong class="vf-palette-active">0 layers</strong>
         </span>
-        <span class="vf-palette-hex vf-mono-amber">—</span>
+        <span class="ab-wb__val-badge vf-palette-hex vf-mono-amber">—</span>
       </div>
 
       <div class="vf-swatch-grid" role="radiogroup" aria-label="Vector colour palette swatches"></div>
@@ -43,7 +43,7 @@ export function createLayerManager(hostEl, callbacks) {
         </div>
       </div>
 
-      <div class="vf-layer-list studio-scroll" role="list"></div>
+      <div class="vf-layer-list ab-wb__scroll studio-scroll" role="list"></div>
     </div>
   `;
 

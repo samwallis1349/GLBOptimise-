@@ -3,6 +3,7 @@ import './tool-carousel.css';
 import { getOrderedTools, PINNED_ORDER } from '../../shared/config/tools.js';
 import { cachedUsageRuns, fetchUsageCounts, formatRunCount, rankByUsage } from '../../services/UsageService.js';
 import { isToolWidgetOpen, onToolWidgetChange, openToolWidget } from '../../shared/components/ToolWidget.js';
+import { toolClip } from '../../shared/config/toolClips.js';
 import { iconSvg } from '../../shared/utils/icons.js';
 
 const LIVE_STATUSES = new Set(['available', 'beta']);
@@ -21,8 +22,13 @@ export function FisheyeToolLens() {
   const listed = getOrderedTools().filter((t) => !t.hideFromToolsPage);
   const ordered = rankByUsage(listed, cachedUsageRuns(), PINNED_ORDER)
     .filter((t) => LIVE_STATUSES.has(t.status) && t.thumbnail);
-  const tools = (ordered.length ? ordered : listed.filter((t) => t.thumbnail || t.lensThumbnail))
+  const baseTools = (ordered.length ? ordered : listed.filter((t) => t.thumbnail || t.lensThumbnail))
     .map((t) => ({ ...t, _lensSrc: t.lensThumbnail || t.thumbnail }));
+  // Feature GLB Builder, Merger & Animator first in the top Tool Browser slider
+  const firstIdx = baseTools.findIndex((t) => t.id === 'glb-builder');
+  const tools = firstIdx > 0
+    ? [baseTools[firstIdx], ...baseTools.slice(0, firstIdx), ...baseTools.slice(firstIdx + 1)]
+    : baseTools;
 
   const section = document.createElement('section');
   section.className = 'fisheye-band container';
@@ -39,6 +45,7 @@ export function FisheyeToolLens() {
           </button>
           <a class="tc-tile tc-tile--current" href="${first?.route || '/tools'}" data-el="link" aria-label="Open ${first?.name || 'Tool'}">
             <img data-el="current" src="${first?._lensSrc || ''}" alt="${first?.name || ''}" width="768" height="768" loading="eager" decoding="async" />
+            <video class="tc-tile__video" data-el="video" muted loop playsinline preload="none" aria-hidden="true"></video>
           </a>
           <button type="button" class="tc-tile tc-tile--side tc-tile--next" data-dir="1" data-el="next" aria-label="Next tool: ${tools[1 % Math.max(tools.length, 1)]?.name || ''}">
             <img src="${tools[1 % Math.max(tools.length, 1)]?._lensSrc || ''}" alt="" width="512" height="512" loading="eager" decoding="async" />
@@ -88,6 +95,7 @@ export function FisheyeToolLens() {
   const link = section.querySelector('[data-el="link"]');
   const track = section.querySelector('[data-el="track"]');
   const currentImg = section.querySelector('[data-el="current"]');
+  const hoverVideo = section.querySelector('[data-el="video"]');
   const prevTile = section.querySelector('[data-el="prev"]');
   const nextTile = section.querySelector('[data-el="next"]');
   const countEl = section.querySelector('[data-el="count"]');
@@ -119,7 +127,31 @@ export function FisheyeToolLens() {
       if (popoutLabel) popoutLabel.textContent = open ? 'Popped out' : 'Pop out';
     };
 
+    const stopClip = () => {
+      if (!hoverVideo) return;
+      link.classList.remove('is-playing-clip');
+      hoverVideo.pause();
+    };
+    const startClip = () => {
+      if (!hoverVideo || reducedMotion) return;
+      const clip = toolClip(tools[index]?.id);
+      if (!clip) return;
+      if (hoverVideo.dataset.src !== clip.src) {
+        hoverVideo.dataset.src = clip.src;
+        hoverVideo.src = clip.src;
+        hoverVideo.load();
+      }
+      hoverVideo.currentTime = 0;
+      const p = hoverVideo.play();
+      if (p?.then) {
+        p.then(() => { if (!disposed) link.classList.add('is-playing-clip'); }).catch(() => {});
+      } else {
+        link.classList.add('is-playing-clip');
+      }
+    };
+
     const showTool = (nextIdx, dir) => {
+      stopClip();
       index = ((nextIdx % tools.length) + tools.length) % tools.length;
       const tool = tools[index];
       const prev = at(index - 1);
@@ -209,6 +241,10 @@ export function FisheyeToolLens() {
     section.addEventListener('click', onNav);
     section.addEventListener('pointerenter', onPause);
     section.addEventListener('pointerleave', onResume);
+    link.addEventListener('pointerenter', startClip);
+    link.addEventListener('pointerleave', stopClip);
+    link.addEventListener('focus', startClip);
+    link.addEventListener('blur', stopClip);
     section.addEventListener('focusin', onPause);
     section.addEventListener('focusout', onResume);
     popoutBtn?.addEventListener('click', onPopout);
@@ -235,6 +271,10 @@ export function FisheyeToolLens() {
       section.removeEventListener('click', onNav);
       section.removeEventListener('pointerenter', onPause);
       section.removeEventListener('pointerleave', onResume);
+      link.removeEventListener('pointerenter', startClip);
+      link.removeEventListener('pointerleave', stopClip);
+      link.removeEventListener('focus', startClip);
+      link.removeEventListener('blur', stopClip);
       section.removeEventListener('focusin', onPause);
       section.removeEventListener('focusout', onResume);
       popoutBtn?.removeEventListener('click', onPopout);

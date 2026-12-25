@@ -1,0 +1,41 @@
+# AssetBench Control Room — Cloudflare Worker (API + static app shell)
+# Separate from the live AssetBench website. Deploying this does not touch
+# assetbench.co.uk, its DNS, or any other Worker/Pages project.
+
+name = "assetbench-control-room"
+main = "worker/src/index.js"
+compatibility_date = "2025-09-01"
+workers_dev = true          # served at https://assetbench-control-room.<your-subdomain>.workers.dev
+preview_urls = false
+
+[assets]
+directory = "./dist"
+binding = "ASSETS"
+run_worker_first = true     # every request passes through the Worker (security headers, HTTPS)
+not_found_handling = "single-page-application"
+
+# Sessions, login rate-limits and the analytics cache.
+# Create with:  npx wrangler kv namespace create ACR_KV   then paste the id below.
+[[kv_namespaces]]
+binding = "KV"
+id = "d492223ddcea457a9beccbea8200318e"
+
+[vars]
+# Not secret, but specific to your account. See SETUP.md.
+CF_ZONE_ID = "5fd11c2db7063f0d90088754f2b81a8d"             # Zone ID of assetbench.co.uk
+CF_ACCOUNT_ID = "a276ea5b1a49641719629b8acb87dc60"          # Account ID (needed for Web Analytics + Workers metrics)
+MAIN_HOSTS = "assetbench.co.uk,www.assetbench.co.uk"
+HABITAT_HOSTS = "habitat.assetbench.co.uk"
+RUM_SITE_TAG_MAIN = "1ba82d17b970494886916cacf4eabe20"      # Web Analytics site tag for assetbench.co.uk (optional but recommended)
+RUM_SITE_TAG_HABITAT = ""   # Web Analytics site tag for habitat (optional)
+TOOL_PATH_PATTERN = "^/tools?/[^/]+"   # regex that identifies individual tool pages
+SESSION_IDLE_HOURS = "72"   # sign out after 3 days without use
+SESSION_MAX_HOURS = "336"   # always sign out after 14 days
+SESSION_SHORT_HOURS = "12"  # without "Stay signed in": ends when the browser closes, at most 12 h
+REMEMBER_MAX_HOURS = "2160" # with "Stay signed in": up to 90 days
+REMEMBER_IDLE_HOURS = "720" # ...or 30 days without opening it
+MAX_QUERY_CHUNKS = "4"
+
+# Secrets (never in this file):
+#   npx wrangler secret put CF_API_TOKEN
+#   npx wrangler secret put PASSWORD_HASH     (generate with: npm run hash-password)

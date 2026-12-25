@@ -150,14 +150,14 @@ export const ViewportPanel: React.FC<ViewportPanelProps> = ({
           onImportFile(e.dataTransfer.files[0]);
         }
       }}
-      className="relative bg-[#060a13] border border-[#ef4444]/40 shadow-[inset_0_0_0_1px_rgba(239,68,68,0.10),0_0_32px_rgba(239,68,68,0.08)] overflow-hidden min-h-[420px] lg:min-h-[470px] h-full select-none"
+      className="relative bg-[#0b0e15] border border-[#f59e0b]/40 shadow-[inset_0_0_0_1px_rgba(245, 158, 11,0.10),0_0_32px_rgba(245, 158, 11,0.08)] overflow-hidden min-h-[420px] lg:min-h-[470px] h-full select-none"
     >
       {/* Isolated WebGL Canvas Mount */}
       <div ref={canvasHostRef} className="absolute inset-0 w-full h-full overflow-hidden" />
 
       {/* Drag-and-drop viewport overlay */}
       {dropActive && (
-        <div className="absolute inset-3 z-30 border-2 border-dashed border-[#38bdf8] bg-[#060a13]/92 flex flex-col items-center justify-center gap-2 pointer-events-none">
+        <div className="absolute inset-3 z-30 border-2 border-dashed border-[#38bdf8] bg-[#0b0e15]/92 flex flex-col items-center justify-center gap-2 pointer-events-none">
           <Upload className="w-6 h-6 text-[#38bdf8]" />
           <div className="text-[13px] font-semibold text-[#e6edf7]">
             Drop GLB, glTF, or OBJ to import
@@ -168,7 +168,7 @@ export const ViewportPanel: React.FC<ViewportPanelProps> = ({
       {/* Empty Viewport State */}
       {!asset && !dropActive && (
         <div className="absolute inset-0 z-10 flex items-center justify-center pointer-events-none">
-          <div className="px-5 py-4 bg-[#0d1628]/95 border border-[#94a3b8]/[0.18] text-center max-w-xs">
+          <div className="px-5 py-4 bg-[#111622]/95 border border-[#94a3b8]/[0.18] text-center max-w-xs">
             <div className="text-[13px] font-semibold text-[#e6edf7]">No 3D Model Loaded</div>
             <p className="text-[11px] text-[#a5b4c8] mt-1">
               Drop a GLB, glTF, or OBJ file here or select a built-in model from the top bar.
@@ -179,8 +179,8 @@ export const ViewportPanel: React.FC<ViewportPanelProps> = ({
 
       {/* WebGL Context Lost Fallback */}
       {contextLost && (
-        <div className="absolute inset-0 z-40 bg-[#060a13]/95 flex items-center justify-center p-6">
-          <div className="max-w-xs bg-[#0d1628] border border-[#94a3b8]/20 p-4 text-center space-y-1.5">
+        <div className="absolute inset-0 z-40 bg-[#0b0e15]/95 flex items-center justify-center p-6">
+          <div className="max-w-xs bg-[#111622] border border-[#94a3b8]/20 p-4 text-center space-y-1.5">
             <div className="text-[13px] font-semibold text-[#e6edf7]">WebGL Context Paused</div>
             <p className="text-[11px] text-[#a5b4c8]">Recovering GPU context…</p>
           </div>
@@ -189,7 +189,7 @@ export const ViewportPanel: React.FC<ViewportPanelProps> = ({
 
       {/* Top-Left Floating Model Badge (Cyan Previous vs Emerald Post) */}
       {asset && (
-        <div className="absolute top-3 left-3 z-20 bg-[#0a1120]/94 border border-[#94a3b8]/[0.18] px-3.5 py-2 shadow-xl pointer-events-none max-w-[60%]">
+        <div className="absolute top-3 left-3 z-20 bg-[#0f131d]/94 border border-[#94a3b8]/[0.18] px-3.5 py-2 shadow-xl pointer-events-none max-w-[60%]">
           <div className="text-[13px] font-bold text-[#e6edf7] leading-tight truncate">
             {displayName}
           </div>
@@ -226,7 +226,7 @@ export const ViewportPanel: React.FC<ViewportPanelProps> = ({
         type="button"
         onClick={() => viewportRef.current?.setCameraPreset('fit', true)}
         title="Click to re-center camera (F)"
-        className="absolute top-3 right-3 z-20 bg-[#0a1120]/94 border border-[#38bdf8]/45 hover:border-[#38bdf8] px-2.5 py-1 text-[10px] font-mono text-[#38bdf8] shadow-lg transition-colors cursor-pointer"
+        className="absolute top-3 right-3 z-20 bg-[#0f131d]/94 border border-[#38bdf8]/45 hover:border-[#38bdf8] px-2.5 py-1 text-[10px] font-mono text-[#38bdf8] shadow-lg transition-colors cursor-pointer"
       >
         3D Studio · Scroll zoom
       </button>
@@ -235,7 +235,7 @@ export const ViewportPanel: React.FC<ViewportPanelProps> = ({
       {displayMode === 'comparison' && result && (
         <>
           <div
-            className="absolute top-0 bottom-0 z-10 w-px bg-[#ef4444] pointer-events-none"
+            className="absolute top-0 bottom-0 z-10 w-px bg-[#f59e0b] pointer-events-none"
             style={{ left: `${splitRatio * 100}%` }}
           />
           <div
@@ -247,14 +247,14 @@ export const ViewportPanel: React.FC<ViewportPanelProps> = ({
             tabIndex={0}
             onPointerDown={() => setIsDraggingSplit(true)}
             style={{ left: `${splitRatio * 100}%` }}
-            className="absolute top-1/2 -translate-x-1/2 -translate-y-1/2 z-20 w-7 h-10 bg-[#0d1628] border border-[#ef4444] flex items-center justify-center cursor-ew-resize shadow-lg"
+            className="absolute top-1/2 -translate-x-1/2 -translate-y-1/2 z-20 w-7 h-10 bg-[#111622] border border-[#f59e0b] flex items-center justify-center cursor-ew-resize shadow-lg"
           >
-            <Columns2 className="w-3.5 h-3.5 text-[#ef4444]" />
+            <Columns2 className="w-3.5 h-3.5 text-[#f59e0b]" />
           </div>
-          <div className="absolute top-16 left-3 z-10 px-2 py-0.5 bg-[#0a1120]/92 border border-[#38bdf8]/55 text-[10px] font-mono text-[#38bdf8] pointer-events-none">
+          <div className="absolute top-16 left-3 z-10 px-2 py-0.5 bg-[#0f131d]/92 border border-[#38bdf8]/55 text-[10px] font-mono text-[#38bdf8] pointer-events-none">
             Previous
           </div>
-          <div className="absolute top-16 right-3 z-10 px-2 py-0.5 bg-[#0a1120]/92 border border-[#34d399]/55 text-[10px] font-mono text-[#34d399] pointer-events-none">
+          <div className="absolute top-16 right-3 z-10 px-2 py-0.5 bg-[#0f131d]/92 border border-[#34d399]/55 text-[10px] font-mono text-[#34d399] pointer-events-none">
             Post
           </div>
         </>
@@ -262,7 +262,7 @@ export const ViewportPanel: React.FC<ViewportPanelProps> = ({
 
       {/* Deviation Heatmap Scale Legend */}
       {displayMode === 'deviation-heatmap' && result && (
-        <div className="absolute top-12 right-3 z-20 bg-[#0a1120]/95 border border-[#94a3b8]/[0.18] px-3 py-2 text-[10px] w-48 shadow-lg">
+        <div className="absolute top-12 right-3 z-20 bg-[#0f131d]/95 border border-[#94a3b8]/[0.18] px-3 py-2 text-[10px] w-48 shadow-lg">
           <div className="flex items-center justify-between text-[#e6edf7] font-medium mb-1">
             <span>Deviation</span>
             <span className="font-mono text-[#38bdf8] tabular-nums">
@@ -273,7 +273,7 @@ export const ViewportPanel: React.FC<ViewportPanelProps> = ({
             className="h-1.5 w-full"
             style={{
               background:
-                'linear-gradient(90deg, #1d4ed8 0%, #38bdf8 25%, #34d399 50%, #f59e0b 75%, #ef4444 100%)',
+                'linear-gradient(90deg, #1d4ed8 0%, #38bdf8 25%, #34d399 50%, #f59e0b 75%, #f59e0b 100%)',
             }}
           />
           <div className="flex items-center justify-between font-mono text-[9px] text-[#a5b4c8] mt-1 tabular-nums">
@@ -286,7 +286,7 @@ export const ViewportPanel: React.FC<ViewportPanelProps> = ({
 
       {/* Bottom-Center Floating Control Dock */}
       {!progress.active && (
-        <div className="absolute bottom-3 left-1/2 -translate-x-1/2 z-20 max-w-[95%] bg-[#060a13]/94 border border-[#94a3b8]/[0.24] px-2.5 py-2 shadow-2xl flex flex-col items-center gap-1.5">
+        <div className="absolute bottom-3 left-1/2 -translate-x-1/2 z-20 max-w-[95%] bg-[#0b0e15]/94 border border-[#94a3b8]/[0.24] px-2.5 py-2 shadow-2xl flex flex-col items-center gap-1.5">
           {/* Row 1: Display Modes */}
           <div className="flex items-center gap-1 flex-wrap justify-center">
             {PRIMARY_MODES.map((m) => {
@@ -300,8 +300,8 @@ export const ViewportPanel: React.FC<ViewportPanelProps> = ({
                   onClick={() => onChangeDisplayMode(m.id)}
                   className={`px-2.5 py-1 text-[11px] font-medium transition-colors whitespace-nowrap cursor-pointer disabled:opacity-30 disabled:cursor-not-allowed border ${
                     active
-                      ? 'border-[#ef4444] bg-[#ef4444]/18 text-white font-semibold'
-                      : 'border-transparent text-[#a5b4c8] hover:text-[#e6edf7] hover:bg-[#111c31]'
+                      ? 'border-[#f59e0b] bg-[#f59e0b]/18 text-white font-semibold'
+                      : 'border-transparent text-[#a5b4c8] hover:text-[#e6edf7] hover:bg-[#151b29]'
                   }`}
                 >
                   {m.label}
@@ -346,7 +346,7 @@ export const ViewportPanel: React.FC<ViewportPanelProps> = ({
               }
               className={`flex items-center gap-1 transition-colors cursor-pointer disabled:opacity-30 disabled:cursor-not-allowed ${
                 displayMode === 'deviation-heatmap'
-                  ? 'text-[#ef4444] font-medium'
+                  ? 'text-[#f59e0b] font-medium'
                   : 'hover:text-[#e6edf7]'
               }`}
               title="Toggle Surface Deviation Heatmap"
@@ -380,7 +380,7 @@ export const ViewportPanel: React.FC<ViewportPanelProps> = ({
 
       {/* Non-Blocking Worker Progress Overlay */}
       {progress.active && (
-        <div className="absolute bottom-3 left-3 right-3 z-30 bg-[#0d1628]/96 border border-[#ef4444]/60 p-3.5 shadow-2xl space-y-2">
+        <div className="absolute bottom-3 left-3 right-3 z-30 bg-[#111622]/96 border border-[#f59e0b]/60 p-3.5 shadow-2xl space-y-2">
           <div className="flex items-center justify-between gap-2">
             <div className="min-w-0">
               <div className="text-[12px] font-semibold text-[#e6edf7] flex items-center gap-2">
@@ -403,7 +403,7 @@ export const ViewportPanel: React.FC<ViewportPanelProps> = ({
               <button
                 type="button"
                 onClick={onCancelProcessing}
-                className="px-2.5 py-1 bg-[#ef4444]/15 hover:bg-[#ef4444]/25 text-[#fca5a5] border border-[#ef4444]/55 text-[11px] font-medium flex items-center gap-1 cursor-pointer"
+                className="px-2.5 py-1 bg-[#f59e0b]/15 hover:bg-[#f59e0b]/25 text-[#fca5a5] border border-[#f59e0b]/55 text-[11px] font-medium flex items-center gap-1 cursor-pointer"
               >
                 <Square className="w-2.5 h-2.5 fill-current" />
                 <span>Cancel</span>
@@ -411,13 +411,13 @@ export const ViewportPanel: React.FC<ViewportPanelProps> = ({
             </div>
           </div>
 
-          <div className="h-1.5 w-full bg-[#111c31] overflow-hidden">
+          <div className="h-1.5 w-full bg-[#151b29] overflow-hidden">
             {progress.progress !== null ? (
               <div
                 className="h-full transition-all duration-200"
                 style={{
                   width: `${Math.max(4, Math.min(100, Math.round(progress.progress * 100)))}%`,
-                  background: 'linear-gradient(90deg, #38bdf8 0%, #34d399 50%, #ef4444 100%)',
+                  background: 'linear-gradient(90deg, #38bdf8 0%, #34d399 50%, #f59e0b 100%)',
                 }}
               />
             ) : (

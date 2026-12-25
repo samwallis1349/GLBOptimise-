@@ -24,6 +24,7 @@
  */
 
 import { handlePacks, packIds, PACK_LINK } from './packs.js';
+import { getImagePack, imagePackDescription } from '../src/shared/config/imagePacks.js';
 
 const INDEX = 'vault_listings';
 const ART = 'vault_art';
@@ -123,12 +124,25 @@ async function publish(request, env) {
     if (f.size > MAX_BYTES) return json({ error: `${field} is over 100 MB` }, 413);
     put.push([name, f]);
   }
+  // 🗺 16 Dec 2026: watermarked gallery previews (a map pack shows every map on its page): gallery1..gallery25
+  // (18 Dec 2026: 6 -> 25 for the news art packs of 25 pictures)
+  const gallery = [];
+  for (let n = 1; n <= 25; n++) {
+    const f = form.get(`gallery${n}`);
+    if (!f || typeof f === 'string' || !f.size) continue;
+    if (f.size > MAX_BYTES) return json({ error: `gallery${n} is over 100 MB` }, 413);
+    const name = `${listing.id}-g${gallery.length + 1}.webp`;
+    put.push([name, f]);
+    gallery.push(`/vault/${name}`);
+  }
   let storage = 'kv';
   for (const [name, f] of put) storage = await putFile(env, name, await f.arrayBuffer(), TYPES[name.split('.').pop()]);
   const version = Date.now();
   if (put.some(([n]) => n.endsWith('.glb'))) listing.model = `/vault/models/${listing.id}.glb`;
   else delete listing.model;
   if (put.some(([n]) => n.endsWith('-master.webp'))) listing.master = `/vault/${listing.id}-master.webp`;
+  if (gallery.length) listing.gallery = gallery;
+  else delete listing.gallery;
   listing.live = version; // when it went live (and a marker that it came from here, not the build)
   const list = (await readIndex(env)).filter((a) => a.id !== listing.id);
   list.unshift(listing);
@@ -143,7 +157,7 @@ async function unpublish(request, env, url) {
   const list = await readIndex(env);
   if (!list.some((a) => a.id === id)) return json({ error: 'Not a live listing' }, 404);
   await env.TRIALS.put(INDEX, JSON.stringify(list.filter((a) => a.id !== id)));
-  await Promise.all([`${id}.webp`, `${id}-sm.webp`, `${id}-master.webp`, `models/${id}.glb`].map((n) => deleteFile(env, n)));
+  await Promise.all([`${id}.webp`, `${id}-sm.webp`, `${id}-master.webp`, `models/${id}.glb`, ...[1, 2, 3, 4, 5, 6].map((n) => `${id}-g${n}.webp`)].map((n) => deleteFile(env, n)));
   return json({ ok: true });
 }
 
@@ -233,15 +247,165 @@ export async function serveVault(request, env, url) {
   return built;
 }
 
-/** /shop/*: serves prerendered static pages first; falls back to the app shell (200) for live listings so /shop/[slug] works without redeploy. */
+const SITE_ORIGIN = 'https://www.assetbench.co.uk';
+const escHtml = (s) => String(s ?? '').replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+
+function isTestingListing(item) {
+  if (!item) return true;
+  if (item.testing === true || item.liveEnabled === false || item.defaultLiveEnabled === false) return true;
+  if (String(item.status || '').toLowerCase() === 'testing') return true;
+  if (/\btesting\b/i.test(String(item.name || ''))) return true;
+  return false;
+}
+
+function setHeadMeta(html, attr, key, val) {
+  const re = new RegExp(`(<meta\\s+${attr}="${key}"\\s+content=")[^"]*(")`, 'i');
+  return re.test(html) ? html.replace(re, `$1${escHtml(val)}$2`) : html;
+}
+
+/** Build an indexable SEO HTML page from dist/index.html for a live /shop/<slug> listing (isometric map pack, art pack, etc.). */
+async function renderLiveShopSeoHtml(env, request, slug, { title, description, keywords, image, price, specs = [], gallery = [], isMap = false, tags = [] }) {
+  const indexRes = await env.ASSETS.fetch(new Request(new URL('/index.html', request.url), { method: 'GET' }));
+  if (!indexRes.ok) return null;
+  let html = await indexRes.text();
+  const canonicalUrl = `${SITE_ORIGIN}/shop/${slug}`;
+  const fullImage = image.startsWith('http') ? image : `${SITE_ORIGIN}${image}`;
+  const priceNum = Number(price) || 0;
+  const priceLabel = priceNum === 0 ? 'Free' : `£${priceNum.toFixed(2)}`;
+
+  html = html.replace(/<title>[^<]*<\/title>/i, `<title>${escHtml(title)}</title>`);
+  html = html.replace(/<meta\s+name="robots"\s+content="[^"]*"\s*\/?>/i, '<meta name="robots" content="index, follow" />');
+  html = html.replace(/(<link\s+rel="canonical"\s+href=")[^"]*(")/i, `$1${escHtml(canonicalUrl)}$2`);
+  html = setHeadMeta(html, 'name', 'description', description);
+  if (keywords) html = setHeadMeta(html, 'name', 'keywords', keywords);
+  html = setHeadMeta(html, 'property', 'og:type', 'product');
+  html = setHeadMeta(html, 'property', 'og:title', title);
+  html = setHeadMeta(html, 'property', 'og:description', description);
+  html = setHeadMeta(html, 'property', 'og:url', canonicalUrl);
+  html = setHeadMeta(html, 'property', 'og:image', fullImage);
+  html = setHeadMeta(html, 'name', 'twitter:card', 'summary_large_image');
+  html = setHeadMeta(html, 'name', 'twitter:title', title);
+  html = setHeadMeta(html, 'name', 'twitter:description', description);
+  html = setHeadMeta(html, 'name', 'twitter:image', fullImage);
+
+  const productLd = {
+    '@context': 'https://schema.org',
+    '@type': 'Product',
+    name: title.replace(/\s*[—|·].*$/, '').trim(),
+    description,
+    image: [fullImage, ...gallery.map((g) => (g.startsWith('http') ? g : `${SITE_ORIGIN}${g}`))],
+    category: isMap ? '30° Isometric Game Maps' : 'Game Assets',
+    brand: { '@type': 'Brand', name: 'Asset Bench' },
+    offers: {
+      '@type': 'Offer',
+      url: canonicalUrl,
+      priceCurrency: 'GBP',
+      price: priceNum.toFixed(2),
+      availability: 'https://schema.org/InStock',
+    },
+  };
+  const ldJson = JSON.stringify(productLd).replace(/</g, '\\u003c');
+  html = html.replace(/<script type="application\/ld\+json">[\s\S]*?<\/script>/i, () => `<script type="application/ld+json">${ldJson}</script>`);
+
+  const ssrMain = `<div id="app"><main>
+    <nav aria-label="Breadcrumb"><a href="/shop">Asset Bench Shop</a> &rsaquo; <a href="/shop?tab=${isMap ? 'maps' : 'images'}">${isMap ? 'Isometric Game Maps' : 'Asset Packs'}</a> &rsaquo; ${escHtml(title)}</nav>
+    <h1>${escHtml(title.replace(/\s*·\s*Asset Bench.*$/i, ''))}</h1>
+    <p><strong>${escHtml(priceLabel)}</strong> — ${escHtml(description)}</p>
+    <img src="${escHtml(fullImage)}" alt="${escHtml(title)}" />
+    ${specs.length ? `<h2>Specifications</h2><ul>${specs.map(([k, v]) => `<li><strong>${escHtml(k)}:</strong> ${escHtml(v)}</li>`).join('')}</ul>` : ''}
+    ${isMap ? `<p>Turn your own 3D characters into matching 30° isometric &amp; pixel art sprites with <a href="/model-to-iso-sprites">Model &rarr; Isometric Sprites</a>, or animate water &amp; lights in <a href="/isometric-world-animator">Isometric World Animator</a>.</p>` : ''}
+    ${tags.length ? `<p>Tags: ${tags.map(escHtml).join(', ')}</p>` : ''}
+    <p><a href="/shop">Browse all 30° Isometric Game Maps on Asset Bench Shop</a></p>
+  </main></div>`;
+  html = html.replace(/<div id="app">[\s\S]*?<\/div>\s*(?=<script)/i, () => `${ssrMain}\n    `);
+
+  return new Response(html, {
+    status: 200,
+    headers: {
+      'Content-Type': 'text/html; charset=utf-8',
+      'Cache-Control': 'public, max-age=120',
+    },
+  });
+}
+
+/** /sitemap.xml: serves the built sitemap enriched dynamically with every live KV shop listing (all 30° isometric map packs!). */
+export async function serveSitemap(request, env) {
+  const built = await env.ASSETS.fetch(request);
+  if (!built.ok || !env.TRIALS) return built;
+  const xml = await built.text();
+  if (!xml.includes('</urlset>')) {
+    return new Response(xml, { status: built.status, headers: built.headers });
+  }
+  const existingLocs = new Set([...xml.matchAll(/<loc>([^<]+)<\/loc>/g)].map((m) => m[1].trim()));
+  const live = (await readIndex(env)).filter((item) => item && item.id && !isTestingListing(item));
+  const extra = [];
+  for (const item of live) {
+    const isModelOnly = Boolean(item.model) && item.cat !== 'maps';
+    const path = isModelOnly ? `/vault/models/${item.id}` : `/shop/${item.id}`;
+    const loc = `${SITE_ORIGIN}${path}`;
+    if (existingLocs.has(loc)) continue;
+    existingLocs.add(loc);
+    const lastmod = item.live ? new Date(Number(item.live)).toISOString().slice(0, 10) : new Date().toISOString().slice(0, 10);
+    const priority = item.cat === 'maps' ? '0.8' : '0.7';
+    extra.push(`  <url>\n    <loc>${loc}</loc>\n    <lastmod>${lastmod}</lastmod>\n    <changefreq>weekly</changefreq>\n    <priority>${priority}</priority>\n  </url>`);
+  }
+  const merged = extra.length ? xml.replace('</urlset>', `${extra.join('\n')}\n</urlset>`) : xml;
+  return new Response(merged, {
+    status: 200,
+    headers: {
+      'Content-Type': 'application/xml; charset=utf-8',
+      'Cache-Control': 'public, max-age=300',
+    },
+  });
+}
+
+/** /shop/*: serves prerendered static pages first; falls back to an indexable SEO HTML shell (200) for live listings & AI image packs. */
 export async function serveShop(request, env, url) {
   const built = await env.ASSETS.fetch(request);
   if (built.status !== 404 || !['GET', 'HEAD'].includes(request.method)) return built;
   const slug = /^\/shop\/([a-z0-9-]+)\/?$/.exec(url.pathname)?.[1];
-  if (slug && env.TRIALS && (await readIndex(env)).some((a) => a.id === slug)) {
-    const headers = new Headers(built.headers);
-    headers.set('Cache-Control', 'public, max-age=60');
-    return new Response(built.body, { status: 200, headers });
+  if (!slug) return built;
+
+  const imgPack = getImagePack(slug);
+  if (imgPack) {
+    const seoRes = await renderLiveShopSeoHtml(env, request, slug, {
+      title: `${imgPack.name} — ${imgPack.count} AI Images (£${Number(imgPack.priceGbp).toFixed(0)}) · Asset Bench Shop`,
+      description: imagePackDescription(imgPack).slice(0, 160),
+      keywords: `${imgPack.name}, AI art pack, game art, Asset Bench`,
+      image: imgPack.cover,
+      price: imgPack.priceGbp,
+      isMap: false,
+    });
+    if (seoRes) return request.method === 'HEAD' ? new Response(null, { status: 200, headers: seoRes.headers }) : seoRes;
+  }
+
+  if (env.TRIALS) {
+    const item = (await readIndex(env)).find((a) => a.id === slug && !isTestingListing(a));
+    if (item) {
+      const isMap = item.cat === 'maps' && item.sub === 'maps';
+      const priceNum = Number(item.price) || 0;
+      const priceLabel = priceNum === 0 ? 'Free' : `£${priceNum.toFixed(2)}`;
+      const title = isMap
+        ? `${item.name} — 30° Isometric Game Map (${priceLabel}) · Asset Bench Shop`
+        : `${item.name} (${priceLabel}) · Asset Bench Shop`;
+      const desc = String(item.description || item.tagline || `${item.name} — 30° true isometric edgeless game map pack ready to animate.`).slice(0, 160);
+      const specs = item.specs && typeof item.specs === 'object' ? Object.entries(item.specs) : [];
+      const seoRes = await renderLiveShopSeoHtml(env, request, slug, {
+        title,
+        description: desc,
+        keywords: [
+          ...(Array.isArray(item.tags) ? item.tags : []),
+          ...(isMap ? ['30 degree isometric map', 'isometric game map', 'edgeless isometric map pack', '2D RPG map', 'TTRPG isometric map'] : []),
+        ].join(', '),
+        image: `/vault/${item.id}.webp`,
+        price: priceNum,
+        specs,
+        gallery: Array.isArray(item.gallery) ? item.gallery : [],
+        isMap,
+        tags: Array.isArray(item.tags) ? item.tags : [],
+      });
+      if (seoRes) return request.method === 'HEAD' ? new Response(null, { status: 200, headers: seoRes.headers }) : seoRes;
+    }
   }
   return built;
 }

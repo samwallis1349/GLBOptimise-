@@ -12,14 +12,14 @@ export const GuideModal: React.FC<GuideModalProps> = ({ open, onClose }) => {
 
   return (
     <div
-      className="fixed inset-0 z-50 bg-[#060a13]/82 flex items-center justify-center p-4"
+      className="fixed inset-0 z-50 bg-[#0b0e15]/82 flex items-center justify-center p-4"
       onClick={onClose}
     >
       <div
-        className="w-full max-w-lg bg-[#0d1628] border border-[#94a3b8]/[0.2] shadow-2xl overflow-hidden max-h-[85vh] flex flex-col"
+        className="w-full max-w-lg bg-[#111622] border border-[#94a3b8]/[0.2] shadow-2xl overflow-hidden max-h-[85vh] flex flex-col"
         onClick={(e) => e.stopPropagation()}
       >
-        <div className="px-5 py-3.5 border-b border-[#94a3b8]/[0.14] bg-[#0a1120] flex items-center justify-between shrink-0">
+        <div className="px-5 py-3.5 border-b border-[#94a3b8]/[0.14] bg-[#0f131d] flex items-center justify-between shrink-0">
           <div className="flex items-center gap-2.5">
             <AssetBenchLogo size="sm" />
             <div>
@@ -34,7 +34,7 @@ export const GuideModal: React.FC<GuideModalProps> = ({ open, onClose }) => {
           <button
             type="button"
             onClick={onClose}
-            className="p-1.5 text-[#a5b4c8] hover:text-[#e6edf7] hover:bg-[#111c31] transition-colors cursor-pointer"
+            className="p-1.5 text-[#a5b4c8] hover:text-[#e6edf7] hover:bg-[#151b29] transition-colors cursor-pointer"
             aria-label="Close guide modal"
           >
             <X className="w-4 h-4" />
@@ -43,7 +43,7 @@ export const GuideModal: React.FC<GuideModalProps> = ({ open, onClose }) => {
 
         <div className="p-5 overflow-y-auto space-y-4 text-[12px] text-[#a5b4c8]">
           <section className="space-y-1.5">
-            <h3 className="text-[12px] font-semibold uppercase tracking-wide text-[#ef4444]">
+            <h3 className="text-[12px] font-semibold uppercase tracking-wide text-[#f59e0b]">
               Local WASM Pipeline
             </h3>
             <p className="leading-relaxed">
@@ -56,7 +56,7 @@ export const GuideModal: React.FC<GuideModalProps> = ({ open, onClose }) => {
           </section>
 
           <section className="space-y-1.5">
-            <h3 className="text-[12px] font-semibold uppercase tracking-wide text-[#ef4444]">
+            <h3 className="text-[12px] font-semibold uppercase tracking-wide text-[#f59e0b]">
               Game Budgets &amp; Previous / Post Selector
             </h3>
             <p className="leading-relaxed">
@@ -71,7 +71,7 @@ export const GuideModal: React.FC<GuideModalProps> = ({ open, onClose }) => {
           </section>
 
           <section className="space-y-1.5">
-            <h3 className="text-[12px] font-semibold uppercase tracking-wide text-[#ef4444]">
+            <h3 className="text-[12px] font-semibold uppercase tracking-wide text-[#f59e0b]">
               Viewport Shortcuts
             </h3>
             <div className="grid grid-cols-2 gap-1.5 font-mono text-[11px]">
@@ -85,7 +85,7 @@ export const GuideModal: React.FC<GuideModalProps> = ({ open, onClose }) => {
               ].map(([key, label]) => (
                 <div
                   key={key}
-                  className="flex items-center justify-between px-2.5 py-1.5 bg-[#060a13] border border-[#94a3b8]/[0.14]"
+                  className="flex items-center justify-between px-2.5 py-1.5 bg-[#0b0e15] border border-[#94a3b8]/[0.14]"
                 >
                   <span className="text-[#38bdf8] font-semibold">{key}</span>
                   <span className="text-[#a5b4c8] font-sans">{label}</span>

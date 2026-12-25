@@ -11,6 +11,7 @@ let currentPath = '/';
 let container = null;
 let currentCleanup = null;
 const listeners = new Set();
+let hasRendered = false;
 
 /**
  * Registers the shared DOM node that page/tool handlers render into.
@@ -89,11 +90,22 @@ async function resolveRoute(path) {
 
   const myPath = path;
   const match = matchRoute(path);
-  const result = match ? await match.route.handler(match.params, container) : await notFoundHandler(container);
+  document.documentElement.classList.add('is-routing');
+  const settle = () => { if (myPath === currentPath) document.documentElement.classList.remove('is-routing'); };
+  let result;
+  try {
+    result = match ? await match.route.handler(match.params, container) : await notFoundHandler(container);
+  } finally {
+    settle();
+  }
 
   if (myPath !== currentPath) return; // a newer navigation already superseded this one
 
   if (typeof result === 'function') currentCleanup = result;
+
+  // opacity only: a transform here would trap the tools' fixed panels inside <main>
+  if (hasRendered && !matchMedia('(prefers-reduced-motion: reduce)').matches) container.animate?.([{ opacity: 0 }, { opacity: 1 }], { duration: 260, easing: 'ease-out' });
+  hasRendered = true;
 
   listeners.forEach((listener) => listener(currentPath));
   window.scrollTo(0, 0);

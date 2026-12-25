@@ -4,7 +4,7 @@
  * crate for scale (helpers live on layer 1, so they never reach the sprites).
  */
 import * as THREE from 'three';
-import { ELEVATION, pxPerMetre, cameraPosition } from './presets.js';
+import { ELEVATION, pxPerMetre, viewCamera } from './presets.js';
 
 const ORIGIN_Y = 0.68; // where the base point sits, as a share of the view height
 
@@ -68,10 +68,10 @@ export class Preview {
   }
 
   /** The same camera angle as the sprites (radians). */
-  setElevation(elevation) {
-    if (elevation === this.elevation) return;
-    this.elevation = elevation;
-    this.camera.position.set(...cameraPosition(elevation));
+  setElevation(elevation, view = this.view ?? 'iso') {
+    if (elevation === this.elevation && view === this.view) return;
+    this.elevation = elevation; this.view = view;
+    this.camera.position.set(...viewCamera(view, elevation));
     this.camera.lookAt(0, 0, 0);
     this.camera.updateMatrixWorld();
   }

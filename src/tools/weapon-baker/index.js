@@ -1,15 +1,17 @@
 import * as THREE from 'three';
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
+import { DRACOLoader } from 'three/examples/jsm/loaders/DRACOLoader.js';
+import { MeshoptDecoder } from 'three/examples/jsm/libs/meshopt_decoder.module.js';
 import { OBJLoader } from 'three/examples/jsm/loaders/OBJLoader.js';
 import { FBXLoader } from 'three/examples/jsm/loaders/FBXLoader.js';
 import { GLTFExporter } from 'three/examples/jsm/exporters/GLTFExporter.js';
 import * as SkeletonUtils from 'three/examples/jsm/utils/SkeletonUtils.js';
 
-import variablesCssUrl from '../rig-inspector/styles/variables.css?url';
+import studioWorkbenchCssUrl from '../../styles/studio-workbench.css?url';
 import weaponBakerCssUrl from './weapon-baker.css?url';
-import toolIdentityCssUrl from '../../shared/components/toolIdentity.css?url';
-import { renderToolIdentity } from '../../shared/components/ToolIdentity.js';
+import { wbHeader, wbPipeline, wbIcon, WB_ICONS } from '../../shared/components/StudioWorkbench.js';
+import { COLLIDER_SHAPES, buildColliderWireframe, computeColliderFromObject3D } from '../../shared/physics/colliders.js';
 import {
   applySocketTransform,
   computeAutoWeaponScale,
@@ -29,6 +31,21 @@ function injectStylesheet(href) {
   return link;
 }
 
+// The default BenchBot (/vault/models/opt/) is meshopt-compressed, so GLTFLoader needs the
+// decoders set (same setup as pages/vault/modelViewer.js), otherwise startup fails with
+// "setMeshoptDecoder must be called before loading compressed files".
+let dracoLoader = null;
+function createGltfLoader() {
+  const loader = new GLTFLoader();
+  if (!dracoLoader) {
+    dracoLoader = new DRACOLoader();
+    dracoLoader.setDecoderPath('/draco/');
+  }
+  loader.setDRACOLoader(dracoLoader);
+  loader.setMeshoptDecoder(MeshoptDecoder);
+  return loader;
+}
+
 function loadModelFromUrl(url, extHint = 'glb') {
   return new Promise((resolve, reject) => {
     const ext = (extHint || url.split('.').pop() || 'glb').toLowerCase().split('?')[0];
@@ -37,7 +54,7 @@ function loadModelFromUrl(url, extHint = 'glb') {
     } else if (ext === 'fbx') {
       new FBXLoader().load(url, (fbx) => resolve({ scene: fbx, animations: fbx.animations || [] }), undefined, reject);
     } else {
-      new GLTFLoader().load(url, (gltf) => resolve({ scene: gltf.scene, animations: gltf.animations || [] }), undefined, reject);
+      createGltfLoader().load(url, (gltf) => resolve({ scene: gltf.scene, animations: gltf.animations || [] }), undefined, reject);
     }
   });
 }
@@ -60,101 +77,208 @@ function measureHeight(root) {
 }
 
 export function mount(container) {
-  const stylesheets = [variablesCssUrl, weaponBakerCssUrl, toolIdentityCssUrl].map(injectStylesheet);
+  const stylesheets = [studioWorkbenchCssUrl, weaponBakerCssUrl].map(injectStylesheet);
 
   container.innerHTML = `
-    <div class="wb-page">
-    <div class="wb-identity" id="wbIdentity"></div>
-    <div class="wb-shell">
-      <div class="wb-stage-card">
-        <div class="wb-viewport" id="wbViewport">
-          <div class="wb-hud-top">
-            <span class="wb-badge" id="wbCharBadge">Loading character…</span>
-            <div class="wb-hud-actions">
-              <button type="button" class="wb-icon-btn" id="wbSkelBtn">Skeleton</button>
-              <button type="button" class="wb-icon-btn" id="wbFrameBtn">Frame</button>
+    <div class="wb-page ab-wb" id="wb-workbench">
+      ${wbHeader({
+        title: 'WEAPON BAKER',
+        subtitle: 'ASSETBENCH.CO.UK · SOCKETS · GRIP TRANSFORM · RAPIER PHYSICS · GLB EXPORT',
+        actionId: 'wbHeaderExportBtn',
+        actionLabel: 'Bake &amp; Export GLB',
+        statusId: 'wbCharBadge',
+        statusText: 'Loading character…',
+        disabled: true,
+      })}
+
+      ${wbPipeline(
+        [
+          { num: 1, label: 'Character', attrs: 'data-wb-step="character"' },
+          { num: 2, label: 'Socket', active: true, attrs: 'data-wb-step="socket"' },
+          { num: 3, label: 'Weapon', attrs: 'data-wb-step="weapon"' },
+          { num: 4, label: 'Grip', attrs: 'data-wb-step="grip"' },
+          { num: 5, label: 'Physics', attrs: 'data-wb-step="physics"' },
+          { num: 6, label: 'Export GLB', attrs: 'data-wb-step="export"' },
+        ],
+        'Weapon Baker workflow steps'
+      )}
+
+      <div class="ab-wb__body">
+        <!-- ======================== LEFT RAIL ======================== -->
+        <aside class="ab-wb__rail ab-wb__rail--left ab-wb__scroll">
+          <section class="ab-wb__card" id="wbCardCharacter">
+            <div class="ab-wb__card-head">
+              <span class="ab-wb__card-title">${wbIcon(WB_ICONS.box)} 1. Character</span>
+              <span class="ab-wb__check-badge" id="wbCharCheck" hidden>${wbIcon(WB_ICONS.check)}</span>
             </div>
+            <div class="ab-wb__file-row">
+              <div class="ab-wb__file-thumb">${wbIcon(WB_ICONS.box)}</div>
+              <div class="ab-wb__file-meta">
+                <span class="ab-wb__file-name" id="wbCharName">Loading BenchBot…</span>
+                <span class="ab-wb__file-sub" id="wbCharMeta">.glb · .gltf · .fbx</span>
+              </div>
+            </div>
+            <label class="wb-drop" id="wbCharDrop">
+              <input type="file" id="wbCharInput" accept=".glb,.gltf,.fbx" />
+              <strong>Drop your own character</strong>
+              <span>or click to browse (.glb, .gltf, .fbx)</span>
+            </label>
+          </section>
+
+          <section class="ab-wb__card ab-wb__card--amber" id="wbCardSocket">
+            <div class="ab-wb__card-head">
+              <span class="ab-wb__card-title ab-wb__card-title--amber">${wbIcon(WB_ICONS.layers)} 2. Active Socket</span>
+            </div>
+            <div class="wb-slot-tabs">
+              <button type="button" class="wb-slot-tab is-active" data-slot="right">Right Hand</button>
+              <button type="button" class="wb-slot-tab" data-slot="left">Left Hand</button>
+              <button type="button" class="wb-slot-tab" data-slot="back">Back</button>
+            </div>
+            <label class="wb-field">
+              <span>Target Bone</span>
+              <select id="wbBoneSelect"></select>
+            </label>
+          </section>
+
+          <section class="ab-wb__card" id="wbCardWeapon">
+            <div class="ab-wb__card-head">
+              <span class="ab-wb__card-title">${wbIcon(WB_ICONS.sparkles)} 3. Weapon Library</span>
+            </div>
+            <div class="wb-weapon-grid ab-wb__scroll" id="wbWeaponGrid"></div>
+            <label class="wb-drop" id="wbWeaponDrop">
+              <input type="file" id="wbWeaponInput" accept=".glb,.gltf,.obj,.fbx" />
+              <strong>Upload custom weapon</strong>
+              <span>.glb · .gltf · .obj · .fbx</span>
+            </label>
+            <div class="wb-row">
+              <button type="button" class="ab-wb__btn" id="wbClearSlotBtn">Clear</button>
+              <button type="button" class="ab-wb__btn" id="wbFlipBtn">Flip 180°</button>
+              <button type="button" class="ab-wb__btn" id="wbResetSocketBtn">Reset</button>
+            </div>
+          </section>
+        </aside>
+
+        <!-- ======================== CENTER 3D STAGE ======================== -->
+        <main class="ab-wb__stage wb-stage-card">
+          <div class="ab-wb__vbar">
+            <button type="button" class="ab-wb__vbtn ab-wb__vbtn--emerald" id="wbSkelBtn">${wbIcon(WB_ICONS.layers)} Skeleton</button>
+            <button type="button" class="ab-wb__vbtn" id="wbFrameBtn">${wbIcon(WB_ICONS.reset)} Frame</button>
+            <span class="ab-wb__vsep"></span>
+            <button type="button" class="ab-wb__vbtn ab-wb__vbtn--amber" id="wbPlayBtn">Pause</button>
+            <select id="wbClipSelect" class="wb-clip-select" aria-label="Animation clip"></select>
           </div>
-        </div>
-        <div class="wb-anim-bar">
-          <button type="button" class="wb-btn-ghost" id="wbPlayBtn">Pause</button>
-          <select id="wbClipSelect" aria-label="Animation clip"></select>
-          <span class="wb-status" id="wbStatus"></span>
-        </div>
+
+          <div class="wb-viewport" id="wbViewport"></div>
+
+          <div class="ab-wb__vfoot">
+            <span class="ab-wb__vfoot-brand">ASSETBENCH</span>
+            <span class="wb-status" id="wbStatus"></span>
+            <span class="ab-wb__vfoot-hint">Drag to orbit · Scroll to zoom</span>
+          </div>
+        </main>
+
+        <!-- ======================== RIGHT INSPECTOR ======================== -->
+        <aside class="ab-wb__rail ab-wb__rail--right ab-wb__scroll">
+          <section class="ab-wb__card ab-wb__card--amber" id="wbCardGrip">
+            <div class="ab-wb__card-head">
+              <span class="ab-wb__card-title ab-wb__card-title--amber">${wbIcon(WB_ICONS.sliders)} 4. Grip &amp; Transform</span>
+            </div>
+            <div class="wb-xyz">
+              <label>Pos X <input type="number" step="0.01" id="wbPosX" value="0" /></label>
+              <label>Pos Y <input type="number" step="0.01" id="wbPosY" value="0" /></label>
+              <label>Pos Z <input type="number" step="0.01" id="wbPosZ" value="0" /></label>
+            </div>
+            <div class="wb-xyz">
+              <label>Rot X° <input type="number" step="5" id="wbRotX" value="90" /></label>
+              <label>Rot Y° <input type="number" step="5" id="wbRotY" value="0" /></label>
+              <label>Rot Z° <input type="number" step="5" id="wbRotZ" value="0" /></label>
+            </div>
+            <label class="wb-field">
+              <span>Scale</span>
+              <input type="number" step="0.05" min="0.05" max="500" id="wbScale" value="1" />
+            </label>
+          </section>
+
+          <section class="ab-wb__card ab-wb__card--emerald" id="wbCardPhysics">
+            <div class="ab-wb__card-head">
+              <span class="ab-wb__card-title">${wbIcon(WB_ICONS.play)} 5. Physics</span>
+              <span class="wb-phys-pill">Rapier3D</span>
+            </div>
+            <label class="wb-field">
+              <span>Collider</span>
+              <select id="wbPhysShape">
+                ${COLLIDER_SHAPES.map((sh) => `<option value="${sh.id}" title="${sh.description}">${sh.label}</option>`).join('')}
+              </select>
+            </label>
+            <div class="wb-row wb-row--2">
+              <button type="button" class="ab-wb__btn ab-wb__btn--amber-outline" id="wbDropBtn">Drop Weapon</button>
+              <button type="button" class="ab-wb__btn" id="wbPutBackBtn" disabled>Put Back</button>
+            </div>
+            <button type="button" class="ab-wb__btn ab-wb__btn--block" id="wbColliderBtn">Show Collider</button>
+            <p class="ab-wb__note">Drops a world-space physics copy onto Y = 0 to test collider shape &amp; resting orientation without altering the socket.</p>
+          </section>
+
+          <section class="ab-wb__card">
+            <div class="ab-wb__card-head">
+              <span class="ab-wb__card-title">${wbIcon(WB_ICONS.box)} Equipped Loadout</span>
+            </div>
+            <div class="ab-wb__kv-list">
+              <div class="ab-wb__kv">
+                <span class="ab-wb__kv-k">Right Hand</span>
+                <span class="ab-wb__kv-v" id="wbSummaryRight">Empty</span>
+              </div>
+              <div class="ab-wb__kv">
+                <span class="ab-wb__kv-k">Left Hand</span>
+                <span class="ab-wb__kv-v" id="wbSummaryLeft">Empty</span>
+              </div>
+              <div class="ab-wb__kv">
+                <span class="ab-wb__kv-k">Back</span>
+                <span class="ab-wb__kv-v" id="wbSummaryBack">Empty</span>
+              </div>
+            </div>
+          </section>
+        </aside>
       </div>
 
-      <aside class="wb-panel">
-        <section class="wb-section">
-          <h3 class="wb-section-title">1. Character (.glb, .gltf, .fbx)</h3>
-          <label class="wb-drop" id="wbCharDrop">
-            <input type="file" id="wbCharInput" accept=".glb,.gltf,.fbx" />
-            <strong>Drag &amp; drop your own character</strong> or click to browse
-          </label>
-        </section>
+      <!-- ======================== BOTTOM BAR ======================== -->
+      <footer class="ab-wb__bottom">
+        <div class="ab-wb__bottom-left">
+          <span class="ab-wb__bottom-label">Character Sockets</span>
+          <span class="ab-wb__bottom-sub" id="wbBottomSub">Right Hand · 0 armed</span>
+        </div>
 
-        <section class="wb-section">
-          <h3 class="wb-section-title">2. Active Socket</h3>
-          <div class="wb-slot-tabs">
-            <button type="button" class="wb-slot-tab is-active" data-slot="right">Right Hand</button>
-            <button type="button" class="wb-slot-tab" data-slot="left">Left Hand</button>
-            <button type="button" class="wb-slot-tab" data-slot="back">Back</button>
-          </div>
-          <label class="wb-field">
-            <span>Target Bone</span>
-            <select id="wbBoneSelect"></select>
-          </label>
-        </section>
+        <div class="ab-wb__strip ab-wb__scroll">
+          <button type="button" class="ab-wb__strip-card is-active" data-wb-bottom-slot="right">
+            <span class="ab-wb__strip-title">Right Hand</span>
+            <span class="ab-wb__strip-meta" id="wbStripRight">Empty</span>
+          </button>
+          <button type="button" class="ab-wb__strip-card" data-wb-bottom-slot="left">
+            <span class="ab-wb__strip-title">Left Hand</span>
+            <span class="ab-wb__strip-meta" id="wbStripLeft">Empty</span>
+          </button>
+          <button type="button" class="ab-wb__strip-card" data-wb-bottom-slot="back">
+            <span class="ab-wb__strip-title">Back</span>
+            <span class="ab-wb__strip-meta" id="wbStripBack">Empty</span>
+          </button>
+        </div>
 
-        <section class="wb-section">
-          <h3 class="wb-section-title">3. Weapon (Stored or Upload)</h3>
-          <div class="wb-weapon-grid" id="wbWeaponGrid"></div>
-          <label class="wb-drop" id="wbWeaponDrop">
-            <input type="file" id="wbWeaponInput" accept=".glb,.gltf,.obj,.fbx" />
-            <strong>Upload custom weapon</strong> (.glb, .obj, .fbx)
-          </label>
-          <div class="wb-row">
-            <button type="button" class="wb-btn-ghost" id="wbClearSlotBtn">Clear Socket</button>
-            <button type="button" class="wb-btn-ghost" id="wbFlipBtn">Flip 180°</button>
-            <button type="button" class="wb-btn-ghost" id="wbResetSocketBtn">Reset</button>
+        <div class="ab-wb__bottom-right">
+          <div class="ab-wb__ready-stack">
+            <button type="button" class="ab-wb__btn ab-wb__btn--amber ab-wb__btn--lg" id="wbExportBtn" disabled>
+              ${wbIcon(WB_ICONS.download)} Bake &amp; Export GLB
+            </button>
+            <span class="ab-wb__ready-tag">✓ All animations preserved · Single GLB</span>
           </div>
-        </section>
-
-        <section class="wb-section">
-          <h3 class="wb-section-title">4. Grip &amp; Transform</h3>
-          <div class="wb-xyz">
-            <label>Pos X <input type="number" step="0.01" id="wbPosX" value="0" /></label>
-            <label>Pos Y <input type="number" step="0.01" id="wbPosY" value="0" /></label>
-            <label>Pos Z <input type="number" step="0.01" id="wbPosZ" value="0" /></label>
-          </div>
-          <div class="wb-xyz">
-            <label>Rot X° <input type="number" step="5" id="wbRotX" value="90" /></label>
-            <label>Rot Y° <input type="number" step="5" id="wbRotY" value="0" /></label>
-            <label>Rot Z° <input type="number" step="5" id="wbRotZ" value="0" /></label>
-          </div>
-          <label class="wb-field">
-            <span>Scale</span>
-            <input type="number" step="0.05" min="0.05" max="500" id="wbScale" value="1" />
-          </label>
-        </section>
-
-        <section class="wb-section">
-          <button type="button" class="wb-btn-primary" id="wbExportBtn" disabled>Bake &amp; Export GLB</button>
-        </section>
-      </aside>
-    </div>
+        </div>
+      </footer>
     </div>
   `;
 
-  renderToolIdentity(container.querySelector('#wbIdentity'), {
-    mark: 'rig-skeleton',
-    eyebrow: 'Arm your characters',
-    title: 'Weapon',
-    accentTitle: 'Baker',
-    description: 'Put a weapon in each hand or on the back, line up the grip, and export one armed GLB with every animation kept.',
-  });
-
   const vpEl = container.querySelector('#wbViewport');
   const charBadge = container.querySelector('#wbCharBadge');
+  const charNameEl = container.querySelector('#wbCharName');
+  const charMetaEl = container.querySelector('#wbCharMeta');
+  const charCheckEl = container.querySelector('#wbCharCheck');
   const statusEl = container.querySelector('#wbStatus');
   const clipSelect = container.querySelector('#wbClipSelect');
   const playBtn = container.querySelector('#wbPlayBtn');
@@ -163,6 +287,17 @@ export function mount(container) {
   const boneSelect = container.querySelector('#wbBoneSelect');
   const weaponGrid = container.querySelector('#wbWeaponGrid');
   const exportBtn = container.querySelector('#wbExportBtn');
+  const headerExportBtn = container.querySelector('#wbHeaderExportBtn');
+  const physShape = container.querySelector('#wbPhysShape');
+  const dropBtn = container.querySelector('#wbDropBtn');
+  const putBackBtn = container.querySelector('#wbPutBackBtn');
+  const colliderBtn = container.querySelector('#wbColliderBtn');
+  const bottomSubEl = container.querySelector('#wbBottomSub');
+  const slotSummaryEls = {
+    right: [container.querySelector('#wbSummaryRight'), container.querySelector('#wbStripRight')],
+    left: [container.querySelector('#wbSummaryLeft'), container.querySelector('#wbStripLeft')],
+    back: [container.querySelector('#wbSummaryBack'), container.querySelector('#wbStripBack')],
+  };
 
   const inputs = {
     posX: container.querySelector('#wbPosX'),
@@ -217,6 +352,8 @@ export function mount(container) {
       back: { bone: null, holder: null, weaponId: null, weaponName: null, transform: defaultSocketTransform('back') },
     },
     manifest: [],
+    // 5. Physics: a copy of the active weapon dropped beside the character (the real socket is never moved).
+    phys: { sim: null, copy: null, wire: null, hiddenHolder: null, showCollider: false, startedAt: 0, reported: false, busy: false },
     raf: 0,
     disposed: false,
   };
@@ -279,6 +416,32 @@ export function mount(container) {
     weaponGrid.querySelectorAll('.wb-weapon-btn').forEach((btn) => {
       btn.classList.toggle('is-active', btn.dataset.weaponId === activeWeaponId);
     });
+    syncLoadoutChrome();
+  }
+
+  function syncExportDisabled(disabled) {
+    exportBtn.disabled = disabled;
+    if (headerExportBtn) headerExportBtn.disabled = disabled;
+  }
+
+  function syncLoadoutChrome() {
+    const labels = { right: 'Right Hand', left: 'Left Hand', back: 'Back' };
+    let armedCount = 0;
+    for (const key of ['right', 'left', 'back']) {
+      const name = state.slots[key].weaponName || 'Empty';
+      if (state.slots[key].weaponName) armedCount += 1;
+      for (const el of slotSummaryEls[key]) {
+        if (!el) continue;
+        el.textContent = name;
+        el.classList.toggle('ab-wb__kv-v--emerald', Boolean(state.slots[key].weaponName));
+      }
+    }
+    if (bottomSubEl) {
+      bottomSubEl.textContent = `${labels[state.activeSlot]} · ${armedCount} armed`;
+    }
+    container.querySelectorAll('[data-wb-bottom-slot]').forEach((card) => {
+      card.classList.toggle('is-active', card.dataset.wbBottomSlot === state.activeSlot);
+    });
   }
 
   function getBoneWorldScale(bone) {
@@ -289,7 +452,151 @@ export function mount(container) {
     return Math.max(1e-4, (Math.abs(ws.x) + Math.abs(ws.y) + Math.abs(ws.z)) / 3);
   }
 
+  // ---------------------------------------------------------------- 5. Physics
+  // Uses the shared GravityDrop (src/shared/physics/gravityDrop.js), the same Rapier engine and
+  // collider shapes as Asset Arranger. Rapier only downloads on the first Drop.
+
+  function removeColliderWire() {
+    const { wire } = state.phys;
+    if (!wire) return;
+    scene.remove(wire);
+    wire.geometry?.dispose?.();
+    wire.material?.dispose?.();
+    state.phys.wire = null;
+  }
+
+  function syncColliderWire() {
+    const { copy, wire } = state.phys;
+    if (!copy || !wire) return;
+    copy.updateMatrixWorld(true);
+    const p = new THREE.Vector3();
+    const q = new THREE.Quaternion();
+    copy.matrixWorld.decompose(p, q, new THREE.Vector3());
+    wire.position.copy(p);
+    wire.quaternion.copy(q);
+  }
+
+  function buildColliderWire() {
+    removeColliderWire();
+    const { copy } = state.phys;
+    if (!copy) return;
+    const desc = computeColliderFromObject3D(copy, physShape.value);
+    const wire = desc ? buildColliderWireframe(desc, 0x3ddc84) : null;
+    if (!wire) return;
+    wire.visible = state.phys.showCollider;
+    scene.add(wire);
+    state.phys.wire = wire;
+    syncColliderWire();
+  }
+
+  function putBackWeapon({ quiet = false } = {}) {
+    const ph = state.phys;
+    ph.sim?.reset();
+    removeColliderWire();
+    if (ph.copy) {
+      scene.remove(ph.copy);
+      ph.copy = null;
+    }
+    if (ph.hiddenHolder) {
+      ph.hiddenHolder.visible = true;
+      ph.hiddenHolder = null;
+    }
+    putBackBtn.disabled = true;
+    if (!quiet) setStatus('Weapon back in its socket.');
+  }
+
+  async function dropWeapon() {
+    const ph = state.phys;
+    if (ph.busy) return;
+    const slot = state.slots[state.activeSlot];
+    if (!slot.holder) {
+      setStatus('Equip a weapon in this socket first.', 'err');
+      return;
+    }
+    ph.busy = true;
+    dropBtn.disabled = true;
+    putBackWeapon({ quiet: true });
+    try {
+      if (!ph.sim) {
+        setStatus('Loading physics…');
+        const { GravityDrop } = await import('../../shared/physics/gravityDrop.js');
+        ph.sim = new GravityDrop({ floorY: 0 });
+      }
+      if (state.disposed || !slot.holder) return;
+
+      // World-space copy of the weapon as it sits in the hand right now.
+      slot.holder.updateMatrixWorld(true);
+      const copy = SkeletonUtils.clone(slot.holder);
+      const p = new THREE.Vector3();
+      const q = new THREE.Quaternion();
+      const sc = new THREE.Vector3();
+      slot.holder.matrixWorld.decompose(p, q, sc);
+      copy.position.copy(p);
+      copy.quaternion.copy(q);
+      copy.scale.copy(sc);
+      copy.visible = true;
+      copy.name = `PhysicsDrop_${slot.weaponName || 'weapon'}`;
+      scene.add(copy);
+      copy.updateMatrixWorld(true);
+
+      // Move it out in front of the character (towards the camera) so it lands in view, not inside the legs.
+      if (state.characterRoot) {
+        const charBox = new THREE.Box3().setFromObject(state.characterRoot);
+        const wBox = new THREE.Box3().setFromObject(copy);
+        const charCentre = charBox.getCenter(new THREE.Vector3());
+        const wCentre = wBox.getCenter(new THREE.Vector3());
+        copy.position.x += charCentre.x - wCentre.x;
+        copy.position.z += charBox.max.z + state.characterHeight * 0.12 - wBox.min.z;
+        copy.updateMatrixWorld(true);
+      }
+
+      slot.holder.visible = false;
+      ph.hiddenHolder = slot.holder;
+      ph.copy = copy;
+
+      const res = await ph.sim.drop([copy], { shape: physShape.value, lift: true, tumble: true });
+      if (!res.started) {
+        putBackWeapon({ quiet: true });
+        setStatus("Couldn't build a collider for this weapon.", 'err');
+        return;
+      }
+      buildColliderWire();
+      ph.startedAt = performance.now();
+      ph.reported = false;
+      putBackBtn.disabled = false;
+      setStatus(`Dropping ${slot.weaponName || 'weapon'}…`);
+    } catch (err) {
+      putBackWeapon({ quiet: true });
+      setStatus(`Physics couldn't start: ${err.message}`, 'err');
+    } finally {
+      ph.busy = false;
+      dropBtn.disabled = false;
+    }
+  }
+
+  /** One line once it settles: how long it took and how it came to rest. */
+  function reportSettled() {
+    const { copy } = state.phys;
+    if (!copy) return;
+    const secs = ((performance.now() - state.phys.startedAt) / 1000).toFixed(1);
+    const size = new THREE.Box3().setFromObject(copy).getSize(new THREE.Vector3());
+    const flat = size.y < Math.max(size.x, size.z) * 0.5;
+    setStatus(`Settled in ${secs}s · lying ${flat ? 'flat' : 'propped up'}, ${(size.y * 100).toFixed(1)} cm high`, 'ok');
+  }
+
+  dropBtn.addEventListener('click', dropWeapon);
+  putBackBtn.addEventListener('click', () => putBackWeapon());
+  colliderBtn.addEventListener('click', () => {
+    state.phys.showCollider = !state.phys.showCollider;
+    colliderBtn.textContent = state.phys.showCollider ? 'Hide Collider' : 'Show Collider';
+    if (state.phys.wire) state.phys.wire.visible = state.phys.showCollider;
+  });
+  physShape.addEventListener('change', () => {
+    if (state.phys.copy) dropWeapon();
+  });
+
   function clearSlot(slotKey) {
+    if (state.phys.hiddenHolder && state.phys.hiddenHolder === state.slots[slotKey].holder) putBackWeapon({ quiet: true });
     const slot = state.slots[slotKey];
     if (slot.holder && slot.holder.parent) slot.holder.parent.remove(slot.holder);
     slot.holder = null;
@@ -343,6 +650,7 @@ export function mount(container) {
   }
 
   function setCharacter(loaded, name) {
+    putBackWeapon({ quiet: true });
     if (state.characterRoot) scene.remove(state.characterRoot);
     if (state.skelHelper) {
       scene.remove(state.skelHelper);
@@ -391,22 +699,57 @@ export function mount(container) {
     }
 
     charBadge.textContent = `${state.characterName} · ${state.bones.allBones.length} bones`;
-    exportBtn.disabled = state.bones.allBones.length === 0;
+    if (charNameEl) charNameEl.textContent = state.characterName;
+    if (charMetaEl) charMetaEl.textContent = `${state.bones.allBones.length} bones · ${state.clips.length} clips · ${state.characterHeight.toFixed(2)}m`;
+    if (charCheckEl) charCheckEl.hidden = false;
+    syncExportDisabled(state.bones.allBones.length === 0);
     syncBoneDropdown();
     syncTransformInputs();
+    syncLoadoutChrome();
     frameCharacter();
   }
 
   // Event wiring
+  function activateSlot(slotKey) {
+    state.activeSlot = slotKey;
+    container.querySelectorAll('.wb-slot-tab').forEach((t) => t.classList.toggle('is-active', t.dataset.slot === slotKey));
+    syncBoneDropdown();
+    syncTransformInputs();
+    refreshWeaponButtons();
+  }
+
   container.querySelectorAll('.wb-slot-tab').forEach((tab) => {
-    tab.addEventListener('click', () => {
-      state.activeSlot = tab.dataset.slot;
-      container.querySelectorAll('.wb-slot-tab').forEach((t) => t.classList.toggle('is-active', t === tab));
-      syncBoneDropdown();
-      syncTransformInputs();
-      refreshWeaponButtons();
+    tab.addEventListener('click', () => activateSlot(tab.dataset.slot));
+  });
+
+  container.querySelectorAll('[data-wb-bottom-slot]').forEach((card) => {
+    card.addEventListener('click', () => activateSlot(card.dataset.wbBottomSlot));
+  });
+
+  const stepCardMap = {
+    character: '#wbCardCharacter',
+    socket: '#wbCardSocket',
+    weapon: '#wbCardWeapon',
+    grip: '#wbCardGrip',
+    physics: '#wbCardPhysics',
+    export: '#wbExportBtn',
+  };
+  container.querySelectorAll('[data-wb-step]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      const step = btn.dataset.wbStep;
+      container.querySelectorAll('[data-wb-step]').forEach((b) => b.classList.toggle('is-active', b === btn));
+      const target = container.querySelector(stepCardMap[step]);
+      if (!target) return;
+      target.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+      if (target.classList.contains('ab-wb__card')) {
+        target.classList.remove('is-flash');
+        void target.offsetWidth;
+        target.classList.add('is-flash');
+      }
     });
   });
+
+  headerExportBtn?.addEventListener('click', () => exportBtn.click());
 
   boneSelect.addEventListener('change', () => {
     const bone = state.bones.allBones.find((b) => b.name === boneSelect.value);
@@ -499,7 +842,9 @@ export function mount(container) {
 
   exportBtn.addEventListener('click', async () => {
     if (!state.characterRoot) return;
-    exportBtn.disabled = true;
+    // A dropped weapon hides the real one, and hidden objects aren't exported, so put it back first.
+    putBackWeapon({ quiet: true });
+    syncExportDisabled(true);
     setStatus('Baking & exporting GLB…');
     try {
       // Reset mixer to bind pose cleanly so baked GLB rest pose is clean
@@ -533,7 +878,7 @@ export function mount(container) {
     } catch (err) {
       setStatus(`Export failed: ${err.message}`, 'err');
     } finally {
-      exportBtn.disabled = false;
+      syncExportDisabled(false);
     }
   });
 
@@ -544,6 +889,13 @@ export function mount(container) {
     state.raf = requestAnimationFrame(tick);
     const dt = Math.min(clock.getDelta(), 0.1);
     if (state.mixer && state.playing) state.mixer.update(dt);
+    if (state.phys.sim?.running) {
+      if (!state.phys.sim.step(dt) && !state.phys.reported) {
+        state.phys.reported = true;
+        reportSettled();
+      }
+      syncColliderWire();
+    }
     controls.update();
     renderer.render(scene, camera);
   }
@@ -578,6 +930,8 @@ export function mount(container) {
   return () => {
     state.disposed = true;
     cancelAnimationFrame(state.raf);
+    removeColliderWire();
+    state.phys.sim?.dispose();
     ro.disconnect();
     controls.dispose();
     renderer.dispose();

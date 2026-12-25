@@ -8,9 +8,9 @@ import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
 
 import variablesCssUrl from '../rig-inspector/styles/variables.css?url';
 import retargetBakerCssUrl from '../retarget-baker/retarget-baker.css?url';
+import studioWorkbenchCssUrl from '../../styles/studio-workbench.css?url';
 import studioCssUrl from './studio.css?url';
-import toolIdentityCssUrl from '../../shared/components/toolIdentity.css?url';
-import { renderToolIdentity } from '../../shared/components/ToolIdentity.js';
+import { wbHeader, wbPipeline, wbIcon, WB_ICONS } from '../../shared/components/StudioWorkbench.js';
 
 import {
   HUMANOID_SLOTS,
@@ -65,153 +65,135 @@ function escapeHtml(str) {
 }
 
 export function mount(container) {
-  const stylesheets = [variablesCssUrl, retargetBakerCssUrl, toolIdentityCssUrl, studioCssUrl].map(injectStylesheet);
+  const stylesheets = [variablesCssUrl, retargetBakerCssUrl, studioWorkbenchCssUrl, studioCssUrl].map(injectStylesheet);
   document.body.classList.add('rbs-body');
 
   container.innerHTML = `
-    <div class="rb-page rbs">
-      <header class="rbs-head">
-        <h1 class="rbs-title"><span class="rbs-title__num" data-rbs-num>1</span> <span data-rbs-title>Drag &amp; drop your own rigged character</span></h1>
-        <p class="rbs-sub" data-rbs-sub>GLB, glTF, FBX, VRM or Collada</p>
-      </header>
-      <div class="rbs-frame">
-        <div class="rbs-bar">
-          <span class="rbs-dots"><i></i><i></i><i></i></span>
-          <span class="rbs-url">assetbench.co.uk/fbx-retarget-animation</span>
-          <a class="rbs-brand" href="/"><span aria-hidden="true">◆</span> Asset Bench</a>
-        </div>
-        <nav class="rbs-pills" aria-label="Steps">
-          <button type="button" class="rbs-pill is-on" data-rbs-pill="1"><b>1</b> Character</button>
-          <button type="button" class="rbs-pill" data-rbs-pill="2"><b>2</b> Animations</button>
-          <button type="button" class="rbs-pill" data-rbs-pill="3"><b>3</b> Bake &amp; Download</button>
-        </nav>
+    <div class="rb-page rbs ab-wb" id="rbs-workbench">
+      ${wbHeader({
+        title: 'FBX RETARGET ANIMATION',
+        subtitle: 'ASSETBENCH.CO.UK · MIXAMO · BONE MAP · BAKE GLB / FBX',
+        statusId: 'rbsHeaderStatus',
+        statusText: '<span class="rbs-title__num" data-rbs-num>1</span> <span data-rbs-title>Drop your rigged character</span><span class="visually-hidden" data-rbs-sub>GLB, glTF, FBX, VRM or Collada</span>',
+        actionId: 'rbsHeaderExport',
+        actionLabel: 'Export GLB',
+        disabled: true,
+      })}
 
-      <div class="rb-notice" id="rbNotice" hidden>
+      ${wbPipeline(
+        [
+          { num: 1, label: 'Character', active: true, extraClass: 'rbs-pill is-on', attrs: 'data-rbs-pill="1"' },
+          { num: 2, label: 'Animations', extraClass: 'rbs-pill', attrs: 'data-rbs-pill="2"' },
+          { num: 3, label: 'Bake &amp; Download', extraClass: 'rbs-pill', attrs: 'data-rbs-pill="3"' },
+        ],
+        'FBX Retarget Animation workflow'
+      )}
+
+      <div class="ab-wb__notice rb-notice" id="rbNotice" hidden role="alert">
+        ${wbIcon(WB_ICONS.alert)}
         <span id="rbNoticeText"></span>
-        <button type="button" class="rb-btn rb-btn--sm" id="rbNoticeClose">Dismiss</button>
+        <button type="button" class="ab-wb__notice-close" id="rbNoticeClose" aria-label="Dismiss">
+          ${wbIcon(WB_ICONS.close)}
+        </button>
       </div>
 
-      <div class="rb-shell">
-        <!-- Left: 3D Preview Stage (Target Character + Amber Source Skeleton on Grid) -->
-        <div class="rb-stage-card">
-          <div class="rb-viewport" id="rbViewport">
-            <div class="rb-poster-overlay" id="rbPosterOverlay" style="position:absolute;inset:0;z-index:12;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;background:radial-gradient(circle at 50% 42%,rgba(245,158,11,0.14),rgba(10,12,18,0.92) 72%);padding:24px;text-align:center;">
-              <img src="/vault/benchbot-mascot-sm.webp?v=20261211" alt="BenchBot rigged character preview" width="200" height="200" decoding="async" style="width:176px;height:176px;object-fit:contain;filter:drop-shadow(0 14px 28px rgba(0,0,0,0.55));" />
-              <div style="max-width:340px;">
-                <p style="margin:0 0 6px;font-size:15px;font-weight:700;color:#f8fafc;">Ready to retarget animations</p>
-                <p style="margin:0;font-size:12.5px;color:#94a3b8;">Drop your rigged character &amp; FBX clip on the right, or load our BenchBot + Dance demo.</p>
-              </div>
-              <button type="button" class="rb-btn rb-btn--amber" id="rbLoadDemoBtn">▶ Load BenchBot &amp; Dance Demo</button>
-            </div>
-            <div class="rb-hud-top">
-              <span class="rb-badge" id="rbStageBadge">Your character appears here</span>
-              <span class="rb-badge rbs-src-badge" data-rbs-src hidden></span>
-              <div class="rb-hud-actions">
-                <button type="button" class="rb-icon-btn is-active" id="rbSkelToggle">Skeletons</button>
-                <button type="button" class="rb-icon-btn" id="rbResetCamBtn">Frame</button>
-              </div>
-              <!-- 3 Dec 2026 (user: "on each retarget tool make sure there is a snap to grid option obviously"): visible toggle, mirrors the Advanced option -->
-              <button type="button" class="rb-icon-btn rb-snap-toggle is-active" id="rbSnapToggle" aria-pressed="true" title="Snap to grid: moves the clip up or down so the lowest foot sits on the grid">Snap to grid</button>
-            </div>
-            <div class="rb-legend-bar">
-              <span><i class="rb-dot rb-dot--target"></i>Target character (baked)</span>
-              <span><i class="rb-dot rb-dot--source"></i>Source skeleton (amber)</span>
-            </div>
-          </div>
-
-          <div class="rb-transport">
-            <button type="button" class="rb-btn rb-btn--sm" id="rbPlayBtn">Pause</button>
-            <input type="range" class="rb-scrub" id="rbScrub" min="0" max="1000" value="0" aria-label="Scrub timeline" />
-            <span class="rb-time" id="rbTime">0.00 / 0.00s</span>
-            <select class="rb-speed-select" id="rbSpeedSelect" aria-label="Playback speed">
-              <option value="0.25">0.25×</option>
-              <option value="0.5">0.5×</option>
-              <option value="1" selected>1×</option>
-              <option value="1.5">1.5×</option>
-              <option value="2">2×</option>
-            </select>
-          </div>
-        </div>
-
-        <!-- Right: 3-Step Workflow -->
-        <aside class="rb-panel">
-          <!-- 1 Dec 2026 (user: "must have on right side a clearly labelled box that says upload GLB model ... and drag and drop
-               .fbx animation with drop box"): always visible above the steps, whatever is loaded. -->
+      <div class="ab-wb__body">
+        <!-- ======================== LEFT RAIL: CHARACTER & ANIMATIONS ======================== -->
+        <aside class="ab-wb__rail ab-wb__rail--left ab-wb__scroll rb-panel">
+          <!-- Always-visible quick upload targets -->
           <div class="rbs-uploads">
             <div class="rbs-up" data-rbs-up="char" role="button" tabindex="0" aria-label="Upload GLB model">
-              <span class="rbs-up__icon"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 15V3"/><path d="m7 8 5-5 5 5"/><path d="M5 21h14"/></svg></span>
-              <span class="rbs-up__text"><b>Upload GLB model</b><small data-rbs-up-note="char">Rigged character · GLB, glTF, FBX, VRM, Collada</small></span>
+              <span class="rbs-up__icon">${wbIcon(WB_ICONS.upload)}</span>
+              <span class="rbs-up__text">
+                <b>Upload Character</b>
+                <small data-rbs-up-note="char">GLB, glTF, FBX, VRM, DAE</small>
+              </span>
             </div>
             <div class="rbs-up" data-rbs-up="anim" role="button" tabindex="0" aria-label="Drag and drop FBX animation">
-              <span class="rbs-up__icon"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M7 4v16M17 4v16M3 9h4M3 15h4M17 9h4M17 15h4"/></svg></span>
-              <span class="rbs-up__text"><b>Drag &amp; drop .FBX animation</b><small data-rbs-up-note="anim">Mixamo FBX, or GLB, BVH, VRMA, .zip</small></span>
+              <span class="rbs-up__icon">${wbIcon(WB_ICONS.play)}</span>
+              <span class="rbs-up__text">
+                <b>Drop .FBX Anim</b>
+                <small data-rbs-up-note="anim">Mixamo FBX, GLB, BVH, .zip</small>
+              </span>
             </div>
           </div>
+
           <!-- STEP 1: CHARACTER -->
-          <section class="rb-step" id="rbStep1">
-            <div class="rb-step-header">
-              <h2 class="rb-step-title"><span class="rb-step-num">1</span> Your character</h2>
-              <span class="rb-clip-meta" id="rbCharFileLabel" hidden>GLB, glTF, FBX, VRM, Collada</span>
-              <button type="button" class="rbs-change" data-rbs-change="#rbCharInput">Change</button>
+          <section class="ab-wb__card rb-step" id="rbStep1">
+            <div class="ab-wb__card-head rb-step-header">
+              <h2 class="ab-wb__card-title rb-step-title">${wbIcon(WB_ICONS.box)} <span>1. Character Rig</span></h2>
+              <div class="rbs-head-right">
+                <span class="ab-wb__check-badge" id="rbsCharCheck" hidden>${wbIcon(WB_ICONS.check)}</span>
+                <button type="button" class="rbs-change" data-rbs-change="#rbCharInput">Change</button>
+              </div>
             </div>
+            <span class="ab-wb__file-sub rb-clip-meta" id="rbCharFileLabel" hidden>GLB, glTF, FBX, VRM, Collada</span>
 
             <label class="rb-drop" id="rbCharDrop">
               <input type="file" id="rbCharInput" accept=".glb,.gltf,.fbx,.vrm,.dae,.zip" />
-              <strong>Drag &amp; drop your own rigged character</strong>
-              <span>GLB, glTF, FBX, VRM or Collada with a skeleton</span>
+              <strong>Drop rigged character</strong>
+              <span>GLB, glTF, FBX, VRM or Collada</span>
             </label>
 
             <p class="rbs-found" data-rbs-found1 hidden></p>
-            <div class="rb-sample-bar">
-              <span class="rb-clip-meta">Quick demos:</span>
-              <button type="button" class="rb-btn rb-btn--sm" data-demo-preset="cc-mixamo">CC ← Mixamo Walk</button>
-              <button type="button" class="rb-btn rb-btn--sm" data-demo-preset="generic-bvh">Generic Bone.### ← BVH</button>
-              <button type="button" class="rb-btn rb-btn--sm" data-demo-preset="meshy-zip">Meshy A-Pose ← ZIP Pack</button>
-              <button type="button" class="rb-btn rb-btn--sm" data-demo-preset="mixamo-fast">Mixamo ← Mixamo</button>
-            </div>
 
             <div class="rb-meta-card" id="rbCharMeta" hidden>
-              <div class="rb-meta-grid">
-                <div class="rb-meta-item">
-                  <span class="rb-meta-label">Bones</span>
-                  <span class="rb-meta-value" id="rbBoneCount">0</span>
+              <div class="ab-wb__kv-list rb-meta-grid">
+                <div class="ab-wb__kv rb-meta-item">
+                  <span class="ab-wb__kv-k rb-meta-label">Bones</span>
+                  <span class="ab-wb__kv-v ab-wb__kv-v--emerald rb-meta-value" id="rbBoneCount">0</span>
                 </div>
-                <div class="rb-meta-item">
-                  <span class="rb-meta-label">Detected Hips</span>
-                  <span class="rb-meta-value" id="rbHipsName">—</span>
+                <div class="ab-wb__kv rb-meta-item">
+                  <span class="ab-wb__kv-k rb-meta-label">Detected Hips</span>
+                  <span class="ab-wb__kv-v rb-meta-value" id="rbHipsName">—</span>
                 </div>
-                <div class="rb-meta-item">
-                  <span class="rb-meta-label">How Found</span>
-                  <span class="rb-meta-value" id="rbDetectMethod">—</span>
+                <div class="ab-wb__kv rb-meta-item">
+                  <span class="ab-wb__kv-k rb-meta-label">Detection</span>
+                  <span class="ab-wb__kv-v rb-meta-value" id="rbDetectMethod">—</span>
                 </div>
               </div>
-              <div id="rbExistingClipsWrap" hidden style="margin-top:0.65rem;padding-top:0.6rem;border-top:1px solid rgba(148,163,184,0.12);">
-                <div class="rb-meta-label" style="margin-bottom:0.35rem;">Clips already on character (keep ticked to include)</div>
+              <div id="rbExistingClipsWrap" hidden class="rbs-existing-wrap">
+                <div class="ab-wb__kv-k rb-meta-label">Existing clips on character</div>
                 <div class="rb-clip-list" id="rbExistingClipsList"></div>
+              </div>
+            </div>
+
+            <div class="rb-sample-bar">
+              <span class="ab-wb__kv-k rb-clip-meta">Quick demos</span>
+              <div class="ab-wb__grid-2">
+                <button type="button" class="ab-wb__chip" data-demo-preset="cc-mixamo">CC ← Mixamo</button>
+                <button type="button" class="ab-wb__chip" data-demo-preset="generic-bvh">Generic ← BVH</button>
+                <button type="button" class="ab-wb__chip" data-demo-preset="meshy-zip">Meshy ← ZIP</button>
+                <button type="button" class="ab-wb__chip" data-demo-preset="mixamo-fast">Mixamo Fast</button>
               </div>
             </div>
           </section>
 
-          <!-- STEP 2: ANIMATIONS -->
-          <section class="rb-step" id="rbStep2">
-            <div class="rb-step-header">
-              <h2 class="rb-step-title"><span class="rb-step-num">2</span> Animations</h2>
-              <span class="rb-clip-meta" id="rbAnimCountLabel" hidden>FBX, GLB, BVH, VRMA, DAE, ZIP</span>
-              <button type="button" class="rbs-change" data-rbs-change="#rbAnimInput">Add more</button>
+          <!-- STEP 2: ANIMATIONS & MIXAMO LIBRARY -->
+          <section class="ab-wb__card ab-wb__card--amber rb-step" id="rbStep2">
+            <div class="ab-wb__card-head rb-step-header">
+              <h2 class="ab-wb__card-title ab-wb__card-title--amber rb-step-title">${wbIcon(WB_ICONS.play)} <span>2. Animations</span></h2>
+              <div class="rbs-head-right">
+                <span class="ab-wb__val-badge rb-clip-meta" id="rbAnimCountLabel" hidden>0 clips</span>
+                <button type="button" class="rbs-change" data-rbs-change="#rbAnimInput">Add more</button>
+              </div>
             </div>
 
             <label class="rb-drop" id="rbAnimDrop">
               <input type="file" id="rbAnimInput" accept=".fbx,.glb,.gltf,.bvh,.vrma,.dae,.zip" multiple />
               <strong>Drop animation files</strong>
-              <span>FBX, GLB, BVH, VRMA, Collada or .zip, any bone names</span>
+              <span>FBX, GLB, BVH, VRMA, DAE or .zip</span>
             </label>
+
+            <p class="rbs-found" data-rbs-found2 hidden></p>
+            <div class="rb-clip-list" id="rbAnimClipList"></div>
 
             <div class="rb-library" id="rbMixamoLibrary">
               <div class="rb-library-head">
-                <span class="rb-library-title">Mixamo Motion Library <span class="rb-library-badge">${MIXAMO_LIBRARY.length} clips</span></span>
+                <span class="rb-library-title">Mixamo Library <span class="ab-wb__val-badge rb-library-badge">${MIXAMO_LIBRARY.length}</span></span>
                 <div class="rb-library-packs">
                   ${Object.entries(MIXAMO_PACKS)
-                    .map(([packId, pack]) => `<button type="button" class="rb-btn rb-btn--sm" data-mixamo-pack="${packId}">${escapeHtml(pack.label)}</button>`)
+                    .map(([packId, pack]) => `<button type="button" class="ab-wb__btn rbs-pack-btn" data-mixamo-pack="${packId}">${escapeHtml(pack.label)}</button>`)
                     .join('')}
                 </div>
               </div>
@@ -221,147 +203,227 @@ export function mount(container) {
                   return `<button type="button" class="rb-lib-tab${idx === 0 ? ' is-active' : ''}" data-lib-cat="${cat.id}" role="tab" aria-selected="${idx === 0 ? 'true' : 'false'}">${escapeHtml(cat.label)} (${cnt})</button>`;
                 }).join('')}
               </div>
-              <div class="rb-library-grid" id="rbLibraryGrid"></div>
+              <div class="rb-library-grid ab-wb__scroll" id="rbLibraryGrid"></div>
+            </div>
+          </section>
+        </aside>
+
+        <!-- ======================== CENTER 3D STAGE ======================== -->
+        <main class="ab-wb__stage rb-stage-card">
+          <div class="rb-viewport" id="rbViewport">
+            <div class="rb-poster-overlay" id="rbPosterOverlay">
+              <img src="/vault/benchbot-mascot-sm.webp?v=20261211" alt="BenchBot rigged character preview" width="200" height="200" decoding="async" class="rbs-poster-img" />
+              <div class="rbs-poster-copy">
+                <p class="ab-wb__drop-title">Ready to retarget animations</p>
+                <p class="ab-wb__drop-sub">Drop your rigged character &amp; FBX clip on the left, or load our BenchBot + Dance demo.</p>
+              </div>
+              <button type="button" class="ab-wb__btn ab-wb__btn--amber ab-wb__btn--lg" id="rbLoadDemoBtn">▶ Load BenchBot &amp; Dance Demo</button>
             </div>
 
-            <p class="rbs-found" data-rbs-found2 hidden></p>
-            <div class="rb-clip-list" id="rbAnimClipList"></div>
+            <!-- Top Floating Viewport Toolbar -->
+            <div class="ab-wb__vbar rb-hud-top">
+              <span class="rbs-stage-pill rb-badge" id="rbStageBadge">Your character appears here</span>
+              <span class="rbs-stage-pill rbs-src-badge rb-badge" data-rbs-src hidden></span>
+              <span class="ab-wb__vsep"></span>
+              <div class="rb-hud-actions">
+                <button type="button" class="ab-wb__vbtn is-active" id="rbSkelToggle" title="Toggle source skeleton overlay">Skeletons</button>
+                <button type="button" class="ab-wb__vbtn ab-wb__vbtn--emerald rb-snap-toggle is-active" id="rbSnapToggle" aria-pressed="true" title="Snap to grid: moves the clip up or down so the lowest foot sits on the grid">${wbIcon(WB_ICONS.grid)} Snap to grid</button>
+                <button type="button" class="ab-wb__vbtn" id="rbResetCamBtn" title="Reframe camera">${wbIcon(WB_ICONS.reset)} Frame</button>
+              </div>
+            </div>
 
-            <!-- Auto-filled Bone Mapping Table + Manual Dropdowns -->
-            <details class="rb-details" id="rbMappingDetails" open hidden>
-              <summary>
-                <span>Bone mapping</span>
-                <span class="rbs-mapbadge"><span id="rbMappedCount">0</span> / <span data-rbs-bones>0</span> mapped</span>
-              </summary>
-              <div class="rb-details-body">
-                <div class="rb-mapping-actions">
-                  <span class="rb-clip-meta">Mapping the first bone of a tail/wing/ear chain auto-fills the rest.</span>
-                  <div style="display:flex;gap:0.4rem;flex-wrap:wrap;">
-                    <button type="button" class="rb-btn rb-btn--sm" id="rbAiMapBtn" style="border-color:rgba(251,191,36,.5);color:#fbbf24;">✨ AI Auto-Map</button>
-                    <button type="button" class="rb-btn rb-btn--sm" id="rbSaveMapBtn">Save JSON</button>
-                    <label class="rb-btn rb-btn--sm" style="cursor:pointer;">
-                      Load JSON
-                      <input type="file" id="rbLoadMapInput" accept=".json,application/json" style="display:none;" />
-                    </label>
-                    <button type="button" class="rb-btn rb-btn--sm" id="rbResetMapBtn">Auto</button>
-                  </div>
-                </div>
-                <div class="rb-mapping-table-wrap">
-                  <table class="rb-mapping-table">
-                    <thead>
-                      <tr>
-                        <th>Slot / Character Bone</th>
-                        <th>Source Animation Bone</th>
-                      </tr>
-                    </thead>
-                    <tbody id="rbMappingTableBody"></tbody>
-                  </table>
+            <div class="rb-legend-bar">
+              <span><i class="rb-dot rb-dot--target"></i>Target character (baked)</span>
+              <span><i class="rb-dot rb-dot--source"></i>Source skeleton (amber)</span>
+            </div>
+
+            <!-- Bottom Floating Transport Bar -->
+            <div class="ab-wb__vfoot rb-transport">
+              <button type="button" class="ab-wb__vbtn ab-wb__vbtn--amber" id="rbPlayBtn">Pause</button>
+              <input type="range" class="rb-scrub" id="rbScrub" min="0" max="1000" value="0" aria-label="Scrub timeline" />
+              <span class="ab-wb__mono rb-time" id="rbTime">0.00 / 0.00s</span>
+              <select class="rb-speed-select" id="rbSpeedSelect" aria-label="Playback speed">
+                <option value="0.25">0.25×</option>
+                <option value="0.5">0.5×</option>
+                <option value="1" selected>1×</option>
+                <option value="1.5">1.5×</option>
+                <option value="2">2×</option>
+              </select>
+            </div>
+          </div>
+        </main>
+
+        <!-- ======================== RIGHT INSPECTOR: BONE MAP · SETTINGS · BAKE ======================== -->
+        <aside class="ab-wb__rail ab-wb__rail--right ab-wb__scroll rbs-inspector">
+          <!-- Bone Mapping -->
+          <details class="ab-wb__card ab-wb__card--amber rb-details" id="rbMappingDetails" open hidden>
+            <summary class="ab-wb__card-head rbs-summary">
+              <span class="ab-wb__card-title ab-wb__card-title--amber">${wbIcon(WB_ICONS.layers)} Bone Mapping</span>
+              <span class="ab-wb__val-badge rbs-mapbadge"><span id="rbMappedCount">0</span> / <span data-rbs-bones>0</span></span>
+            </summary>
+            <div class="rb-details-body">
+              <div class="rb-mapping-actions">
+                <span class="ab-wb__note">Mapping the first bone of a chain auto-fills the rest.</span>
+                <div class="rbs-map-btns">
+                  <button type="button" class="ab-wb__btn ab-wb__btn--amber-outline" id="rbAiMapBtn">✨ AI Auto-Map</button>
+                  <button type="button" class="ab-wb__btn" id="rbResetMapBtn">Auto</button>
+                  <button type="button" class="ab-wb__btn" id="rbSaveMapBtn">Save JSON</button>
+                  <label class="ab-wb__btn rbs-file-btn">
+                    Load JSON
+                    <input type="file" id="rbLoadMapInput" accept=".json,application/json" style="display:none;" />
+                  </label>
                 </div>
               </div>
-            </details>
+              <div class="ab-wb__table-wrap ab-wb__scroll rb-mapping-table-wrap">
+                <table class="ab-wb__table rb-mapping-table">
+                  <thead>
+                    <tr>
+                      <th>Target Bone</th>
+                      <th>Source Bone</th>
+                    </tr>
+                  </thead>
+                  <tbody id="rbMappingTableBody"></tbody>
+                </table>
+              </div>
+            </div>
+          </details>
 
-            <!-- Advanced Options -->
-            <details class="rb-details" id="rbAdvancedDetails">
-              <summary>
-                <span>Advanced options</span>
-                <span class="rb-clip-meta">Rest pose, root motion, floor, IK, mirror, FPS, trim</span>
-              </summary>
-              <div class="rb-details-body">
-                <div class="rb-options-grid">
-                  <label class="rb-check-label">
-                    <input type="checkbox" id="rbOptAlignRest" checked />
-                    <span>Line up rest poses (turns bones to match source rest direction — T-pose ↔ A-pose)</span>
-                  </label>
+          <!-- Retarget Settings (Advanced Options) -->
+          <details class="ab-wb__card rb-details" id="rbAdvancedDetails" open>
+            <summary class="ab-wb__card-head rbs-summary">
+              <span class="ab-wb__card-title">${wbIcon(WB_ICONS.sliders)} Retarget Settings</span>
+              <span class="ab-wb__val-badge">Options</span>
+            </summary>
+            <div class="rb-details-body">
+              <div class="rb-options-grid">
+                <label class="rb-check-label">
+                  <input type="checkbox" id="rbOptAlignRest" checked />
+                  <span>Align rest poses (T-pose ↔ A-pose)</span>
+                </label>
 
-                  <label class="rb-check-label">
-                    <input type="checkbox" id="rbOptLockFeet" />
-                    <span>Lock feet to the ground (two-bone leg IK during planted frames)</span>
-                  </label>
+                <label class="rb-check-label">
+                  <input type="checkbox" id="rbOptSnapFloor" checked />
+                  <span>Snap to grid / floor (fix float/sink)</span>
+                </label>
 
-                  <label class="rb-check-label">
-                    <input type="checkbox" id="rbOptSnapFloor" checked /><!-- 2 Dec 2026 (user: "make sure snap to grid is on both retarget tools"): on by default -->
-                    <span>Snap to grid / floor (moves the whole clip up or down so the lowest foot touches the ground - fixes floating or sinking)</span>
-                  </label>
+                <label class="rb-check-label">
+                  <input type="checkbox" id="rbOptLockFeet" />
+                  <span>Lock feet to ground (leg IK)</span>
+                </label>
 
-                  <label class="rb-check-label">
-                    <input type="checkbox" id="rbOptKeepHands" />
-                    <span>Keep hands on target (hands stay relative to chest, scaled by arm length)</span>
-                  </label>
+                <label class="rb-check-label">
+                  <input type="checkbox" id="rbOptKeepHands" />
+                  <span>Keep hands on target (chest-relative)</span>
+                </label>
 
-                  <label class="rb-check-label">
-                    <input type="checkbox" id="rbOptMirror" />
-                    <span>Mirror animation left ↔ right</span>
-                  </label>
+                <label class="rb-check-label">
+                  <input type="checkbox" id="rbOptMirror" />
+                  <span>Mirror animation left ↔ right</span>
+                </label>
 
-                  <label class="rb-field">
-                    <span>Source rest pose</span>
-                    <select id="rbOptRestMode">
-                      <option value="auto" selected>Automatic (bind or scene)</option>
-                      <option value="bind">Skin bind pose</option>
-                      <option value="scene">File default pose</option>
-                      <option value="first-frame">First frame of clip</option>
-                      <option value="t-pose">Force T-pose</option>
-                    </select>
-                  </label>
+                <label class="rb-field">
+                  <span>Source rest pose</span>
+                  <select id="rbOptRestMode">
+                    <option value="auto" selected>Automatic (bind or scene)</option>
+                    <option value="bind">Skin bind pose</option>
+                    <option value="scene">File default pose</option>
+                    <option value="first-frame">First frame of clip</option>
+                    <option value="t-pose">Force T-pose</option>
+                  </select>
+                </label>
 
-                  <label class="rb-field">
-                    <span>Root motion</span>
-                    <select id="rbOptRootMotion">
-                      <option value="keep" selected>Keep root motion</option>
-                      <option value="in-place">In place (lock XZ)</option>
-                      <option value="root-bone">Move onto root bone</option>
-                    </select>
-                  </label>
+                <label class="rb-field">
+                  <span>Root motion</span>
+                  <select id="rbOptRootMotion">
+                    <option value="keep" selected>Keep root motion</option>
+                    <option value="in-place">In place (lock XZ)</option>
+                    <option value="root-bone">Move onto root bone</option>
+                  </select>
+                </label>
 
-                  <label class="rb-field">
-                    <span>Frame rate</span>
-                    <select id="rbOptFps">
-                      <option value="0" selected>Automatic (source keys)</option>
-                      <option value="24">24 fps</option>
-                      <option value="30">30 fps</option>
-                      <option value="60">60 fps</option>
-                    </select>
-                  </label>
+                <label class="rb-field">
+                  <span>Frame rate</span>
+                  <select id="rbOptFps">
+                    <option value="0" selected>Automatic (source keys)</option>
+                    <option value="24">24 fps</option>
+                    <option value="30">30 fps</option>
+                    <option value="60">60 fps</option>
+                  </select>
+                </label>
 
-                  <div class="rb-field">
-                    <span>Trim start / end (s)</span>
-                    <div style="display:flex;gap:0.35rem;">
-                      <input type="number" id="rbOptTrimStart" min="0" step="0.05" placeholder="Start 0.0" style="width:50%;" />
-                      <input type="number" id="rbOptTrimEnd" min="0" step="0.05" placeholder="End (full)" style="width:50%;" />
-                    </div>
+                <div class="rb-field">
+                  <span>Trim start / end (s)</span>
+                  <div class="ab-wb__grid-2">
+                    <input type="number" id="rbOptTrimStart" min="0" step="0.05" placeholder="Start 0.0" />
+                    <input type="number" id="rbOptTrimEnd" min="0" step="0.05" placeholder="End (full)" />
                   </div>
                 </div>
               </div>
-            </details>
-          </section>
+            </div>
+          </details>
 
           <!-- STEP 3: BAKE & DOWNLOAD -->
-          <section class="rb-step" id="rbStep3">
-            <div class="rb-step-header">
-              <h2 class="rb-step-title"><span class="rb-step-num">3</span> Bake &amp; download</h2>
+          <section class="ab-wb__card ab-wb__card--emerald rb-step" id="rbStep3">
+            <div class="ab-wb__card-head rb-step-header">
+              <h2 class="ab-wb__card-title rb-step-title">${wbIcon(WB_ICONS.download)} <span>3. Bake &amp; Export</span></h2>
             </div>
-            <button type="button" class="rb-btn rb-btn--amber rbs-bake" id="rbBakeBtn" disabled>Bake animations onto my character</button>
+            <button type="button" class="ab-wb__btn ab-wb__btn--amber ab-wb__btn--block rbs-bake" id="rbBakeBtn" disabled>Bake animations onto my character</button>
             <p class="rbs-baked" data-rbs-baked hidden></p>
 
-            <div class="rb-download-row">
-              <button type="button" class="rb-btn rb-btn--primary" id="rbDownloadGlbBtn" disabled>Download GLB</button>
-              <button type="button" class="rb-btn" id="rbDownloadFbxBtn" disabled>Download FBX</button>
+            <div class="ab-wb__btn-row rb-download-row">
+              <button type="button" class="ab-wb__btn ab-wb__btn--amber" id="rbDownloadGlbBtn" disabled>${wbIcon(WB_ICONS.download)} Export GLB</button>
+              <button type="button" class="ab-wb__btn" id="rbDownloadFbxBtn" disabled>${wbIcon(WB_ICONS.download)} Export FBX</button>
             </div>
 
             <div class="rb-report-list" id="rbReportList"></div>
           </section>
         </aside>
       </div>
-      </div>
+
+      <!-- ======================== BOTTOM BAR (76px) ======================== -->
+      <footer class="ab-wb__bottom">
+        <div class="ab-wb__bottom-left">
+          <span class="ab-wb__bottom-label">Retargeted Clips</span>
+          <span class="ab-wb__bottom-sub" id="rbsBottomMeta">Load character &amp; FBX clips</span>
+        </div>
+
+        <div class="ab-wb__strip ab-wb__scroll" id="rbsBottomStrip">
+          <div class="ab-wb__strip-card" aria-disabled="true">
+            <span class="ab-wb__strip-title">1. Character</span>
+            <span class="ab-wb__strip-meta">GLB · FBX · VRM</span>
+          </div>
+          <div class="ab-wb__strip-card" aria-disabled="true">
+            <span class="ab-wb__strip-title">2. Animations</span>
+            <span class="ab-wb__strip-meta">Mixamo · BVH · ZIP</span>
+          </div>
+          <div class="ab-wb__strip-card" aria-disabled="true">
+            <span class="ab-wb__strip-title">3. Bake &amp; Export</span>
+            <span class="ab-wb__strip-meta">Combined GLB / FBX</span>
+          </div>
+        </div>
+
+        <div class="ab-wb__bottom-right">
+          <div class="ab-wb__ready-stack">
+            <button type="button" class="ab-wb__btn ab-wb__btn--amber" id="rbsBottomExportGlb" disabled>
+              ${wbIcon(WB_ICONS.download)} Export GLB
+            </button>
+            <span class="ab-wb__ready-tag" id="rbsBottomReady">Drop assets to begin</span>
+          </div>
+        </div>
+      </footer>
     </div>
   `;
-
-  // (Studio copy: the step title above the frame replaces the tool identity banner.)
 
   const el = {
     notice: container.querySelector('#rbNotice'),
     noticeText: container.querySelector('#rbNoticeText'),
     noticeClose: container.querySelector('#rbNoticeClose'),
+    headerExport: container.querySelector('#rbsHeaderExport'),
+    charCheck: container.querySelector('#rbsCharCheck'),
+    bottomMeta: container.querySelector('#rbsBottomMeta'),
+    bottomStrip: container.querySelector('#rbsBottomStrip'),
+    bottomExport: container.querySelector('#rbsBottomExportGlb'),
+    bottomReady: container.querySelector('#rbsBottomReady'),
     viewport: container.querySelector('#rbViewport'),
     stageBadge: container.querySelector('#rbStageBadge'),
     skelToggle: container.querySelector('#rbSkelToggle'),
@@ -460,7 +522,7 @@ export function mount(container) {
   dirLight.position.set(3, 6, 4);
   scene.add(dirLight);
 
-  const grid = new THREE.GridHelper(8, 16, 0x24324a, 0x152036);
+  const grid = new THREE.GridHelper(8, 16, 0x253047, 0x161d2c);
   grid.position.y = 0;
   scene.add(grid);
 
@@ -499,10 +561,10 @@ export function mount(container) {
     const FINGER = /thumb|index|middle|ring|pinky|little|finger|_end$|end$|toe_?end|headtop/i;
     const shown = bones.filter((b) => !FINGER.test(b.name));
     const sphereGeom = new THREE.SphereGeometry(0.026, 12, 10);
-    const sphereMat = new THREE.MeshBasicMaterial({ color: 0xf87171 });
+    const sphereMat = new THREE.MeshBasicMaterial({ color: 0xfbbf24 });
     const tubeGeom = new THREE.CylinderGeometry(0.011, 0.011, 1, 8, 1);
     tubeGeom.translate(0, 0.5, 0); // pivot at the parent joint
-    const tubeMat = new THREE.MeshBasicMaterial({ color: 0xef4444 });
+    const tubeMat = new THREE.MeshBasicMaterial({ color: 0xf59e0b });
     for (const bone of shown) {
       const m = new THREE.Mesh(sphereGeom, sphereMat);
       helpersGroup.add(m);
@@ -653,7 +715,7 @@ export function mount(container) {
 
       sourceSkelHelper = new THREE.SkeletonHelper(srcScene);
       if (sourceSkelHelper.material) {
-        sourceSkelHelper.material.color.setHex(0xef4444);
+        sourceSkelHelper.material.color.setHex(0xf59e0b);
       }
       sourceSkelHelper.visible = false; // studio: thick amber bones instead (updateSourceJoints)
       helpersGroup.add(sourceSkelHelper);
@@ -837,6 +899,7 @@ export function mount(container) {
       } else {
         updateStagePreview(null);
         updateStep3Buttons();
+        renderBottomStrip();
       }
     } catch (err) {
       showNotice(`Could not load character: ${err?.message || err}`);
@@ -985,6 +1048,62 @@ export function mount(container) {
     });
 
     renderMixamoLibrary();
+    renderBottomStrip();
+  }
+
+  function renderBottomStrip() {
+    if (!el.bottomStrip) return;
+    const totalClips = state.animEntries.length + (state.character?.existingClips?.length || 0);
+    if (el.bottomMeta) {
+      el.bottomMeta.textContent = totalClips
+        ? `${state.animEntries.length} retargeted · ${state.character?.existingClips?.length || 0} original`
+        : 'Load character & FBX clips';
+    }
+    if (!state.animEntries.length) {
+      el.bottomStrip.innerHTML = `
+        <div class="ab-wb__strip-card" aria-disabled="true">
+          <span class="ab-wb__strip-title">1. Character</span>
+          <span class="ab-wb__strip-meta">${state.character ? escapeHtml(state.character.fileName.replace(/\.[^.]+$/, '')) : 'GLB · FBX · VRM'}</span>
+        </div>
+        <div class="ab-wb__strip-card" aria-disabled="true">
+          <span class="ab-wb__strip-title">2. Animations</span>
+          <span class="ab-wb__strip-meta">Mixamo · BVH · ZIP</span>
+        </div>
+        <div class="ab-wb__strip-card" aria-disabled="true">
+          <span class="ab-wb__strip-title">3. Bake &amp; Export</span>
+          <span class="ab-wb__strip-meta">Combined GLB / FBX</span>
+        </div>
+      `;
+      return;
+    }
+
+    el.bottomStrip.innerHTML = state.animEntries
+      .map((entry) => {
+        const active = entry.id === state.activePreviewEntryId;
+        const dur = entry.sourceClip?.duration ? `${entry.sourceClip.duration.toFixed(1)}s` : '—';
+        const status = entry.bakedClip ? '✓ Baked' : entry.enabled ? 'Pending' : 'Skipped';
+        return `
+          <button type="button" class="ab-wb__strip-card${active ? ' is-active' : ''}" data-bottom-entry="${entry.id}" title="${escapeHtml(entry.name)}">
+            <span class="ab-wb__strip-title">${escapeHtml(entry.name)}</span>
+            <span class="ab-wb__strip-meta">${dur} · ${status}</span>
+          </button>
+        `;
+      })
+      .join('');
+
+    el.bottomStrip.querySelectorAll('[data-bottom-entry]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const entry = state.animEntries.find((e) => e.id === btn.dataset.bottomEntry);
+        if (!entry) return;
+        state.activePreviewEntryId = entry.id;
+        renderAnimationClipList();
+        if (state.character) {
+          if (!entry.bakedClip) bakeSingleEntry(entry);
+          updateStagePreview(entry);
+          renderMappingTable(entry);
+        }
+      });
+    });
   }
 
   // --------------------------------------------------------- Built-in Mixamo Motion Library
@@ -1067,6 +1186,7 @@ export function mount(container) {
       tab.setAttribute('aria-selected', String(active));
     });
     renderMixamoLibrary();
+    renderBottomStrip();
   });
 
   el.libraryGrid?.addEventListener('click', (e) => {
@@ -1286,6 +1406,17 @@ export function mount(container) {
     el.bakeBtn.disabled = !hasChar || state.animEntries.length === 0;
     el.downloadGlbBtn.disabled = !canExport;
     el.downloadFbxBtn.disabled = !canExport;
+    if (el.headerExport) el.headerExport.disabled = !canExport;
+    if (el.bottomExport) el.bottomExport.disabled = !canExport;
+    if (el.bottomReady) {
+      const totalExportClips = tickedAnims.length + keptExisting.length;
+      el.bottomReady.textContent = canExport
+        ? `✓ ${totalExportClips} clip${totalExportClips === 1 ? '' : 's'} ready`
+        : hasChar
+          ? 'Add FBX animations'
+          : 'Drop assets to begin';
+    }
+    if (el.charCheck) el.charCheck.hidden = !hasChar;
   }
 
   function renderReports() {
@@ -1361,6 +1492,8 @@ export function mount(container) {
   }
 
   el.bakeBtn.addEventListener('click', () => bakeAllClips());
+  el.headerExport?.addEventListener('click', () => el.downloadGlbBtn.click());
+  el.bottomExport?.addEventListener('click', () => el.downloadGlbBtn.click());
 
   el.downloadGlbBtn.addEventListener('click', async () => {
     if (!state.character) return;
@@ -1610,13 +1743,20 @@ export function mount(container) {
       const panel = container.querySelector('.rb-panel');
       const card = rbs.cards[step];
       const strip = container.querySelector('.rbs-uploads')?.offsetHeight ?? 0;
-      if (panel && card && panel.scrollHeight > panel.clientHeight) panel.scrollTo({ top: Math.max(0, card.offsetTop - strip - 8), behavior: 'smooth' });
+      if (panel && card && panel.contains(card) && panel.scrollHeight > panel.clientHeight) {
+        panel.scrollTo({ top: Math.max(0, card.offsetTop - strip - 8), behavior: 'smooth' });
+      }
     }
-    rbs.num.textContent = step;
-    rbs.title.textContent = STEPS[step][0];
-    rbs.sub.textContent = STEPS[step][1];
-    rbs.pills.forEach((p) => p.classList.toggle('is-on', Number(p.dataset.rbsPill) === step));
-    rbs.pills.forEach((p) => p.classList.toggle('is-done', Number(p.dataset.rbsPill) < step));
+    if (rbs.num) rbs.num.textContent = step;
+    if (rbs.title) rbs.title.textContent = STEPS[step][0];
+    if (rbs.sub) rbs.sub.textContent = STEPS[step][1];
+    rbs.pills.forEach((p) => {
+      const isCur = Number(p.dataset.rbsPill) === step;
+      const isDone = Number(p.dataset.rbsPill) < step;
+      p.classList.toggle('is-on', isCur);
+      p.classList.toggle('is-active', isCur);
+      p.classList.toggle('is-done', isDone);
+    });
     for (const [n, c] of Object.entries(rbs.cards)) { c?.classList.toggle('is-active', Number(n) === step); c?.classList.toggle('is-waiting', Number(n) > step); }
     const first = anims[0];
     rbs.src.hidden = !first;

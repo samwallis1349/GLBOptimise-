@@ -1,10 +1,9 @@
 import variablesCssUrl from './styles/variables.css?url';
 import compressTexturesCssUrl from './styles/compress-textures.css?url';
-import toolIdentityCssUrl from '../../shared/components/toolIdentity.css?url';
+import studioWorkbenchCssUrl from '../../styles/studio-workbench.css?url';
 
 import { readGlb } from './glb/createIO.js';
 import { exportGlb } from './glb/export.js';
-import { renderToolIdentity } from '../../shared/components/ToolIdentity.js';
 import { downloadArrayBuffer } from './utils/download.js';
 import { formatBytes, formatNumber } from './utils/formatting.js';
 import { HARD_FILE_LIMIT } from './config/limits.js';
@@ -62,18 +61,10 @@ const byId = (id) => document.getElementById(id);
  *   the next navigation.
  */
 export async function mount(container) {
-  const stylesheets = [variablesCssUrl, compressTexturesCssUrl, toolIdentityCssUrl].map(injectStylesheet);
+  const stylesheets = [variablesCssUrl, compressTexturesCssUrl, studioWorkbenchCssUrl].map(injectStylesheet);
 
   state = freshState();
   container.innerHTML = compressTexturesMarkup();
-
-  renderToolIdentity(byId('ct-identity'), {
-    mark: 'texture-grid',
-    eyebrow: 'Lower resolution, smaller downloads',
-    title: 'Compress',
-    accentTitle: 'Textures',
-    description: 'Drop texture resolution. Keep the model. Ship smaller.',
-  });
 
   el = {
     dropzone: byId('ct-dropzone'),
@@ -123,6 +114,16 @@ export async function mount(container) {
     notice: byId('ct-notice'),
     noticeText: byId('ct-notice-text'),
     noticeClose: byId('ct-notice-close'),
+    fileName: byId('ct-file-name'),
+    fileSub: byId('ct-file-sub'),
+    fileCheck: byId('ct-file-check'),
+    upload: byId('ct-upload'),
+    resetTop: byId('ct-reset-top'),
+    headerExport: byId('ct-header-export'),
+    bottomExport: byId('ct-bottom-export'),
+    bottomReady: byId('ct-bottom-ready'),
+    bottomMeta: byId('ct-bottom-meta'),
+    compareSep: byId('ct-compare-sep'),
   };
 
   // Ask the browser what it can really encode before offering any of it.
@@ -133,6 +134,7 @@ export async function mount(container) {
   wireUpload();
   wireControls();
   wireViewerBar();
+  wireWorkbenchChrome();
   renderEstimate();
   renderFormatNote();
 
@@ -244,7 +246,15 @@ async function loadFile(file) {
     el.dropzone.classList.add('hidden');
     el.stage.classList.remove('hidden');
     el.compareSeg.classList.add('hidden');
+    el.compareSep?.classList.add('hidden');
     el.results.classList.add('hidden');
+    if (el.fileName) el.fileName.textContent = file.name;
+    if (el.fileSub) el.fileSub.textContent = `${analysis.textureCount ?? 0} textures · ${formatBytes(file.size)}`;
+    if (el.fileCheck) el.fileCheck.hidden = false;
+    if (el.headerExport) el.headerExport.disabled = true;
+    if (el.bottomExport) el.bottomExport.disabled = true;
+    if (el.bottomReady) el.bottomReady.textContent = 'Ready to compress';
+    setCtWbStep('res');
     setCompareLayout('single');
 
     const viewer = await ensureViewer();
@@ -779,8 +789,13 @@ async function runCompression() {
 
     await state.viewer.loadReduced(outputBuffer);
     el.compareSeg.classList.remove('hidden');
+    el.compareSep?.classList.remove('hidden');
     setActiveCompare('side');
     setCompareLayout('side');
+    if (el.headerExport) el.headerExport.disabled = false;
+    if (el.bottomExport) el.bottomExport.disabled = false;
+    if (el.bottomReady) el.bottomReady.textContent = '✓ Ready to export!';
+    setCtWbStep('export');
 
     renderResults(result, validation, outputBuffer);
     renderTable();
@@ -920,3 +935,43 @@ function escapeAttr(value) {
 }
 
 export { ROLES, targetSize };
+
+
+function setCtWbStep(step) {
+  document.querySelectorAll('#ct-workbench [data-ct-step]').forEach((b) => {
+    b.classList.toggle('is-active', b.dataset.ctStep === step);
+  });
+}
+
+function wireWorkbenchChrome() {
+  el.upload?.addEventListener('click', () => el.file?.click());
+  el.resetTop?.addEventListener('click', restart);
+  el.headerExport?.addEventListener('click', downloadResult);
+  el.bottomExport?.addEventListener('click', downloadResult);
+  const syncBottom = () => {
+    document.querySelectorAll('[data-ct-bottom-res]').forEach((b) => {
+      b.classList.toggle('is-active', b.dataset.ctBottomRes === state.settings.resolutionId);
+    });
+    if (el.bottomMeta) {
+      el.bottomMeta.textContent = `${state.settings.resolutionId}px · ${state.settings.format.toUpperCase()} · Q${Math.round((state.settings.quality ?? 0.82) * 100)}`;
+    }
+  };
+  document.querySelectorAll('[data-ct-bottom-res]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      selectResolution(btn.dataset.ctBottomRes);
+      syncBottom();
+    });
+  });
+  el.resolutions?.addEventListener('click', () => setTimeout(syncBottom, 0));
+  el.formats?.addEventListener('click', () => setTimeout(syncBottom, 0));
+  el.qualityInput?.addEventListener('input', syncBottom);
+  document.querySelectorAll('#ct-workbench [data-ct-step]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      const s = btn.dataset.ctStep;
+      if (s === 'load') el.file?.click();
+      else if (s === 'run' && !el.run.disabled) runCompression();
+      else if (s === 'export' && state.outputBuffer) downloadResult();
+    });
+  });
+  syncBottom();
+}

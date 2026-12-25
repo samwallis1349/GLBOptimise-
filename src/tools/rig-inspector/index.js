@@ -1,9 +1,8 @@
 import variablesCssUrl from './styles/variables.css?url';
 import rigInspectorCssUrl from './styles/rig-inspector.css?url';
-import toolIdentityCssUrl from '../../shared/components/toolIdentity.css?url';
+import studioWorkbenchCssUrl from '../../styles/studio-workbench.css?url';
 
 import { readGlb } from './glb/createIO.js';
-import { renderToolIdentity } from '../../shared/components/ToolIdentity.js';
 import { downloadJson } from './utils/download.js';
 import { formatBytes, formatNumber, truncateMiddle } from './utils/formatting.js';
 import { HARD_FILE_LIMIT } from './config/limits.js';
@@ -37,26 +36,26 @@ let el = {};
  *   the next navigation.
  */
 export function mount(container) {
-  const stylesheets = [variablesCssUrl, rigInspectorCssUrl, toolIdentityCssUrl].map(injectStylesheet);
+  const stylesheets = [variablesCssUrl, rigInspectorCssUrl, studioWorkbenchCssUrl].map(injectStylesheet);
 
   state = freshState();
   container.innerHTML = rigInspectorMarkup();
-
-  renderToolIdentity(document.getElementById('ri-identity'), {
-    mark: 'rig-skeleton',
-    eyebrow: 'See the skeleton before you ship it',
-    title: 'Rig',
-    accentTitle: 'Inspector',
-    description: 'Inspect bones, weights and skinning — right in the browser.',
-  });
 
   el = {
     dropzone: byId('ri-dropzone'),
     file: byId('ri-file'),
     choose: byId('ri-choose'),
+    upload: byId('ri-upload'),
+    headerOpen: byId('ri-header-open'),
+    resetTop: byId('ri-reset-top'),
+    fileName: byId('ri-file-name'),
+    fileSub: byId('ri-file-sub'),
+    fileCheck: byId('ri-file-check'),
+    jointBadge: byId('ri-joint-badge'),
     stage: byId('ri-stage'),
     viewport: byId('ri-viewport'),
     hudStats: byId('ri-hud-stats'),
+    modelDetails: byId('ri-model-details'),
     modelDetailsFile: byId('ri-model-details-file'),
     modelDetailsGrid: byId('ri-model-details-grid'),
     meshToggle: byId('ri-mesh-toggle'),
@@ -66,6 +65,10 @@ export function mount(container) {
     summaryPanel: byId('ri-summary-panel'),
     statGrid: byId('ri-stat-grid'),
     downloadReport: byId('ri-download-report'),
+    bottomExport: byId('ri-bottom-export'),
+    bottomMeta: byId('ri-bottom-meta'),
+    bottomStrip: byId('ri-bottom-strip'),
+    bottomReady: byId('ri-bottom-ready'),
     modelCheck: byId('ri-model-check'),
     checkList: byId('ri-check-list'),
     hierarchyPanel: byId('ri-hierarchy-panel'),
@@ -81,6 +84,7 @@ export function mount(container) {
 
   wireUpload();
   wireViewerBar();
+  wireWorkbenchChrome();
   el.restart.addEventListener('click', restart);
   el.downloadReport.addEventListener('click', downloadReport);
 
@@ -123,26 +127,30 @@ function wireUpload() {
     }
   });
   el.choose.addEventListener('click', open);
+  el.upload?.addEventListener('click', open);
+  el.headerOpen?.addEventListener('click', open);
   el.file.addEventListener('change', async () => {
     const file = el.file.files?.[0];
     el.file.value = '';
     if (file) await loadFile(file);
   });
 
-  ['dragenter', 'dragover'].forEach((type) =>
-    el.dropzone.addEventListener(type, (e) => {
+  [el.dropzone, el.stage].forEach((target) => {
+    ['dragenter', 'dragover'].forEach((type) =>
+      target.addEventListener(type, (e) => {
+        e.preventDefault();
+        target.classList.add('drag-active');
+      })
+    );
+    ['dragleave', 'dragend'].forEach((type) =>
+      target.addEventListener(type, () => target.classList.remove('drag-active'))
+    );
+    target.addEventListener('drop', async (e) => {
       e.preventDefault();
-      el.dropzone.classList.add('drag-active');
-    })
-  );
-  ['dragleave', 'dragend'].forEach((type) =>
-    el.dropzone.addEventListener(type, () => el.dropzone.classList.remove('drag-active'))
-  );
-  el.dropzone.addEventListener('drop', async (e) => {
-    e.preventDefault();
-    el.dropzone.classList.remove('drag-active');
-    const file = e.dataTransfer?.files?.[0];
-    if (file) await loadFile(file);
+      target.classList.remove('drag-active');
+      const file = e.dataTransfer?.files?.[0];
+      if (file) await loadFile(file);
+    });
   });
 
   el.noticeClose.addEventListener('click', hideNotice);
@@ -188,7 +196,26 @@ async function loadFile(file) {
     renderSummary(analysis);
     renderChecks(checkReport.items);
     renderHierarchy(analysis, checkReport.hasRig);
+    renderBottomStrip(analysis, checkReport);
 
+    if (el.fileName) {
+      el.fileName.textContent = file.name;
+      el.fileName.title = file.name;
+    }
+    if (el.fileSub) {
+      el.fileSub.textContent = `${formatBytes(file.size)} · ${formatNumber(analysis.skinCount)} skin${analysis.skinCount === 1 ? '' : 's'} · ${formatNumber(analysis.totalJoints)} joints`;
+    }
+    if (el.fileCheck) el.fileCheck.hidden = false;
+    if (el.jointBadge) el.jointBadge.textContent = `${formatNumber(analysis.totalJoints)} joint${analysis.totalJoints === 1 ? '' : 's'}`;
+    if (el.bottomExport) el.bottomExport.disabled = false;
+    if (el.bottomReady) {
+      el.bottomReady.textContent = checkReport.hasRig
+        ? `✓ ${formatNumber(analysis.totalJoints)} joints analysed`
+        : 'No skeleton found';
+    }
+    setWbStep(checkReport.hasRig ? 'hierarchy' : 'checks');
+
+    el.modelDetails?.classList.remove('hidden');
     el.howItWorksPanel.classList.add('hidden');
     el.infoPanel.classList.add('hidden');
     el.restartPanel.classList.remove('hidden');
@@ -236,6 +263,61 @@ function wireViewerBar() {
   });
 
   el.resetCam.addEventListener('click', () => state.viewer?.resetCamera());
+}
+
+function setWbStep(step) {
+  document.querySelectorAll('#ri-workbench [data-wb-step]').forEach((b) => {
+    b.classList.toggle('is-active', b.dataset.wbStep === step);
+  });
+}
+
+function wireWorkbenchChrome() {
+  el.resetTop?.addEventListener('click', restart);
+  el.bottomExport?.addEventListener('click', downloadReport);
+  document.querySelectorAll('#ri-workbench [data-wb-step]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      const s = btn.dataset.wbStep;
+      if (s === 'load') el.file.click();
+      else if (s === 'export' && state.analysis) downloadReport();
+      else if (state.analysis) {
+        setWbStep(s);
+        if (s === 'hierarchy') el.hierarchyPanel?.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+        else if (s === 'checks') el.modelCheck?.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+      }
+    });
+  });
+}
+
+function renderBottomStrip(analysis, checkReport) {
+  if (!el.bottomStrip) return;
+  if (el.bottomMeta) {
+    el.bottomMeta.textContent = `${formatNumber(analysis.totalJoints)} joints · depth ${formatNumber(analysis.maxDepth)}`;
+  }
+  const joints = analysis.skins.flatMap((s) => s.joints).slice(0, 24);
+  if (!checkReport.hasRig || !joints.length) {
+    el.bottomStrip.innerHTML = `
+      <div class="ab-wb__strip-card" aria-disabled="true">
+        <span class="ab-wb__strip-title">No skeleton</span>
+        <span class="ab-wb__strip-meta">0 skins found</span>
+      </div>`;
+    return;
+  }
+  el.bottomStrip.innerHTML = joints
+    .map(
+      (j, i) => `
+      <button type="button" class="ab-wb__strip-card${i === 0 ? ' is-active' : ''}" data-bottom-joint="${escapeAttr(j.name)}" title="${escapeAttr(j.name)}">
+        <span class="ab-wb__strip-title">${truncateMiddle(j.name, 18)}</span>
+        <span class="ab-wb__strip-meta">depth ${j.depth}${j.childCount ? ` · ${j.childCount} ch` : ''}</span>
+      </button>`
+    )
+    .join('');
+
+  el.bottomStrip.querySelectorAll('[data-bottom-joint]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      el.bottomStrip.querySelectorAll('[data-bottom-joint]').forEach((b) => b.classList.toggle('is-active', b === btn));
+      state.viewer?.highlightJoint(btn.dataset.bottomJoint);
+    });
+  });
 }
 
 // ------------------------------------------------------------------ HUD
@@ -415,11 +497,38 @@ function restart() {
   el.stage.classList.add('hidden');
   el.dropzone.classList.remove('hidden');
   el.summaryPanel.classList.add('hidden');
+  el.modelDetails?.classList.add('hidden');
   el.modelCheck.classList.add('hidden');
   el.hierarchyPanel.classList.add('hidden');
   el.restartPanel.classList.add('hidden');
   el.howItWorksPanel.classList.remove('hidden');
   el.infoPanel.classList.remove('hidden');
+  if (el.fileName) {
+    el.fileName.textContent = 'No model loaded';
+    el.fileName.title = '';
+  }
+  if (el.fileSub) el.fileSub.textContent = 'Drop rigged GLB / GLTF';
+  if (el.fileCheck) el.fileCheck.hidden = true;
+  if (el.jointBadge) el.jointBadge.textContent = '0 joints';
+  if (el.bottomExport) el.bottomExport.disabled = true;
+  if (el.bottomMeta) el.bottomMeta.textContent = 'Load a rigged GLB to inspect';
+  if (el.bottomReady) el.bottomReady.textContent = 'Load a model to begin';
+  if (el.bottomStrip) {
+    el.bottomStrip.innerHTML = `
+      <div class="ab-wb__strip-card" aria-disabled="true">
+        <span class="ab-wb__strip-title">Bind-Pose Skeleton</span>
+        <span class="ab-wb__strip-meta">Live 3D bones</span>
+      </div>
+      <div class="ab-wb__strip-card" aria-disabled="true">
+        <span class="ab-wb__strip-title">Weight Validation</span>
+        <span class="ab-wb__strip-meta">Zero &amp; drift check</span>
+      </div>
+      <div class="ab-wb__strip-card" aria-disabled="true">
+        <span class="ab-wb__strip-title">Hierarchy Depth</span>
+        <span class="ab-wb__strip-meta">Click to locate</span>
+      </div>`;
+  }
+  setWbStep('load');
   document.querySelectorAll('[data-shade]').forEach((b) => b.classList.toggle('is-active', b.dataset.shade === 'solid'));
 }
 

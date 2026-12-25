@@ -1,10 +1,11 @@
 import { TOOLS } from '../shared/config/tools.js';
 import { FULL_ACCESS_CHECKOUT_URL, FULL_ACCESS_PRICE_LABEL, PRICE_LABEL, isUnlocked } from '../shared/config/billing.js';
 import { TOOL_PRICE_LABEL } from '../shared/config/toolProducts.js';
-import { freeUsesLeft, freeUsesLeftTotal, spendUse, usesLeft, onUsesChange } from './UsesService.js';
+import { freeUsesLeft, freeUsesLeftTotal, initUses, spendUse, usesLeft, usesSyncBlocked, onUsesChange } from './UsesService.js';
 import { hasSitePackLicense } from './LicenseService.js';
 import { trackFunnel, watchCheckoutClicks } from './FunnelService.js';
 import { emitSitePulse } from './SitePulseBus.js';
+import { recordItemDownload, recordToolDownload } from './UsageService.js';
 
 /**
  * Every download from a tool spends one of its free uses (services/UsesService.js; 14 Nov 2026). Rather than edit
@@ -18,7 +19,7 @@ import { emitSitePulse } from './SitePulseBus.js';
  * its PNGs, a set of texture maps) count as one use.
  */
 
-const SAME_USE_MS = 4000;
+const SAME_USE_MS = 1500;
 let lastSpend = { toolId: null, at: 0 };
 let installed = false;
 
@@ -29,13 +30,51 @@ function currentTool() {
   return tool && GATED.has(tool.status) ? tool : null;
 }
 
-/** Decides one download from the tool on screen: true lets it through (spending a use), false shows the pricing block. */
-function allow() {
+function recordAnchorDownload(anchor) {
   const tool = currentTool();
-  if (!tool || isUnlocked(tool.id)) return true;
+  if (tool) {
+    recordToolDownload(tool.id);
+    return;
+  }
+  if (!anchor) return;
+  const rawHref = anchor.getAttribute('href') || '';
+  // Paid and free pack ZIPs are already counted server-side by worker/packs.js
+  if (/\/api\/vault\/(?:pack-download|free-pack)\b/.test(rawHref)) return;
+  const rawName = anchor.getAttribute('download') || '';
+  const pathPart = rawHref.startsWith('blob:') || rawHref.startsWith('data:')
+    ? ''
+    : rawHref.split(/[?#]/)[0];
+  const fileName = (rawName && rawName !== 'true' ? rawName : pathPart.split('/').pop() || '').trim();
+  const base = fileName.replace(/\.[^.]+$/, '') || 'download';
+  const pagePath = typeof location !== 'undefined' ? location.pathname : '';
+  let category = 'Site Download';
+  let prefix = 'site';
+  if (/^\/extensions\/|extension/i.test(pathPart)) { category = 'Browser Extension'; prefix = 'ext'; }
+  else if (/^\/animations\//i.test(pathPart)) { category = 'Animation Pack'; prefix = 'anim'; }
+  else if (/colouring/i.test(fileName) || /colouring/i.test(pagePath)) { category = 'Colouring Page'; prefix = 'colouring'; }
+  else if (/^\/vault\//i.test(pathPart) || /^\/vault\b/i.test(pagePath)) { category = 'Vault Asset'; prefix = 'vault'; }
+  else if (/^\/shop\b/i.test(pagePath)) { category = 'Shop Asset'; prefix = 'shop'; }
+  const slug = base.toLowerCase().replace(/[^a-z0-9._-]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 90) || 'file';
+  const pretty = base.replace(/[-_]+/g, ' ').replace(/\b\w/g, (c) => c.toUpperCase()).slice(0, 100);
+  recordItemDownload(`${prefix}:${slug}`, { name: pretty || fileName || slug, category });
+}
+
+/** Decides one download from the tool on screen: true lets it through (spending a use), false shows the pricing block. */
+function allow(anchor = null) {
+  const tool = currentTool();
+  if (!tool) {
+    recordAnchorDownload(anchor);
+    return true;
+  }
+  if (isUnlocked(tool.id)) {
+    recordToolDownload(tool.id);
+    emitSitePulse({ type: 'download', label: `Saved from ${tool.name}`, toolId: tool.id, category: tool.category, intensity: 1.0 });
+    return true;
+  }
   const now = Date.now();
   if (lastSpend.toolId === tool.id && now - lastSpend.at < SAME_USE_MS) return true; // part of the same save
   if (usesLeft(tool.id) <= 0) {
+    if (usesSyncBlocked()) initUses(true);
     showPricing(tool);
     return false;
   }
@@ -46,6 +85,7 @@ function allow() {
 
 /** One counted download let through: count it, and tell the visitor while they're pleased with the result. */
 function spent(tool) {
+  recordToolDownload(tool.id);
   emitSitePulse({ type: 'download', label: `Saved from ${tool.name}`, toolId: tool.id, category: tool.category, intensity: 1.0 });
   const usingSitePack = freeUsesLeft(tool.id) <= 0 && hasSitePackLicense();
   spendUse(tool.id);
@@ -127,6 +167,11 @@ async function showPricing(tool) {
   close.focus();
 }
 
+/** Tells the page which file just left a tool, so "next tool" can carry it on (ToolChainCard.js). */
+function announce(a) {
+  window.dispatchEvent(new CustomEvent('assetbench:file-out', { detail: { url: a.href, name: a.download } }));
+}
+
 export function installDownloadGate() {
   if (installed || typeof window === 'undefined') return;
   installed = true;
@@ -136,7 +181,8 @@ export function installDownloadGate() {
   const click = HTMLAnchorElement.prototype.click;
   HTMLAnchorElement.prototype.click = function gatedClick() {
     if (isDownloadLink(this)) {
-      if (!allow()) return undefined;
+      if (!allow(this)) return undefined;
+      announce(this);
       this.__abAllowed = true; // the click event this fires is already decided
     }
     return click.call(this);
@@ -146,7 +192,8 @@ export function installDownloadGate() {
     const a = e.target?.closest?.('a[download]');
     if (!a) return;
     if (a.__abAllowed) { a.__abAllowed = false; return; }
-    if (!allow()) { e.preventDefault(); e.stopImmediatePropagation(); }
+    if (!allow(a)) { e.preventDefault(); e.stopImmediatePropagation(); return; }
+    announce(a);
   }, true);
 
   // Framed tools.
@@ -158,9 +205,14 @@ export function installDownloadGate() {
   };
   window.addEventListener('message', (e) => {
     const type = e.data?.type;
-    if (!['assetbench:uses?', 'assetbench:spent', 'assetbench:locked'].includes(type)) return;
+    if (!['assetbench:uses?', 'assetbench:spent', 'assetbench:locked', 'assetbench:download'].includes(type)) return;
     if (!frames().some((f) => f.contentWindow === e.source)) return;
     const tool = currentTool();
+    if (type === 'assetbench:download' && tool) {
+      recordToolDownload(tool.id);
+      emitSitePulse({ type: 'download', label: `Saved from ${tool.name}`, toolId: tool.id, category: tool.category, intensity: 1.0 });
+      return;
+    }
     if (type === 'assetbench:spent' && tool && !isUnlocked(tool.id)) {
       const now = Date.now();
       if (!(lastSpend.toolId === tool.id && now - lastSpend.at < SAME_USE_MS)) {

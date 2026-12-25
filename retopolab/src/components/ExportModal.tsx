@@ -52,14 +52,14 @@ export const ExportModal: React.FC<ExportModalProps> = ({
 
   return (
     <div
-      className="fixed inset-0 z-50 bg-[#060a13]/82 flex items-center justify-center p-4"
+      className="fixed inset-0 z-50 bg-[#0b0e15]/82 flex items-center justify-center p-4"
       onClick={onClose}
     >
       <div
-        className="w-full max-w-lg bg-[#0d1628] border border-[#94a3b8]/[0.2] shadow-2xl overflow-hidden"
+        className="w-full max-w-lg bg-[#111622] border border-[#94a3b8]/[0.2] shadow-2xl overflow-hidden"
         onClick={(e) => e.stopPropagation()}
       >
-        <div className="px-5 py-3.5 border-b border-[#94a3b8]/[0.14] bg-[#0a1120] flex items-center justify-between">
+        <div className="px-5 py-3.5 border-b border-[#94a3b8]/[0.14] bg-[#0f131d] flex items-center justify-between">
           <div className="flex items-center gap-2.5">
             <AssetBenchLogo size="sm" />
             <div>
@@ -74,7 +74,7 @@ export const ExportModal: React.FC<ExportModalProps> = ({
           <button
             type="button"
             onClick={onClose}
-            className="p-1.5 text-[#a5b4c8] hover:text-[#e6edf7] hover:bg-[#111c31] transition-colors cursor-pointer"
+            className="p-1.5 text-[#a5b4c8] hover:text-[#e6edf7] hover:bg-[#151b29] transition-colors cursor-pointer"
             aria-label="Close export modal"
           >
             <X className="w-4 h-4" />
@@ -93,7 +93,7 @@ export const ExportModal: React.FC<ExportModalProps> = ({
           )}
 
           {errorMsg && (
-            <div className="p-3 bg-[#ef4444]/12 border border-[#ef4444]/45 text-[11px] text-[#fca5a5]">
+            <div className="p-3 bg-[#f59e0b]/12 border border-[#f59e0b]/45 text-[11px] text-[#fca5a5]">
               {errorMsg}
             </div>
           )}
@@ -106,7 +106,7 @@ export const ExportModal: React.FC<ExportModalProps> = ({
           )}
 
           {/* True Quad OBJ */}
-          <div className="p-3.5 bg-[#060a13] border border-[#94a3b8]/[0.14] flex items-center justify-between gap-4">
+          <div className="p-3.5 bg-[#0b0e15] border border-[#94a3b8]/[0.14] flex items-center justify-between gap-4">
             <div className="min-w-0">
               <div className="flex items-center gap-2">
                 <FileCode className="w-4 h-4 text-[#34d399] shrink-0" />
@@ -129,7 +129,7 @@ export const ExportModal: React.FC<ExportModalProps> = ({
               type="button"
               disabled={!result || busyKey !== null}
               onClick={() => result && runExport('obj', () => exportQuadObj(asset, result))}
-              className="px-4 py-2 bg-[#ef4444] hover:bg-[#f87171] text-white disabled:opacity-35 disabled:cursor-not-allowed text-[11px] font-bold whitespace-nowrap shrink-0 flex items-center gap-1.5 cursor-pointer transition-colors"
+              className="px-4 py-2 bg-[#f59e0b] hover:bg-[#fbbf24] text-white disabled:opacity-35 disabled:cursor-not-allowed text-[11px] font-bold whitespace-nowrap shrink-0 flex items-center gap-1.5 cursor-pointer transition-colors"
             >
               <Download className="w-3.5 h-3.5" />
               <span>{busyKey === 'obj' ? 'Saving…' : 'Quad OBJ'}</span>
@@ -137,7 +137,7 @@ export const ExportModal: React.FC<ExportModalProps> = ({
           </div>
 
           {/* Triangulated GLB */}
-          <div className="p-3.5 bg-[#060a13] border border-[#94a3b8]/[0.14] flex items-center justify-between gap-4">
+          <div className="p-3.5 bg-[#0b0e15] border border-[#94a3b8]/[0.14] flex items-center justify-between gap-4">
             <div className="min-w-0">
               <div className="flex items-center gap-2">
                 <Box className="w-4 h-4 text-[#38bdf8] shrink-0" />
@@ -168,7 +168,7 @@ export const ExportModal: React.FC<ExportModalProps> = ({
           </div>
 
           {/* Quality Report JSON */}
-          <div className="p-3 bg-[#060a13]/80 border border-[#94a3b8]/[0.12] flex items-center justify-between gap-4">
+          <div className="p-3 bg-[#0b0e15]/80 border border-[#94a3b8]/[0.12] flex items-center justify-between gap-4">
             <div className="min-w-0">
               <div className="flex items-center gap-2">
                 <FileJson className="w-4 h-4 text-[#a5b4c8] shrink-0" />
@@ -186,14 +186,14 @@ export const ExportModal: React.FC<ExportModalProps> = ({
               onClick={() =>
                 result && runExport('json', () => exportQualityReportJson(asset, result))
               }
-              className="px-3.5 py-1.5 bg-[#0d1628] text-[#e6edf7] border border-[#94a3b8]/[0.18] hover:border-[#38bdf8]/65 disabled:opacity-35 text-[11px] font-medium whitespace-nowrap shrink-0 cursor-pointer transition-colors"
+              className="px-3.5 py-1.5 bg-[#111622] text-[#e6edf7] border border-[#94a3b8]/[0.18] hover:border-[#38bdf8]/65 disabled:opacity-35 text-[11px] font-medium whitespace-nowrap shrink-0 cursor-pointer transition-colors"
             >
               JSON
             </button>
           </div>
 
           {/* Original GLB */}
-          <div className="p-3 bg-[#060a13]/80 border border-[#94a3b8]/[0.12] flex items-center justify-between gap-4">
+          <div className="p-3 bg-[#0b0e15]/80 border border-[#94a3b8]/[0.12] flex items-center justify-between gap-4">
             <div className="min-w-0">
               <div className="text-[12px] font-medium text-[#38bdf8]">Previous Model (.glb)</div>
               <p className="text-[11px] text-[#6b7c94] mt-0.5 font-mono tabular-nums">
@@ -205,7 +205,7 @@ export const ExportModal: React.FC<ExportModalProps> = ({
               type="button"
               disabled={busyKey !== null}
               onClick={() => runExport('orig', () => exportOriginalGlb(asset))}
-              className="px-3.5 py-1.5 bg-[#0d1628] text-[#a5b4c8] hover:text-[#38bdf8] border border-[#94a3b8]/[0.18] hover:border-[#38bdf8]/55 text-[11px] font-medium whitespace-nowrap shrink-0 cursor-pointer transition-colors"
+              className="px-3.5 py-1.5 bg-[#111622] text-[#a5b4c8] hover:text-[#38bdf8] border border-[#94a3b8]/[0.18] hover:border-[#38bdf8]/55 text-[11px] font-medium whitespace-nowrap shrink-0 cursor-pointer transition-colors"
             >
               {busyKey === 'orig' ? 'Saving…' : 'Original'}
             </button>

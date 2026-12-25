@@ -76,7 +76,7 @@ export const LeftPanel: React.FC<LeftPanelProps> = ({
   };
 
   return (
-    <aside className="ab-panel-reticle bg-[#0d1628] border border-[#94a3b8]/[0.16] p-4 flex flex-col justify-between gap-3 select-none">
+    <aside className="ab-panel-reticle bg-[#111622] border border-[#94a3b8]/[0.16] p-4 flex flex-col justify-between gap-3 select-none">
       {/* Header */}
       <div className="flex items-baseline justify-between gap-2">
         <h2 className="text-[12px] font-bold tracking-[0.08em] uppercase text-[#e6edf7]">
@@ -138,8 +138,8 @@ export const LeftPanel: React.FC<LeftPanelProps> = ({
                 onClick={() => onChangeSettings({ targetQuads: preset })}
                 className={`py-1.5 text-[11px] font-mono border transition-colors tabular-nums cursor-pointer disabled:opacity-40 ${
                   selected
-                    ? 'border-[#ef4444] bg-[#ef4444]/18 text-white font-bold'
-                    : 'border-[#94a3b8]/[0.16] bg-[#060a13] text-[#a5b4c8] hover:border-[#ef4444]/60 hover:text-[#e6edf7]'
+                    ? 'border-[#f59e0b] bg-[#f59e0b]/18 text-white font-bold'
+                    : 'border-[#94a3b8]/[0.16] bg-[#0b0e15] text-[#a5b4c8] hover:border-[#f59e0b]/60 hover:text-[#e6edf7]'
                 }`}
               >
                 {preset >= 1000 ? `${preset / 1000}K` : preset}
@@ -150,7 +150,7 @@ export const LeftPanel: React.FC<LeftPanelProps> = ({
       </div>
 
       {/* Topology Inset Card */}
-      <div className="border border-[#94a3b8]/[0.16] bg-[#060a13] p-3.5 space-y-3 flex-1 flex flex-col justify-between">
+      <div className="border border-[#94a3b8]/[0.16] bg-[#0b0e15] p-3.5 space-y-3 flex-1 flex flex-col justify-between">
         <div className="space-y-3">
           <div className="flex items-center justify-between text-[11px]">
             <div>
@@ -185,8 +185,8 @@ export const LeftPanel: React.FC<LeftPanelProps> = ({
                   onClick={() => onChangeMode(modeKey)}
                   className={`px-2.5 py-2 border text-left transition-colors cursor-pointer disabled:opacity-40 ${
                     active
-                      ? 'border-[#ef4444] bg-[#ef4444]/16 text-white'
-                      : 'border-[#94a3b8]/[0.16] bg-[#0d1628] text-[#e6edf7] hover:border-[#ef4444]/55'
+                      ? 'border-[#f59e0b] bg-[#f59e0b]/16 text-white'
+                      : 'border-[#94a3b8]/[0.16] bg-[#111622] text-[#e6edf7] hover:border-[#f59e0b]/55'
                   }`}
                 >
                   <div className="text-[11px] font-semibold leading-tight">{label}</div>
@@ -198,7 +198,7 @@ export const LeftPanel: React.FC<LeftPanelProps> = ({
 
           {/* Compact 2x2 Essential Toggles */}
           <div className="grid grid-cols-2 gap-1.5 pt-0.5">
-            <label className="flex items-center justify-between gap-1.5 px-2 py-1.5 bg-[#0d1628] border border-[#94a3b8]/[0.14] text-[10px] text-[#e6edf7] cursor-pointer">
+            <label className="flex items-center justify-between gap-1.5 px-2 py-1.5 bg-[#111622] border border-[#94a3b8]/[0.14] text-[10px] text-[#e6edf7] cursor-pointer">
               <span className="truncate">Sharp Edges</span>
               <input
                 type="checkbox"
@@ -207,11 +207,11 @@ export const LeftPanel: React.FC<LeftPanelProps> = ({
                 onChange={(e) =>
                   onChangeSettings({ preserveSharpFeatures: e.target.checked })
                 }
-                className="accent-[#ef4444] w-3 h-3 shrink-0"
+                className="accent-[#f59e0b] w-3 h-3 shrink-0"
               />
             </label>
 
-            <label className="flex items-center justify-between gap-1.5 px-2 py-1.5 bg-[#0d1628] border border-[#94a3b8]/[0.14] text-[10px] text-[#e6edf7] cursor-pointer">
+            <label className="flex items-center justify-between gap-1.5 px-2 py-1.5 bg-[#111622] border border-[#94a3b8]/[0.14] text-[10px] text-[#e6edf7] cursor-pointer">
               <span className="truncate">Adaptive</span>
               <input
                 type="checkbox"
@@ -220,11 +220,11 @@ export const LeftPanel: React.FC<LeftPanelProps> = ({
                 onChange={(e) =>
                   onChangeSettings({ adaptiveDistribution: e.target.checked })
                 }
-                className="accent-[#ef4444] w-3 h-3 shrink-0"
+                className="accent-[#f59e0b] w-3 h-3 shrink-0"
               />
             </label>
 
-            <label className="flex items-center justify-between gap-1.5 px-2 py-1.5 bg-[#0d1628] border border-[#94a3b8]/[0.14] text-[10px] text-[#e6edf7] cursor-pointer">
+            <label className="flex items-center justify-between gap-1.5 px-2 py-1.5 bg-[#111622] border border-[#94a3b8]/[0.14] text-[10px] text-[#e6edf7] cursor-pointer">
               <span className="truncate">Surface Snap</span>
               <input
                 type="checkbox"
@@ -233,18 +233,18 @@ export const LeftPanel: React.FC<LeftPanelProps> = ({
                 onChange={(e) =>
                   onChangeSettings({ preserveSurfaceDetail: e.target.checked })
                 }
-                className="accent-[#ef4444] w-3 h-3 shrink-0"
+                className="accent-[#f59e0b] w-3 h-3 shrink-0"
               />
             </label>
 
-            <label className="flex items-center justify-between gap-1.5 px-2 py-1.5 bg-[#0d1628] border border-[#94a3b8]/[0.14] text-[10px] text-[#e6edf7] cursor-pointer">
+            <label className="flex items-center justify-between gap-1.5 px-2 py-1.5 bg-[#111622] border border-[#94a3b8]/[0.14] text-[10px] text-[#e6edf7] cursor-pointer">
               <span className="truncate">Keep UVs</span>
               <input
                 type="checkbox"
                 disabled={isProcessing || Boolean(asset && !asset.analysis.hasUVs)}
                 checked={settings.preserveUVs && (!asset || asset.analysis.hasUVs)}
                 onChange={(e) => onChangeSettings({ preserveUVs: e.target.checked })}
-                className="accent-[#ef4444] w-3 h-3 shrink-0"
+                className="accent-[#f59e0b] w-3 h-3 shrink-0"
               />
             </label>
           </div>
@@ -288,7 +288,7 @@ export const LeftPanel: React.FC<LeftPanelProps> = ({
                         {eligibleSelectedCount < asset.analysis.parts.length ? 'All' : 'None'}
                       </button>
                     </div>
-                    <div className="max-h-24 overflow-y-auto space-y-0.5 bg-[#0a1120] p-1.5 border border-[#94a3b8]/[0.14]">
+                    <div className="max-h-24 overflow-y-auto space-y-0.5 bg-[#0f131d] p-1.5 border border-[#94a3b8]/[0.14]">
                       {asset.analysis.parts.map((part) => (
                         <label
                           key={part.id}
@@ -300,7 +300,7 @@ export const LeftPanel: React.FC<LeftPanelProps> = ({
                               checked={selectedPartIds.includes(part.id)}
                               disabled={!part.eligible || isProcessing}
                               onChange={() => onTogglePart(part.id)}
-                              className="accent-[#ef4444] w-3 h-3 shrink-0"
+                              className="accent-[#f59e0b] w-3 h-3 shrink-0"
                             />
                             <span className="truncate">{part.name}</span>
                           </span>
@@ -343,7 +343,7 @@ export const LeftPanel: React.FC<LeftPanelProps> = ({
                     onChange={(e) =>
                       onChangeSettings({ preserveMaterialBoundaries: e.target.checked })
                     }
-                    className="accent-[#ef4444] w-3 h-3"
+                    className="accent-[#f59e0b] w-3 h-3"
                   />
                 </label>
 
@@ -356,7 +356,7 @@ export const LeftPanel: React.FC<LeftPanelProps> = ({
                     onChange={(e) =>
                       onChangeSettings({ allowOpenBoundaries: e.target.checked })
                     }
-                    className="accent-[#ef4444] w-3 h-3"
+                    className="accent-[#f59e0b] w-3 h-3"
                   />
                 </label>
 
@@ -376,28 +376,28 @@ export const LeftPanel: React.FC<LeftPanelProps> = ({
         {/* Bottom Spec Line */}
         <div className="pt-2.5 border-t border-[#94a3b8]/[0.14] flex items-center justify-between text-[10px] font-mono text-[#6b7c94]">
           <span>Asset Bench · Local WASM</span>
-          <span className="text-[#ef4444]">AB-RTP</span>
+          <span className="text-[#f59e0b]">AB-RTP</span>
         </div>
       </div>
 
       {/* Error Notice */}
       {errorMessage && (
-        <div className="px-3 py-2 bg-[#ef4444]/12 border border-[#ef4444]/45 text-[11px] text-[#fca5a5] flex items-start gap-2 leading-snug">
-          <AlertTriangle className="w-3.5 h-3.5 shrink-0 mt-0.5 text-[#ef4444]" />
+        <div className="px-3 py-2 bg-[#f59e0b]/12 border border-[#f59e0b]/45 text-[11px] text-[#fca5a5] flex items-start gap-2 leading-snug">
+          <AlertTriangle className="w-3.5 h-3.5 shrink-0 mt-0.5 text-[#f59e0b]" />
           <span>{errorMessage}</span>
         </div>
       )}
 
       {/* Stepper & Export Row */}
-      <div className="border border-[#94a3b8]/[0.16] bg-[#060a13] p-3 space-y-2.5">
+      <div className="border border-[#94a3b8]/[0.16] bg-[#0b0e15] p-3 space-y-2.5">
         <div className="flex items-center justify-between gap-2">
-          <div className="flex items-center bg-[#0d1628] border border-[#94a3b8]/[0.2] overflow-hidden">
+          <div className="flex items-center bg-[#111622] border border-[#94a3b8]/[0.2] overflow-hidden">
             <button
               type="button"
               disabled={isProcessing || settings.targetQuads <= MIN_TARGET_QUADS}
               onClick={() => stepTarget(-500)}
               aria-label="Decrease target count"
-              className="px-2 py-1.5 text-[#a5b4c8] hover:text-[#ef4444] hover:bg-[#111c31] disabled:opacity-35 cursor-pointer"
+              className="px-2 py-1.5 text-[#a5b4c8] hover:text-[#f59e0b] hover:bg-[#151b29] disabled:opacity-35 cursor-pointer"
             >
               <Minus className="w-3 h-3" />
             </button>
@@ -424,7 +424,7 @@ export const LeftPanel: React.FC<LeftPanelProps> = ({
               disabled={isProcessing || settings.targetQuads >= MAX_TARGET_QUADS}
               onClick={() => stepTarget(500)}
               aria-label="Increase target count"
-              className="px-2 py-1.5 text-[#a5b4c8] hover:text-[#ef4444] hover:bg-[#111c31] disabled:opacity-35 cursor-pointer"
+              className="px-2 py-1.5 text-[#a5b4c8] hover:text-[#f59e0b] hover:bg-[#151b29] disabled:opacity-35 cursor-pointer"
             >
               <Plus className="w-3 h-3" />
             </button>
@@ -467,7 +467,7 @@ export const LeftPanel: React.FC<LeftPanelProps> = ({
             type="button"
             disabled={!result || isProcessing}
             onClick={onQuickExportReport}
-            className="text-[#e6edf7] hover:text-[#ef4444] disabled:opacity-40 cursor-pointer disabled:cursor-not-allowed font-medium transition-colors"
+            className="text-[#e6edf7] hover:text-[#f59e0b] disabled:opacity-40 cursor-pointer disabled:cursor-not-allowed font-medium transition-colors"
           >
             Report <span className="text-[#a5b4c8] font-mono">.json</span>
           </button>
@@ -489,7 +489,7 @@ export const LeftPanel: React.FC<LeftPanelProps> = ({
           type="button"
           disabled={!canGenerate}
           onClick={onGenerateRetopology}
-          className="w-full py-3.5 px-5 bg-[#ef4444] hover:bg-[#f87171] disabled:bg-[#111c31] disabled:text-[#6b7c94] text-white font-mono text-[13px] font-bold tracking-[0.06em] uppercase flex items-center justify-center gap-2 shadow-[0_6px_22px_rgba(239,68,68,0.34)] transition-all disabled:shadow-none disabled:cursor-not-allowed cursor-pointer"
+          className="w-full py-3.5 px-5 bg-[#f59e0b] hover:bg-[#fbbf24] disabled:bg-[#151b29] disabled:text-[#6b7c94] text-white font-mono text-[13px] font-bold tracking-[0.06em] uppercase flex items-center justify-center gap-2 shadow-[0_6px_22px_rgba(245, 158, 11,0.34)] transition-all disabled:shadow-none disabled:cursor-not-allowed cursor-pointer"
         >
           <Play className="w-3.5 h-3.5 fill-current" />
           <span>

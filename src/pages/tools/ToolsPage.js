@@ -1,11 +1,11 @@
-import { CATEGORIES, getBentoTools, getOrderedTools, getToolDimension } from '../../shared/config/tools.js';
-import { applySlotOffsets } from '../../shared/config/homeLayout.js';
+import { CATEGORIES, getOrderedTools, getToolDimension } from '../../shared/config/tools.js';
+import { buildToolGrids, wideFeatureSpans } from '../../shared/config/homeLayout.js';
 import { BentoCard, layoutSpans } from '../../shared/components/BentoCard.js';
 import { WinnerCard } from '../../shared/components/WinnerCard.js';
 import { ApiKeyCard } from '../../shared/components/ToolApiModal.js';
 import { dimensionLegend, escapeHtml } from '../../shared/components/ToolCard.js';
 import { iconSvg } from '../../shared/utils/icons.js';
-import { cachedUsageRuns, fetchUsageCounts, rankByUsage } from '../../services/UsageService.js';
+import { cachedUsageCounts, cachedUsageRuns, fetchUsageCounts, rankByUsage } from '../../services/UsageService.js';
 
 /** The filter pills, in order. `cat` is the ?cat= value; `match` decides which tools stay. */
 const FILTERS = [
@@ -45,7 +45,7 @@ export function render(container) {
     <div class="tool-page__header">
       <div>
         <h1 class="tool-page__title">All Tools</h1>
-        <p class="tool-page__description">Every tool on the bench, in one place — newest first, then most used.</p>
+        <p class="tool-page__description">Most used tools first, then new tools, followed by top views down.</p>
         <p class="tool-page__note">We made these tools for game devs. Enjoy!</p>
       </div>
     </div>
@@ -72,59 +72,82 @@ export function render(container) {
     </div>
   `;
 
-  // One bento section per category, all in the same pattern (see layoutSpans).
-  section.appendChild(ApiKeyCard());
-  const cards = [];
-  const groups = CATEGORIES.map((category) => {
-    const group = document.createElement('section');
-    group.className = 'bento-group';
-    group.setAttribute('aria-labelledby', `bento-group-${category.id}`);
-    group.innerHTML = `
-      <header class="bento-group__head">
-        <span class="bento-group__icon" aria-hidden="true">${iconSvg(category.icon, { class: 'bento-group__icon-svg' })}</span>
-        <h2 class="bento-group__title" id="bento-group-${category.id}">${escapeHtml(category.label)}</h2>
-        <span class="bento-group__count"></span>
-        ${category.blurb ? `<p class="bento-group__blurb">${escapeHtml(category.blurb)}</p>` : ''}
-      </header>
-      <div class="bento"></div>
-    `;
-    const grid = group.querySelector('.bento');
-    const tools = applySlotOffsets(rankByUsage(
-      getBentoTools(category.id).filter((tool) => !tool.hideFromToolsPage),
-      cachedUsageRuns(),
-    ));
-    const spans = layoutSpans(tools.length);
-    const own = tools.map((tool, i) => {
-      const card = i === 0 ? featureCard(tool, { first: category.id === CATEGORIES[0].id }) : BentoCard(tool);
-      card.style.setProperty('--span-c', spans[i].cols);
-      card.style.setProperty('--span-r', spans[i].rows);
-      if (i > 0 && spans[i].cols > 4) card.classList.add('bento-card--wide');
-      return { tool, card, featured: i === 0 };
-    });
-    grid.append(...own.map((c) => c.card));
-    cards.push(...own);
-    return { group, own, count: group.querySelector('.bento-group__count') };
-  });
+  // Three bento grids: 1) Most used tools, 2) New tools, 3) Top views down.
+  const groupsHost = document.createElement('div');
+  groupsHost.className = 'bento-groups-host';
+  section.appendChild(groupsHost);
 
-  for (const { group } of groups) section.appendChild(group);
+  const LEAD_BADGES = { 'most-used': null, 'new-tools': 'New', 'top-views': 'Most viewed' };
+  let cards = [];
+  let groups = [];
+
+  const buildGroups = (views, runs) => {
+    const allTools = getOrderedTools().filter((tool) => !tool.hideFromToolsPage);
+    const sections = buildToolGrids(allTools, { runs, views, mostUsedSize: 9, newToolsSize: 6 });
+    cards = [];
+    groups = sections.map(({ category, tools }) => {
+      const group = document.createElement('section');
+      group.className = 'bento-group';
+      group.setAttribute('aria-labelledby', `bento-group-${category.id}`);
+      group.innerHTML = `
+        <header class="bento-group__head">
+          <span class="bento-group__icon" aria-hidden="true">${iconSvg(category.icon, { class: 'bento-group__icon-svg' })}</span>
+          <h2 class="bento-group__title" id="bento-group-${category.id}">${escapeHtml(category.label)}</h2>
+          <span class="bento-group__count"></span>
+          ${category.blurb ? `<p class="bento-group__blurb">${escapeHtml(category.blurb)}</p>` : ''}
+        </header>
+        <div class="bento"></div>
+      `;
+      const grid = group.querySelector('.bento');
+      const spans = layoutSpans(tools.length);
+      const wide = wideFeatureSpans(tools.length);
+      const badge = LEAD_BADGES[category.id];
+      const own = tools.map((tool, i) => {
+        const card = i === 0
+          ? featureCard(tool, { first: category.id === 'most-used', badge })
+          : BentoCard(tool, { runs: runs[tool.id] ?? 0 });
+        card.style.setProperty('--span-c', spans[i].cols);
+        card.style.setProperty('--span-w', wide[i]);
+        card.style.setProperty('--span-r', spans[i].rows);
+        if (i > 0 && spans[i].cols > 4) card.classList.add('bento-card--wide');
+        return { tool, card, featured: i === 0 };
+      });
+      grid.append(...own.map((c) => c.card));
+      cards.push(...own);
+      return { group, own, count: group.querySelector('.bento-group__count') };
+    });
+    groupsHost.replaceChildren(...groups.map((g) => g.group));
+  };
+
+  buildGroups(cachedUsageCounts(), cachedUsageRuns());
 
   const empty = document.createElement('div');
   empty.className = 'bento-empty';
   empty.hidden = true;
   empty.innerHTML = '<p>No tools match that.</p><button type="button" class="btn btn--secondary">Clear filters</button>';
   section.appendChild(empty);
+  const apiKeyWrap = document.createElement('div');
+  apiKeyWrap.style.marginTop = '28px';
+  apiKeyWrap.appendChild(ApiKeyCard());
+  section.appendChild(apiKeyWrap);
 
   page.appendChild(section);
   container.appendChild(page);
 
-  // Phones stack one column: in each section the featured tool, then the rest by runs.
-  const setMobileOrder = (runs) => {
-    const rank = new Map(rankByUsage(getOrderedTools(), runs).map((tool, i) => [tool.id, i + 1]));
-    for (const { tool, card, featured } of cards) card.style.setProperty('--m-order', featured ? 0 : rank.get(tool.id) ?? 99);
+  // Phones stack one column: preserve each grid's ranked order.
+  const setMobileOrder = () => {
+    for (const { own } of groups) {
+      own.forEach(({ card }, idx) => card.style.setProperty('--m-order', idx));
+    }
   };
-  setMobileOrder(cachedUsageRuns());
-  // Fresh runs only re-rank where they can't move what's on screen (the desktop grid ignores --m-order).
-  fetchUsageCounts().then(() => section.isConnected && !matchMedia(MOBILE).matches && setMobileOrder(cachedUsageRuns()));
+  setMobileOrder();
+  // Refresh grids with live site-wide runs & views when they arrive.
+  fetchUsageCounts().then((views) => {
+    if (!section.isConnected) return;
+    buildGroups(views, cachedUsageRuns());
+    setMobileOrder();
+    apply();
+  });
 
   const input = section.querySelector('input[name="q"]');
   const catSelect = section.querySelector('select[name="cat"]');
@@ -179,9 +202,9 @@ export function render(container) {
   apply();
 }
 
-/** Each section's lead tool gets the homepage's live-preview card; only the page's first one says "Most used". */
-function featureCard(tool, { first }) {
-  const card = WinnerCard(tool, first ? { lazy: false } : { badge: 'Featured', lazy: true });
+/** Each section's lead tool gets the live-preview card; Grid 1 says "Most used", Grid 2 "New", Grid 3 "Most viewed". */
+function featureCard(tool, { first, badge = null }) {
+  const card = WinnerCard(tool, first ? { lazy: false } : { badge: badge || 'Featured', lazy: true });
   card.classList.add('bento-feature');
   return card;
 }

@@ -52,7 +52,7 @@ function computeCharacterMeshBounds(characterRoot) {
     // Skip equipment meshes & viewport overlays
     let cur = obj;
     while (cur && cur !== characterRoot) {
-      if (cur.name === 'AB_Equipment_Socket' || cur.name === 'AB_Equipment_Rig' || cur.userData?.isViewportHelper) {
+      if (/^AB_Equipment_(Socket|Rig)/i.test(cur.name || '') || cur.userData?.isViewportHelper) {
         return;
       }
       cur = cur.parent;
@@ -107,6 +107,12 @@ export function buildCharacterBodyColliders(characterRoot) {
   const seen = new Set();
   characterRoot.traverse((obj) => {
     if (obj.isBone && !seen.has(obj) && !/^AB_Equip/i.test(obj.name || '')) {
+      // Also exclude bones that live inside any equipment rig container (e.g. preserved skeletons)
+      let cur = obj.parent;
+      while (cur && cur !== characterRoot) {
+        if (/^AB_Equipment_(Socket|Rig)/i.test(cur.name || '')) return;
+        cur = cur.parent;
+      }
       seen.add(obj);
       bones.push(obj);
     }
@@ -219,8 +225,9 @@ export function buildCharacterBodyColliders(characterRoot) {
  * @param {object} rig - buildEquipmentRig() output
  * @returns {Array<{ boneIndex: number, localOffset: THREE.Vector3, radius: number, label: string }>}
  */
-export function buildEquipmentProbes(rig) {
+export function buildEquipmentProbes(rig, options = {}) {
   if (!rig?.bones?.length || !rig?.container) return [];
+  const { boneToChainId = null, pieceId = 'primary' } = options;
 
   rig.container.updateMatrixWorld(true);
   const invContainer = new THREE.Matrix4().copy(rig.container.matrixWorld).invert();
@@ -274,6 +281,8 @@ export function buildEquipmentProbes(rig) {
         localOffset: pt,
         radius: baseRadius,
         label: count === 1 ? 'Equip' : `Equip #${i + 1}`,
+        chainId: 'root',
+        pieceId,
       });
     }
   } else {
@@ -285,6 +294,8 @@ export function buildEquipmentProbes(rig) {
         localOffset: new THREE.Vector3(0, 0, 0),
         radius: i === 0 ? boneRadius * 0.9 : boneRadius,
         label: rig.bones[i].name || `Bone ${i}`,
+        chainId: i === 0 ? 'root' : (boneToChainId?.get(i) || `bone_${i}`),
+        pieceId,
       });
     }
   }

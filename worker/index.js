@@ -30,25 +30,31 @@ import { TOOLS, getOrderedTools } from '../src/shared/config/tools.js';
 import { homeSections, advertPlaces, advertName } from '../src/shared/config/homeLayout.js';
 import { TRIPO_URL } from '../src/shared/config/tripo.js';
 import { bump } from './api/stats.js';
-import { fixPlan, routeQuery, colouringPage, colouringPipeline, pipelineConfig, pbrTexture, boneMap, iconGenerate, screenshotCopy, bookCover, aiSegment } from './api/ai.js';
+import { fixPlan, optimiserAdvice, routeQuery, colouringPage, colouringPipeline, pipelineConfig, pbrTexture, boneMap, iconGenerate, screenshotCopy, bookCover, chibiPromoArt, aiSegment } from './api/ai.js';
+import { nameParts, writeListing } from './api/assetWriter.js'; // listing writer + part namer (23 Dec)
+import { assetIdentify } from './api/assetIdentify.js';
+import { autorigInfo, autorigStart, autorigStatus, autorigFile, pipelineCheckout, pipelinePass, pipelinePaidPage, onPipelinePassPaid } from './api/autorig.js';
 import { handleApiV1 } from './api/index.js';
 import { handleCheckout, handleCheckoutResult, handleStripeWebhook, handleLicenses, handleResendKeys, sha256 as sha256Hex2 } from './stripe.js';
 import { handleBasketApi } from './basketCheckout.js';
 import { handleShopOrdersApi, markShopOrderPaid } from './shopOrders.js';
 import { handleApiBillingEvent, isApiProduct } from './api/billing.js';
-import { handleVaultApi, serveVault, serveShop } from './vault.js';
+import { handleVaultApi, serveVault, serveShop, serveSitemap } from './vault.js';
+import { handleDesktopApi } from './desktop.js';
 import { handleMerchApi } from './merch.js'; // 👕 Merch Studio designs from the Vault Artist (20 Nov)
 import { handleColouringApi } from './colouring.js'; // 🎨 ColouringStudio live gallery from Vault Artist automation
 import { handleLairInboxApi } from './lairInbox.js'; // 🤖 Robot Lair -> Shop Agent Inbox relay (6 Dec 2026)
 import { handleNewsApi, handleNewsRss, serveNews } from './newsroom.js'; // 📰 AssetBench Newsroom API & RSS
+import { handleGamesApi, handleGamesDownload, serveGames, markGameSubmissionPaid } from './games.js'; // 🎮 £2 Indie Game Showcase Hosting
 
 const TOOL_IDS = new Set(TOOLS.map((tool) => tool.id));
 const USES_IDS = new Set([...TOOL_IDS, 'api-sandbox']);
 const USAGE_PREFIX = 'usage:';
 const USAGE_CACHE_SECONDS = 60;
-const USAGE_KINDS = new Set(['open', 'run']);
-// Same visitor + tool within this window counts once: an open is one visit (30 min), a run one file batch (10 s).
-const USAGE_DEDUPE_MS = { open: 30 * 60 * 1000, run: 10 * 1000 };
+const USAGE_KINDS = new Set(['open', 'run', 'download']);
+const ITEM_DOWNLOAD_ID = /^[a-z0-9][a-z0-9._:/-]{0,118}$/i;
+// Same visitor + tool within this window counts once: an open is one visit (30 min), a run one file batch (10 s), a download one save (4 s).
+const USAGE_DEDUPE_MS = { open: 30 * 60 * 1000, run: 10 * 1000, download: 4 * 1000, item_download: 4 * 1000 };
 // Crawlers, link previews and headless browsers render tool pages and would count as opens.
 const BOT_UA = /bot|crawl|spider|slurp|preview|fetch|headless|lighthouse|pagespeed|phantom|puppeteer|playwright|selenium|python|curl|wget|httpclient|axios|node-fetch|go-http|java\//i;
 const TRIAL_PREFIX = 'trial:';
@@ -164,6 +170,23 @@ async function handleTrial(request, env) {
  * one for a download (`tool`). POST { counts?, tool? } -> { counts }.
  */
 const USES_PREFIX = 'uses:';
+const USES_COOKIE = '__ab_uses';
+function parseUsesCookie(request, clean) {
+  try {
+    const raw = request.headers.get('Cookie') || '';
+    const m = raw.match(/(?:^|;\s*)__ab_uses=([A-Za-z0-9._~%-]+)/);
+    if (!m) return {};
+    const decoded = decodeURIComponent(m[1]);
+    return clean(JSON.parse(decoded));
+  } catch {
+    return {};
+  }
+}
+function serializeUsesCookie(counts) {
+  const entries = Object.entries(counts).filter(([, n]) => n > 0).slice(0, 48);
+  const val = encodeURIComponent(JSON.stringify(Object.fromEntries(entries)));
+  return `${USES_COOKIE}=${val}; Path=/; Max-Age=315360000; SameSite=Lax; Secure; HttpOnly`;
+}
 async function handleUses(request, env) {
   if (request.method !== 'POST') return json({ error: 'Method not allowed' }, 405);
   const body = await request.json().catch(() => ({}));
@@ -171,24 +194,59 @@ async function handleUses(request, env) {
     .filter(([id, n]) => USES_IDS.has(id) && Number.isFinite(Number(n)))
     .map(([id, n]) => [id, Math.max(0, Math.min(1e6, Math.floor(Number(n))))]));
   const client = clean(body?.counts);
+  const cookieCounts = parseUsesCookie(request, clean);
   const tool = USES_IDS.has(body?.tool) ? body.tool : null;
   const ip = request.headers.get('CF-Connecting-IP');
   const key = ip && env.TRIALS ? `${USES_PREFIX}${await hashIp(ip, env.TRIAL_SALT || 'assetbench-trial')}` : null;
   const stored = key ? clean(JSON.parse((await env.TRIALS.get(key)) || '{}')) : {};
   const counts = { ...stored };
-  for (const [id, n] of Object.entries(client)) counts[id] = Math.max(counts[id] ?? 0, n);
-  if (tool) counts[tool] = (Math.max(stored[tool] ?? 0, client[tool] ?? 0)) + 1;
+  // SEC-07: prevent shared-IP poisoning — a single request may advance any tool's stored IP count by at most +1.
+  for (const [id, n] of Object.entries(client)) {
+    const prev = counts[id] ?? 0;
+    if (n > prev) counts[id] = prev + 1;
+  }
+  if (tool) {
+    const prev = stored[tool] ?? 0;
+    const base = Math.min(prev + 1, Math.max(prev, client[tool] ?? 0, cookieCounts[tool] ?? 0));
+    counts[tool] = Math.min(prev + 1, base + 1);
+  }
   if (key && JSON.stringify(counts) !== JSON.stringify(stored)) await env.TRIALS.put(key, JSON.stringify(counts));
-  return json({ counts });
+  // Visitor's own response merges IP store + HttpOnly cookie backup (so clearing localStorage alone never resets uses)
+  const visitorCounts = { ...counts };
+  for (const [id, n] of Object.entries(cookieCounts)) {
+    visitorCounts[id] = Math.max(visitorCounts[id] ?? 0, n);
+  }
+  if (tool) {
+    visitorCounts[tool] = Math.max(visitorCounts[tool] ?? 0, (cookieCounts[tool] ?? 0) + 1);
+  }
+  const res = json({ counts: visitorCounts });
+  res.headers.set('Set-Cookie', serializeUsesCookie(visitorCounts));
+  return res;
 }
 
 async function handleUsage(request, env, ctx) {
   if (request.method === 'POST') {
     const body = await request.json().catch(() => ({}));
-    const tool = body?.tool;
     const kind = body?.kind ?? 'open';
-    if (!TOOL_IDS.has(tool) || !USAGE_KINDS.has(kind)) return json({ error: 'Unknown tool' }, 400);
     const ua = request.headers.get('User-Agent') || '';
+    if (kind === 'item_download') {
+      const item = String(body?.item ?? '').trim().slice(0, 119);
+      if (!ITEM_DOWNLOAD_ID.test(item)) return json({ error: 'Unknown item' }, 400);
+      if (!ua || BOT_UA.test(ua)) return json({ ok: true });
+      if (env.USAGE) {
+        const ip = request.headers.get('CF-Connecting-IP');
+        const visitor = ip ? await hashKey(`${ip}|${ua}`, env.TRIAL_SALT || 'assetbench-usage') : null;
+        const name = String(body?.name ?? '').replace(/[\r\n<>]+/g, ' ').trim().slice(0, 120);
+        const category = String(body?.category ?? '').replace(/[\r\n<>]+/g, ' ').trim().slice(0, 48);
+        await usageStub(env).fetch('https://usage/hit', {
+          method: 'POST',
+          body: JSON.stringify({ kind: 'item_download', item, name, category, visitor }),
+        });
+      }
+      return json({ ok: true });
+    }
+    const tool = body?.tool;
+    if (!TOOL_IDS.has(tool) || !USAGE_KINDS.has(kind)) return json({ error: 'Unknown tool' }, 400);
     if (!ua || BOT_UA.test(ua)) return json({ ok: true }); // not counted
     if (env.USAGE) {
       const ip = request.headers.get('CF-Connecting-IP');
@@ -210,17 +268,19 @@ async function handleUsage(request, env, ctx) {
   const hit = await cache?.match(cacheKey);
   if (hit) return hit;
 
-  // `counts` (= opens) is what the tool grids rank by; `opens` and `runs` are the full picture.
+  // `counts` (= opens) is what the tool grids rank by; `opens`, `runs`, `downloads` and `itemDownloads` are the full picture.
   let data;
   if (env.USAGE) data = await (await usageStub(env).fetch('https://usage/counts')).json();
   else {
     const opens = await kvUsageCounts(env);
-    data = { opens, runs: {}, since: null };
+    data = { opens, runs: {}, downloads: {}, itemDownloads: {}, since: null };
   }
   const response = new Response(JSON.stringify({
     counts: data.opens,
     opens: data.opens,
     runs: data.runs,
+    downloads: data.downloads ?? {},
+    itemDownloads: data.itemDownloads ?? {},
     byDay: data.byDay ?? [],
     byHour: data.byHour ?? [],
     last24h: data.last24h ?? null,
@@ -294,11 +354,34 @@ export class UsageCounter {
     await this.seed();
     const { pathname } = new URL(request.url);
     if (pathname === '/hit' && request.method === 'POST') {
-      const { tool, kind, visitor } = await request.json();
+      const payload = await request.json();
+      const { tool, kind, visitor } = payload;
+      const nowIso = new Date().toISOString();
+      if (kind === 'item_download') {
+        const item = String(payload?.item ?? '').trim().slice(0, 119);
+        if (!ITEM_DOWNLOAD_ID.test(item)) return json({ error: 'Unknown item' }, 400);
+        if (this.seenRecently('item_download', item, visitor)) return json({ ok: true });
+        const key = `dlitem:${item}`;
+        const metaKey = `dlitem_meta:${item}`;
+        const dayKey = `day:${nowIso.slice(0, 10)}:download`;
+        const hourKey = `hour:${nowIso.slice(0, 13)}:download`;
+        const prevMeta = (await this.storage.get(metaKey)) ?? {};
+        const nextMeta = {
+          name: String(payload?.name || prevMeta.name || item).slice(0, 120),
+          category: String(payload?.category || prevMeta.category || 'Asset').slice(0, 48),
+          lastAt: nowIso,
+        };
+        await Promise.all([
+          this.storage.put(key, ((await this.storage.get(key)) ?? 0) + 1),
+          this.storage.put(metaKey, nextMeta),
+          this.storage.put(dayKey, ((await this.storage.get(dayKey)) ?? 0) + 1),
+          this.storage.put(hourKey, ((await this.storage.get(hourKey)) ?? 0) + 1),
+        ]);
+        return json({ ok: true });
+      }
       if (!TOOL_IDS.has(tool) || !USAGE_KINDS.has(kind)) return json({ error: 'Unknown tool' }, 400);
       if (this.seenRecently(kind, tool, visitor)) return json({ ok: true });
       const key = `${kind}:${tool}`;
-      const nowIso = new Date().toISOString();
       const dayKey = `day:${nowIso.slice(0, 10)}:${kind}`;
       const hourKey = `hour:${nowIso.slice(0, 13)}:${kind}`;
       await Promise.all([
@@ -312,6 +395,9 @@ export class UsageCounter {
       const all = await this.storage.list();
       const opens = {};
       const runs = {};
+      const downloads = {};
+      const itemCounts = new Map();
+      const itemMeta = new Map();
       const dayMap = new Map();
       const hourMap = new Map();
       const cutoff24h = Date.now() - 24 * 3600e3;
@@ -319,10 +405,11 @@ export class UsageCounter {
       for (const [key, n] of all) {
         if (key.startsWith('day:')) {
           const [, date, kind] = key.split(':');
-          if (date && (kind === 'open' || kind === 'run')) {
-            const row = dayMap.get(date) ?? { date, opens: 0, runs: 0 };
+          if (date && (kind === 'open' || kind === 'run' || kind === 'download')) {
+            const row = dayMap.get(date) ?? { date, opens: 0, runs: 0, downloads: 0 };
             if (kind === 'open') row.opens = Number(n) || 0;
             if (kind === 'run') row.runs = Number(n) || 0;
+            if (kind === 'download') row.downloads = Number(n) || 0;
             dayMap.set(date, row);
           }
           continue;
@@ -337,29 +424,51 @@ export class UsageCounter {
             staleHourKeys.push(key);
             continue;
           }
-          if (hour && Number.isFinite(ts) && ts >= cutoff24h && (kind === 'open' || kind === 'run')) {
-            const row = hourMap.get(hour) ?? { hour, opens: 0, runs: 0 };
+          if (hour && Number.isFinite(ts) && ts >= cutoff24h && (kind === 'open' || kind === 'run' || kind === 'download')) {
+            const row = hourMap.get(hour) ?? { hour, opens: 0, runs: 0, downloads: 0 };
             if (kind === 'open') row.opens = Number(n) || 0;
             if (kind === 'run') row.runs = Number(n) || 0;
+            if (kind === 'download') row.downloads = Number(n) || 0;
             hourMap.set(hour, row);
           }
+          continue;
+        }
+        if (key.startsWith('dlitem_meta:')) {
+          itemMeta.set(key.slice('dlitem_meta:'.length), n && typeof n === 'object' ? n : {});
+          continue;
+        }
+        if (key.startsWith('dlitem:')) {
+          itemCounts.set(key.slice('dlitem:'.length), Number(n) || 0);
           continue;
         }
         const [kind, id] = key.split(/:(.+)/);
         if (kind === 'open' && TOOL_IDS.has(id)) opens[id] = n;
         if (kind === 'run' && TOOL_IDS.has(id)) runs[id] = n;
+        if (kind === 'download' && TOOL_IDS.has(id)) downloads[id] = n;
       }
       if (staleHourKeys.length) this.storage.delete(staleHourKeys).catch(() => {});
+      const itemDownloads = {};
+      for (const [id, count] of itemCounts) {
+        if (!count) continue;
+        const meta = itemMeta.get(id) ?? {};
+        itemDownloads[id] = {
+          count,
+          name: meta.name || id,
+          category: meta.category || 'Asset',
+          lastAt: meta.lastAt || null,
+        };
+      }
       const byDay = [...dayMap.values()].sort((a, b) => a.date.localeCompare(b.date)).slice(-90);
       const byHour = [...hourMap.values()].sort((a, b) => a.hour.localeCompare(b.hour));
       const last24h = byHour.length
         ? {
             opens: byHour.reduce((s, r) => s + r.opens, 0),
             runs: byHour.reduce((s, r) => s + r.runs, 0),
+            downloads: byHour.reduce((s, r) => s + r.downloads, 0),
             hoursCount: byHour.length,
           }
         : null;
-      return json({ opens, runs, byDay, byHour, last24h, since: all.get('since') ?? null });
+      return json({ opens, runs, downloads, itemDownloads, byDay, byHour, last24h, since: all.get('since') ?? null });
     }
     return json({ error: 'Not found' }, 404);
   }
@@ -531,9 +640,7 @@ async function isBannerAuthorized(request, env) {
   }
   const keyHeader = request.headers.get('x-api-key') || request.headers.get('x-banner-key');
   if (keyHeader && (await timingSafeEqual(keyHeader, secret))) return true;
-  const url = new URL(request.url);
-  const queryKey = url.searchParams.get('key');
-  if (queryKey && (await timingSafeEqual(queryKey, secret))) return true;
+  // SEC-06: query-string ?key= removed so admin secrets never leak into logs or browser history.
   return false;
 }
 
@@ -561,12 +668,13 @@ const BANNER_MEDIA_PREFIX = 'banner_media:';
 const BANNER_MEDIA_TYPES = new Set(['image/jpeg', 'image/png', 'image/webp', 'image/gif', 'video/mp4', 'video/webm']);
 const BANNER_MEDIA_MAX = 24 * 1024 * 1024; // KV values top out at 25 MiB
 
-async function handleBannerMedia(request, env, url) {
+async function handleBannerMedia(request, env, url, ctx) {
   const name = String(url.searchParams.get('name') || '').trim().toLowerCase().replace(/[^a-z0-9_-]/g, '-').slice(0, 80);
   if (!name) return json({ error: 'Missing banner name' }, 400);
   if (!env.TRIALS) return json({ error: 'KV unavailable' }, 503);
 
-  if (request.method === 'POST') {
+  // Public alias /banner-media is read-only (uploads stay strictly on POST /api/banner/media)
+  if (request.method === 'POST' && url.pathname === '/api/banner/media') {
     if (!(await isBannerAuthorized(request, env))) return json({ error: 'Unauthorized' }, 401);
     const type = String(request.headers.get('Content-Type') || '').split(';')[0].trim().toLowerCase();
     if (!BANNER_MEDIA_TYPES.has(type)) return json({ error: `Unsupported type '${type}' (JPEG, PNG, WebP, GIF, MP4 or WebM)` }, 415);
@@ -577,12 +685,23 @@ async function handleBannerMedia(request, env, url) {
     await env.TRIALS.put(`${BANNER_MEDIA_PREFIX}${name}`, bytes, { metadata: { type, version } });
     return json({
       ok: true,
-      mediaUrl: `/api/banner/media?name=${encodeURIComponent(name)}&v=${version}`,
+      mediaUrl: `/banner-media?name=${encodeURIComponent(name)}&v=${version}`,
       mediaType: type.startsWith('video/') ? 'video' : 'image',
     });
   }
 
   if (request.method !== 'GET' && request.method !== 'HEAD') return json({ error: 'Method not allowed' }, 405);
+
+  const rangeHeader = request.headers.get('Range') || '';
+  const edgeCache = typeof caches !== 'undefined' && caches.default ? caches.default : null;
+  const cacheKey = edgeCache && request.method === 'GET' && !rangeHeader
+    ? new Request(`${url.origin}/banner-media?name=${encodeURIComponent(name)}${url.searchParams.has('v') ? `&v=${encodeURIComponent(url.searchParams.get('v'))}` : ''}`, { method: 'GET' })
+    : null;
+  if (cacheKey) {
+    const cached = await edgeCache.match(cacheKey).catch(() => null);
+    if (cached) return cached;
+  }
+
   const { value, metadata } = await env.TRIALS.getWithMetadata(`${BANNER_MEDIA_PREFIX}${name}`, 'arrayBuffer');
   if (!value) return json({ error: 'Not found' }, 404);
   const size = value.byteLength;
@@ -592,7 +711,7 @@ async function handleBannerMedia(request, env, url) {
     // Each upload gets a new ?v=, so a given address never changes.
     'Cache-Control': url.searchParams.has('v') ? 'public, max-age=31536000, immutable' : 'public, max-age=60',
   };
-  const range = /^bytes=(\d*)-(\d*)$/.exec(request.headers.get('Range') || '');
+  const range = /^bytes=(\d*)-(\d*)$/.exec(rangeHeader);
   if (range && (range[1] || range[2])) {
     let start = range[1] ? Number(range[1]) : size - Number(range[2]);
     let end = range[1] && range[2] ? Number(range[2]) : size - 1;
@@ -604,7 +723,11 @@ async function handleBannerMedia(request, env, url) {
       headers: { ...headers, 'Content-Range': `bytes ${start}-${end}/${size}`, 'Content-Length': String(end - start + 1) },
     });
   }
-  return new Response(request.method === 'HEAD' ? null : value, { headers: { ...headers, 'Content-Length': String(size) } });
+  const res = new Response(request.method === 'HEAD' ? null : value, { headers: { ...headers, 'Content-Length': String(size) } });
+  if (cacheKey && ctx?.waitUntil) {
+    ctx.waitUntil(edgeCache.put(cacheKey, res.clone()).catch(() => {}));
+  }
+  return res;
 }
 
 const HOME_SLOT_SPEC = {
@@ -641,9 +764,10 @@ async function bannerSlots(env) {
   for (const [k, p] of advertPlaces(groups.map((g) => g.tools.length)).entries()) {
     home.push({ name: advertName(k), page: '/', where: `homepage, after ${p.afterTools} tools (${groups[p.group].category.label})`, spec: HOME_SLOT_SPEC });
   }
-  const tools = TOOLS.filter((t) => t.route).map((t) => ({ name: `ad-${t.id}`, page: t.route, where: `bottom of ${t.name}`, spec: TOOL_SLOT_SPEC }));
+  const tools = TOOLS.filter((t) => t.route).map((t) => ({ name: `ad-${t.id}`, page: t.route, where: `under ${t.name}`, spec: TOOL_SLOT_SPEC }));
   // Other pages' slots ride in `tools` too, so Showrunner (which reads home + tools) books them with no change on its side.
   tools.push(
+    { name: 'ad-games', page: '/games', where: 'Games Showcase, under the Game Chooser', spec: VAULT_SLOT_SPEC },
     { name: 'ad-vault', page: '/vault', where: 'Vault, between the gallery and merch', spec: VAULT_SLOT_SPEC },
     { name: 'ad-vault-2', page: '/vault', where: 'Vault, after the libraries', spec: VAULT_SLOT_SPEC },
   );
@@ -656,12 +780,21 @@ async function bannerSlots(env) {
   };
 }
 
-async function handleBanner(request, env) {
+function purgeBannerFeedCache(url, ctx) {
+  if (typeof caches === 'undefined' || !caches.default) return;
+  const key = new Request(`${url.origin}/banners-feed.json`, { method: 'GET' });
+  const p = caches.default.delete(key).catch(() => {});
+  if (ctx?.waitUntil) ctx.waitUntil(p);
+}
+
+async function handleBanner(request, env, ctx) {
   const url = new URL(request.url);
   const { pathname } = url;
   if (pathname === '/api/banner/slots' && request.method === 'GET') return json(await bannerSlots(env));
 
-  if (pathname === '/api/banner/media' && request.method !== 'OPTIONS') return handleBannerMedia(request, env, url);
+  if ((pathname === '/api/banner/media' || pathname === '/banner-media') && request.method !== 'OPTIONS') {
+    return handleBannerMedia(request, env, url, ctx);
+  }
 
   if (request.method === 'OPTIONS') {
     return new Response(null, {
@@ -674,8 +807,16 @@ async function handleBanner(request, env) {
     });
   }
 
-  // GET /api/banners — list all stored named banners
-  if (pathname === '/api/banners' && request.method === 'GET') {
+  // GET /api/banners or /banners-feed.json — list all stored named banners (edge-cached for 60s)
+  if ((pathname === '/api/banners' || pathname === '/banners-feed.json') && request.method === 'GET') {
+    const edgeCache = typeof caches !== 'undefined' && caches.default ? caches.default : null;
+    const feedCacheKey = edgeCache && pathname === '/banners-feed.json'
+      ? new Request(`${url.origin}/banners-feed.json`, { method: 'GET' })
+      : null;
+    if (feedCacheKey) {
+      const cached = await edgeCache.match(feedCacheKey).catch(() => null);
+      if (cached) return cached;
+    }
     if (!env.TRIALS) return json({ ok: true, active: null, count: 0, banners: [] });
     const activeName = (await env.TRIALS.get(BANNER_ACTIVE_KEY)) || null;
     const list = await env.TRIALS.list({ prefix: BANNER_PREFIX });
@@ -684,7 +825,17 @@ async function handleBanner(request, env) {
       const data = await env.TRIALS.get(key.name, 'json');
       if (data) banners.push(data);
     }
-    return json({ ok: true, active: activeName, count: banners.length, banners });
+    const res = new Response(JSON.stringify({ ok: true, active: activeName, count: banners.length, banners }), {
+      status: 200,
+      headers: {
+        ...JSON_HEADERS,
+        'Cache-Control': 'public, max-age=30, s-maxage=60, stale-while-revalidate=120',
+      },
+    });
+    if (feedCacheKey && ctx?.waitUntil) {
+      ctx.waitUntil(edgeCache.put(feedCacheKey, res.clone()).catch(() => {}));
+    }
+    return res;
   }
 
   // POST /api/banner/active — switch active banner by name
@@ -699,6 +850,7 @@ async function handleBanner(request, env) {
     if (!exists) return json({ error: `Banner '${targetName}' not found` }, 404);
 
     await env.TRIALS.put(BANNER_ACTIVE_KEY, targetName);
+    purgeBannerFeedCache(url, ctx);
     return json({ ok: true, message: `Active banner switched to '${targetName}'`, active: targetName });
   }
 
@@ -715,6 +867,7 @@ async function handleBanner(request, env) {
     if (active === targetName) {
       await env.TRIALS.delete(BANNER_ACTIVE_KEY);
     }
+    purgeBannerFeedCache(url, ctx);
     return json({ ok: true, message: `Banner '${targetName}' deleted`, deleted: targetName });
   }
 
@@ -764,25 +917,63 @@ async function handleBanner(request, env) {
       'center-cinema',
       'center-neon',
     ]);
-    const rawStyle = String(body?.style || body?.template || 'classic').trim().toLowerCase();
-    const mediaWidth = Number(body?.mediaWidth) > 0 ? Math.round(Number(body.mediaWidth)) : null;
-    const mediaHeight = Number(body?.mediaHeight) > 0 ? Math.round(Number(body.mediaHeight)) : null;
-    let resolvedStyle = VALID_STYLES.has(rawStyle) ? rawStyle : 'classic';
-    // Prevent non-panoramic creatives from being stretched/cropped in ultra-wide full-card slots.
-    if (resolvedStyle === 'full-card' && mediaWidth && mediaHeight && (mediaWidth / mediaHeight) < 3.0) {
-      resolvedStyle = 'full-card-fit';
+    const normalizeBannerItem = (src) => {
+      const mUrl = sanitizeBannerUrl(src?.mediaUrl || src?.videoUrl || src?.imageUrl || '');
+      const mType = src?.mediaType === 'video' || src?.mediaType === 'image'
+        ? src.mediaType
+        : detectMediaType(mUrl);
+      const rStyle = String(src?.style || src?.template || 'classic').trim().toLowerCase();
+      const mW = Number(src?.mediaWidth) > 0 ? Math.round(Number(src.mediaWidth)) : null;
+      const mH = Number(src?.mediaHeight) > 0 ? Math.round(Number(src.mediaHeight)) : null;
+      let resStyle = VALID_STYLES.has(rStyle) ? rStyle : 'classic';
+      if (resStyle === 'full-card' && mW && mH && (mW / mH) < 3.0) {
+        resStyle = 'full-card-fit';
+      }
+      return {
+        title: String(src?.title ?? '').trim().slice(0, 200),
+        text: String(src?.text || src?.description || '').trim().slice(0, 1000),
+        badge: String(src?.badge ?? '').trim().slice(0, 40),
+        style: resStyle,
+        mediaUrl: mUrl,
+        mediaType: mType,
+        ...(mW && mH ? { mediaWidth: mW, mediaHeight: mH } : {}),
+        linkUrl: sanitizeBannerUrl(src?.linkUrl || src?.url || ''),
+        linkText: String(src?.linkText || src?.ctaText || 'Learn More →').trim().slice(0, 80),
+        ...(src?.kind ? { kind: String(src.kind).slice(0, 24) } : {}),
+      };
+    };
+
+    if (Array.isArray(body?.banners) && body.banners.length) {
+      const saved = [];
+      for (const entry of body.banners.slice(0, 80)) {
+        const eRaw = String(entry?.name ?? entry?.id ?? '').trim().toLowerCase();
+        const eName = eRaw.replace(/[^a-z0-9_-]/g, '-').slice(0, 80);
+        if (!eName) continue;
+        const eItems = Array.isArray(entry?.items)
+          ? entry.items.slice(0, 5).map(normalizeBannerItem).filter((it) => it.text || it.mediaUrl)
+          : [];
+        const ePrimary = eItems.length ? eItems[0] : normalizeBannerItem(entry);
+        const eRec = {
+          name: eName,
+          ...ePrimary,
+          ...(eItems.length ? { items: eItems } : {}),
+          updatedAt: Date.now(),
+        };
+        await env.TRIALS.put(`${BANNER_PREFIX}${eName}`, JSON.stringify(eRec));
+        saved.push({ name: eName, count: eItems.length || 1 });
+      }
+      purgeBannerFeedCache(url, ctx);
+      return json({ ok: true, count: saved.length, saved });
     }
+
+    const rawItems = Array.isArray(body?.items)
+      ? body.items.slice(0, 5).map(normalizeBannerItem).filter((it) => it.text || it.mediaUrl)
+      : [];
+    const primary = rawItems.length ? rawItems[0] : normalizeBannerItem(body);
     const record = {
       name: cleanName,
-      title: String(body?.title ?? '').trim().slice(0, 200),
-      text: String(body?.text || body?.description || '').trim().slice(0, 1000),
-      badge: String(body?.badge ?? '').trim().slice(0, 40),
-      style: resolvedStyle,
-      mediaUrl,
-      mediaType,
-      ...(mediaWidth && mediaHeight ? { mediaWidth, mediaHeight } : {}),
-      linkUrl: sanitizeBannerUrl(body?.linkUrl || body?.url || ''),
-      linkText: String(body?.linkText || body?.ctaText || 'Learn More →').trim().slice(0, 80),
+      ...primary,
+      ...(rawItems.length ? { items: rawItems } : {}),
       updatedAt: Date.now(),
     };
 
@@ -795,6 +986,7 @@ async function handleBanner(request, env) {
       await env.TRIALS.put(BANNER_ACTIVE_KEY, cleanName);
     }
 
+    purgeBannerFeedCache(url, ctx);
     return json({
       ok: true,
       message: `Banner '${cleanName}' saved successfully`,
@@ -804,6 +996,24 @@ async function handleBanner(request, env) {
   }
 
   return json({ error: 'Method not allowed' }, 405);
+}
+
+async function verifyTurnstileIfConfigured(request, env, token) {
+  if (!env?.TURNSTILE_SECRET_KEY) return true;
+  const t = String(token || request.headers.get('CF-Turnstile-Token') || '').trim();
+  if (!t) return false;
+  try {
+    const fd = new FormData();
+    fd.append('secret', env.TURNSTILE_SECRET_KEY);
+    fd.append('response', t);
+    const ip = request.headers.get('CF-Connecting-IP');
+    if (ip) fd.append('remoteip', ip);
+    const r = await fetch('https://challenges.cloudflare.com/turnstile/v0/siteverify', { method: 'POST', body: fd });
+    const data = await r.json().catch(() => null);
+    return Boolean(data?.success);
+  } catch {
+    return false;
+  }
 }
 
 async function handleIllustrationEnquiry(request, env) {
@@ -816,6 +1026,9 @@ async function handleIllustrationEnquiry(request, env) {
   if (request.method !== 'POST') return json({ error: 'Method not allowed' }, 405);
 
   const body = await request.json().catch(() => ({}));
+  if (!(await verifyTurnstileIfConfigured(request, env, body?.turnstileToken || body?.['cf-turnstile-response']))) {
+    return json({ error: 'Verification failed. Please retry.' }, 403);
+  }
   const name = String(body?.name ?? '').trim().slice(0, 200);
   const email = String(body?.email ?? '').trim().slice(0, 254);
   const projectType = String(body?.projectType ?? '').trim().slice(0, 120);
@@ -829,6 +1042,8 @@ async function handleIllustrationEnquiry(request, env) {
     return json({ error: 'Invalid email address' }, 400);
   }
 
+  const rawIp = request.headers.get('CF-Connecting-IP') || '';
+  const ipHash = rawIp ? (await hashIp(rawIp, env.TRIAL_SALT || 'assetbench-enquiry')).slice(0, 24) : 'unknown';
   const record = {
     name,
     email,
@@ -836,7 +1051,7 @@ async function handleIllustrationEnquiry(request, env) {
     budget,
     description,
     source: String(body?.source ?? 'illustration.assetbench.co.uk').slice(0, 120),
-    ip: request.headers.get('CF-Connecting-IP') || 'unknown',
+    ipHash,
     submittedAt: new Date().toISOString(),
   };
 
@@ -877,6 +1092,9 @@ async function handleSubscribe(request, env) {
   }
   if (request.method !== 'POST') return json({ error: 'Method not allowed' }, 405);
   const body = await request.json().catch(() => ({}));
+  if (!(await verifyTurnstileIfConfigured(request, env, body?.turnstileToken || body?.['cf-turnstile-response']))) {
+    return json({ error: 'Verification failed. Please retry.' }, 403);
+  }
   const email = String(body?.email ?? '').trim().toLowerCase().slice(0, 254);
   if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return json({ error: 'Invalid email address' }, 400);
   const record = { email, source: String(body?.source ?? 'site').slice(0, 60), at: new Date().toISOString() };
@@ -889,15 +1107,78 @@ async function handleSubscribe(request, env) {
 const SECURITY_HEADERS = {
   'Strict-Transport-Security': 'max-age=31536000; includeSubDomains',
   'X-Content-Type-Options': 'nosniff',
+  'X-Frame-Options': 'SAMEORIGIN',
+  'Cross-Origin-Opener-Policy': 'same-origin-allow-popups',
   'Referrer-Policy': 'strict-origin-when-cross-origin',
 };
+
+// INF-01: Nightly backup of critical KV records (licences, API keys, sales, subscribers, newsroom, games) to private R2.
+const BACKUP_PREFIXES = ['lic:', 'licsub:', 'licpi:', 'licsession:', 'apikey:', 'apiuse:', 'site-sale:', 'subscriber:', 'newsroom:', 'games:'];
+const BACKUP_RETENTION_DAYS = 30;
+
+export async function backupCriticalKv(env, now = new Date()) {
+  const bucket = env?.BACKUPS || env?.PACKS;
+  if (!env?.TRIALS || !bucket) return { ok: false, reason: 'missing_binding' };
+  const dateStr = now.toISOString().slice(0, 10);
+  const entries = {};
+  let totalKeys = 0;
+  for (const prefix of BACKUP_PREFIXES) {
+    const group = [];
+    let cursor;
+    do {
+      const page = await env.TRIALS.list({ prefix, cursor });
+      for (const { name, metadata } of page.keys) {
+        const value = await env.TRIALS.get(name);
+        group.push({ name, value, metadata: metadata ?? null });
+        totalKeys += 1;
+      }
+      cursor = page.list_complete ? null : page.cursor;
+    } while (cursor);
+    entries[prefix] = group;
+  }
+  const key = `backups/kv-${dateStr}.json`;
+  const payload = JSON.stringify({
+    version: 1,
+    createdAt: now.toISOString(),
+    totalKeys,
+    prefixes: BACKUP_PREFIXES,
+    entries,
+  });
+  await bucket.put(key, payload, { httpMetadata: { contentType: 'application/json; charset=utf-8' } });
+
+  // Prune snapshots older than BACKUP_RETENTION_DAYS
+  const cutoffDate = new Date(now.getTime() - BACKUP_RETENTION_DAYS * DAY_MS).toISOString().slice(0, 10);
+  let pruned = 0;
+  if (typeof bucket.list === 'function' && typeof bucket.delete === 'function') {
+    let r2Cursor;
+    do {
+      const listed = await bucket.list({ prefix: 'backups/kv-', cursor: r2Cursor });
+      for (const obj of listed.objects ?? []) {
+        const m = /^backups\/kv-(\d{4}-\d{2}-\d{2})\.json$/.exec(obj.key);
+        if (m && m[1] < cutoffDate) {
+          await bucket.delete(obj.key).catch(() => {});
+          pruned += 1;
+        }
+      }
+      r2Cursor = listed.truncated ? listed.cursor : undefined;
+    } while (r2Cursor);
+  }
+  return { ok: true, key, totalKeys, pruned };
+}
 
 export default {
   async fetch(request, env, ctx) {
     const res = await route(request, env, ctx);
     const secured = new Response(res.body, res);
-    for (const [name, value] of Object.entries(SECURITY_HEADERS)) secured.headers.set(name, value);
+    for (const [name, value] of Object.entries(SECURITY_HEADERS)) {
+      if (!secured.headers.has(name)) secured.headers.set(name, value);
+    }
     return secured;
+  },
+  async scheduled(_event, env, ctx) {
+    const run = backupCriticalKv(env).catch((err) => console.error('[backup] failed:', err));
+    if (ctx?.waitUntil) ctx.waitUntil(run);
+    else await run;
   },
 };
 
@@ -908,7 +1189,13 @@ async function route(request, env, ctx) {
   // 💳 Stripe (16 Nov 2026, replaces Lemon Squeezy): /checkout sends the buyer to Stripe; keys are ours (stripe.js).
   if (pathname === '/checkout') return handleCheckout(request, env, TOOL_IDS);
   if (pathname === '/api/checkout/result') return handleCheckoutResult(request, env);
-  if (pathname === '/api/stripe/webhook') return handleStripeWebhook(request, env, { onShopOrderPaid: markShopOrderPaid });
+  if (pathname === '/api/stripe/webhook') {
+    return handleStripeWebhook(request, env, {
+      onShopOrderPaid: markShopOrderPaid,
+      onGameSubmissionPaid: markGameSubmissionPaid,
+      onPipelinePassPaid,
+    });
+  }
   if (pathname === '/api/licence/resend') return handleResendKeys(request, env);
   { const m = pathname.match(/^\/api\/licenses\/(activate|validate|deactivate|spend)$/); if (m) return handleLicenses(request, env, m[1]); }
   if (pathname === '/go/tripo') {
@@ -917,10 +1204,23 @@ async function route(request, env, ctx) {
   }
   // Cheap AI (worker/api/ai.js): fix plan, plain-English tool search, ColouringStudio, and free pipeline AI addons
   if ((pathname.startsWith('/api/ai/') || pathname === '/api/ai-segment') && request.method === 'OPTIONS') {
-    return new Response(null, { status: 204, headers: { 'Access-Control-Allow-Origin': '*', 'Access-Control-Allow-Methods': 'POST, OPTIONS', 'Access-Control-Allow-Headers': 'Content-Type, Authorization' } });
+    return new Response(null, { status: 204, headers: { 'Access-Control-Allow-Origin': '*', 'Access-Control-Allow-Methods': 'GET, POST, OPTIONS', 'Access-Control-Allow-Headers': 'Content-Type, Authorization' } });
   }
+  // Auto-rig through Meshy for the AI Game-Ready Optimiser (worker/api/autorig.js): key is the MESHY_API_KEY secret
+  if (pathname === '/api/ai/autorig') {
+    if (request.method === 'GET') return autorigInfo(request, env);
+    if (request.method === 'POST') return autorigStart(request, env);
+  }
+  // AI name & real-world size for models dropped into the Asset Arranger (worker/api/assetIdentify.js)
+  if (pathname === '/api/ai/asset-identify' && request.method === 'POST') return assetIdentify(request, env);
+  // the £2 premium pipeline run: Stripe Checkout, the pass it pays for, and the page Stripe returns to
+  if (pathname === '/api/ai/autorig/checkout' && request.method === 'POST') return pipelineCheckout(request, env);
+  if (pathname === '/api/ai/autorig/paid' && request.method === 'GET') return pipelinePaidPage(request);
+  { const m = pathname.match(/^\/api\/ai\/autorig\/pass\/(pp_[0-9a-f]{32})$/); if (m && request.method === 'GET') return pipelinePass(request, env, m[1]); }
+  { const m = pathname.match(/^\/api\/ai\/autorig\/([0-9a-f-]{36})(?:\/file\/([a-z_]{1,32}))?$/i); if (m && request.method === 'GET') return m[2] ? autorigFile(request, env, m[1], m[2]) : autorigStatus(request, env, m[1]); }
   if (pathname === '/api/ai-segment' && request.method === 'POST') return aiSegment(request, env);
   if (pathname === '/api/ai/fixplan' && request.method === 'POST') return fixPlan(request, env);
+  if (pathname === '/api/ai/optimiser-advice' && request.method === 'POST') return optimiserAdvice(request, env);
   if (pathname === '/api/ai/route' && request.method === 'POST') return routeQuery(request, env);
   if (pathname === '/api/ai/colouring-page' && request.method === 'POST') return colouringPage(request, env);
   if (pathname === '/api/ai/colouring-pipeline' && request.method === 'POST') return colouringPipeline(request, env);
@@ -929,7 +1229,10 @@ async function route(request, env, ctx) {
   if (pathname === '/api/ai/bone-map' && request.method === 'POST') return boneMap(request, env);
   if (pathname === '/api/ai/icon-generate' && request.method === 'POST') return iconGenerate(request, env);
   if (pathname === '/api/ai/screenshot-copy' && request.method === 'POST') return screenshotCopy(request, env);
+  if (pathname === '/api/ai/listing' && request.method === 'POST') return writeListing(request, env);
+  if (pathname === '/api/ai/name-parts' && request.method === 'POST') return nameParts(request, env);
   if (pathname === '/api/ai/book-cover' && request.method === 'POST') return bookCover(request, env);
+  if (pathname === '/api/ai/chibi-promo' && request.method === 'POST') return chibiPromoArt(request, env);
   if (pathname === '/api/trial') return handleTrial(request, env);
   if (pathname === '/api/uses') return handleUses(request, env);
   if (pathname === '/api/usage') return handleUsage(request, env, ctx);
@@ -939,19 +1242,24 @@ async function route(request, env, ctx) {
   if (pathname === '/api/sales-webhook') return handleSalesWebhook(request, env);
   if (pathname === '/api/illustration-enquiry') return handleIllustrationEnquiry(request, env);
   if (pathname === '/api/subscribe') return handleSubscribe(request, env);
-  if (pathname === '/api/banner' || pathname === '/api/banners' || pathname === '/api/banner/active' || pathname === '/api/banner/media' || pathname === '/api/banner/slots') {
-    return handleBanner(request, env);
+  if (pathname === '/banner-media' || pathname === '/banners-feed.json' || pathname === '/api/banner' || pathname === '/api/banners' || pathname === '/api/banner/active' || pathname === '/api/banner/media' || pathname === '/api/banner/slots') {
+    return handleBanner(request, env, ctx);
   }
   if (pathname === '/api/v1' || pathname.startsWith('/api/v1/')) return handleApiV1(request, env, ctx);
   // 🏪 Live Vault listings (worker/vault.js): published by the Vault Keeper, no deploy needed.
   if (pathname.startsWith('/api/basket/')) return handleBasketApi(request, env, new URL(request.url));
   if (pathname.startsWith('/api/shop-orders/')) return handleShopOrdersApi(request, env, new URL(request.url));
+  if (pathname.startsWith('/api/desktop/')) return handleDesktopApi(request, env, new URL(request.url));
   if (pathname.startsWith('/api/vault/')) return handleVaultApi(request, env, new URL(request.url));
   if (pathname.startsWith('/api/merch/')) return handleMerchApi(request, env, new URL(request.url));
   if (pathname.startsWith('/api/colouring/')) return handleColouringApi(request, env, new URL(request.url));
   if (pathname.startsWith('/api/lair-inbox/')) return handleLairInboxApi(request, env, new URL(request.url));
+  if (pathname === '/api/games' || pathname.startsWith('/api/games/')) return handleGamesApi(request, env, new URL(request.url));
+  if (pathname.startsWith('/dl/')) return handleGamesDownload(request, env, new URL(request.url));
+  if (pathname === '/games' || pathname.startsWith('/games/')) return serveGames(request, env, new URL(request.url));
   if (pathname === '/api/news' || pathname.startsWith('/api/news/')) return handleNewsApi(request, env, new URL(request.url));
   if (pathname === '/rss.xml' || pathname === '/news/rss.xml') return handleNewsRss(request, env, new URL(request.url));
+  if (pathname === '/sitemap.xml') return serveSitemap(request, env);
   if (pathname === '/news' || pathname.startsWith('/news/')) return serveNews(request, env, new URL(request.url));
   if (pathname.startsWith('/vault/')) return serveVault(request, env, new URL(request.url));
   if (pathname.startsWith('/shop/')) return serveShop(request, env, new URL(request.url));

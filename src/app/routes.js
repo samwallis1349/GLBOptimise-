@@ -1,7 +1,9 @@
 import { TOOLS, getOrderedTools } from '../shared/config/tools.js';
-import { hasAccess } from '../shared/config/billing.js';
+import { hasAccess, isUnlocked } from '../shared/config/billing.js';
+import { FREE_ALLOWANCES } from '../shared/config/pricing.js';
 import { Paywall } from '../shared/components/Paywall.js';
 import { ToolOffer } from '../shared/components/ToolOffer.js';
+import { DesktopEditionBar } from '../shared/components/DesktopEditionBar.js';
 import { ExtensionBar } from '../shared/components/ExtensionBar.js';
 import { ToolNews } from '../shared/components/ToolNews.js';
 import { ToolGuide } from '../shared/components/ToolGuide.js';
@@ -12,13 +14,15 @@ import { PartnerCard } from '../shared/components/PartnerCard.js';
 import { FbxBridge } from '../shared/fbx/FbxBridge.js';
 import { ToolDropAnywhere } from '../shared/components/ToolDropAnywhere.js';
 import { ToolNextSteps } from '../shared/components/ToolNextSteps.js';
+import { ToolChainCard } from '../shared/components/ToolChainCard.js';
 import { ToolClip } from '../shared/components/ToolClip.js';
 import { AdSenseAd } from '../shared/components/AdSenseAd.js';
 import { AdvertCard, toolAdvertName } from '../shared/components/AdvertCard.js';
 import { isWidgetWindowMode, ToolWidgetBar, WidgetWindowChrome } from '../shared/components/ToolWidget.js';
-import { initUses } from '../services/UsesService.js';
+import { initUses, onUsesChange, usesLeft } from '../services/UsesService.js';
 import { recordToolOpen } from '../services/UsageService.js';
 import { pageSeo } from '../shared/config/seo.js';
+import { ToolLayout } from '../shared/components/ToolLayout.js';
 
 const GATED_STATUSES = new Set(['available', 'beta']);
 
@@ -42,6 +46,7 @@ const page = (path, load) => async (params, container) => {
 
 async function mountTool(tool, container, params) {
   if (GATED_STATUSES.has(tool.status)) recordToolOpen(tool.id, location.pathname);
+  if (tool.layout === 'v2' && !isWidgetWindowMode()) return mountToolV2(tool, container, params);
   const mod = await import(`../tools/${tool.id}/index.js`);
   const result = await mod.mount(container, params);
   // Drop a file anywhere on the tool, not just on its drop zone (which hides once a model is loaded).
@@ -54,13 +59,44 @@ async function mountTool(tool, container, params) {
   const sample = SampleModel(tool, container);
   // Interactive in-tool tutorial for every tool that doesn't already mount its own StudioTutorial
   const tutorial = isWidgetWindowMode() ? null : mountToolTutorial(tool, container);
+  // PRICE-06: Show remaining free downloads before the paywall triggers (updates live, hides when unlocked or free).
+  let stopUsesChip = null;
+  let usesChip = null;
+  if (!isWidgetWindowMode() && !tool.free && GATED_STATUSES.has(tool.status) && !isUnlocked(tool.id)) {
+    usesChip = document.createElement('a');
+    usesChip.href = '/pricing';
+    usesChip.className = 'tool-uses-chip';
+    usesChip.style.cssText = 'display:inline-flex;align-items:center;gap:6px;padding:6px 12px;border-radius:999px;font-size:12px;font-weight:600;text-decoration:none;border:1px solid rgba(245,158,11,0.38);background:rgba(245,158,11,0.1);color:#fcd34d;white-space:nowrap;';
+    const renderUses = () => {
+      if (isUnlocked(tool.id)) {
+        usesChip.hidden = true;
+        return;
+      }
+      const left = usesLeft(tool.id);
+      usesChip.hidden = false;
+      usesChip.textContent = left > 0
+        ? `${left} of ${FREE_ALLOWANCES.toolDownloads} free downloads left`
+        : 'Free downloads used · Unlock';
+    };
+    renderUses();
+    stopUsesChip = onUsesChange(renderUses);
+  }
+
   // 16 Nov review ("five stacked notices before the tool"): only these helpers stay above it, side by side in
   // one row; the widget, extension and unlock notices go straight under the tool.
-  if (fbx || sample || tutorial) {
+  if (fbx || sample || tutorial || usesChip) {
     const prelude = document.createElement('div');
     prelude.className = 'tool-prelude';
-    prelude.append(...[sample, fbx, tutorial?.button].filter(Boolean));
+    prelude.append(...[sample, fbx, tutorial?.button, usesChip].filter(Boolean));
     container.prepend(prelude);
+  }
+  // SEO-05: Ensure every mounted tool page (including iframe tools) keeps a semantic runtime H1 matching the tool name.
+  if (!isWidgetWindowMode() && !container.querySelector('h1')) {
+    const h1 = document.createElement('h1');
+    h1.className = 'tool-page__title tool-shell-h1';
+    h1.style.cssText = 'font-size:clamp(1.15rem,2vw,1.45rem);font-weight:700;margin:0 0 10px;padding:0 16px;letter-spacing:-0.01em;';
+    h1.textContent = tool.name;
+    container.prepend(h1);
   }
   if (isWidgetWindowMode()) {
     const isEmbeddedFrame = new URLSearchParams(location.search).get('embedded') === '1';
@@ -71,8 +107,11 @@ async function mountTool(tool, container, params) {
     }
     return result;
   }
-  // Under the tool, in one group: free downloads left / unlock, the Chrome extension, the pop-out widget.
-  const extras = [ToolOffer(tool), ExtensionBar(tool), ToolWidgetBar(tool)].filter(Boolean);
+  // Extra Next-Tool Dropdown Widget Card + Small AI Tool Suggestion Strip on every tool page
+  const chainCard = ToolChainCard(tool);
+  if (chainCard) container.append(chainCard.el);
+  // Under the tool, in one group: free downloads left / unlock, Windows Desktop Edition, Chrome extension, pop-out widget.
+  const extras = [ToolOffer(tool), DesktopEditionBar(tool), ExtensionBar(tool), ToolWidgetBar(tool)].filter(Boolean);
   if (extras.length) {
     const after = document.createElement('div');
     after.className = 'tool-after';
@@ -108,7 +147,60 @@ async function mountTool(tool, container, params) {
   container.append(advert);
   return () => {
     stopDrop();
+    stopUsesChip?.();
     tutorial?.destroy();
+    chainCard?.destroy();
+    if (typeof result === 'function') result();
+  };
+}
+
+/**
+ * A tool on the shared layout (tools.js `layout: 'v2'`, ToolLayout.js). The same shared parts as mountTool, in the
+ * layout's slots: the tool's own cards first, then tips, What next?, How it works + Questions, a closed "More from
+ * this tool" (tutorial, next-tool picker, extension, pop-out widget, clip, news, Cloud API) and the unlock panel.
+ * Downloads are still counted and gated by DownloadGate, as on every tool.
+ */
+async function mountToolV2(tool, container, params) {
+  const mod = await import(`../tools/${tool.id}/index.js`);
+  const layout = ToolLayout(tool, mod.layout ?? {});
+  container.innerHTML = '';
+  container.append(layout.el);
+  const result = await mod.mount(layout.toolArea, params);
+  const stopDrop = ToolDropAnywhere(layout.toolArea);
+  const helpers = [FbxBridge(tool, layout.toolArea), SampleModel(tool, layout.toolArea)].filter(Boolean);
+  layout.slot('helpers').append(...helpers);
+
+  const next = ToolNextSteps(tool);
+  const api = next?.querySelector('.tool-next__api');
+  if (next) {
+    api?.remove();
+    if (next.querySelector('.tool-next__item')) layout.slot('next').append(next);
+  }
+  const guide = ToolGuide(tool);
+  if (guide) { guide.classList.remove('container'); guide.setAttribute('aria-label', 'How it works and questions'); layout.slot('guide').append(guide); }
+
+  // Kept, but out of the tool area (16 Dec 2026 brief): nothing here is deleted
+  const tutorial = mountToolTutorial(tool, layout.toolArea, { autoStart: false });
+  const chainCard = ToolChainCard(tool);
+  const more = [tutorial?.button, chainCard?.el, DesktopEditionBar(tool), ExtensionBar(tool), ToolWidgetBar(tool), TripoCard(tool), PartnerCard(tool), ToolClip(tool), ToolNews(tool), api].filter(Boolean);
+  if (more.length) {
+    layout.slot('more').append(...more);
+    layout.slot('more-wrap').hidden = false;
+  }
+  const offer = ToolOffer(tool);
+  if (offer) { layout.slot('unlock').append(offer); layout.slot('unlock').hidden = false; }
+
+  const ad = AdSenseAd({ placement: 'tool', toolId: tool.id });
+  if (ad) layout.slot('after').append(ad);
+  const advert = document.createElement('section');
+  advert.className = 'tool-advert';
+  advert.append(AdvertCard(toolAdvertName(tool.id)));
+  layout.slot('after').append(advert);
+  return () => {
+    stopDrop();
+    tutorial?.destroy();
+    chainCard?.destroy();
+    layout.destroy();
     if (typeof result === 'function') result();
   };
 }
@@ -128,6 +220,10 @@ export const routes = [
   {
     path: '/tools',
     handler: page('/tools', () => import('../pages/tools/ToolsPage.js')),
+  },
+  {
+    path: '/desktop',
+    handler: page('/desktop', () => import('../pages/desktop/DesktopPage.js')),
   },
   {
     path: '/guides',
@@ -155,6 +251,13 @@ export const routes = [
   {
     path: '/news/desk',
     handler: page('/news', () => import('../pages/news/NewsPage.js')),
+  },
+  {
+    path: '/news/category/:category',
+    handler: async (params, container) => {
+      applyHead(`/news/category/${params.category}`);
+      return (await import('../pages/news/NewsPage.js')).render(container, params);
+    },
   },
   {
     path: '/news/:slug',
@@ -224,6 +327,35 @@ export const routes = [
     path: '/contact',
     handler: page('/contact', () => import('../pages/contact/ContactPage.js')),
   },
+  // 🎮 Asset Bench Indie Games Showcase (£2 one-off hosting, encrypted /dl/ gateway)
+  {
+    path: '/games',
+    handler: async (params, container) => (await import('../pages/games/GamesPage.js')).render(container, {}),
+  },
+  {
+    path: '/games/submit',
+    handler: async (params, container) => (await import('../pages/games/GamesPage.js')).render(container, { sub: 'submit' }),
+  },
+  {
+    path: '/games/manage',
+    handler: async (params, container) => (await import('../pages/games/GamesPage.js')).render(container, { sub: 'manage' }),
+  },
+  {
+    path: '/games/admin',
+    handler: async (params, container) => (await import('../pages/games/GamesPage.js')).render(container, { sub: 'admin' }),
+  },
+  {
+    path: '/games/auth/magic',
+    handler: async (params, container) => (await import('../pages/games/GamesPage.js')).render(container, { sub: 'magic' }),
+  },
+  {
+    path: '/games/:studioSlug/:gameSlug',
+    handler: async (params, container) => (await import('../pages/games/GamesPage.js')).render(container, params),
+  },
+  {
+    path: '/games/:studioSlug',
+    handler: async (params, container) => (await import('../pages/games/GamesPage.js')).render(container, params),
+  },
   {
     path: '/terms',
     handler: page('/terms', () => import('../pages/terms/TermsPage.js')),
@@ -274,6 +406,8 @@ export const routes = [
   { path: '/retarget-baker-studio', handler: async () => { location.replace('/fbx-retarget-animation'); } },
   // 23 Nov 2026: Model to Isometric merged into Model → Isometric Sprites (public/_redirects does the same for visitors).
   { path: '/model-to-isometric', handler: async () => { location.replace('/model-to-iso-sprites'); } },
+  // 14 Dec 2026: Variant Forge removed; redirect legacy links to Texture Rewrapper.
+  { path: '/variant-forge', handler: async () => { location.replace('/texture-rewrapper'); } },
   ...TOOLS.map((tool) => ({
     path: tool.route,
     handler: async (params, container) => {

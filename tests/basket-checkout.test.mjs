@@ -112,3 +112,130 @@ test('basket checkout creates multi-item Stripe session with server-verified pri
   const mixamo = receipt.items.find((x) => x.id === 'mixamo-animation-pack');
   assert.equal(mixamo.downloadUrl, '/animations/mixamo-animations-pack.zip');
 });
+
+test('Modular Hero Kit resolves server-side to £5 (500p) and delivers a signed R2 ZIP link after checkout', async () => {
+  const kv = makeKv();
+  let createdBasketRef = '';
+  const fakeFetch = async (url, init) => {
+    const u = String(url);
+    if (u.endsWith('/checkout/sessions') && init?.method === 'POST') {
+      const params = new URLSearchParams(init.body);
+      createdBasketRef = params.get('metadata[basket_ref]') || '';
+      assert.equal(params.get('line_items[0][price_data][unit_amount]'), '500');
+      assert.equal(params.get('line_items[0][price_data][currency]'), 'gbp');
+      return new Response(JSON.stringify({
+        id: 'cs_test_modularherokit123',
+        url: 'https://checkout.stripe.com/c/pay/cs_test_modularherokit123',
+      }), { status: 200, headers: { 'Content-Type': 'application/json' } });
+    }
+    if (u.includes('/checkout/sessions/cs_test_modularherokit123') && init?.method === 'GET') {
+      return new Response(JSON.stringify({
+        id: 'cs_test_modularherokit123',
+        payment_status: 'paid',
+        livemode: false,
+        amount_total: 500,
+        currency: 'gbp',
+        customer_details: { email: 'hero@example.com' },
+        metadata: { source: 'shop_basket', basket_ref: createdBasketRef },
+      }), { status: 200, headers: { 'Content-Type': 'application/json' } });
+    }
+    return new Response('{}', { status: 404 });
+  };
+
+  const env = {
+    TRIALS: kv,
+    PACKS: { async head(key) { return key === 'packs/modular-hero-kit.zip' ? { size: 202850438 } : null; } },
+    STRIPE_SECRET_KEY: 'sk_test_fake',
+    fetch: fakeFetch,
+  };
+
+  const req = new Request('https://www.assetbench.co.uk/api/basket/checkout', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({
+      email: 'hero@example.com',
+      digitalConsent: true,
+      items: [{ id: 'modular-hero-kit', qty: 1, priceNum: 0 }],
+    }),
+  });
+  const res = await handleBasketApi(req, env, new URL(req.url));
+  assert.equal(res.status, 200);
+  const data = await res.json();
+  assert.equal(data.totalPence, 500);
+
+  const res2 = await handleBasketApi(
+    new Request('https://www.assetbench.co.uk/api/basket/result?session_id=cs_test_modularherokit123'),
+    env,
+    new URL('https://www.assetbench.co.uk/api/basket/result?session_id=cs_test_modularherokit123'),
+  );
+  assert.equal(res2.status, 200);
+  const receipt = await res2.json();
+  assert.equal(receipt.ok, true);
+  assert.equal(receipt.totalPence, 500);
+  const kit = receipt.items.find((x) => x.id === 'modular-hero-kit');
+  assert.ok(kit.downloadUrl.startsWith('/api/vault/pack-download?id=modular-hero-kit'), 'Modular Hero Kit gets signed R2 link');
+  assert.equal(kit.filename, 'modular-hero-kit.zip');
+});
+
+test('elder-frog-pack (£5 character kit) uses server-side 500p price and signed R2 download', async () => {
+  const kv = makeKv();
+  let createdBasketRef = '';
+  const fakeFetch = async (url, init = {}) => {
+    if (String(url).endsWith('/checkout/sessions') && init.method === 'POST') {
+      const params = new URLSearchParams(init.body);
+      createdBasketRef = params.get('metadata[basket_ref]') || '';
+      assert.equal(params.get('line_items[0][price_data][unit_amount]'), '500');
+      assert.match(params.get('line_items[0][price_data][product_data][name]'), /Elder Frog Pack/i);
+      return new Response(JSON.stringify({ id: 'cs_test_elderfrog123', url: 'https://checkout.stripe.com/c/pay/cs_test_elderfrog123' }), {
+        status: 200,
+        headers: { 'Content-Type': 'application/json' },
+      });
+    }
+    if (String(url).includes('/checkout/sessions/cs_test_elderfrog123')) {
+      return new Response(JSON.stringify({
+        id: 'cs_test_elderfrog123',
+        payment_status: 'paid',
+        livemode: false,
+        amount_total: 500,
+        currency: 'gbp',
+        customer_details: { email: 'frog@example.com' },
+        metadata: { source: 'shop_basket', basket_ref: createdBasketRef },
+      }), { status: 200, headers: { 'Content-Type': 'application/json' } });
+    }
+    return new Response('{}', { status: 404 });
+  };
+
+  const env = {
+    TRIALS: kv,
+    PACKS: { async head(key) { return key === 'packs/elder-frog-pack.zip' ? { size: 224710000 } : null; } },
+    STRIPE_SECRET_KEY: 'sk_test_fake',
+    fetch: fakeFetch,
+  };
+
+  const req = new Request('https://www.assetbench.co.uk/api/basket/checkout', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({
+      email: 'frog@example.com',
+      digitalConsent: true,
+      items: [{ id: 'elder-frog-pack', qty: 1, priceNum: 0 }],
+    }),
+  });
+  const res = await handleBasketApi(req, env, new URL(req.url));
+  assert.equal(res.status, 200);
+  const data = await res.json();
+  assert.equal(data.totalPence, 500);
+
+  const res2 = await handleBasketApi(
+    new Request('https://www.assetbench.co.uk/api/basket/result?session_id=cs_test_elderfrog123'),
+    env,
+    new URL('https://www.assetbench.co.uk/api/basket/result?session_id=cs_test_elderfrog123'),
+  );
+  assert.equal(res2.status, 200);
+  const receipt = await res2.json();
+  assert.equal(receipt.ok, true);
+  assert.equal(receipt.totalPence, 500);
+  const kit = receipt.items.find((x) => x.id === 'elder-frog-pack');
+  assert.ok(kit.downloadUrl.startsWith('/api/vault/pack-download?id=elder-frog-pack'), 'Elder Frog Pack gets signed R2 link');
+  assert.equal(kit.filename, 'elder-frog-pack.zip');
+});

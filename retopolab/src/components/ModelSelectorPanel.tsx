@@ -94,7 +94,7 @@ export const ModelSelectorPanel: React.FC<ModelSelectorPanelProps> = ({
       : String(settings.targetQuads);
 
   return (
-    <section className="ab-panel-reticle bg-[#0d1628] border border-[#94a3b8]/[0.16] p-4 flex flex-col justify-between gap-3 select-none">
+    <section className="ab-panel-reticle bg-[#111622] border border-[#94a3b8]/[0.16] p-4 flex flex-col justify-between gap-3 select-none">
       {/* Header Row */}
       <div className="flex items-center justify-between gap-2">
         <div className="flex items-center gap-2 min-w-0">
@@ -121,22 +121,22 @@ export const ModelSelectorPanel: React.FC<ModelSelectorPanelProps> = ({
                 onLoadSample(e.target.value);
               }
             }}
-            className="bg-[#060a13] border border-[#94a3b8]/[0.2] hover:border-[#ef4444]/70 px-2 py-1 text-[11px] text-[#e6edf7] outline-none cursor-pointer max-w-[106px] truncate"
+            className="bg-[#0b0e15] border border-[#94a3b8]/[0.2] hover:border-[#f59e0b]/70 px-2 py-1 text-[11px] text-[#e6edf7] outline-none cursor-pointer max-w-[106px] truncate"
           >
             {!activeSampleId && asset && (
-              <option value="custom" className="bg-[#0d1628] text-[#e6edf7]">
+              <option value="custom" className="bg-[#111622] text-[#e6edf7]">
                 {asset.baseName}
               </option>
             )}
             {SAMPLE_MODELS.map((s) => (
-              <option key={s.id} value={s.id} className="bg-[#0d1628] text-[#e6edf7]">
+              <option key={s.id} value={s.id} className="bg-[#111622] text-[#e6edf7]">
                 {s.name.split(' ')[0]}
               </option>
             ))}
           </select>
 
           {/* Segmented Diff Toggle: Prev (Cyan) | Post (Emerald) */}
-          <div className="bg-[#060a13] border border-[#94a3b8]/[0.2] p-0.5 flex items-center">
+          <div className="bg-[#0b0e15] border border-[#94a3b8]/[0.2] p-0.5 flex items-center">
             <button
               type="button"
               onClick={selectPrevious}
@@ -167,7 +167,7 @@ export const ModelSelectorPanel: React.FC<ModelSelectorPanelProps> = ({
       </div>
 
       {/* Main Selector Box — Faint Square Prev/Post Diff Chooser + Popular Game Quad & Vertex Picker */}
-      <div className="border border-[#94a3b8]/[0.16] bg-[#060a13] p-3.5 flex-1 flex flex-col justify-between gap-2.5 min-h-[268px]">
+      <div className="border border-[#94a3b8]/[0.16] bg-[#0b0e15] p-3.5 flex-1 flex flex-col justify-between gap-2.5 min-h-[268px]">
         <div className="flex items-center justify-center gap-4 pt-0.5">
           {/* Previous (<) Arrow */}
           <button
@@ -178,7 +178,7 @@ export const ModelSelectorPanel: React.FC<ModelSelectorPanelProps> = ({
             className={`w-8 h-8 border flex items-center justify-center transition-colors cursor-pointer shrink-0 ${
               !isPostSelected
                 ? 'border-[#38bdf8]/60 bg-[#38bdf8]/12 text-[#38bdf8]'
-                : 'border-[#94a3b8]/[0.2] bg-[#0d1628] text-[#a5b4c8] hover:border-[#38bdf8]/65 hover:text-[#38bdf8]'
+                : 'border-[#94a3b8]/[0.2] bg-[#111622] text-[#a5b4c8] hover:border-[#38bdf8]/65 hover:text-[#38bdf8]'
             }`}
           >
             <ChevronLeft className="w-4 h-4" />
@@ -302,8 +302,8 @@ export const ModelSelectorPanel: React.FC<ModelSelectorPanelProps> = ({
               isPostSelected
                 ? 'border-[#34d399]/60 bg-[#34d399]/12 text-[#34d399] cursor-pointer'
                 : result
-                  ? 'border-[#94a3b8]/[0.2] bg-[#0d1628] text-[#a5b4c8] hover:border-[#34d399]/65 hover:text-[#34d399] cursor-pointer'
-                  : 'border-[#94a3b8]/[0.08] bg-[#0d1628]/40 text-[#475569] cursor-not-allowed'
+                  ? 'border-[#94a3b8]/[0.2] bg-[#111622] text-[#a5b4c8] hover:border-[#34d399]/65 hover:text-[#34d399] cursor-pointer'
+                  : 'border-[#94a3b8]/[0.08] bg-[#111622]/40 text-[#475569] cursor-not-allowed'
             }`}
           >
             <ChevronRight className="w-4 h-4" />
@@ -340,8 +340,8 @@ export const ModelSelectorPanel: React.FC<ModelSelectorPanelProps> = ({
                   title={`${preset.label} (${preset.platform}): ${formatNumber(preset.quads)} quads / ~${formatNumber(preset.vertices)} verts`}
                   className={`border px-2 py-1.5 text-left transition-all cursor-pointer disabled:opacity-40 ${
                     isSelected
-                      ? 'border-[#ef4444] bg-[#ef4444]/16 shadow-[inset_0_0_0_1px_rgba(239,68,68,0.16)]'
-                      : 'border-[#94a3b8]/[0.14] bg-[#0d1628]/80 hover:border-[#ef4444]/55 hover:bg-[#111c31]'
+                      ? 'border-[#f59e0b] bg-[#f59e0b]/16 shadow-[inset_0_0_0_1px_rgba(245, 158, 11,0.16)]'
+                      : 'border-[#94a3b8]/[0.14] bg-[#111622]/80 hover:border-[#f59e0b]/55 hover:bg-[#151b29]'
                   }`}
                 >
                   <div
@@ -394,7 +394,7 @@ export const ModelSelectorPanel: React.FC<ModelSelectorPanelProps> = ({
       </div>
 
       {/* Gradient Slider Inset Card */}
-      <div className="border border-[#94a3b8]/[0.16] bg-[#060a13] px-3.5 py-2.5 space-y-2">
+      <div className="border border-[#94a3b8]/[0.16] bg-[#0b0e15] px-3.5 py-2.5 space-y-2">
         <div className="flex items-center gap-2.5">
           <span className="text-[11px] text-[#a5b4c8] whitespace-nowrap shrink-0">
             {settings.targetUnit === 'quads' ? 'Target Quads' : 'Target Verts'}
@@ -440,7 +440,7 @@ export const ModelSelectorPanel: React.FC<ModelSelectorPanelProps> = ({
             onClick={onResetSettings}
             title="Reset settings"
             aria-label="Reset settings"
-            className="p-1 border border-[#94a3b8]/[0.2] text-[#a5b4c8] hover:text-[#ef4444] hover:border-[#ef4444]/65 transition-colors cursor-pointer shrink-0"
+            className="p-1 border border-[#94a3b8]/[0.2] text-[#a5b4c8] hover:text-[#f59e0b] hover:border-[#f59e0b]/65 transition-colors cursor-pointer shrink-0"
           >
             <RotateCcw className="w-3 h-3" />
           </button>
@@ -484,7 +484,7 @@ export const ModelSelectorPanel: React.FC<ModelSelectorPanelProps> = ({
         className={`border border-dashed px-3.5 py-2.5 flex items-center justify-between gap-2 transition-colors cursor-pointer ${
           dragOver
             ? 'border-[#38bdf8] bg-[#38bdf8]/12'
-            : 'border-[#38bdf8]/45 bg-[#060a13] hover:border-[#ef4444]/80'
+            : 'border-[#38bdf8]/45 bg-[#0b0e15] hover:border-[#f59e0b]/80'
         } ${isProcessing ? 'opacity-50 pointer-events-none' : ''}`}
       >
         <span className="text-[11px] text-[#e6edf7] font-medium truncate">
@@ -497,7 +497,7 @@ export const ModelSelectorPanel: React.FC<ModelSelectorPanelProps> = ({
             e.stopPropagation();
             fileInputRef.current?.click();
           }}
-          className="px-3 py-1.5 bg-[#ef4444] hover:bg-[#f87171] text-white text-[11px] font-semibold flex items-center gap-1.5 shrink-0 transition-colors cursor-pointer shadow-[0_2px_12px_rgba(239,68,68,0.32)]"
+          className="px-3 py-1.5 bg-[#f59e0b] hover:bg-[#fbbf24] text-white text-[11px] font-semibold flex items-center gap-1.5 shrink-0 transition-colors cursor-pointer shadow-[0_2px_12px_rgba(245, 158, 11,0.32)]"
         >
           <Upload className="w-3 h-3" />
           <span>Upload Model</span>

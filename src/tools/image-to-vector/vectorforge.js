@@ -16,6 +16,7 @@ import { DEFAULT_SETTINGS, PRESETS, applyPreset } from './modules/presets.js';
 import { MAX_UPSCALE_DIM, UPSCALE_FACTORS, runImageEnhancePipeline } from './modules/image-enhancer.js';
 import { createBuiltInSample, loadImageFile, loadImageUrl } from './modules/image-loader.js';
 import { downloadBlob } from '../../shared/utils/download.js';
+import { wbHeader, wbPipeline, wbIcon, WB_ICONS } from '../../shared/components/StudioWorkbench.js';
 import { buildSvg, computeVectorStats } from './modules/svg-builder.js';
 import { validateSvg } from './modules/svg-validator.js';
 import { mergeLayersByIds, splitLayerById } from './modules/path-generator.js';
@@ -75,318 +76,355 @@ const PRESET_ICONS = {
     '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="vf-tab-ico" aria-hidden="true"><circle cx="13.5" cy="6.5" r=".5" fill="currentColor"/><circle cx="17.5" cy="10.5" r=".5" fill="currentColor"/><circle cx="8.5" cy="7.5" r=".5" fill="currentColor"/><circle cx="6.5" cy="12.5" r=".5" fill="currentColor"/><path d="M12 2C6.5 2 2 6.5 2 12s4.5 10 10 10c.926 0 1.648-.746 1.648-1.688 0-.437-.18-.835-.437-1.125-.29-.289-.438-.652-.438-1.125a1.64 1.64 0 0 1 1.668-1.668h1.996c3.051 0 5.555-2.503 5.555-5.554C21.965 6.012 17.461 2 12 2z"/></svg>',
 };
 
+const PRESET_STRIP_META = {
+  'upscale-sharpen': '2× FSR + RCAS',
+  'clean-illustration': '8 col · Balanced',
+  'faithful-vector': '24 col · Fine curves',
+  'flat-colour': '6 col · Bold blocks',
+  'bold-cartoon': '10 col · Cel-shaded',
+  'logo-simplification': '4 col · Clean geo',
+  'screen-printing': '5 col · Spot print',
+  'detailed-illustration': '16 col · Rich tone',
+};
+
 export function mountVectorForge(container) {
   const root = document.createElement('section');
-  root.className = 'vf-app';
+  root.className = 'vf-app ab-wb';
+  root.id = 'vf-workbench';
   root.innerHTML = `
     <input id="vf-file-input" type="file" accept=".png,.jpg,.jpeg,.webp,.svg,image/png,image/jpeg,image/webp,image/svg+xml" hidden />
 
-    <div class="vf-shell">
-      <!-- Vivid AssetBench Molten-Gold & Forge-Red Perimeter Flares (Merch Studio signature) -->
-      <span class="vf-flare vf-flare-tl" aria-hidden="true"></span>
-      <span class="vf-flare vf-flare-tr" aria-hidden="true"></span>
-      <span class="vf-flare vf-flare-bl" aria-hidden="true"></span>
-      <span class="vf-flare vf-flare-br" aria-hidden="true"></span>
+    ${wbHeader({
+      title: 'VECTORFORGE',
+      subtitle: 'ASSETBENCH.CO.UK · OKLAB QUANTIZE · BÉZIER TRACE · LAYERS · EXPORT',
+      actionId: 'vf-header-export',
+      actionLabel: 'Export SVG',
+      statusId: 'vf-header-status',
+      statusText: 'OKLab · Browser-only',
+      disabled: true,
+    })}
 
-      <!-- ==================== CARD TOP BAR: ASSETBENCH + VECTORFORGE + 7 PRESET TABS ==================== -->
-      <header class="vf-topbar">
-        <div class="vf-brand" title="AssetBench.co.uk — VectorForge">
-          <img
-            src="${BRAND_LOGO_URL}"
-            alt="AssetBench"
-            class="vf-brand-logo"
-          />
-          <span class="vf-brand-sep" aria-hidden="true"></span>
-          <div class="vf-brand-text">
-            <span class="vf-title">VectorForge</span>
-            <span class="vf-subtitle">ASSETBENCH.CO.UK</span>
-          </div>
-        </div>
+    ${wbPipeline(
+      [
+        { num: 1, label: 'Load Artwork', attrs: 'data-wb-step="load"' },
+        { num: 2, label: 'Preset & Palette', active: true, attrs: 'data-wb-step="preset"' },
+        { num: 3, label: 'Trace & Layers', attrs: 'data-wb-step="trace"' },
+        { num: 4, label: 'Compare Split', attrs: 'data-wb-step="compare"' },
+        { num: 5, label: 'Export Vector', attrs: 'data-wb-step="export"' },
+      ],
+      'VectorForge pipeline',
+    )}
 
-        <div class="vf-topbar-right">
-          <!-- 7-Preset Selector Tabs (exact Merch Studio 7-Product tab rail) -->
-          <nav class="vf-preset-rail" role="radiogroup" aria-label="Select vector style preset">
-            ${PRESETS.map(
-              (p) => `
-              <button
-                type="button"
-                role="radio"
-                aria-checked="${p.id === 'clean-illustration' ? 'true' : 'false'}"
-                class="vf-preset-tab ${p.id === 'clean-illustration' ? 'is-active' : ''}"
-                data-preset-pill="${p.id}"
-                title="${p.description}"
-              >
-                <span class="vf-tab-ico-wrap">${PRESET_ICONS[p.id] || ''}</span>
-                <span>${SHORT_PRESET_LABELS[p.id] || p.name}</span>
-              </button>`,
-            ).join('')}
-          </nav>
+    <!-- SLIM PROGRESS BAR -->
+    <div class="vf-progress-bar" hidden>
+      <div class="vf-progress-fill"></div>
+    </div>
 
-          <div class="vf-history-rail">
-            <button type="button" class="vf-icon-btn" data-top="undo" disabled title="Undo layer edit (Ctrl+Z)" aria-label="Undo">↶</button>
-            <button type="button" class="vf-icon-btn" data-top="redo" disabled title="Redo layer edit (Ctrl+Y)" aria-label="Redo">↷</button>
-            <button type="button" class="vf-icon-btn" data-top="reset" title="Reset controls and view" aria-label="Reset">↺</button>
-          </div>
-        </div>
-      </header>
-
-      <!-- SLIM PROGRESS BAR -->
-      <div class="vf-progress-bar" hidden>
-        <div class="vf-progress-fill"></div>
-      </div>
-
-      <!-- ==================== 3-BAY PANORAMIC BODY (1.18fr · 0.98fr · 0.84fr, 14px gap) ==================== -->
-      <div class="vf-workspace">
-        <!-- BAY 1 (Toolcard 1): HERO EDITABLE VECTOR SVG / SPLIT SLIDER VIEWPORT -->
-        <main class="vf-bay-stage" aria-label="Vector SVG output viewport"></main>
-
-        <!-- BAY 2 (Toolcard 2): SOURCE ARTWORK + SAMPLES + CORE SLIDER + UPLOAD BAR -->
-        <section class="vf-bay-card vf-bay-source" aria-label="Source artwork and quick controls">
-          <div class="vf-bay-head">
-            <div class="vf-bay-head-left">
-              <h2 class="vf-bay-heading">SOURCE ARTWORK</h2>
-              <span class="vf-vp-dims">Loading…</span>
-            </div>
-            <div class="vf-sample-switch" role="group" aria-label="Built-in sample images">
-              <button type="button" class="vf-sample-btn is-active" data-sample="splash">Splash</button>
-              <button type="button" class="vf-sample-btn" data-sample="fantasy-knight">Knight</button>
-              <button type="button" class="vf-sample-btn" data-sample="cartoon-fox">Fox</button>
-              <button type="button" class="vf-sample-btn" data-sample="brand-logo">Logo</button>
-            </div>
+    <!-- ==================== 3-COLUMN STUDIO WORKBENCH BODY ==================== -->
+    <div class="ab-wb__body">
+      <!-- ======================== LEFT RAIL: ARTWORK INPUTS & TRACE CONTROLS ======================== -->
+      <aside class="ab-wb__rail ab-wb__rail--left ab-wb__scroll vf-rail-left" aria-label="Source artwork and trace controls">
+        <!-- Card 1: Source Artwork & Sample Picker -->
+        <div class="ab-wb__card">
+          <div class="ab-wb__card-head">
+            <span class="ab-wb__card-title">${wbIcon(WB_ICONS.image)} Source Artwork</span>
+            <span class="ab-wb__val-badge vf-vp-dims">Loading…</span>
           </div>
 
           <!-- Synchronized Before / Original Preview Host -->
           <div class="vf-before-host"></div>
 
-          <!-- Core Slider Box (Merch Studio Print Scale + Toggle + Reset card) -->
-          <div class="vf-inner-card vf-core-slider-card">
-            <div class="vf-slider-inline-row">
-              <div class="vf-slider-group">
-                <label for="vf-colorCount" class="vf-inline-label">Colours</label>
-                <input id="vf-colorCount" type="range" min="2" max="64" step="1" value="8" class="studio-slider" data-setting="colorCount" />
-                <output class="vf-val vf-val-fixed" data-for="colorCount">8</output>
-              </div>
-              <div class="vf-inline-actions">
-                <button type="button" class="vf-chip-btn vf-auto-palette-btn" data-toggle="autoPalette" title="Toggle automatic optimal colour count">Auto</button>
-                <button type="button" class="vf-square-btn" data-top="reset-inline" title="Reset settings and view" aria-label="Reset settings">↺</button>
-              </div>
-            </div>
-            <div class="vf-inner-meta">
-              <span class="vf-source-name-meta"><span class="vf-source-filename">splash.png</span> · <span class="vf-preset-mini">Clean Illustration</span></span>
-              <span class="vf-mono-amber" data-meta="alpha-time">Alpha: —</span>
-            </div>
+          <div class="ab-wb__grid-2 vf-sample-switch" role="group" aria-label="Built-in sample images">
+            <button type="button" class="ab-wb__chip vf-sample-btn is-active" data-sample="splash">Splash</button>
+            <button type="button" class="ab-wb__chip vf-sample-btn" data-sample="fantasy-knight">Knight</button>
+            <button type="button" class="ab-wb__chip vf-sample-btn" data-sample="cartoon-fox">Fox</button>
+            <button type="button" class="ab-wb__chip vf-sample-btn" data-sample="brand-logo">Logo</button>
           </div>
 
-          <!-- Dashed Amber Upload Bar (Exact Merch Studio Tool Mode Upload Bar) -->
+          <div class="vf-inner-meta">
+            <span class="vf-source-name-meta"><span class="vf-source-filename">splash.png</span> · <span class="vf-preset-mini">Clean Illustration</span></span>
+            <span class="vf-mono-amber" data-meta="alpha-time">Alpha: —</span>
+          </div>
+
           <div class="vf-upload-dropbar">
-            <span class="vf-upload-dropbar-text">Drop your own image (PNG / JPG / WebP)</span>
-            <label class="vf-upload-cta" for="vf-file-input">
-              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="vf-ico-xs" aria-hidden="true"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg>
+            <span class="vf-upload-dropbar-text">Drop PNG / JPG / WebP / SVG</span>
+            <label class="ab-wb__btn ab-wb__btn--amber-outline ab-wb__btn--block vf-upload-cta" for="vf-file-input">
+              ${wbIcon(WB_ICONS.upload)}
               <span>Upload Image</span>
             </label>
           </div>
-        </section>
+        </div>
 
-        <!-- BAY 3 (Toolcard 3): CONFIGURE, PALETTE, LAYERS & EXPORT -->
-        <aside class="vf-bay-card vf-bay-config" aria-label="Configure vector settings and export">
-          <div class="vf-config-head">
-            <span class="vf-bay-heading">CONFIGURE &amp; EXPORT</span>
-            <span class="vf-status-mini">Ready</span>
+        <!-- Card 2: Vectorize & Palette Controls -->
+        <div class="ab-wb__card ab-wb__card--amber">
+          <div class="ab-wb__card-head">
+            <span class="ab-wb__card-title ab-wb__card-title--amber">${wbIcon(WB_ICONS.sparkles)} Trace &amp; Palette</span>
+            <span class="ab-wb__val-badge vf-status-mini">Ready</span>
           </div>
 
-          <!-- Preset Select + Convert Trigger -->
           <div class="vf-preset-convert-row">
             <select class="vf-select" id="vf-preset-select" aria-label="Conversion preset">
               ${PRESETS.map((p) => `<option value="${p.id}">${p.name}</option>`).join('')}
             </select>
-            <button type="button" class="vf-convert-btn" disabled>Convert</button>
-            <button type="button" class="vf-cancel-btn" hidden>Cancel</button>
           </div>
 
-          <!-- AMD FSR 1.0 Super-Resolution Upscaler & RCAS Sharpener Card -->
-          <div class="vf-enhance-card" hidden>
-            <div class="vf-ai-card-head">
-              <span class="vf-ai-card-title">FSR Upscaler &amp; Sharpener</span>
-              <span class="vf-ai-free-badge" data-enhance-badge>2× FSR + RCAS</span>
-            </div>
+          <div class="vf-action-row">
+            <button type="button" class="ab-wb__btn ab-wb__btn--amber ab-wb__btn--block ab-wb__btn--lg vf-convert-btn" disabled>Convert</button>
+            <button type="button" class="ab-wb__btn vf-cancel-btn" hidden>Cancel</button>
+          </div>
 
-            <div class="vf-ai-style-row">
-              <span class="vf-ai-mini-lbl">Upscale</span>
-              <div class="vf-ai-chips" role="radiogroup" aria-label="FSR upscale factor">
-                ${UPSCALE_FACTORS.map(
-                  (f) =>
-                    `<button type="button" role="radio" aria-checked="${f === 2 ? 'true' : 'false'}" class="vf-ai-chip ${f === 2 ? 'is-active' : ''}" data-upscale-factor="${f}">${f === 1 ? '1×' : `${f}× FSR`}</button>`,
-                ).join('')}
-              </div>
+          <div class="vf-core-slider-card">
+            <div class="ab-wb__slider-head">
+              <label for="vf-colorCount">Colours</label>
+              <output class="ab-wb__val-badge vf-val" data-for="colorCount">8</output>
             </div>
-
-            <div class="vf-control-row">
-              <label for="vf-sharpenStrength">RCAS Sharpener</label>
-              <output class="vf-val" data-for="sharpenStrength">65%</output>
-            </div>
-            <input id="vf-sharpenStrength" type="range" min="0" max="100" step="1" value="65" class="studio-slider" data-setting="sharpenStrength" />
-
-            <div class="vf-control-row">
-              <label for="vf-clarityStrength">Detail Clarity</label>
-              <output class="vf-val" data-for="clarityStrength">25%</output>
-            </div>
-            <input id="vf-clarityStrength" type="range" min="0" max="100" step="1" value="25" class="studio-slider" data-setting="clarityStrength" />
-
-            <div class="vf-control-row">
-              <label for="vf-denoiseStrength">Noise Guard</label>
-              <output class="vf-val" data-for="denoiseStrength">15%</output>
-            </div>
-            <input id="vf-denoiseStrength" type="range" min="0" max="100" step="1" value="15" class="studio-slider" data-setting="denoiseStrength" />
-
-            <div class="vf-enhance-actions">
-              <button type="button" class="vf-chip-btn vf-apply-enhanced-btn" disabled title="Use this sharpened &amp; upscaled image as the active input for SVG vectorization">↗ Use as Vector Source</button>
-              <span class="vf-mono-amber vf-enhance-dims" data-enhance-dims>—</span>
+            <input id="vf-colorCount" type="range" min="2" max="64" step="1" value="8" class="studio-slider" data-setting="colorCount" />
+            <div class="ab-wb__btn-row">
+              <button type="button" class="ab-wb__btn vf-chip-btn vf-auto-palette-btn" data-toggle="autoPalette" title="Toggle automatic optimal colour count">Auto Palette</button>
+              <button type="button" class="ab-wb__btn vf-square-btn" data-top="reset-inline" title="Reset settings and view" aria-label="Reset settings">${wbIcon(WB_ICONS.reset)} Reset</button>
             </div>
           </div>
 
-          <!-- Collapsible Advanced Controls Accordion -->
-          <details class="vf-advanced">
-            <summary class="vf-advanced-summary">Advanced Controls</summary>
-            <div class="vf-advanced-body studio-scroll">
-              <div class="vf-control-row">
-                <label for="vf-preSharpen">Pre-Sharpen (RCAS)</label>
-                <output class="vf-val" data-for="preSharpen">0%</output>
-              </div>
-              <input id="vf-preSharpen" type="range" min="0" max="100" step="1" value="0" class="studio-slider" data-setting="preSharpen" />
-              <div class="vf-control-row">
-                <label for="vf-shadeMerging">Shade Merging</label>
-                <output class="vf-val" data-for="shadeMerging">28%</output>
-              </div>
-              <input id="vf-shadeMerging" type="range" min="0" max="100" step="1" value="28" class="studio-slider" data-setting="shadeMerging" />
+          <div class="vf-history-bar">
+            <button type="button" class="ab-wb__btn vf-icon-btn" data-top="undo" disabled title="Undo layer edit (Ctrl+Z)" aria-label="Undo">↶ Undo</button>
+            <button type="button" class="ab-wb__btn vf-icon-btn" data-top="redo" disabled title="Redo layer edit (Ctrl+Y)" aria-label="Redo">↷ Redo</button>
+            <button type="button" class="ab-wb__btn vf-icon-btn" data-top="reset" title="Reset controls and view" aria-label="Reset">↺</button>
+          </div>
+        </div>
 
-              <div class="vf-control-row">
-                <label for="vf-colorSensitivity">Colour Sensitivity</label>
-                <output class="vf-val" data-for="colorSensitivity">55%</output>
-              </div>
-              <input id="vf-colorSensitivity" type="range" min="0" max="100" step="1" value="55" class="studio-slider" data-setting="colorSensitivity" />
+        <!-- Card 3: AMD FSR 1.0 Super-Resolution Upscaler & RCAS Sharpener Card -->
+        <div class="ab-wb__card ab-wb__card--amber vf-enhance-card" hidden>
+          <div class="ab-wb__card-head">
+            <span class="ab-wb__card-title ab-wb__card-title--amber">${wbIcon(WB_ICONS.sparkles)} FSR Upscaler</span>
+            <span class="ab-wb__val-badge ab-wb__kv-v--emerald vf-ai-free-badge" data-enhance-badge>2× FSR + RCAS</span>
+          </div>
 
-              <div class="vf-check-grid">
-                <label class="vf-check"><input type="checkbox" data-setting="autoPalette" /><span>Auto Palette</span></label>
-                <label class="vf-check"><input type="checkbox" data-setting="preserveOutlines" checked /><span>Outlines</span></label>
-                <label class="vf-check"><input type="checkbox" data-setting="preserveShadows" checked /><span>Shadows</span></label>
-                <label class="vf-check"><input type="checkbox" data-setting="preserveHighlights" checked /><span>Highlights</span></label>
-              </div>
+          <div class="vf-ai-style-row">
+            <span class="vf-ai-mini-lbl">Upscale</span>
+            <div class="vf-ai-chips" role="radiogroup" aria-label="FSR upscale factor">
+              ${UPSCALE_FACTORS.map(
+                (f) =>
+                  `<button type="button" role="radio" aria-checked="${f === 2 ? 'true' : 'false'}" class="ab-wb__chip vf-ai-chip ${f === 2 ? 'is-active' : ''}" data-upscale-factor="${f}">${f === 1 ? '1×' : `${f}× FSR`}</button>`,
+              ).join('')}
+            </div>
+          </div>
 
-              <div class="vf-control-row">
-                <label for="vf-pathSmoothing">Path Smoothing</label>
-                <output class="vf-val" data-for="pathSmoothing">48%</output>
-              </div>
-              <input id="vf-pathSmoothing" type="range" min="0" max="100" step="1" value="48" class="studio-slider" data-setting="pathSmoothing" />
+          <div class="ab-wb__slider-head">
+            <label for="vf-sharpenStrength">RCAS Sharpener</label>
+            <output class="ab-wb__val-badge vf-val" data-for="sharpenStrength">65%</output>
+          </div>
+          <input id="vf-sharpenStrength" type="range" min="0" max="100" step="1" value="65" class="studio-slider" data-setting="sharpenStrength" />
 
-              <div class="vf-control-row">
-                <label for="vf-detailPreservation">Detail Preservation</label>
-                <output class="vf-val" data-for="detailPreservation">62%</output>
-              </div>
-              <input id="vf-detailPreservation" type="range" min="0" max="100" step="1" value="62" class="studio-slider" data-setting="detailPreservation" />
+          <div class="ab-wb__slider-head">
+            <label for="vf-clarityStrength">Detail Clarity</label>
+            <output class="ab-wb__val-badge vf-val" data-for="clarityStrength">25%</output>
+          </div>
+          <input id="vf-clarityStrength" type="range" min="0" max="100" step="1" value="25" class="studio-slider" data-setting="clarityStrength" />
 
-              <div class="vf-control-row">
-                <label for="vf-edgeAccuracy">Edge Accuracy</label>
-                <output class="vf-val" data-for="edgeAccuracy">72%</output>
-              </div>
-              <input id="vf-edgeAccuracy" type="range" min="0" max="100" step="1" value="72" class="studio-slider" data-setting="edgeAccuracy" />
+          <div class="ab-wb__slider-head">
+            <label for="vf-denoiseStrength">Noise Guard</label>
+            <output class="ab-wb__val-badge vf-val" data-for="denoiseStrength">15%</output>
+          </div>
+          <input id="vf-denoiseStrength" type="range" min="0" max="100" step="1" value="15" class="studio-slider" data-setting="denoiseStrength" />
 
-              <div class="vf-control-row">
-                <label for="vf-noiseRemoval">Noise Removal</label>
-                <output class="vf-val" data-for="noiseRemoval">36%</output>
-              </div>
-              <input id="vf-noiseRemoval" type="range" min="0" max="100" step="1" value="36" class="studio-slider" data-setting="noiseRemoval" />
+          <div class="vf-enhance-actions">
+            <button type="button" class="ab-wb__btn ab-wb__btn--amber-outline vf-chip-btn vf-apply-enhanced-btn" disabled title="Use this sharpened &amp; upscaled image as the active input for SVG vectorization">↗ Vectorize This</button>
+            <span class="vf-mono-amber vf-enhance-dims" data-enhance-dims>—</span>
+          </div>
+        </div>
+      </aside>
 
-              <div class="vf-control-row">
-                <label for="vf-minShapeSize">Min Shape Size</label>
-                <output class="vf-val" data-for="minShapeSize">18 px</output>
-              </div>
-              <input id="vf-minShapeSize" type="range" min="2" max="120" step="1" value="18" class="studio-slider" data-setting="minShapeSize" />
+      <!-- ======================== CENTER STAGE: VECTOR SVG / SPLIT VIEWPORT ======================== -->
+      <main class="ab-wb__stage vf-bay-stage" aria-label="Vector SVG output viewport"></main>
 
-              <div class="vf-control-row">
-                <label for="vf-pathSimplification">Path Simplification</label>
-                <output class="vf-val" data-for="pathSimplification">30%</output>
-              </div>
-              <input id="vf-pathSimplification" type="range" min="0" max="100" step="1" value="30" class="studio-slider" data-setting="pathSimplification" />
+      <!-- ======================== RIGHT INSPECTOR: LAYERS, BÉZIER & EXPORT ======================== -->
+      <aside class="ab-wb__rail ab-wb__rail--right ab-wb__scroll vf-rail-right" aria-label="Colour layers, Bézier controls and export">
+        <!-- Interactive Colour Palette & Vector Layers -->
+        <div class="vf-layer-host"></div>
 
-              <div class="vf-control-row vf-mt-4">
-                <label for="vf-bg-mode">Background</label>
-              </div>
-              <select class="vf-select" id="vf-bg-mode" data-setting="backgroundMode" aria-label="Background mode">
-                <option value="transparent">Preserve Transparency</option>
-                <option value="remove-white">Remove Backdrop (Auto)</option>
-                <option value="custom">Custom Solid Backdrop</option>
+        <!-- Collapsible Advanced & Bézier Controls Accordion -->
+        <details class="ab-wb__card vf-advanced">
+          <summary class="vf-advanced-summary">${wbIcon(WB_ICONS.sliders)} Advanced &amp; Bézier Controls</summary>
+          <div class="vf-advanced-body ab-wb__scroll">
+            <div class="ab-wb__slider-head">
+              <label for="vf-preSharpen">Pre-Sharpen (RCAS)</label>
+              <output class="ab-wb__val-badge vf-val" data-for="preSharpen">0%</output>
+            </div>
+            <input id="vf-preSharpen" type="range" min="0" max="100" step="1" value="0" class="studio-slider" data-setting="preSharpen" />
+
+            <div class="ab-wb__slider-head">
+              <label for="vf-shadeMerging">Shade Merging</label>
+              <output class="ab-wb__val-badge vf-val" data-for="shadeMerging">28%</output>
+            </div>
+            <input id="vf-shadeMerging" type="range" min="0" max="100" step="1" value="28" class="studio-slider" data-setting="shadeMerging" />
+
+            <div class="ab-wb__slider-head">
+              <label for="vf-colorSensitivity">Colour Sensitivity</label>
+              <output class="ab-wb__val-badge vf-val" data-for="colorSensitivity">55%</output>
+            </div>
+            <input id="vf-colorSensitivity" type="range" min="0" max="100" step="1" value="55" class="studio-slider" data-setting="colorSensitivity" />
+
+            <div class="vf-check-grid">
+              <label class="vf-check"><input type="checkbox" data-setting="autoPalette" /><span>Auto Palette</span></label>
+              <label class="vf-check"><input type="checkbox" data-setting="preserveOutlines" checked /><span>Outlines</span></label>
+              <label class="vf-check"><input type="checkbox" data-setting="preserveShadows" checked /><span>Shadows</span></label>
+              <label class="vf-check"><input type="checkbox" data-setting="preserveHighlights" checked /><span>Highlights</span></label>
+            </div>
+
+            <div class="ab-wb__slider-head">
+              <label for="vf-pathSmoothing">Path Smoothing</label>
+              <output class="ab-wb__val-badge vf-val" data-for="pathSmoothing">48%</output>
+            </div>
+            <input id="vf-pathSmoothing" type="range" min="0" max="100" step="1" value="48" class="studio-slider" data-setting="pathSmoothing" />
+
+            <div class="ab-wb__slider-head">
+              <label for="vf-detailPreservation">Detail Preservation</label>
+              <output class="ab-wb__val-badge vf-val" data-for="detailPreservation">62%</output>
+            </div>
+            <input id="vf-detailPreservation" type="range" min="0" max="100" step="1" value="62" class="studio-slider" data-setting="detailPreservation" />
+
+            <div class="ab-wb__slider-head">
+              <label for="vf-edgeAccuracy">Edge Accuracy</label>
+              <output class="ab-wb__val-badge vf-val" data-for="edgeAccuracy">72%</output>
+            </div>
+            <input id="vf-edgeAccuracy" type="range" min="0" max="100" step="1" value="72" class="studio-slider" data-setting="edgeAccuracy" />
+
+            <div class="ab-wb__slider-head">
+              <label for="vf-noiseRemoval">Noise Removal</label>
+              <output class="ab-wb__val-badge vf-val" data-for="noiseRemoval">36%</output>
+            </div>
+            <input id="vf-noiseRemoval" type="range" min="0" max="100" step="1" value="36" class="studio-slider" data-setting="noiseRemoval" />
+
+            <div class="ab-wb__slider-head">
+              <label for="vf-minShapeSize">Min Shape Size</label>
+              <output class="ab-wb__val-badge vf-val" data-for="minShapeSize">18 px</output>
+            </div>
+            <input id="vf-minShapeSize" type="range" min="2" max="120" step="1" value="18" class="studio-slider" data-setting="minShapeSize" />
+
+            <div class="ab-wb__slider-head">
+              <label for="vf-pathSimplification">Path Simplification</label>
+              <output class="ab-wb__val-badge vf-val" data-for="pathSimplification">30%</output>
+            </div>
+            <input id="vf-pathSimplification" type="range" min="0" max="100" step="1" value="30" class="studio-slider" data-setting="pathSimplification" />
+
+            <div class="ab-wb__slider-head vf-mt-4">
+              <label for="vf-bg-mode">Background</label>
+            </div>
+            <select class="vf-select" id="vf-bg-mode" data-setting="backgroundMode" aria-label="Background mode">
+              <option value="transparent">Preserve Transparency</option>
+              <option value="remove-white">Remove Backdrop (Auto)</option>
+              <option value="custom">Custom Solid Backdrop</option>
+            </select>
+            <div class="vf-bg-color-row" hidden>
+              <label for="vf-bg-color">Backdrop Colour</label>
+              <input id="vf-bg-color" type="color" value="#10100E" data-setting="backgroundColor" />
+            </div>
+          </div>
+        </details>
+
+        <!-- Export Formats Card -->
+        <div class="ab-wb__card vf-export-box vf-export-vector">
+          <div class="ab-wb__card-head">
+            <span class="ab-wb__card-title">${wbIcon(WB_ICONS.download)} Vector Exports</span>
+          </div>
+
+          <button type="button" class="ab-wb__btn ab-wb__btn--amber ab-wb__btn--block ab-wb__btn--lg vf-cta-primary" data-export="svg" disabled>
+            ${wbIcon(WB_ICONS.download)}
+            <span>Download Editable SVG</span>
+          </button>
+
+          <button type="button" class="ab-wb__btn ab-wb__btn--amber-outline ab-wb__btn--block vf-cta-secondary" data-export="zip" disabled>
+            ${wbIcon(WB_ICONS.layers)}
+            <span>Export Layers (.ZIP)</span>
+          </button>
+
+          <div class="vf-export-chips">
+            <button type="button" class="ab-wb__btn vf-format-chip" data-export="png" disabled>PNG 1×</button>
+            <div class="vf-hires-chip-group">
+              <select class="vf-scale-select" aria-label="High-res PNG scale">
+                <option value="2">2×</option>
+                <option value="3">3×</option>
+                <option value="4">4×</option>
               </select>
-              <div class="vf-bg-color-row" hidden>
-                <label for="vf-bg-color">Backdrop Colour</label>
-                <input id="vf-bg-color" type="color" value="#10100E" data-setting="backgroundColor" />
-              </div>
+              <button type="button" class="ab-wb__btn vf-format-chip" data-export="png-hires" disabled>Hi-Res</button>
             </div>
-          </details>
+            <button type="button" class="ab-wb__btn vf-format-chip" data-export="pdf" disabled>Vector PDF</button>
+          </div>
+        </div>
 
-          <!-- Interactive Colour Palette & Vector Layers (Merch Studio Color Choice Card) -->
-          <div class="vf-layer-host"></div>
-
-          <!-- Merch-Studio Export CTAs -->
-          <div class="vf-export-box vf-export-vector">
-            <button type="button" class="vf-cta-primary" data-export="svg" disabled>
-              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" class="vf-ico-sm" aria-hidden="true"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
-              <span>DOWNLOAD EDITABLE SVG</span>
-            </button>
-
-            <button type="button" class="vf-cta-secondary" data-export="zip" disabled>
-              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="vf-ico-sm" aria-hidden="true"><path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"/><line x1="12" y1="11" x2="12" y2="17"/><polyline points="9 14 12 17 15 14"/></svg>
-              <span>EXPORT LAYERS (.ZIP)</span>
-            </button>
-
-            <div class="vf-export-chips">
-              <button type="button" class="vf-format-chip" data-export="png" disabled>PNG 1×</button>
-              <div class="vf-hires-chip-group">
-                <select class="vf-scale-select" aria-label="High-res PNG scale">
-                  <option value="2">2×</option>
-                  <option value="3">3×</option>
-                  <option value="4">4×</option>
-                </select>
-                <button type="button" class="vf-format-chip" data-export="png-hires" disabled>Hi-Res</button>
-              </div>
-              <button type="button" class="vf-format-chip" data-export="pdf" disabled>Vector PDF</button>
-            </div>
+        <div class="ab-wb__card vf-export-box vf-export-enhance" hidden>
+          <div class="ab-wb__card-head">
+            <span class="ab-wb__card-title">${wbIcon(WB_ICONS.download)} Enhanced Exports</span>
           </div>
 
-          <div class="vf-export-box vf-export-enhance" hidden>
-            <button type="button" class="vf-cta-primary" data-enhance-export="png" disabled>
-              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" class="vf-ico-sm" aria-hidden="true"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
-              <span>DOWNLOAD UPSCALED PNG</span>
-            </button>
+          <button type="button" class="ab-wb__btn ab-wb__btn--amber ab-wb__btn--block ab-wb__btn--lg vf-cta-primary" data-enhance-export="png" disabled>
+            ${wbIcon(WB_ICONS.download)}
+            <span>Download Upscaled PNG</span>
+          </button>
 
-            <button type="button" class="vf-cta-secondary" data-enhance-export="webp" disabled>
-              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="vf-ico-sm" aria-hidden="true"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
-              <span>DOWNLOAD ENHANCED WEBP</span>
-            </button>
+          <button type="button" class="ab-wb__btn ab-wb__btn--amber-outline ab-wb__btn--block vf-cta-secondary" data-enhance-export="webp" disabled>
+            ${wbIcon(WB_ICONS.download)}
+            <span>Download Enhanced WebP</span>
+          </button>
+        </div>
+
+        <!-- Vector Telemetry Stats -->
+        <div class="ab-wb__card">
+          <div class="ab-wb__card-head">
+            <span class="ab-wb__card-title">${wbIcon(WB_ICONS.check)} Vector Telemetry</span>
           </div>
-        </aside>
-      </div>
+          <div class="ab-wb__kv-list vf-stats-kv">
+            <div class="ab-wb__kv"><span class="ab-wb__kv-k">Layers</span><span class="ab-wb__kv-v" data-stat="layers">—</span></div>
+            <div class="ab-wb__kv"><span class="ab-wb__kv-k">Paths</span><span class="ab-wb__kv-v" data-stat="paths">—</span></div>
+            <div class="ab-wb__kv"><span class="ab-wb__kv-k">Nodes</span><span class="ab-wb__kv-v" data-stat="nodes">—</span></div>
+            <div class="ab-wb__kv"><span class="ab-wb__kv-k">SVG Size</span><span class="ab-wb__kv-v ab-wb__kv-v--amber" data-stat="size">—</span></div>
+            <div class="ab-wb__kv"><span class="ab-wb__kv-k">Trace Time</span><span class="ab-wb__kv-v ab-wb__kv-v--emerald" data-stat="time">—</span></div>
+            <div class="ab-wb__kv"><span class="ab-wb__kv-k">Alpha</span><span class="ab-wb__kv-v" data-stat="alpha">—</span></div>
+          </div>
+        </div>
+      </aside>
+    </div>
 
-      <!-- ==================== COMPACT TRUST & SPEC FOOTER (Merch Studio Footer Style) ==================== -->
-      <footer class="vf-footer-bar">
+    <!-- ==================== 76px STUDIO BOTTOM BAR ==================== -->
+    <footer class="ab-wb__bottom">
+      <div class="ab-wb__bottom-left">
+        <span class="ab-wb__bottom-label">Style Presets</span>
         <div class="vf-status-pill" aria-live="polite">
           <span class="vf-status-dot"></span>
           <span class="vf-status-text">Loading splash.png…</span>
         </div>
-        <div class="vf-footer-stats">
-          <span>Layers: <strong data-stat="layers">—</strong></span>
-          <span class="vf-foot-sep" aria-hidden="true">|</span>
-          <span>Paths: <strong data-stat="paths">—</strong></span>
-          <span class="vf-foot-sep" aria-hidden="true">|</span>
-          <span>Nodes: <strong data-stat="nodes">—</strong></span>
-          <span class="vf-foot-sep" aria-hidden="true">|</span>
-          <span>Size: <strong data-stat="size">—</strong></span>
-          <span class="vf-foot-sep" aria-hidden="true">|</span>
-          <span>Time: <strong data-stat="time">—</strong></span>
-          <span class="vf-foot-sep" aria-hidden="true">|</span>
-          <span>Alpha: <strong data-stat="alpha">—</strong></span>
+      </div>
+
+      <div class="ab-wb__strip ab-wb__scroll vf-preset-rail" role="radiogroup" aria-label="Select vector style preset">
+        ${PRESETS.map(
+          (p) => `
+          <button
+            type="button"
+            role="radio"
+            aria-checked="${p.id === 'clean-illustration' ? 'true' : 'false'}"
+            class="ab-wb__strip-card vf-preset-tab ${p.id === 'clean-illustration' ? 'is-active' : ''}"
+            data-preset-pill="${p.id}"
+            title="${p.description}"
+          >
+            <span class="ab-wb__strip-title vf-strip-title-row">
+              <span class="vf-tab-ico-wrap">${PRESET_ICONS[p.id] || ''}</span>
+              <span>${SHORT_PRESET_LABELS[p.id] || p.name}</span>
+            </span>
+            <span class="ab-wb__strip-meta">${PRESET_STRIP_META[p.id] || p.name}</span>
+          </button>`,
+        ).join('')}
+      </div>
+
+      <div class="ab-wb__bottom-right">
+        <div class="ab-wb__ready-stack">
+          <button type="button" class="ab-wb__btn ab-wb__btn--amber" id="vf-bottom-export" disabled>
+            ${wbIcon(WB_ICONS.download)}
+            <span id="vf-bottom-export-label">Export SVG</span>
+          </button>
+          <span class="ab-wb__ready-tag" id="vf-bottom-ready">Tracing artwork…</span>
         </div>
-      </footer>
-    </div>
+      </div>
+    </footer>
   `;
 
   container.replaceChildren(root);
@@ -435,10 +473,47 @@ export function mountVectorForge(container) {
   const enhanceExportButtons = [...root.querySelectorAll('[data-enhance-export]')];
   const advancedAccordion = root.querySelector('.vf-advanced');
   const layerHostEl = root.querySelector('.vf-layer-host');
+  const headerExportBtn = root.querySelector('#vf-header-export');
+  const bottomExportBtn = root.querySelector('#vf-bottom-export');
+  const bottomExportLabel = root.querySelector('#vf-bottom-export-label');
+  const bottomReadyEl = root.querySelector('#vf-bottom-ready');
 
   const undoBtn = root.querySelector('[data-top="undo"]');
   const redoBtn = root.querySelector('[data-top="redo"]');
   const resetBtns = [...root.querySelectorAll('[data-top="reset"], [data-top="reset-inline"]')];
+
+  function setWbStep(step) {
+    root.querySelectorAll('[data-wb-step]').forEach((b) => {
+      b.classList.toggle('is-active', b.dataset.wbStep === step);
+    });
+  }
+
+  function syncPrimaryExportChrome() {
+    const isEnhance = Boolean(settings.enhanceMode);
+    const ready = isEnhance ? Boolean(enhancedResult) : Boolean(currentSvg && validBadge?.dataset.valid === 'ok');
+    const label = isEnhance ? 'Export PNG' : 'Export SVG';
+    if (headerExportBtn) {
+      headerExportBtn.disabled = !ready;
+      headerExportBtn.textContent = label;
+    }
+    if (bottomExportBtn) {
+      bottomExportBtn.disabled = !ready;
+    }
+    if (bottomExportLabel) {
+      bottomExportLabel.textContent = label;
+    }
+    if (bottomReadyEl) {
+      bottomReadyEl.textContent = isProcessing
+        ? isEnhance
+          ? 'Enhancing artwork…'
+          : 'Tracing vector paths…'
+        : ready
+          ? isEnhance
+            ? '✓ Enhanced PNG ready'
+            : '✓ Valid SVG ready'
+          : 'Load artwork to trace';
+    }
+  }
 
   // ---- Sub-components ----
   const viewer = createComparisonViewer(
@@ -536,6 +611,7 @@ export function mountVectorForge(container) {
     exportButtons.forEach((btn) => {
       btn.disabled = !enabled;
     });
+    syncPrimaryExportChrome();
   }
 
   function updateSampleButtons(activeKey) {
@@ -683,6 +759,7 @@ export function mountVectorForge(container) {
     if (!isProcessing) {
       convertBtn.textContent = isEnhance ? '⚡ Enhance' : 'Convert';
     }
+    syncPrimaryExportChrome();
   }
 
   // ---- Web Worker management ----
@@ -717,6 +794,8 @@ export function mountVectorForge(container) {
         : 'Convert';
     cancelBtn.hidden = !busy;
     if (!busy) viewer.setBusyOverlay(false);
+    if (busy) setWbStep('trace');
+    syncPrimaryExportChrome();
   }
 
   function rgbaToDataUrl(rgba, w, h) {
@@ -744,6 +823,7 @@ export function mountVectorForge(container) {
       btn.disabled = !enabled;
     });
     if (applyEnhancedBtn) applyEnhancedBtn.disabled = !enabled;
+    syncPrimaryExportChrome();
   }
 
   function handleEnhanceResult(res) {
@@ -759,11 +839,6 @@ export function mountVectorForge(container) {
       elapsedMs: res.elapsedMs,
       previewUrl,
     };
-
-    if (autoLightForAi) {
-      viewer.setChecker('dark');
-      autoLightForAi = false;
-    }
 
     const modeLabel =
       res.effectiveScale > 1.05
@@ -985,6 +1060,7 @@ export function mountVectorForge(container) {
     updateStatsUi(result.validation);
 
     if (result.validation.valid) {
+      setWbStep('export');
       setStatus(
         `Converted "${sourceImage.name}" → ${layers.length} ${layers.length === 1 ? 'layer' : 'layers'}, ${result.stats.totalPaths} paths (${lastElapsedMs} ms)`,
         'ok',
@@ -1251,6 +1327,29 @@ export function mountVectorForge(container) {
 
   exportButtons.forEach((btn) => {
     btn.addEventListener('click', () => handleExport(btn.dataset.export));
+  });
+
+  const triggerPrimaryExport = () => {
+    if (settings.enhanceMode) {
+      const pngBtn = enhanceExportButtons.find((b) => b.dataset.enhanceExport === 'png');
+      if (pngBtn && !pngBtn.disabled) pngBtn.click();
+    } else {
+      handleExport('svg');
+    }
+  };
+  headerExportBtn?.addEventListener('click', triggerPrimaryExport);
+  bottomExportBtn?.addEventListener('click', triggerPrimaryExport);
+
+  root.querySelectorAll('[data-wb-step]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      const step = btn.dataset.wbStep;
+      setWbStep(step);
+      if (step === 'load') fileInput.click();
+      else if (step === 'preset') presetSelect.focus();
+      else if (step === 'trace') startConversion();
+      else if (step === 'compare') viewer.setMode('split');
+      else if (step === 'export') triggerPrimaryExport();
+    });
   });
 
   const onKeyDown = (e) => {

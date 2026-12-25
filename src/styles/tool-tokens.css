@@ -1,0 +1,75 @@
+/**
+ * Tool page design tokens (16 Dec 2026, approved canvas; Texture Resizer is the pilot).
+ * Applied to pages on the shared tool layout (ToolLayout.js adds body.ab-v2). They always use this palette, whatever
+ * colour scheme the header switcher has picked; the --sc-* values below map the shared parts (header, footer,
+ * unlock panel, buttons) onto it too.
+ */
+body.ab-v2 {
+  --bg: #10100E;
+  --surface: #191815;
+  --surface-2: #201F1B;
+  --field: #12110F;
+  --line: #2C2A24;
+  --line-2: #3A372F;
+  --text: #ECE7DC;
+  --text-2: #C9C3B5;
+  --muted: #A39D8F;
+  --faint: #8F897C;
+  --accent: #F2B544;
+  --accent-ink: #1A1408;
+  --accent-line: #5A4417;
+  --accent-soft: #1D180E;
+  --chart: #CC8F27;
+  --error: #F08A7C;
+  --error-line: #C2503F;
+
+  --font-head: 'Space Grotesk', 'Inter', system-ui, sans-serif;
+  --font-body: 'Inter', system-ui, -apple-system, 'Segoe UI', sans-serif;
+  --fs-body: 15px;
+  --fs-label: 13px;
+  --fs-title: 40px;
+  --radius-card: 16px;
+  --radius-control: 10px;
+  --radius-button: 12px;
+  --tap: 44px;
+  --primary-h: 54px;
+
+  /* the site's scheme variables, pinned to this palette */
+  --accent-rgb: 242, 181, 68;
+  --accent-strong: #F2B544;
+  --accent-muted: #1D180E;
+  --label: #A39D8F;
+  --sc-bg-rgb: 16, 16, 14;
+  --sc-bg: #10100E;
+  --sc-bg-2: #12110F;
+  --sc-panel: #191815;
+  --sc-panel-2: #201F1B;
+  --sc-line: #2C2A24;
+  --sc-line-strong: #3A372F;
+  --sc-btn: #F2B544;
+  --sc-btn-ink: #1A1408;
+  --sc-btn-rgb: 242, 181, 68;
+  --sc-hi: #F2B544;
+  --sc-hi-rgb: 242, 181, 68;
+  --sc-text: #ECE7DC;
+  --sc-text-2: #C9C3B5;
+  --sc-text-3: #8F897C;
+  --sc-glass: rgba(236, 231, 220, 0.04);
+  --sc-glass-2: rgba(236, 231, 220, 0.08);
+  --bg-secondary: #12110F;
+  --panel: #191815;
+  --panel-elevated: #201F1B;
+  --border: #2C2A24;
+  --border-hover: #5A4417;
+  --text-primary: #ECE7DC;
+  --text-secondary: #C9C3B5;
+  --text-muted: #8F897C;
+  --danger: #F08A7C;
+
+  background: var(--bg);
+  color: var(--text);
+}
+
+@media (max-width: 640px) {
+  body.ab-v2 { --fs-title: 28px; }
+}

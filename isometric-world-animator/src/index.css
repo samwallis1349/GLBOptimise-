@@ -1,0 +1,87 @@
+@import "tailwindcss";
+
+@theme {
+  --font-sans: "Plus Jakarta Sans", -apple-system, BlinkMacSystemFont, sans-serif;
+  --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, monospace;
+  --color-ab-bg: #10100E;
+  --color-ab-panel: #161613;
+  --color-ab-surface: #1D1D19;
+  --color-ab-elevated: #24241F;
+  --color-ab-border: #2A2923;
+  --color-ab-border-hover: #3D3B31;
+  --color-ab-gold: #D99B26;
+  --color-ab-gold-bright: #F0B94B;
+  --color-ab-gold-dim: #8A6118;
+  --color-ab-text: #F4F3EE;
+  --color-ab-muted: #9E9B90;
+  --color-ab-subtle: #66645C;
+}
+
+@layer base {
+  html,
+  body,
+  #root {
+    height: 100%;
+    width: 100%;
+    margin: 0;
+    padding: 0;
+    background-color: #10100E;
+    color: #F4F3EE;
+    font-family: "Plus Jakarta Sans", -apple-system, BlinkMacSystemFont, sans-serif;
+    letter-spacing: 0.005em;
+  }
+
+  /* Compact creative workstation scrollbars */
+  ::-webkit-scrollbar {
+    width: 6px;
+    height: 6px;
+  }
+  ::-webkit-scrollbar-track {
+    background: #131310;
+  }
+  ::-webkit-scrollbar-thumb {
+    background: #2E2D26;
+    border-radius: 3px;
+  }
+  ::-webkit-scrollbar-thumb:hover {
+    background: #474438;
+  }
+
+  /* Precision workstation range sliders */
+  input[type="range"].ab-slider {
+    -webkit-appearance: none;
+    appearance: none;
+    background: transparent;
+    cursor: pointer;
+    height: 18px;
+  }
+  input[type="range"].ab-slider::-webkit-slider-runnable-track {
+    height: 3px;
+    border-radius: 2px;
+    background: #2C2B25;
+  }
+  input[type="range"].ab-slider::-webkit-slider-thumb {
+    -webkit-appearance: none;
+    appearance: none;
+    width: 11px;
+    height: 11px;
+    border-radius: 2px;
+    background: #E5A932;
+    border: 1px solid #10100E;
+    margin-top: -4px;
+    transition: transform 0.12s ease, background-color 0.12s ease;
+  }
+  input[type="range"].ab-slider:hover::-webkit-slider-thumb {
+    background: #F4C35C;
+    transform: scale(1.12);
+  }
+  input[type="range"].ab-slider:focus-visible {
+    outline: 1px solid #D99B26;
+    outline-offset: 2px;
+    border-radius: 2px;
+  }
+}
+
+.tabular-nums {
+  font-variant-numeric: tabular-nums;
+}

@@ -1,0 +1,51 @@
+/* Isometric World Animator tool page: framed in a centred studio card matching all other Asset Bench tools. */
+.iwa-frame-wrap {
+  position: relative;
+  margin: 0 0 24px;
+  background: transparent;
+}
+
+.iwa-frame {
+  display: block;
+  width: 100%;
+  height: min(88vh, 860px);
+  min-height: 680px;
+  border: 1px solid var(--border);
+  box-shadow: 0 24px 60px rgba(0, 0, 0, 0.55);
+  background: #10100e;
+}
+
+/* Pop-out desktop widget keeps edge-to-edge fit */
+body.is-tool-widget .iwa-page {
+  width: 100%;
+  padding: 0;
+}
+
+body.is-tool-widget .iwa-frame-wrap {
+  max-width: none;
+  margin: 0;
+  padding: 0;
+  height: calc(100vh - 44px);
+  min-height: 440px;
+}
+
+body.is-tool-widget .iwa-frame {
+  height: 100%;
+  min-height: 440px;
+  border: 0;
+  box-shadow: none;
+}
+
+@media (max-width: 1023px) {
+  body:not(.is-tool-widget) .iwa-frame {
+    height: 1120px;
+    min-height: 920px;
+  }
+}
+
+@media (max-width: 719px) {
+  body:not(.is-tool-widget) .iwa-frame {
+    height: 1240px;
+    min-height: 1000px;
+  }
+}

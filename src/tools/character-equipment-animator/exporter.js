@@ -3,6 +3,7 @@ import { GLTFExporter } from 'three/examples/jsm/exporters/GLTFExporter.js';
 import * as SkeletonUtils from 'three/examples/jsm/utils/SkeletonUtils.js';
 import { SecondaryMotionSimulator } from './physics.js';
 import { buildCharacterBodyColliders, buildEquipmentProbes } from './collisions.js';
+import { detectBoneChains } from './boneChains.js';
 import { loadModelFromArrayBuffer } from './loaders.js';
 
 /**
@@ -33,9 +34,9 @@ export function restoreNodeTransforms(snapshot) {
 /**
  * Finds the cloned equipment socket & bone list inside a SkeletonUtils.clone() of the character.
  */
-function locateClonedEquipment(exportClone, sourceRig) {
-  const socket = exportClone.getObjectByName('AB_Equipment_Socket');
-  const rigContainer = exportClone.getObjectByName('AB_Equipment_Rig');
+function locateClonedEquipment(exportClone, sourceRig, socketName = 'AB_Equipment_Socket', rigName = 'AB_Equipment_Rig') {
+  const socket = exportClone.getObjectByName(socketName);
+  const rigContainer = socket?.getObjectByName(rigName) || exportClone.getObjectByName(rigName);
   if (!socket || !rigContainer || !sourceRig?.bones?.length) return null;
 
   const bones = [];
@@ -68,60 +69,152 @@ function locateClonedEquipment(exportClone, sourceRig) {
   };
 }
 
+function isPhysicsBakeEnabled(motionParams) {
+  if (!motionParams) return false;
+  if (motionParams.enabled === false) return false;
+  if ((motionParams.preset || 'static') === 'static') return false;
+  const strength = Number(motionParams.strength) || 0;
+  const gravity = Number(motionParams.gravity) || 0;
+  const wind = Number(motionParams.windStrength) || 0;
+  return strength > 0.5 || wind > 0.5 || (motionParams.preset === 'gravity' && gravity > 0.5);
+}
+
 /**
- * Bakes secondary equipment motion into a single AnimationClip on `exportClone`.
- * Preserves all original character tracks and appends baked position & quaternion
+ * Normalizes single-equipment legacy args or multi-equipment pieces array into a unified list.
+ */
+function normalizeEquipmentInputs({ equipmentRig, motionParams, activeSlot = '', equipmentPieces = null }) {
+  if (Array.isArray(equipmentPieces) && equipmentPieces.length > 0) {
+    return equipmentPieces
+      .filter((p) => p?.rig?.bones?.length)
+      .map((p, i) => ({
+        id: p.id || `piece_${i}`,
+        label: p.label || `Equipment ${i + 1}`,
+        socketName: p.socketGroup?.name || p.socketName || 'AB_Equipment_Socket',
+        rigName: p.rig.container?.name || p.rigName || 'AB_Equipment_Rig',
+        rig: p.rig,
+        motionParams: { ...(p.motionParams || motionParams || {}), paused: false },
+        activeSlot: p.activeSlot ?? activeSlot,
+      }));
+  }
+  if (!equipmentRig?.bones?.length) return [];
+  return [{
+    id: 'primary',
+    label: 'Equipment',
+    socketName: equipmentRig.container?.parent?.name || 'AB_Equipment_Socket',
+    rigName: equipmentRig.container?.name || 'AB_Equipment_Rig',
+    rig: equipmentRig,
+    motionParams: { ...(motionParams || {}), paused: false },
+    activeSlot,
+  }];
+}
+
+/**
+ * Bakes secondary equipment motion for one or more attached equipment pieces into a single AnimationClip
+ * on `exportClone`. Preserves all original character tracks and appends real position & quaternion
  * keyframe tracks for every animated equipment bone.
  */
-function bakeClipWithSecondaryMotion(exportClone, clonedEquip, clip, motionParams, baseSnapshot, activeSlot = '') {
+export function bakeClipWithSecondaryMotion(
+  exportClone,
+  clonedEquipsOrSingle,
+  clip,
+  motionParams,
+  baseSnapshot,
+  activeSlot = '',
+  options = {},
+) {
   const originalTracks = clip.tracks.map((tr) => tr.clone());
   const duration = Math.max(0.05, clip.duration || 0);
 
-  const shouldBakePhysics = clonedEquip
-    && clonedEquip.rig.bones.length > 0
-    && motionParams.preset !== 'static'
-    && ((Number(motionParams.strength) || 0) > 0.5 || (motionParams.preset === 'gravity' && (Number(motionParams.gravity) || 0) > 0.5));
+  // Normalize single clonedEquip vs array of { clonedEquip, motionParams, activeSlot, label, id }
+  const entries = Array.isArray(clonedEquipsOrSingle)
+    ? clonedEquipsOrSingle
+    : (clonedEquipsOrSingle
+      ? [{ id: 'primary', label: 'Equipment', clonedEquip: clonedEquipsOrSingle, motionParams, activeSlot }]
+      : []);
 
-  if (!shouldBakePhysics) {
+  const activeEntries = entries.filter(
+    (e) => e.clonedEquip?.rig?.bones?.length > 0 && isPhysicsBakeEnabled(e.motionParams),
+  );
+
+  if (!activeEntries.length) {
     return {
       clip: new THREE.AnimationClip(clip.name, duration, originalTracks),
       bakedTrackCount: 0,
+      fps: Number(options.fps || motionParams?.sampleRate || 30),
     };
   }
 
-  const fps = Math.max(15, Math.min(60, Number(motionParams.sampleRate) || 30));
+  const requestedFps = Number(options.fps || activeEntries[0].motionParams?.sampleRate || motionParams?.sampleRate || 30);
+  const fps = Math.max(15, Math.min(60, requestedFps));
   const numSteps = Math.max(10, Math.round(duration * fps));
   const dt = duration / numSteps;
 
   restoreNodeTransforms(baseSnapshot);
   exportClone.updateMatrixWorld(true);
 
-  const cloneCollisionCtx = {
-    bodyColliders: buildCharacterBodyColliders(exportClone),
-    equipProbes: buildEquipmentProbes(clonedEquip.rig),
-    activeSlot,
+  const bodyColliders = buildCharacterBodyColliders(exportClone);
+
+  // Build per-piece simulators & probes (plus peer probes for equipment-to-equipment collision)
+  const simEntries = activeEntries.map((entry) => {
+    const chainInfo = detectBoneChains(entry.clonedEquip.rig);
+    const probes = buildEquipmentProbes(entry.clonedEquip.rig, {
+      boneToChainId: chainInfo.boneToChainId,
+      pieceId: entry.id,
+    });
+    return {
+      ...entry,
+      sim: new SecondaryMotionSimulator(),
+      probes,
+    };
+  });
+
+  const makeCollisionCtx = (idx) => {
+    const self = simEntries[idx];
+    const peerEquipProbes = [];
+    for (let j = 0; j < simEntries.length; j++) {
+      if (j === idx) continue;
+      peerEquipProbes.push({
+        rig: simEntries[j].clonedEquip.rig,
+        probes: simEntries[j].probes,
+        label: simEntries[j].label,
+      });
+    }
+    return {
+      bodyColliders,
+      equipProbes: self.probes,
+      activeSlot: self.activeSlot || '',
+      peerEquipProbes,
+    };
   };
 
   const mixer = new THREE.AnimationMixer(exportClone);
   const action = mixer.clipAction(clip);
   action.play();
 
-  const sim = new SecondaryMotionSimulator();
-  sim.reset(clonedEquip.socket, clonedEquip.rig, cloneCollisionCtx);
+  for (let i = 0; i < simEntries.length; i++) {
+    simEntries[i].sim.reset(simEntries[i].clonedEquip.socket, simEntries[i].clonedEquip.rig, makeCollisionCtx(i));
+  }
 
   // Warm-up pass (1 full cycle) so looping animations enter t=0 at steady-state momentum
   for (let s = 0; s <= numSteps; s++) {
     const t = Math.min(duration, s * dt);
     mixer.setTime(t);
     exportClone.updateMatrixWorld(true);
-    sim.step(dt, clonedEquip.socket, clonedEquip.rig, motionParams, cloneCollisionCtx);
+    for (let i = 0; i < simEntries.length; i++) {
+      simEntries[i].sim.step(dt, simEntries[i].clonedEquip.socket, simEntries[i].clonedEquip.rig, simEntries[i].motionParams, makeCollisionCtx(i));
+    }
   }
 
   // Record pass
-  const bones = clonedEquip.rig.bones;
   const times = new Float32Array(numSteps + 1);
-  const posBuffers = bones.map(() => new Float32Array((numSteps + 1) * 3));
-  const quatBuffers = bones.map(() => new Float32Array((numSteps + 1) * 4));
+  const perEntryBuffers = simEntries.map((entry) => {
+    const bones = entry.clonedEquip.rig.bones;
+    return {
+      bones,
+      posBuffers: bones.map(() => new Float32Array((numSteps + 1) * 3)),
+      quatBuffers: bones.map(() => new Float32Array((numSteps + 1) * 4)),
+    };
+  });
 
   for (let s = 0; s <= numSteps; s++) {
     const t = s === numSteps ? duration : s * dt;
@@ -129,46 +222,53 @@ function bakeClipWithSecondaryMotion(exportClone, clonedEquip, clip, motionParam
     mixer.setTime(t);
     exportClone.updateMatrixWorld(true);
     if (s > 0) {
-      sim.step(dt, clonedEquip.socket, clonedEquip.rig, motionParams, cloneCollisionCtx);
+      for (let i = 0; i < simEntries.length; i++) {
+        simEntries[i].sim.step(dt, simEntries[i].clonedEquip.socket, simEntries[i].clonedEquip.rig, simEntries[i].motionParams, makeCollisionCtx(i));
+      }
     }
 
-    for (let b = 0; b < bones.length; b++) {
-      const bone = bones[b];
-      const pb = posBuffers[b];
-      const qb = quatBuffers[b];
-      pb[s * 3] = bone.position.x;
-      pb[s * 3 + 1] = bone.position.y;
-      pb[s * 3 + 2] = bone.position.z;
+    for (let i = 0; i < perEntryBuffers.length; i++) {
+      const { bones, posBuffers, quatBuffers } = perEntryBuffers[i];
+      for (let b = 0; b < bones.length; b++) {
+        const bone = bones[b];
+        const pb = posBuffers[b];
+        const qb = quatBuffers[b];
+        pb[s * 3] = bone.position.x;
+        pb[s * 3 + 1] = bone.position.y;
+        pb[s * 3 + 2] = bone.position.z;
 
-      qb[s * 4] = bone.quaternion.x;
-      qb[s * 4 + 1] = bone.quaternion.y;
-      qb[s * 4 + 2] = bone.quaternion.z;
-      qb[s * 4 + 3] = bone.quaternion.w;
+        qb[s * 4] = bone.quaternion.x;
+        qb[s * 4 + 1] = bone.quaternion.y;
+        qb[s * 4 + 2] = bone.quaternion.z;
+        qb[s * 4 + 3] = bone.quaternion.w;
+      }
     }
   }
 
   // Ensure seamless loop closure for cyclic animations (Idle/Walk/Run)
-  const isCyclic = !/death|jump|land|attack|hit|fall/i.test(clip.name || '');
+  const isCyclic = !/death|jump|land|attack|hit|fall|stop/i.test(clip.name || '');
   if (isCyclic && numSteps >= 6) {
     const q0 = new THREE.Quaternion();
     const qCur = new THREE.Quaternion();
-    for (let b = 0; b < bones.length; b++) {
-      const pb = posBuffers[b];
-      const qb = quatBuffers[b];
-      q0.set(qb[0], qb[1], qb[2], qb[3]);
-      // Blend last 2 frames smoothly toward frame 0
-      for (const tailIdx of [numSteps - 1, numSteps]) {
-        const alpha = tailIdx === numSteps ? 1.0 : 0.45;
-        pb[tailIdx * 3] = THREE.MathUtils.lerp(pb[tailIdx * 3], pb[0], alpha);
-        pb[tailIdx * 3 + 1] = THREE.MathUtils.lerp(pb[tailIdx * 3 + 1], pb[1], alpha);
-        pb[tailIdx * 3 + 2] = THREE.MathUtils.lerp(pb[tailIdx * 3 + 2], pb[2], alpha);
+    for (let i = 0; i < perEntryBuffers.length; i++) {
+      const { bones, posBuffers, quatBuffers } = perEntryBuffers[i];
+      for (let b = 0; b < bones.length; b++) {
+        const pb = posBuffers[b];
+        const qb = quatBuffers[b];
+        q0.set(qb[0], qb[1], qb[2], qb[3]);
+        for (const tailIdx of [numSteps - 1, numSteps]) {
+          const alpha = tailIdx === numSteps ? 1.0 : 0.45;
+          pb[tailIdx * 3] = THREE.MathUtils.lerp(pb[tailIdx * 3], pb[0], alpha);
+          pb[tailIdx * 3 + 1] = THREE.MathUtils.lerp(pb[tailIdx * 3 + 1], pb[1], alpha);
+          pb[tailIdx * 3 + 2] = THREE.MathUtils.lerp(pb[tailIdx * 3 + 2], pb[2], alpha);
 
-        qCur.set(qb[tailIdx * 4], qb[tailIdx * 4 + 1], qb[tailIdx * 4 + 2], qb[tailIdx * 4 + 3]);
-        qCur.slerp(q0, alpha);
-        qb[tailIdx * 4] = qCur.x;
-        qb[tailIdx * 4 + 1] = qCur.y;
-        qb[tailIdx * 4 + 2] = qCur.z;
-        qb[tailIdx * 4 + 3] = qCur.w;
+          qCur.set(qb[tailIdx * 4], qb[tailIdx * 4 + 1], qb[tailIdx * 4 + 2], qb[tailIdx * 4 + 3]);
+          qCur.slerp(q0, alpha);
+          qb[tailIdx * 4] = qCur.x;
+          qb[tailIdx * 4 + 1] = qCur.y;
+          qb[tailIdx * 4 + 2] = qCur.z;
+          qb[tailIdx * 4 + 3] = qCur.w;
+        }
       }
     }
   }
@@ -179,18 +279,25 @@ function bakeClipWithSecondaryMotion(exportClone, clonedEquip, clip, motionParam
   const equipTrackNames = new Set();
   const bakedTracks = [];
 
-  for (let b = 0; b < bones.length; b++) {
-    const boneName = bones[b].name;
-    const posTrackName = `${boneName}.position`;
-    const quatTrackName = `${boneName}.quaternion`;
-    equipTrackNames.add(posTrackName);
-    equipTrackNames.add(quatTrackName);
+  for (let i = 0; i < perEntryBuffers.length; i++) {
+    const { bones, posBuffers, quatBuffers } = perEntryBuffers[i];
+    const entryParams = simEntries[i].motionParams;
+    const isRigidOnly = entryParams?.mode === 'rigid';
 
-    // Only emit position track on root bone (or any bone that translates)
-    if (b === 0) {
-      bakedTracks.push(new THREE.VectorKeyframeTrack(posTrackName, times, posBuffers[b]));
+    for (let b = 0; b < bones.length; b++) {
+      if (isRigidOnly && b > 0) continue;
+      const boneName = bones[b].name;
+      const posTrackName = `${boneName}.position`;
+      const quatTrackName = `${boneName}.quaternion`;
+      equipTrackNames.add(posTrackName);
+      equipTrackNames.add(quatTrackName);
+
+      // Emit position track on root bone (which translates with bounce/sag/collision)
+      if (b === 0) {
+        bakedTracks.push(new THREE.VectorKeyframeTrack(posTrackName, times, posBuffers[b]));
+      }
+      bakedTracks.push(new THREE.QuaternionKeyframeTrack(quatTrackName, times, quatBuffers[b]));
     }
-    bakedTracks.push(new THREE.QuaternionKeyframeTrack(quatTrackName, times, quatBuffers[b]));
   }
 
   const mergedTracks = [
@@ -201,58 +308,41 @@ function bakeClipWithSecondaryMotion(exportClone, clonedEquip, clip, motionParam
   return {
     clip: new THREE.AnimationClip(clip.name, duration, mergedTracks),
     bakedTrackCount: bakedTracks.length,
+    fps,
   };
 }
 
 /**
- * Exports one combined, standalone animated GLB containing:
- *  - Character geometry, materials, textures & skeleton
- *  - Equipment geometry, materials, textures & equipment skeleton
- *  - Socket attachment preserved inside the character's bone hierarchy
- *  - Selected original animations with baked secondary equipment motion tracks
+ * Clones the character hierarchy cleanly from bind pose without disturbing the live viewport.
  */
-export async function exportCombinedAnimatedGlb({
-  characterRoot,
-  characterBindSnapshot,
-  equipmentRig,
-  selectedClips = [],
-  motionParams,
-  activeSlot = '',
-  onProgress = null,
-}) {
-  if (!characterRoot) throw new Error('No character loaded.');
-
-  onProgress?.('Preparing bind pose…');
-
-  // Snapshot current live pose so we restore seamlessly after cloning
+function createCleanBindClone(characterRoot, characterBindSnapshot, equipList) {
   const liveSnapshot = snapshotNodeTransforms(characterRoot);
 
-  // Restore clean bind pose + equipment rest pose for cloning
   if (characterBindSnapshot) {
     restoreNodeTransforms(characterBindSnapshot);
   }
-  if (equipmentRig?.bones && equipmentRig?.restTransforms) {
-    for (let i = 0; i < equipmentRig.bones.length; i++) {
-      const b = equipmentRig.bones[i];
-      const r = equipmentRig.restTransforms[i];
-      if (b && r) {
-        b.position.copy(r.position);
-        b.quaternion.copy(r.quaternion);
-        b.scale.copy(r.scale);
+  for (const item of equipList) {
+    const rig = item.rig;
+    if (rig?.bones && rig?.restTransforms) {
+      for (let i = 0; i < rig.bones.length; i++) {
+        const b = rig.bones[i];
+        const r = rig.restTransforms[i];
+        if (b && r) {
+          b.position.copy(r.position);
+          b.quaternion.copy(r.quaternion);
+          b.scale.copy(r.scale);
+        }
       }
     }
   }
   characterRoot.updateMatrixWorld(true);
 
-  // Clone entire combined hierarchy (including both character & equipment SkinnedMeshes/Skeletons)
   const exportClone = SkeletonUtils.clone(characterRoot);
   exportClone.updateMatrixWorld(true);
 
-  // Immediately restore live scene so viewport never flickers
   restoreNodeTransforms(liveSnapshot);
   characterRoot.updateMatrixWorld(true);
 
-  // Remove any viewport helper/overlay nodes that shouldn't be exported
   const helpersToRemove = [];
   exportClone.traverse((o) => {
     if (o.userData?.isViewportHelper) helpersToRemove.push(o);
@@ -260,20 +350,140 @@ export async function exportCombinedAnimatedGlb({
   for (const h of helpersToRemove) h.parent?.remove(h);
 
   const cloneBaseSnapshot = snapshotNodeTransforms(exportClone);
-  const clonedEquip = locateClonedEquipment(exportClone, equipmentRig);
+  const clonedEntries = equipList
+    .map((item) => {
+      const clonedEquip = locateClonedEquipment(exportClone, item.rig, item.socketName, item.rigName);
+      if (!clonedEquip) return null;
+      return {
+        id: item.id,
+        label: item.label,
+        clonedEquip,
+        motionParams: item.motionParams,
+        activeSlot: item.activeSlot,
+      };
+    })
+    .filter(Boolean);
+
+  return { exportClone, cloneBaseSnapshot, clonedEntries };
+}
+
+/**
+ * Standalone Animation Baking helper: bakes simulated secondary physics into real
+ * THREE.AnimationClip keyframes for live in-viewport preview ("Preview Baked") AND
+ * direct GLB export, without modifying original character clips or skeletons.
+ */
+export async function bakeEquipmentClips({
+  characterRoot,
+  characterBindSnapshot,
+  equipmentRig,
+  equipmentPieces = null,
+  clips = [],
+  motionParams,
+  activeSlot = '',
+  fps = null,
+  onProgress = null,
+}) {
+  if (!characterRoot) throw new Error('No character loaded.');
+  const equipList = normalizeEquipmentInputs({ equipmentRig, motionParams, activeSlot, equipmentPieces });
+  if (!equipList.length) throw new Error('No equipment rig loaded to bake.');
+
+  const targetClips = clips.length > 0
+    ? clips
+    : [new THREE.AnimationClip('Physics_Idle', 2.0, [])];
+
+  onProgress?.('Preparing clean bind pose for baking…');
+  const { exportClone, cloneBaseSnapshot, clonedEntries } = createCleanBindClone(
+    characterRoot,
+    characterBindSnapshot,
+    equipList,
+  );
+
+  const bakedClipsMap = new Map();
+  let totalBakedTracks = 0;
+  const effectiveFps = Math.max(15, Math.min(60, Number(fps || motionParams?.sampleRate || 30)));
+
+  for (let i = 0; i < targetClips.length; i++) {
+    const clip = targetClips[i];
+    onProgress?.(`Baking "${clip.name || `Clip ${i + 1}`}" @ ${effectiveFps}fps (${i + 1}/${targetClips.length})…`);
+    await new Promise((r) => setTimeout(r, 0));
+
+    const { clip: bakedClip, bakedTrackCount } = bakeClipWithSecondaryMotion(
+      exportClone,
+      clonedEntries,
+      clip,
+      motionParams,
+      cloneBaseSnapshot,
+      activeSlot,
+      { fps: effectiveFps },
+    );
+
+    bakedClipsMap.set(clip.name, {
+      clip: bakedClip,
+      bakedTrackCount,
+      fps: effectiveFps,
+      duration: bakedClip.duration,
+      bakedAt: Date.now(),
+    });
+    totalBakedTracks += bakedTrackCount;
+  }
+
+  return {
+    bakedClipsMap,
+    totalBakedTracks,
+    clipCount: bakedClipsMap.size,
+    fps: effectiveFps,
+  };
+}
+
+/**
+ * Exports one combined, standalone animated GLB containing:
+ *  - Character geometry, materials, textures & skeleton
+ *  - Equipment geometry, materials, textures & equipment skeleton(s)
+ *  - Socket attachment(s) preserved inside the character's bone hierarchy
+ *  - Selected original animations with baked secondary equipment motion tracks
+ *    (reuses user's pre-baked clips if provided, or bakes fresh on export)
+ */
+export async function exportCombinedAnimatedGlb({
+  characterRoot,
+  characterBindSnapshot,
+  equipmentRig,
+  equipmentPieces = null,
+  selectedClips = [],
+  prebakedClips = null,
+  motionParams,
+  activeSlot = '',
+  onProgress = null,
+}) {
+  if (!characterRoot) throw new Error('No character loaded.');
+
+  onProgress?.('Preparing bind pose…');
+  const equipList = normalizeEquipmentInputs({ equipmentRig, motionParams, activeSlot, equipmentPieces });
+  const { exportClone, cloneBaseSnapshot, clonedEntries } = createCleanBindClone(
+    characterRoot,
+    characterBindSnapshot,
+    equipList,
+  );
 
   const bakedClips = [];
   let totalBakedTracks = 0;
 
   for (let i = 0; i < selectedClips.length; i++) {
     const clip = selectedClips[i];
+    const prebaked = prebakedClips instanceof Map ? prebakedClips.get(clip.name) : null;
+
+    if (prebaked?.clip) {
+      onProgress?.(`Using pre-baked "${clip.name || `Clip ${i + 1}`}" (${i + 1}/${selectedClips.length})…`);
+      bakedClips.push(prebaked.clip.clone());
+      totalBakedTracks += Number(prebaked.bakedTrackCount) || 0;
+      continue;
+    }
+
     onProgress?.(`Baking "${clip.name || `Clip ${i + 1}`}" (${i + 1}/${selectedClips.length})…`);
-    // Yield a frame so UI progress stays responsive
     await new Promise((r) => setTimeout(r, 0));
 
     const { clip: bakedClip, bakedTrackCount } = bakeClipWithSecondaryMotion(
       exportClone,
-      clonedEquip,
+      clonedEntries,
       clip,
       motionParams,
       cloneBaseSnapshot,
@@ -305,20 +515,36 @@ export async function exportCombinedAnimatedGlb({
     );
   });
 
+  const totalEquipBones = clonedEntries.reduce((acc, e) => acc + (e.clonedEquip?.rig?.bones?.length || 0), 0);
+
   return {
     arrayBuffer,
     stats: {
       byteLength: arrayBuffer.byteLength,
       clipCount: bakedClips.length,
       bakedTrackCount: totalBakedTracks,
-      equipmentBoneCount: clonedEquip?.rig?.bones?.length ?? 0,
+      equipmentBoneCount: totalEquipBones,
+      equipmentPieceCount: clonedEntries.length,
     },
   };
 }
 
 /**
+ * Checks whether a keyframe track has real non-constant animation motion across frames.
+ */
+function trackHasMotion(track, eps = 1e-4) {
+  const vals = track?.values;
+  if (!vals || vals.length < 2) return false;
+  const stride = track.getValueSize ? track.getValueSize() : 3;
+  for (let i = stride; i < vals.length; i++) {
+    if (Math.abs(vals[i] - vals[i % stride]) > eps) return true;
+  }
+  return false;
+}
+
+/**
  * Round-trip verification: re-imports the exported GLB ArrayBuffer with GLTFLoader
- * and inspects meshes, skeletons, equipment bones, and baked animation tracks.
+ * and inspects meshes, materials, skeletons, equipment bones, and baked animation tracks.
  */
 export async function verifyExportedGlb(arrayBuffer) {
   const { scene, animations } = await loadModelFromArrayBuffer(arrayBuffer, 'verified-export.glb');
@@ -326,34 +552,60 @@ export async function verifyExportedGlb(arrayBuffer) {
   let skinnedMeshCount = 0;
   let totalBones = 0;
   let equipBones = 0;
-  let hasEquipSocket = false;
+  let socketCount = 0;
+  const materials = new Set();
+  const equipBoneNames = new Set();
 
   scene.traverse((o) => {
-    if (o.isMesh) meshCount += 1;
-    if (o.isSkinnedMesh) skinnedMeshCount += 1;
-    if (o.isBone) {
-      totalBones += 1;
-      if (/^AB_Equip/i.test(o.name || '')) equipBones += 1;
+    if (o.isMesh) {
+      meshCount += 1;
+      if (Array.isArray(o.material)) o.material.forEach((m) => m && materials.add(m));
+      else if (o.material) materials.add(o.material);
     }
-    if (o.name === 'AB_Equipment_Socket') hasEquipSocket = true;
+    if (o.isSkinnedMesh) skinnedMeshCount += 1;
+    if (/^AB_Equipment_Socket/i.test(o.name || '')) socketCount += 1;
+
+    const isEquipRigNode = /^AB_Equip_/i.test(o.name || '') && !/^AB_Equip_(RigidMeshes|Mesh|Skinned)/i.test(o.name || '');
+    if (o.isBone || isEquipRigNode) {
+      if (o.isBone) totalBones += 1;
+      let inEquip = isEquipRigNode;
+      let cur = o.parent;
+      while (!inEquip && cur) {
+        if (/^AB_Equipment_(Socket|Rig)/i.test(cur.name || '')) inEquip = true;
+        cur = cur.parent;
+      }
+      if (inEquip) {
+        equipBones += 1;
+        if (o.name) equipBoneNames.add(o.name);
+      }
+    }
   });
 
   let equipTrackCount = 0;
+  let animatedEquipTrackCount = 0;
   for (const clip of animations) {
     for (const tr of clip.tracks) {
-      if (/^AB_Equip/i.test(tr.name || '')) equipTrackCount += 1;
+      const nodeName = (tr.name || '').split('.')[0];
+      if (/^AB_Equip/i.test(nodeName) || equipBoneNames.has(nodeName)) {
+        equipTrackCount += 1;
+        if (trackHasMotion(tr)) animatedEquipTrackCount += 1;
+      }
     }
   }
 
   return {
-    ok: meshCount > 0 && hasEquipSocket,
+    ok: meshCount > 0 && socketCount > 0,
     meshCount,
     skinnedMeshCount,
+    materialCount: materials.size,
     totalBones,
     equipBones,
-    hasEquipSocket,
+    socketCount,
+    hasEquipSocket: socketCount > 0,
     clipCount: animations.length,
     equipTrackCount,
+    animatedEquipTrackCount,
+    hasNonZeroEquipMotion: animatedEquipTrackCount > 0,
     scene,
     animations,
   };

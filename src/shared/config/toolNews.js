@@ -4,6 +4,17 @@ import { TOOLS } from './tools.js';
  * Editorial updates, changelogs, and workflow pro-tips for each tool.
  */
 export const TOOL_NEWS = {
+  'small-physics-engine': {
+    version: 'v1.0 Launch',
+    date: 'December 2026',
+    title: 'Simple Physics: Ragdolls, Colliders, Drop Stacking & UCX Export',
+    content:
+      'Simple Physics launches with 7 live physics workflows in one browser-local studio: 6-DOF ragdoll colliders, weapon sweep collision testing, convex hull & compound box simplification, centre-of-mass diagnostics, real cannon-es rigid-body drop stacking, spring bones, and UCX_ collision mesh retopology.',
+    proTipTitle: 'Faster Engine Physics with Compound Colliders',
+    proTip:
+      'Complex concave props hurt frame rates in Unity, Unreal, and Godot. Switch to Collider Simplifier or Collision Retopo to generate tight convex hulls or 4–8 compound boxes with UCX_ prefixes before exporting your binary GLB.',
+    relatedTools: ['character-equipment-animator', 'reduce-polys', 'mobile-ready-checker'],
+  },
   'texture-rewrapper': {
     version: 'v1.1 Update',
     date: 'November 2026',
@@ -290,17 +301,6 @@ export const TOOL_NEWS = {
       'Keep "Line up rest poses" enabled when applying T-pose Mixamo clips to A-pose Character Creator or Meshy models so arms do not cross through the torso.',
     relatedTools: ['animation-optimiser', 'rig-inspector', 'animation-inspector'],
   },
-  'variant-forge': {
-    version: 'v1.0 Launch',
-    date: 'November 2026',
-    title: 'Multi-Part 3D Colour & Texture Variation Engine',
-    content:
-      'Generate up to 50 curated colour and texture variations from a single GLB, glTF, FBX or OBJ model with automatic mesh island splitting, per-part locking, texture palette extraction, and multi-format ZIP batch export.',
-    proTipTitle: 'Lock Structural Parts First',
-    proTip:
-      'Lock frames, legs or metallic hardware before shuffling Accent or Balanced batches so your prop set looks cohesive in-engine while upholstery, cushions or painted panels vary cleanly.',
-    relatedTools: ['texture-rewrapper', 'model-splitter', 'optimise-glb'],
-  },
   'character-equipment-animator': {
     version: 'v1.0 Launch',
     date: 'December 2026',
@@ -311,6 +311,17 @@ export const TOOL_NEWS = {
     proTip:
       'Use a single rig point (or Rigid mode) for solid metal weapons and helmets so they never deform, and 3–5 rig points for backpacks, pouches, and capes so bottom pockets and straps flex naturally while running or jumping.',
     relatedTools: ['fbx-retarget-animation', 'rig-inspector', 'animation-inspector'],
+  },
+  'ai-game-ready-optimiser': {
+    version: 'v1.0 Launch',
+    date: 'December 2026',
+    title: 'Goal-Seeking 1-Click 3D Optimisation with 6-Angle Visual Quality Guard',
+    content:
+      'Drop any GLB, glTF, FBX, OBJ, STL or ZIP and pick a platform target (Web, Mobile, VR/Quest, Desktop, AR, or Custom). The optimiser cleans duplicate materials, trims redundant keyframes, resizes oversized textures, simplifies meshes, generates LOD0–LOD2, and verifies every step from 6 angles — automatically rolling back any pass that hurts silhouette quality.',
+    proTipTitle: 'Lock Off Any Step Before Re-Running',
+    proTip:
+      'If a hero character needs untouched facial topology or uncompressed normal maps, click "Lock off" on that step in the timeline and hit Re-run — the optimiser will hit your target budget through the remaining passes instead.',
+    relatedTools: ['optimise-glb', 'mobile-ready-checker', 'generate-lods'],
   },
 };
 
