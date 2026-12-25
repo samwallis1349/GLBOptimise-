@@ -37,5 +37,6 @@ Disallow: /api/
 Disallow: /wizard-compare
 Disallow: /thanks
 Disallow: /keys
+Disallow: /account
 
 Sitemap: https://www.assetbench.co.uk/sitemap.xml

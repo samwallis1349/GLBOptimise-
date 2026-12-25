@@ -40,6 +40,8 @@ scripts/hero/source/rusted-colossus-*.glb
 
 # Local-only secrets for `wrangler dev` (never committed)
 .dev.vars
+.dev.vars.*
+!.dev.vars.example
 
 # Local runtime state and throwaway test scripts (4 Dec 2026)
 /data/

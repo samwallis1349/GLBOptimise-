@@ -233,6 +233,16 @@ export async function markShopOrderPaid(env, orderId, session = null, { strict =
   return order;
 }
 
+/** A signed-in customer's own orders (worker/account.js; the email is verified there), newest first. */
+export async function shopOrdersForEmail(env, email) {
+  const orders = await Promise.all((await readIndex(env)).map((id) => readOrder(env, id)));
+  const mine = orders.filter((o) => o && o.status !== 'awaiting_payment' && String(o.customerEmail || '').trim().toLowerCase() === email).slice(0, 30);
+  return Promise.all(mine.map(async (o) => {
+    const token = await orderAccessToken(env, o.orderId, o.nonce);
+    return { ...publicOrderView(o, token), viewUrl: `/shop?order=${encodeURIComponent(o.orderId)}&token=${encodeURIComponent(token)}` };
+  }));
+}
+
 // ── Public Handlers ──────────────────────────────────────────────────────────
 
 async function handleCatalog(env) {

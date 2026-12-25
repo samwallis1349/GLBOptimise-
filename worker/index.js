@@ -36,6 +36,8 @@ import { assetIdentify } from './api/assetIdentify.js';
 import { autorigInfo, autorigStart, autorigStatus, autorigFile, pipelineCheckout, pipelinePass, pipelinePaidPage, onPipelinePassPaid } from './api/autorig.js';
 import { handleApiV1 } from './api/index.js';
 import { handleCheckout, handleCheckoutResult, handleStripeWebhook, handleLicenses, handleResendKeys, sha256 as sha256Hex2 } from './stripe.js';
+import { cleanUpAuth, handleAuth } from './auth.js';
+import { handleAccount } from './account.js';
 import { handleBasketApi } from './basketCheckout.js';
 import { handleShopOrdersApi, markShopOrderPaid } from './shopOrders.js';
 import { handleApiBillingEvent, isApiProduct } from './api/billing.js';
@@ -1176,7 +1178,10 @@ export default {
     return secured;
   },
   async scheduled(_event, env, ctx) {
-    const run = backupCriticalKv(env).catch((err) => console.error('[backup] failed:', err));
+    const run = Promise.all([
+      backupCriticalKv(env).catch((err) => console.error('[backup] failed:', err)),
+      cleanUpAuth(env).catch((err) => console.error('[accounts] clean-up failed:', err)),
+    ]);
     if (ctx?.waitUntil) ctx.waitUntil(run);
     else await run;
   },
@@ -1198,6 +1203,8 @@ async function route(request, env, ctx) {
       onPipelinePassPaid,
     });
   }
+  if (pathname.startsWith('/api/auth/')) return handleAuth(request, env);
+  if (pathname === '/api/account' || pathname.startsWith('/api/account/')) return handleAccount(request, env);
   if (pathname === '/api/licence/resend') return handleResendKeys(request, env);
   { const m = pathname.match(/^\/api\/licenses\/(activate|validate|deactivate|spend)$/); if (m) return handleLicenses(request, env, m[1]); }
   if (pathname === '/go/tripo') {

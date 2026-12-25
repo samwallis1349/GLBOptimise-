@@ -1,0 +1,26 @@
+.signin { display: grid; gap: 14px; width: min(380px, calc(100vw - 88px)); }
+.signin p { margin: 0; }
+.signin .btn { width: 100%; min-height: 48px; justify-content: center; text-align: center; }
+.signin form { display: grid; gap: 10px; }
+.signin input[type='email'], .account input { width: 100%; min-height: 48px; box-sizing: border-box; padding: 10px 12px; border: 1px solid var(--sc-line-strong, var(--border)); background: var(--bg-primary, transparent); color: inherit; font: 16px var(--font-body); }
+.signin__or { display: flex; align-items: center; gap: 12px; font-size: 14px; }
+.signin__or::before, .signin__or::after { content: ''; flex: 1; height: 1px; background: var(--sc-line, var(--border)); }
+.signin__check { min-height: 65px; }
+.signin [role='status']:empty { display: none; }
+.signin [hidden] { display: none; }
+.account input { max-width: 420px; }
+.account form { display: flex; flex-wrap: wrap; gap: 10px; margin: 12px 0; }
+.account form input { flex: 1 1 240px; }
+.account .btn { min-height: 44px; }
+.account ul.account__list { display: grid; gap: 0; margin: 12px 0; padding: 0; list-style: none; }
+.account__list li { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 16px; margin: 0; padding: 12px 0; border-top: 1px solid var(--sc-line, var(--border)); }
+.ab-header__account { text-decoration: none; }
+.ab-header__account svg { width: 17px; height: 17px; }
+.account .info-page { overflow-wrap: anywhere; }
+@media (max-width: 700px) { .ab-header__account-label { display: none; } }
+/* four 44px buttons beside the name on a phone */
+@media (max-width: 430px) {
+  html .ab-header__right { gap: 0; }
+  html .ab-header__right > :is(.ab-header__basket, .ab-header__menu-toggle), html .ab-header__right .ab-scheme__btn { padding: 0; }
+}
+@media (max-width: 374px) { html .ab-header__brand { font-size: 16px; gap: 7px; } }

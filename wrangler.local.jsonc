@@ -1,0 +1,24 @@
+// LOCAL TESTING ONLY, never deployed: the site with stand-ins for Google, Resend and Turnstile (worker/dev.js).
+//   npm run build, then npm run dev:accounts   ->  http://localhost:8787  (emails appear at /dev/mail)
+// Production is deployed from wrangler.jsonc, which doesn't know about worker/dev.js.
+{
+  "name": "assetbench-local-only",
+  "compatibility_date": "2026-09-22",
+  "main": "worker/dev.js",
+  "workers_dev": false,
+  "preview_urls": false,
+  "routes": [],
+  "assets": {
+    "directory": "./dist",
+    "binding": "ASSETS",
+    "not_found_handling": "404-page",
+    "run_worker_first": ["/dev/*", "/api/*", "/sitemap.xml", "/banner-media", "/banners-feed.json", "/go/*", "/dl/*", "/games", "/games/*", "/checkout", "/vault/*", "/shop/*", "/news", "/news/*", "/rss.xml"]
+  },
+  // public; the stand-in Google is used until GOOGLE_CLIENT_SECRET is in .dev.vars
+  "vars": { "GOOGLE_CLIENT_ID": "446106058477-5611lpncp0034ools3m35o5nno8og8q9.apps.googleusercontent.com" },
+  "kv_namespaces": [{ "binding": "TRIALS", "id": "local" }],
+  "r2_buckets": [{ "binding": "PACKS", "bucket_name": "local" }],
+  "d1_databases": [{ "binding": "DB", "database_name": "assetbench-local", "database_id": "local", "migrations_dir": "migrations" }],
+  "durable_objects": { "bindings": [{ "name": "USAGE", "class_name": "UsageCounter" }] },
+  "migrations": [{ "tag": "v1-usage-counter", "new_sqlite_classes": ["UsageCounter"] }]
+}

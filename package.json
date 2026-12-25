@@ -7,6 +7,7 @@
   "scripts": {
     "dev": "vite",
     "build": "vite build",
+    "dev:accounts": "wrangler d1 migrations apply DB --local -c wrangler.local.jsonc && wrangler dev -c wrangler.local.jsonc --port 8787",
     "preview": "vite preview",
     "reindex": "node scripts/reindex.mjs",
     "build:iso-retarget": "node scripts/build-iso-retarget.mjs",

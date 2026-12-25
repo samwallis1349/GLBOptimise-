@@ -1,0 +1,22 @@
+# Names only. Copy to .dev.vars (ignored by Git) for local testing, and fill in only what you're testing.
+# Never put real values in this file. Anything left empty uses its local stand-in (npm run dev:accounts).
+
+# Accounts: public values. In production these go in "vars" in wrangler.jsonc
+GOOGLE_CLIENT_ID=
+AUTH_TURNSTILE_SITE_KEY=
+AUTH_MAIL_FROM=
+
+# Accounts: secrets. In production: npx wrangler secret put <NAME>
+GOOGLE_CLIENT_SECRET=
+AUTH_TURNSTILE_SECRET_KEY=
+AUTH_RESEND_API_KEY=
+AUTH_SECRET=
+
+# Already used by the site: secrets
+STRIPE_SECRET_KEY=
+STRIPE_WEBHOOK_SECRET=
+LICENSE_SECRET=
+API_ADMIN_KEY=
+ADMIN_UNLOCK_KEY=
+OPENAI_API_KEY=
+MESHY_API_KEY=

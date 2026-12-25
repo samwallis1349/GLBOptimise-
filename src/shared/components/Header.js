@@ -1,3 +1,5 @@
+import './signIn.css';
+import { currentUser, onAccountChange, startAccount } from '../../services/AccountService.js';
 import { APP_NAME } from '../config/app.js';
 import { SchemeSwitch } from './SchemeSwitch.js';
 import { getToolByRoute } from '../config/tools.js';
@@ -71,6 +73,25 @@ export function Header() {
     }
   });
 
+  // Account: "Sign in" opens the box over the page; once signed in it goes to /account.
+  const accountBtn = document.createElement('a');
+  accountBtn.className = 'ab-header__basket ab-header__account';
+  accountBtn.href = '/account';
+  const renderAccount = () => {
+    const label = currentUser() ? 'Account' : 'Sign in';
+    accountBtn.setAttribute('aria-label', label);
+    accountBtn.innerHTML = `${iconSvg('user')}<span class="ab-header__account-label">${label}</span>`;
+  };
+  accountBtn.addEventListener('click', (e) => {
+    if (currentUser()) return;
+    e.preventDefault();
+    e.stopPropagation();
+    import('./SignInModal.js').then((m) => m.openSignIn());
+  });
+  onAccountChange(renderAccount);
+  renderAccount();
+  startAccount();
+
   // Phones and tablets: the nav folds away under 900px, so a ☰ button opens it as a drop-down panel.
   const menuToggle = document.createElement('button');
   menuToggle.type = 'button';
@@ -113,7 +134,7 @@ export function Header() {
   document.addEventListener('click', (e) => { if (!menu.hidden && !header.contains(e.target)) setMenu(false); });
   window.matchMedia('(min-width: 900px)').addEventListener?.('change', (e) => { if (e.matches) setMenu(false); });
 
-  right.append(SchemeSwitch(), basketBtn, menuToggle);
+  right.append(SchemeSwitch(), accountBtn, basketBtn, menuToggle);
   inner.append(brand, nav, search.el, right);
   header.append(inner, menu);
 

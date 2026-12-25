@@ -565,7 +565,7 @@ export function renderNoindexPage(indexHtml, title) {
 }
 
 /** App routes that aren't in the sitemap but must still load on a direct visit. */
-const UNLISTED_ROUTES = ['/wizard-compare', '/thanks', '/vault/thanks', '/keys', '/illustration']; // /illustration: off-topic portfolio, noindexed (21 Nov 2026)
+const UNLISTED_ROUTES = ['/wizard-compare', '/thanks', '/vault/thanks', '/keys', '/account', '/illustration']; // /illustration: off-topic portfolio, noindexed (21 Nov 2026)
 
 export function renderSitemap({ lastmod = lastModified } = {}) {
   const url = (path, changefreq, priority, tool) => {
