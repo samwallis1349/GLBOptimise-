@@ -80,6 +80,7 @@ test('basket checkout creates multi-item Stripe session with server-verified pri
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({
       email: 'buyer@example.com',
+      digitalConsent: true,
       items: [
         { id: 'runestone-guardian', qty: 1, priceNum: 0 },
         { id: 'character-creator', qty: 1, priceNum: 0 },
@@ -87,6 +88,10 @@ test('basket checkout creates multi-item Stripe session with server-verified pri
       ],
     }),
   });
+  // without the immediate-delivery tick nothing is sold, and Stripe isn't asked
+  const noTick = new Request(req.url, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ email: 'buyer@example.com', items: [{ id: 'runestone-guardian', qty: 1 }] }) });
+  assert.equal((await handleBasketApi(noTick, env, new URL(req.url))).status, 400);
+  assert.equal(stripeCalls.length, 0);
   const res = await handleBasketApi(req, env, new URL(req.url));
   assert.equal(res.status, 200);
   const data = await res.json();
