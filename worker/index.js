@@ -1113,7 +1113,7 @@ const SECURITY_HEADERS = {
 };
 
 // INF-01: Nightly backup of critical KV records (licences, API keys, sales, subscribers, newsroom, games) to private R2.
-const BACKUP_PREFIXES = ['lic:', 'licsub:', 'licpi:', 'licsession:', 'apikey:', 'apiuse:', 'site-sale:', 'subscriber:', 'newsroom:', 'games:'];
+const BACKUP_PREFIXES = ['lic:', 'licsub:', 'licpi:', 'liccus:', 'licsession:', 'apikey:', 'apiuse:', 'site-sale:', 'subscriber:', 'newsroom:', 'games:'];
 const BACKUP_RETENTION_DAYS = 30;
 
 export async function backupCriticalKv(env, now = new Date()) {
@@ -1191,8 +1191,10 @@ async function route(request, env, ctx) {
   if (pathname === '/api/checkout/result') return handleCheckoutResult(request, env);
   if (pathname === '/api/stripe/webhook') {
     return handleStripeWebhook(request, env, {
-      onShopOrderPaid: markShopOrderPaid,
-      onGameSubmissionPaid: markGameSubmissionPaid,
+      onShopOrderPaid: (e, id, session) => markShopOrderPaid(e, id, session, { strict: true }),
+      onGameSubmissionPaid: async (e, id, session) => {
+        if (!await markGameSubmissionPaid(e, id, session)) throw new Error(`Paid game ${id} was not found`);
+      },
       onPipelinePassPaid,
     });
   }

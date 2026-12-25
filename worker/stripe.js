@@ -28,7 +28,7 @@
  * KV (TRIALS namespace), never names or emails:
  *   lic:<sha256(key)>        { plan, tool, limit, instances, status, sessionId, subscription, paymentIntent, ... }
  *   licsession:<session id>  { key } for 30 days, so the thank-you page can show it again
- *   licsub:<subscription>    key hash        licpi:<payment intent>   key hash
+ *   licsub:<subscription>    key hash        licpi:<payment intent>   key hash        liccus:<customer>  key hash
  *   apikey:<sha256(key)>     the Cloud API record (All Access and Team)
  *
  * Secrets (npx wrangler secret put ...): STRIPE_SECRET_KEY, STRIPE_WEBHOOK_SECRET, optional LICENSE_SECRET (key
@@ -37,6 +37,7 @@
  */
 
 import { bump } from './api/stats.js';
+import { claimEvent, failEvent, finishEvent } from './stripeEvents.js';
 
 const STRIPE_API = 'https://api.stripe.com/v1';
 const RESEND_API = 'https://api.resend.com/emails';
@@ -128,7 +129,7 @@ export async function stripe(env, method, path, params) {
     body: params ? form(params).toString() : undefined,
   });
   const body = await res.json().catch(() => ({}));
-  if (!res.ok) throw new Error(body?.error?.message || `Stripe answered ${res.status}`);
+  if (!res.ok) throw Object.assign(new Error(body?.error?.message || `Stripe answered ${res.status}`), { status: res.status });
   return body;
 }
 
@@ -169,7 +170,7 @@ function planFromPriceId(env, priceId) {
   return PRICE_TO_PLAN[priceId] ?? null;
 }
 
-async function resolveSessionPlan(env, session) {
+async function resolveSessionPlan(env, session, { strict = false } = {}) {
   const fromMeta = resolvePlanId(session?.metadata?.plan);
   if (fromMeta) return STRIPE_PLANS[fromMeta];
   const items = session?.line_items?.data ?? [];
@@ -186,7 +187,10 @@ async function resolveSessionPlan(env, session) {
         const matched = planFromPriceId(env, pid);
         if (matched) return STRIPE_PLANS[matched];
       }
-    } catch { /* ignore lookup failure */ }
+    } catch (e) {
+      // the webhook must not mistake "couldn't ask Stripe" for "not one of our plans"
+      if (strict && e.status !== 404) throw e;
+    }
   }
   return null;
 }
@@ -294,30 +298,73 @@ export async function licenceForSession(env, session) {
     emailed: false,
     createdAt: new Date().toISOString(),
   };
-  await writeRecord(env, hash, record);
+  // The record is written last: once it exists, everything below is known to be done, so a retry after a failure
+  // part-way repeats the lot instead of stopping at "already made".
   await env.TRIALS.put(`licsession:${session.id}`, JSON.stringify({ key }), { expirationTtl: SESSION_TTL });
   if (record.subscription) await env.TRIALS.put(`licsub:${record.subscription}`, hash);
   if (record.paymentIntent) await env.TRIALS.put(`licpi:${record.paymentIntent}`, hash);
+  const customer = idOf(session.customer); // one Stripe customer per purchase, so this finds a subscription's refunds
+  if (customer) await env.TRIALS.put(`liccus:${customer}`, hash);
   await syncApiKey(env, hash, record);
   // Sales for the owner's /api/stats (amount and currency only).
   if (session.livemode) {
     const sale = { productId: `stripe:${plan.id}`, source: 'stripe', cents: Number(session.amount_total) || 0, currency: String(session.currency || 'gbp').toUpperCase(), createdAt: record.createdAt };
     await env.TRIALS.put(`site-sale:${session.id}`, JSON.stringify(sale), { metadata: sale });
   }
+  await writeRecord(env, hash, record);
   return { key, record, created: true };
 }
 
 const paid = (s) => s?.payment_status === 'paid' || s?.payment_status === 'no_payment_required';
 
-async function setStatusByHash(env, hash, status) {
+const idOf = (v) => (typeof v === 'string' ? v : v?.id ?? null);
+
+/** `at` is the Stripe event's time: a retried old event must not undo what a newer one already set. */
+async function setStatusByHash(env, hash, status, at = null) {
   if (!hash) return false;
   const record = await env.TRIALS.get(recKey(hash), 'json');
-  if (!record || record.status === status || (record.status === 'refunded' && status !== 'refunded')) return false;
+  if (!record || (record.status === 'refunded' && status !== 'refunded')) return false;
+  if (at && record.statusAt && at < record.statusAt) return false;
+  if (record.status === status) {
+    // an earlier attempt may have stopped between the licence and its API key
+    await syncApiKey(env, hash, record);
+    if (at && at !== record.statusAt) await writeRecord(env, hash, { ...record, statusAt: at });
+    return false;
+  }
   record.status = status;
+  if (at) record.statusAt = at;
   record.updatedAt = new Date().toISOString();
   await writeRecord(env, hash, record);
   await syncApiKey(env, hash, record);
   return true;
+}
+
+/** Stripe object or null when it doesn't exist; any other failure throws, so the webhook is retried. */
+const stripeOrNull = (env, path) => stripe(env, 'GET', path).catch((e) => { if (e.status === 404) return null; throw e; });
+
+/**
+ * The licence a refunded or disputed payment bought. One-off payments are found by payment intent; a subscription's
+ * payments aren't linked that way, so they're found by the customer (made new for each purchase, carrying licence_ref).
+ */
+async function licenceHashForPayment(env, o) {
+  const pi = idOf(o.payment_intent);
+  const direct = pi ? await env.TRIALS.get(`licpi:${pi}`) : null;
+  if (direct) return direct;
+  let customer = idOf(o.customer);
+  if (!customer && pi && env.STRIPE_SECRET_KEY) customer = idOf((await stripeOrNull(env, `/payment_intents/${encodeURIComponent(pi)}`))?.customer);
+  if (!customer) return null;
+  const linked = await env.TRIALS.get(`liccus:${customer}`);
+  if (linked || !env.STRIPE_SECRET_KEY) return linked;
+  const ref = (await stripeOrNull(env, `/customers/${encodeURIComponent(customer)}`))?.metadata?.licence_ref;
+  return ref ? sha256(await keyForRef(env, ref)) : null; // bought before liccus: existed
+}
+
+/** Refund of an earlier period's payment on a subscription that has since renewed: access stays. */
+async function refundsOldPeriod(env, subscription, charge) {
+  if (!env.STRIPE_SECRET_KEY || !charge.created) return false;
+  const sub = await stripeOrNull(env, `/subscriptions/${encodeURIComponent(subscription)}`);
+  const start = sub?.current_period_start ?? sub?.items?.data?.[0]?.current_period_start;
+  return Boolean(start && charge.created < start);
 }
 
 // ── Email (Resend) ──
@@ -353,6 +400,8 @@ async function emailKey(env, to, key, record) {
     headers: { Authorization: `Bearer ${env.RESEND_API_KEY}`, 'Content-Type': 'application/json' },
     body: JSON.stringify({ from: env.MAIL_FROM || 'Asset Bench <keys@assetbench.co.uk>', to: [to], subject: 'Your Asset Bench licence key', text, html }),
   });
+  // Resend being down is worth Stripe's retry; an address it refuses is not (the key is on the receipt and /thanks too)
+  if (res.status === 429 || res.status >= 500) throw new Error(`Key email failed (${res.status})`);
   return res.ok;
 }
 
@@ -463,85 +512,125 @@ export async function handleCheckoutResult(request, env) {
 
 /** Checks Stripe-Signature: t=…,v1=… over "t.body" with the endpoint's signing secret. */
 export async function verifyStripeSignature(rawBody, header, secret, now = Date.now()) {
-  if (!header || !secret) return false;
+  return (await signatureProblem(rawBody, header, secret, now)) === null;
+}
+
+/** Why a signature is refused, or null when it's good. Safe to log: never includes the secret or the signature. */
+async function signatureProblem(rawBody, header, secret, now = Date.now()) {
+  if (!header) return 'no Stripe-Signature header';
+  if (!secret) return 'no signing secret';
   const parts = Object.fromEntries(header.split(',').map((p) => p.split('=')).filter(([k, v]) => k && v).map(([k, v]) => [k.trim(), v.trim()]));
   const sigs = header.split(',').filter((p) => p.trim().startsWith('v1=')).map((p) => p.trim().slice(3));
   const t = Number(parts.t);
-  if (!t || !sigs.length || Math.abs(now / 1000 - t) > SIG_TOLERANCE_S) return false;
+  if (!t || !sigs.length) return 'malformed Stripe-Signature header';
+  if (Math.abs(now / 1000 - t) > SIG_TOLERANCE_S) return 'timestamp outside 5 minutes';
   const expected = await hmac(secret, `${t}.${rawBody}`);
-  return sigs.some((s) => sameText(s, expected));
+  return sigs.some((s) => sameText(s, expected)) ? null : 'secret does not match this endpoint';
 }
 
-/** POST /api/stripe/webhook */
-export async function handleStripeWebhook(request, env, { onShopOrderPaid, onGameSubmissionPaid, onPipelinePassPaid } = {}) {
+/**
+ * POST /api/stripe/webhook. The signature is checked against the raw body, before anything is parsed. Each event is
+ * delivered once (stripeEvents.js), and a delivery that fails answers 500 so Stripe sends it again.
+ */
+export async function handleStripeWebhook(request, env, deliver = {}) {
   if (request.method !== 'POST') return json({ error: 'Method not allowed' }, 405);
-  if (!env.STRIPE_WEBHOOK_SECRET || !env.TRIALS) return json({ error: 'Stripe webhook is not configured' }, 503);
+  const secret = String(env.STRIPE_WEBHOOK_SECRET || '').trim(); // a pasted secret often ends in a newline
+  if (!secret || !env.TRIALS) return json({ error: 'Stripe webhook is not configured' }, 503);
   const raw = await request.text();
-  if (!await verifyStripeSignature(raw, request.headers.get('Stripe-Signature'), env.STRIPE_WEBHOOK_SECRET)) return json({ error: 'Invalid signature' }, 400);
-  const event = JSON.parse(raw);
+  const problem = await signatureProblem(raw, request.headers.get('Stripe-Signature'), secret);
+  if (problem) {
+    console.warn('stripe webhook refused:', problem);
+    return json({ error: 'Invalid signature' }, 400);
+  }
+  let event;
+  try { event = JSON.parse(raw); } catch { return json({ error: 'Invalid body' }, 400); }
+  // A test payment must never unlock anything on the live site, nor the other way round.
+  const keyMode = /^[a-z]+_(live|test)_/.exec(env.STRIPE_SECRET_KEY || '')?.[1];
+  if (keyMode && typeof event.livemode === 'boolean' && event.livemode !== (keyMode === 'live')) {
+    console.warn(`stripe webhook refused: ${event.livemode ? 'live' : 'test'} event, but the site uses a ${keyMode} key`);
+    return json({ error: 'Event mode does not match this site' }, 400);
+  }
+  try {
+    const claim = event.id ? await claimEvent(env, event) : 'claimed';
+    if (claim === 'done') return json({ ok: true, duplicate: true });
+    if (claim === 'busy') return json({ error: 'This event is being handled' }, 409); // Stripe asks again later
+    const result = await deliverStripeEvent(env, event, deliver);
+    if (event.id) await finishEvent(env, event);
+    return json(result);
+  } catch (e) {
+    console.error('stripe webhook delivery failed', event.type, event.id, e.message);
+    if (event.id) await failEvent(env, event, e).catch(() => {});
+    return json({ error: 'Delivery failed' }, 500);
+  }
+}
+
+/** Does what one verified event asks for. Throws if it couldn't, and is safe to run again after that. */
+async function deliverStripeEvent(env, event, { onShopOrderPaid, onGameSubmissionPaid, onPipelinePassPaid }) {
   const o = event.data?.object ?? {};
+  const at = Number(event.created) || null;
+  const invoiceSub = () => idOf(o.subscription) ?? idOf(o.parent?.subscription_details?.subscription);
   switch (event.type) {
     case 'checkout.session.completed':
     case 'checkout.session.async_payment_succeeded': {
-      if (paid(o) && o.metadata?.kind === 'shop_order' && o.metadata?.orderId && onShopOrderPaid) {
+      if (!paid(o)) return { ok: true, ignored: true };
+      if (o.metadata?.kind === 'shop_order' && o.metadata?.orderId && onShopOrderPaid) {
         await onShopOrderPaid(env, o.metadata.orderId, o);
-        return json({ ok: true, action: 'shop_order' });
+        return { ok: true, action: 'shop_order' };
       }
-      if (paid(o) && o.metadata?.kind === 'game_hosting' && o.metadata?.gameId && onGameSubmissionPaid) {
+      if (o.metadata?.kind === 'game_hosting' && o.metadata?.gameId && onGameSubmissionPaid) {
         await onGameSubmissionPaid(env, o.metadata.gameId, o);
-        return json({ ok: true, action: 'game_hosting' });
+        return { ok: true, action: 'game_hosting' };
       }
       // £2 premium pipeline run in the AI Game-Ready Optimiser (worker/api/autorig.js): marks its pass paid
-      if (paid(o) && o.metadata?.kind === 'pipeline_pass' && onPipelinePassPaid) {
+      if (o.metadata?.kind === 'pipeline_pass' && onPipelinePassPaid) {
         await onPipelinePassPaid(env, o);
-        return json({ ok: true, action: 'pipeline_pass' });
+        return { ok: true, action: 'pipeline_pass' };
       }
-      if (paid(o) && (o.metadata?.kind === 'tip' || o.metadata?.plan === 'coffee')) {
-        if (o.livemode && env.TRIALS) {
+      if (o.metadata?.kind === 'tip' || o.metadata?.plan === 'coffee') {
+        if (o.livemode) {
           const sale = { productId: 'stripe:coffee', source: 'stripe', cents: Number(o.amount_total) || 300, currency: String(o.currency || 'gbp').toUpperCase(), createdAt: new Date().toISOString() };
           await env.TRIALS.put(`site-sale:${o.id}`, JSON.stringify(sale), { metadata: sale });
         }
-        return json({ ok: true, action: 'tip' });
+        return { ok: true, action: 'tip' };
       }
-      const plan = paid(o) ? await resolveSessionPlan(env, o) : null;
-      if (!plan) return json({ ok: true, ignored: true });
+      // shop baskets are delivered on the thank-you page (basketCheckout.js)
+      const plan = o.metadata?.source === 'shop_basket' ? null : await resolveSessionPlan(env, o, { strict: true });
+      if (!plan) return { ok: true, ignored: true };
       const { key, record } = await licenceForSession(env, o);
-      if (!record.emailed && await emailKey(env, o.customer_details?.email, key, record).catch(() => false)) {
+      if (!record.emailed && await emailKey(env, o.customer_details?.email, key, record)) {
         record.emailed = true;
         await writeRecord(env, await sha256(key), record);
       }
-      return json({ ok: true, action: 'licence' });
+      return { ok: true, action: 'licence' };
     }
-    case 'invoice.paid': {
-      const sub = typeof o.subscription === 'string' ? o.subscription : o.subscription?.id ?? o.parent?.subscription_details?.subscription;
-      if (sub) await setStatusByHash(env, await env.TRIALS.get(`licsub:${sub}`), 'active');
-      return json({ ok: true });
-    }
+    case 'invoice.paid':
     case 'invoice.payment_failed': {
-      const sub = typeof o.subscription === 'string' ? o.subscription : o.subscription?.id ?? o.parent?.subscription_details?.subscription;
-      if (sub) await setStatusByHash(env, await env.TRIALS.get(`licsub:${sub}`), 'inactive');
-      return json({ ok: true });
+      const sub = invoiceSub();
+      if (sub) await setStatusByHash(env, await env.TRIALS.get(`licsub:${sub}`), event.type === 'invoice.paid' ? 'active' : 'inactive', at);
+      return { ok: true };
     }
     case 'customer.subscription.updated':
     case 'customer.subscription.deleted': {
       const status = event.type.endsWith('deleted') || !LIVE.has(o.status) ? 'inactive' : 'active';
-      await setStatusByHash(env, await env.TRIALS.get(`licsub:${o.id}`), status);
-      return json({ ok: true });
+      await setStatusByHash(env, await env.TRIALS.get(`licsub:${o.id}`), status, at);
+      return { ok: true };
     }
     case 'charge.refunded': {
-      if (!o.refunded) return json({ ok: true, ignored: 'partial refund' }); // only a full refund takes the key away
-      const pi = typeof o.payment_intent === 'string' ? o.payment_intent : o.payment_intent?.id;
-      if (pi) await setStatusByHash(env, await env.TRIALS.get(`licpi:${pi}`), 'refunded');
-      return json({ ok: true });
+      if (!o.refunded) return { ok: true, ignored: 'partial refund' }; // only a full refund takes the key away
+      const hash = await licenceHashForPayment(env, o);
+      const subscription = hash ? (await env.TRIALS.get(recKey(hash), 'json'))?.subscription : null;
+      if (subscription && await refundsOldPeriod(env, subscription, o)) return { ok: true, ignored: 'earlier period' };
+      // a subscription that keeps renewing works again from its next payment; a one-off refund is final
+      await setStatusByHash(env, hash, subscription ? 'inactive' : 'refunded', at);
+      return { ok: true };
     }
     case 'charge.dispute.created': {
       // SEC-12: suspend the licence immediately on a card dispute/chargeback, matching charge.refunded.
-      const pi = typeof o.payment_intent === 'string' ? o.payment_intent : o.payment_intent?.id;
-      if (pi) await setStatusByHash(env, await env.TRIALS.get(`licpi:${pi}`), 'disputed');
-      return json({ ok: true });
+      await setStatusByHash(env, await licenceHashForPayment(env, o), 'disputed', at);
+      return { ok: true };
     }
     default:
-      return json({ ok: true, ignored: true });
+      return { ok: true, ignored: true };
   }
 }
 

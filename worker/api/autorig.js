@@ -218,7 +218,8 @@ export async function onPipelinePassPaid(env, session) {
   const pass = String(session?.metadata?.pass || '');
   if (!PASS.test(pass)) return;
   const rec = await getPass(env, pass);
-  if (rec && rec.session === session.id && Number(session.amount_subtotal ?? session.amount_total) >= PIPELINE_RUN_PENCE) await markPaid(env, pass, rec, session);
+  if (!rec) throw new Error('Paid pipeline pass was not found'); // Stripe retries
+  if (rec.session === session.id && Number(session.amount_subtotal ?? session.amount_total) >= PIPELINE_RUN_PENCE) await markPaid(env, pass, rec, session);
 }
 
 /**

@@ -197,10 +197,16 @@ async function pushOrderToHabitat(env, order) {
   }
 }
 
-/** Called from worker/stripe.js webhook OR from /api/shop-orders/status once Stripe confirms payment. */
-export async function markShopOrderPaid(env, orderId, session = null) {
+/**
+ * Called from worker/stripe.js webhook OR from /api/shop-orders/status once Stripe confirms payment. With `strict`
+ * (the webhook) it throws when the order can't be found or handed over, so Stripe retries; the retry hands it over.
+ */
+export async function markShopOrderPaid(env, orderId, session = null, { strict = false } = {}) {
   const order = await readOrder(env, orderId);
-  if (!order) return null;
+  if (!order) {
+    if (strict) throw new Error(`Paid shop order ${orderId} was not found`);
+    return null;
+  }
   if (order.status === 'awaiting_payment') {
     order.status = 'queued_for_habitat';
     order.stage = 'Payment confirmed — dispatching to specialist workshop agent';
@@ -214,10 +220,14 @@ export async function markShopOrderPaid(env, orderId, session = null) {
       order.customerEmail = clean(session.customer_details.email, 160);
     }
     await writeOrder(env, order);
+  }
+  if (order.status === 'queued_for_habitat' && !order.habitatNotifiedAt) {
     const push = await pushOrderToHabitat(env, order);
     if (push.pushed) {
       order.habitatNotifiedAt = new Date().toISOString();
       await writeOrder(env, order);
+    } else if (strict && push.reason !== 'pull-mode') {
+      throw new Error(`Shop order ${orderId} was not accepted by the workshop (${push.status || push.error})`);
     }
   }
   return order;
