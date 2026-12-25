@@ -15,7 +15,8 @@ Names only. Never write a secret in this file. Updated as each step is built.
   - Refunds: "All sales are final" and "Your right to cancel", for the pass and for subscriptions
   - Checkout notice (`RefundNotice.js`): the 14-day right to cancel
   - Privacy: accounts, Google sign-in, sign-in emails (Resend), Turnstile, export records; the "free downloads" section still describes the old IP-based count
-- [ ] **Decide: browser extensions.** They sell a £4.99 unlock through the old checkout, which stops when `NEW_PLANS` is on, and the pass and Pro don't unlock them
+- [x] Decided 25 Dec 2026: the £4.99 unlock stays on sale for browser extensions only
+- [ ] Extensions still have an "Every tool with All Access, £39.99" button for a plan that's no longer sold. Remove it in the next extension version
 - [x] Decided 25 Dec 2026: new customers buy the Cloud API through the £50 a month plan only. Existing customers keep theirs
 
 ## Stripe, live mode (needs the owner's OK)

@@ -192,6 +192,13 @@ test('founder: reopening checkout keeps one place, and the old checkout’s late
   assert.ok(both.some((r) => r.url));
 });
 
+test('the £4.99 unlock stays on sale for browser extensions only', async () => {
+  const s = shop(); s.env.PRICE_SINGLE_TOOL = 'price_tool';
+  const go = async (query) => (await handleCheckout(new Request(`${ORIGIN}/checkout?${query}`), s.env, new Set(['reduce-polys', 'inspect-glb', 'retarget-baker']))).headers.get('Location');
+  assert.equal(await go('plan=tool&tool=reduce-polys&from=extension'), 'https://checkout.stripe.com/x');
+  for (const q of ['plan=tool&tool=reduce-polys', 'plan=tool&tool=reduce-polys&from=/reduce-polys', 'plan=tool&tool=retarget-baker&from=extension', 'plan=allaccess&tool=reduce-polys&from=extension']) assert.match(await go(q), /\/account\?plans=1$/, q);
+});
+
 test('switching the new plans off restores the old checkout and keeps what was bought', async () => {
   const s = shop(); await s.buy('a', 'pass'); await s.event('checkout.session.completed', s.pay());
   const old = (env, plan) => handleCheckout(new Request(`${ORIGIN}/checkout?plan=${plan}&tool=x`), env);

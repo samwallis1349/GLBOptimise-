@@ -38,6 +38,7 @@
 
 import { bump } from './api/stats.js';
 import { newPlansOn, planEvent } from './accountPlans.js';
+import { EXTENSIONS } from '../src/shared/config/extensions.js';
 import { claimEvent, failEvent, finishEvent } from './stripeEvents.js';
 
 const STRIPE_API = 'https://api.stripe.com/v1';
@@ -428,6 +429,10 @@ export function shopOrigin(request, env = {}) {
 }
 
 /** GET /checkout?plan=…&tool=…: makes a Checkout Session and sends the buyer to it. */
+/** The pass and Pro don't cover the browser extensions, so their own £4.99 unlock stays on sale (extensions' panel.js links here). */
+const EXTENSION_TOOLS = new Set(EXTENSIONS.flatMap((e) => e.tools));
+const forExtension = (plan, params) => plan.id === 'tool' && params.get('from') === 'extension' && EXTENSION_TOOLS.has(params.get('tool'));
+
 export async function handleCheckout(request, env, toolIds = null) {
   const url = new URL(request.url);
   const origin = shopOrigin(request, env);
@@ -436,7 +441,7 @@ export async function handleCheckout(request, env, toolIds = null) {
   const plan = planId ? STRIPE_PLANS[planId] : null;
   if (!plan) return back('unknown-plan');
   // replaced by the pass and Pro (accountPlans.js); keys already bought keep working
-  if (newPlansOn(env) && ['tool', 'fullaccess', 'allaccess', 'sitepack'].includes(plan.id)) return Response.redirect(`${origin}/account?plans=1`, 303);
+  if (newPlansOn(env) && ['tool', 'fullaccess', 'allaccess', 'sitepack'].includes(plan.id) && !forExtension(plan, url.searchParams)) return Response.redirect(`${origin}/account?plans=1`, 303);
   const needsTool = plan.id === 'tool' || plan.id === 'desktop';
   const tool = needsTool ? url.searchParams.get('tool') : null;
   if (needsTool && (!tool || (toolIds && !toolIds.has(tool)))) return back('pick-a-tool');
