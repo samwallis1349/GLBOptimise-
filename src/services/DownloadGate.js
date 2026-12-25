@@ -7,7 +7,7 @@ import { exportAllowance, exportId, exportsOn, finishExport, forgetExportId, loa
 import { accountUnlocks, loadUser } from './AccountService.js';
 import { trackFunnel, watchCheckoutClicks } from './FunnelService.js';
 import { emitSitePulse } from './SitePulseBus.js';
-import { recordItemDownload, recordToolDownload } from './UsageService.js';
+import { recordItemDownload, recordStep, recordToolDownload } from './UsageService.js';
 
 /**
  * Every download from a tool spends one of its free uses (services/UsesService.js; 14 Nov 2026). Rather than edit
@@ -51,8 +51,9 @@ function recordAnchorDownload(anchor) {
     ? ''
     : rawHref.split(/[?#]/)[0];
   const fileName = (rawName && rawName !== 'true' ? rawName : pathPart.split('/').pop() || '').trim();
-  const base = fileName.replace(/\.[^.]+$/, '') || 'download';
   const pagePath = typeof location !== 'undefined' ? location.pathname : '';
+  // made on the page, perhaps from the visitor's own file: count the page, never the file's name
+  const base = pathPart ? fileName.replace(/\.[^.]+$/, '') || 'download' : `made on ${pagePath}`;
   let category = 'Site Download';
   let prefix = 'site';
   if (/^\/extensions\/|extension/i.test(pathPart)) { category = 'Browser Extension'; prefix = 'ext'; }
@@ -62,7 +63,24 @@ function recordAnchorDownload(anchor) {
   else if (/^\/shop\b/i.test(pagePath)) { category = 'Shop Asset'; prefix = 'shop'; }
   const slug = base.toLowerCase().replace(/[^a-z0-9._-]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 90) || 'file';
   const pretty = base.replace(/[-_]+/g, ' ').replace(/\b\w/g, (c) => c.toUpperCase()).slice(0, 100);
-  recordItemDownload(`${prefix}:${slug}`, { name: pretty || fileName || slug, category });
+  recordItemDownload(`${prefix}:${slug}`, { name: pretty || slug, category });
+}
+
+// Steps towards a purchase (shared/config/steps.js). Files saved together are one export.
+let batchClicked = null; // the press that opened the batch prompt was counted; its ZIP isn't another
+function countClick(tool) {
+  if (batchClicked === tool.id) { batchClicked = null; return; }
+  recordStep('export_clicked');
+}
+let lastDirect = 0;
+/** An export that needed no permission: a free tool, a licence key, or the old free downloads. */
+function countDirect(tool) {
+  const now = Date.now();
+  const same = now - lastDirect < SAME_USE_MS;
+  lastDirect = now;
+  if (same) return;
+  countClick(tool);
+  recordStep('export_completed');
 }
 
 /** Decides one download from the tool on screen: true lets it through (spending a use), false shows the pricing block. */
@@ -75,12 +93,13 @@ function allow(anchor = null) {
   return allowHere(tool, anchor);
 }
 /** The old rules: used while the new plans are off, and for free tools and licence keys at any time. */
-function allowHere(tool, anchor = null) {
+function allowHere(tool, anchor = null, counted = false) {
   if (!tool) {
     recordAnchorDownload(anchor);
     return true;
   }
   if (isUnlocked(tool.id)) {
+    if (!counted) countDirect(tool);
     recordToolDownload(tool.id);
     emitSitePulse({ type: 'download', label: `Saved from ${tool.name}`, toolId: tool.id, category: tool.category, intensity: 1.0 });
     return true;
@@ -89,10 +108,13 @@ function allowHere(tool, anchor = null) {
   if (lastSpend.toolId === tool.id && now - lastSpend.at < SAME_USE_MS) return true; // part of the same save
   if (usesLeft(tool.id) <= 0) {
     if (usesSyncBlocked()) initUses(true);
+    if (!counted) countClick(tool);
+    recordStep('limit_reached');
     showPricing(tool);
     return false;
   }
   lastSpend = { toolId: tool.id, at: now };
+  if (!counted) countDirect(tool);
   spent(tool);
   return true;
 }
@@ -183,14 +205,17 @@ function decide(tool, name, size) {
   }
   const mine = { toolId: tool.id, name, first: now, last: now, settled: false };
   group = mine;
+  countClick(tool);
+  let done = false;
+  const counting = (go) => go && { saved(ok) { if (ok && !done) { done = true; recordStep('export_completed'); } go.saved(ok); } };
   mine.answer = size.then((bytes) => permission(tool, `${tool.id}|${name}|${bytes}`)).catch((err) => { console.error('[export]', err); say('Something went wrong. Please try that export again.'); return null; })
-    .then((r) => { mine.settled = true; mine.last = Date.now(); if (!r && group === mine) group = null; return r; });
+    .then(counting).then((r) => { mine.settled = true; mine.last = Date.now(); if (!r && group === mine) group = null; return r; });
   return mine.answer;
 }
 
 async function permission(tool, key) {
   if (exportsOn() === null) await loadExports();
-  if (exportsOn() === false || unlockedHere(tool.id)) return allowHere(tool) ? { saved() {} } : null;
+  if (exportsOn() === false || unlockedHere(tool.id)) return allowHere(tool, null, true) ? { saved() {} } : null;
   const passed = (r, id = null) => {
     recordToolDownload(tool.id);
     emitSitePulse({ type: 'download', label: `Saved from ${tool.name}`, toolId: tool.id, category: tool.category, intensity: 1.0 });
@@ -217,6 +242,7 @@ async function permission(tool, key) {
       const fromPack = pack();
       if (fromPack) return fromPack;
       await loadUser({ force: true }); // a pass that has just run out no longer counts as unlimited here either
+      recordStep('limit_reached');
       const { askForPlan } = await import('../shared/components/ExportPrompt.js');
       if (!await askForPlan({ tool })) return null;
       if (unlockedHere(tool.id)) return passed(null);
@@ -238,7 +264,10 @@ export async function allowBatch(files) {
   if (exportsOn() === null) await loadExports();
   if (!exportsOn() || isUnlocked(tool.id) || sitePackDownloadsLeft() > 0) return true;
   const { askForPlan } = await import('../shared/components/ExportPrompt.js');
-  return askForPlan({ tool, files });
+  countClick(tool);
+  const yes = await askForPlan({ tool, files });
+  batchClicked = yes ? tool.id : null;
+  return yes;
 }
 
 /** A short note in the corner. */
@@ -354,6 +383,7 @@ export function installDownloadGate() {
       return;
     }
     if (type === 'assetbench:download' && tool) {
+      countDirect(tool);
       recordToolDownload(tool.id);
       emitSitePulse({ type: 'download', label: `Saved from ${tool.name}`, toolId: tool.id, category: tool.category, intensity: 1.0 });
       return;
@@ -362,10 +392,11 @@ export function installDownloadGate() {
       const now = Date.now();
       if (!(lastSpend.toolId === tool.id && now - lastSpend.at < SAME_USE_MS)) {
         lastSpend = { toolId: tool.id, at: now };
+        countDirect(tool);
         spent(tool);
       }
     }
-    if (type === 'assetbench:locked' && tool) showPricing(tool);
+    if (type === 'assetbench:locked' && tool) { countClick(tool); recordStep('limit_reached'); showPricing(tool); }
     tell(e.source);
   });
   // Keep frames up to date when counts change (fresh numbers from the Worker, a key entered).

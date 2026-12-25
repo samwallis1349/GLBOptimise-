@@ -3,6 +3,8 @@
  * Google opens in its own small window and emailed links in another tab, and this tab hears about it, so a loaded
  * model stays exactly as it was.
  */
+import { recordStep } from './UsageService.js';
+
 const CHANGED = 'ab:account';
 let user = null;
 let loading = null;
@@ -68,6 +70,7 @@ export const plansOnSale = () => call('/api/account/plans');
 export async function buyPlan(plan, { expectFounder = false } = {}) {
   const r = await call('/api/account/checkout', { plan });
   if (expectFounder && !r.founder) throw Object.assign(new Error('The last founder place has just gone. Pro is now £79 a year. Press the button again if you’d like it.'), { founderGone: true });
+  recordStep('checkout_started');
   return r;
 }
 export async function confirmPlan(session) {

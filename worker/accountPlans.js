@@ -12,6 +12,7 @@
  * as it was; plans already bought keep working either way. Price IDs: PRICE_PASS_7DAY, PRICE_PRO_MONTHLY,
  * PRICE_PRO_YEARLY, PRICE_FOUNDER_YEARLY.
  */
+import { countStep } from './steps.js';
 import { STRIPE_PLANS, stripe } from './stripe.js';
 
 const HOUR = 3600_000;
@@ -190,7 +191,8 @@ async function deliverPlan(env, session, now = Date.now()) {
   } else {
     await env.DB.prepare('INSERT INTO passes (session_id, payment_intent, user_id, paid_at) VALUES (?1, ?2, ?3, ?4) ON CONFLICT DO NOTHING').bind(session.id, idOf(session.payment_intent), userId, now).run();
   }
-  await env.DB.prepare('UPDATE billing_customers SET open_session = NULL WHERE user_id = ?1 AND open_session = ?2').bind(userId, session.id).run();
+  // only one of the event, its repeats and the buyer coming back finds it still open, so a payment is counted once
+  if (await env.DB.prepare('UPDATE billing_customers SET open_session = NULL WHERE user_id = ?1 AND open_session = ?2 RETURNING user_id').bind(userId, session.id).first()) await countStep(env, 'payment_completed');
   // Sales for the owner's /api/stats (amount and currency only)
   if (session.livemode) {
     const sale = { productId: `stripe:${session.metadata.plan}`, source: 'stripe', cents: Number(session.amount_total) || 0, currency: String(session.currency || 'gbp').toUpperCase(), createdAt: new Date(now).toISOString() };

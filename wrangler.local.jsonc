@@ -19,6 +19,7 @@
     "GOOGLE_CLIENT_ID": "446106058477-5611lpncp0034ools3m35o5nno8og8q9.apps.googleusercontent.com",
     // Stripe TEST MODE prices (scripts/stripe-test-plans.mjs)
     "NEW_PLANS": "on",
+    "STATS_KEY": "local-stats", // this PC only: opens the owner numbers at /backroom
     "PRICE_PASS_7DAY": "price_1Uqgg9DI4yFTZUk4rGjFO68g",
     "PRICE_PRO_MONTHLY": "price_1UqggADI4yFTZUk4DjTfRQmg",
     "PRICE_PRO_YEARLY": "price_1UqggADI4yFTZUk4bxs553o1",

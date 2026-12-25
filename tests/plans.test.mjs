@@ -192,6 +192,15 @@ test('founder: reopening checkout keeps one place, and the old checkout’s late
   assert.ok(both.some((r) => r.url));
 });
 
+test('a payment is counted once, however often Stripe or the buyer reports it', async () => {
+  const s = shop(); let paid = 0;
+  s.env.USAGE = { idFromName: (n) => n, get: () => ({ fetch: async (url, init) => { if (JSON.parse(init.body).step === 'payment_completed') paid += 1; return Response.json({ ok: true }); } }) };
+  await s.buy('a', 'pass'); const done = s.pay();
+  await Promise.all([s.event('checkout.session.completed', done), confirmCheckout(s.env, { id: 'a' }, done.id), s.event('checkout.session.async_payment_succeeded', done)]);
+  await confirmCheckout(s.env, { id: 'a' }, done.id);
+  assert.equal(paid, 1);
+});
+
 test('the £4.99 unlock stays on sale for browser extensions only', async () => {
   const s = shop(); s.env.PRICE_SINGLE_TOOL = 'price_tool';
   const go = async (query) => (await handleCheckout(new Request(`${ORIGIN}/checkout?${query}`), s.env, new Set(['reduce-polys', 'inspect-glb', 'retarget-baker']))).headers.get('Location');

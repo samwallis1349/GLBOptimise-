@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import worker, { UsageCounter } from '../worker/index.js';
+import { countStep } from '../worker/steps.js';
 import { TOOLS, POPULARITY_ORDER, getOrderedTools } from '../src/shared/config/tools.js';
 import { placeAtRowStart, placePairTogether, rankByUsage, rotateRow } from '../src/services/UsageService.js';
 
@@ -108,7 +109,7 @@ function memoryUsage(env) {
   const storage = {
     async get(key) { return store.get(key); },
     async put(key, value) { if (typeof key === 'object') for (const [k, v] of Object.entries(key)) store.set(k, v); else store.set(key, value); },
-    async list() { return new Map([...store].sort()); },
+    async list({ prefix = '' } = {}) { return new Map([...store].filter(([k]) => k.startsWith(prefix)).sort()); },
   };
   const counter = new UsageCounter({ storage }, env);
   return { idFromName: (name) => name, get: () => ({ fetch: (url, init) => counter.fetch(new Request(url, init)) }) };
@@ -167,6 +168,23 @@ test('the Durable Object counter tracks per-tool downloads, item downloads, and 
   assert.equal(body.itemDownloads['anim:benchbot-poses'].count, 1);
   assert.equal(body.byDay.at(-1).downloads, 5);
   assert.equal(body.last24h.downloads, 5);
+});
+
+test('steps to a purchase: names only, owner only, and payments never come from a browser', async () => {
+  const env = { TRIALS: memoryKv(), STATS_KEY: 'k' };
+  env.USAGE = memoryUsage(env);
+  const step = (name, ip = '1.1.1.1', ua = UA['User-Agent']) => worker.fetch(new Request('https://x.test/api/usage', { method: 'POST', headers: { 'User-Agent': ua, 'CF-Connecting-IP': ip }, body: JSON.stringify({ kind: 'step', step: name, file: 'secret-model.glb', tool: 'reduce-polys' }) }), env);
+  await worker.fetch(hit('reduce-polys', 'open'), env); await worker.fetch(hit('reduce-polys', 'run'), env);
+  for (const name of ['export_clicked', 'signed_in', 'export_completed', 'checkout_started']) assert.equal((await step(name)).status, 200);
+  await step('limit_reached'); await step('limit_reached'); await step('limit_reached', '2.2.2.2');
+  await step('export_clicked', '3.3.3.3', 'Googlebot/2.1');
+  for (const bad of ['payment_completed', 'tool_opened', 'nope', undefined]) assert.equal((await step(bad)).status, 400);
+  await countStep(env, 'payment_completed');
+  const stats = await (await worker.fetch(new Request('https://x.test/api/stats', { headers: { Authorization: 'Bearer k' } }), env)).json();
+  assert.deepEqual(stats.journey.steps, { tool_opened: 1, file_loaded: 1, export_clicked: 1, signed_in: 1, export_completed: 1, limit_reached: 2, checkout_started: 1, payment_completed: 1 });
+  assert.equal((await worker.fetch(new Request('https://x.test/api/stats'), env)).status, 401);
+  const open = await (await worker.fetch(new Request('https://x.test/api/usage'), env)).text();
+  assert.doesNotMatch(open, /payment|checkout|secret-model/, 'the public counts say nothing about sales or files');
 });
 
 test('a paused tool is left out of the grids and lists', () => {

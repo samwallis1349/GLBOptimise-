@@ -1,3 +1,4 @@
+import { hasConsent } from './ConsentService.js';
 import { isAdminLicense } from './LicenseService.js';
 import { emitSitePulse } from './SitePulseBus.js';
 
@@ -11,7 +12,7 @@ export function trackFunnel(event) {
   try {
     emitSitePulse({ type: 'funnel', label: `Funnel · ${String(event).replace(/_/g, ' ')}`, intensity: 1.05 });
     if (typeof navigator !== 'undefined' && (navigator.webdriver || /bot|crawl|spider|headless|lighthouse/i.test(navigator.userAgent))) return;
-    if (isAdminLicense()) return;
+    if (isAdminLicense() || !hasConsent('analytics')) return;
     fetch('/api/v1/track', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ event }), keepalive: true }).catch(() => {});
   } catch {
     /* counting must never get in the way */

@@ -177,7 +177,7 @@ function page(cfg, { title, body, script = '', status = 200, cookies = [] }) {
       'Referrer-Policy': 'same-origin', // the link's token must not leave in a Referer, and our own form still sends its Origin
       'X-Frame-Options': 'DENY',
       'X-Robots-Tag': 'noindex',
-      'Content-Security-Policy': `default-src 'none'; style-src 'nonce-${nonce}'; script-src 'nonce-${nonce}'; form-action 'self'; base-uri 'none'; frame-ancestors 'none'`,
+      'Content-Security-Policy': `default-src 'none'; style-src 'nonce-${nonce}'; script-src 'nonce-${nonce}'; connect-src 'self'; form-action 'self'; base-uri 'none'; frame-ancestors 'none'`,
     },
   }), cookies);
 }
@@ -194,6 +194,8 @@ const OUTCOME = {
  * The end of a sign-in. Tells the tab the visitor came from; if one answers, this window closes and their work is
  * untouched, otherwise it goes on to the page they started from.
  */
+// one more sign-in for the owner's totals: the step's name only, and not if the visitor switched Analytics off
+const COUNT_SIGN_IN = "try{var a=JSON.parse(localStorage.getItem('assetbench_consent_v1')||'null');if(!navigator.webdriver&&!(a&&a.analytics===false))fetch('/api/usage',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({kind:'step',step:'signed_in'}),keepalive:true}).catch(function(){})}catch(e){}";
 function finish(cfg, outcome, returnTo, cookies = []) {
   const [title, text] = OUTCOME[outcome];
   const go = JSON.stringify(returnTo).replace(/</g, '\\u003c');
@@ -201,7 +203,7 @@ function finish(cfg, outcome, returnTo, cookies = []) {
     title,
     cookies,
     body: `<p>${esc(text)}</p><a class="go" href="${esc(returnTo)}">Continue to Asset Bench</a>`,
-    script: `var heard=false;try{var c=new BroadcastChannel('ab-auth');c.onmessage=function(e){if(e.data&&e.data.type==='here'){heard=true;window.close()}};c.postMessage({type:'done',outcome:'${outcome}'})}catch(e){}${outcome === 'ok' ? `setTimeout(function(){if(!heard)location.replace(${go})},900)` : ''}`,
+    script: `var heard=false;try{var c=new BroadcastChannel('ab-auth');c.onmessage=function(e){if(e.data&&e.data.type==='here'){heard=true;window.close()}};c.postMessage({type:'done',outcome:'${outcome}'})}catch(e){}${outcome === 'ok' ? `${COUNT_SIGN_IN}setTimeout(function(){if(!heard)location.replace(${go})},900)` : ''}`,
   });
 }
 

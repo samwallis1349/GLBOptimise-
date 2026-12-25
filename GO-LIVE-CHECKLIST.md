@@ -15,6 +15,7 @@ Names only. Never write a secret in this file. Updated as each step is built.
   - Refunds: "All sales are final" and "Your right to cancel", for the pass and for subscriptions
   - Checkout notice (`RefundNotice.js`): the 14-day right to cancel
   - Privacy: accounts, Google sign-in, sign-in emails (Resend), Turnstile, export records; the "free downloads" section still describes the old IP-based count
+  - Privacy, "Tool usage counts": now also daily totals for exports, sign-ins, limits reached, checkouts and payments (step name only). It says "at most once a day per tool", but opens count once per 30 minutes
 - [x] Decided 25 Dec 2026: the £4.99 unlock stays on sale for browser extensions only
 - [ ] Extensions still have an "Every tool with All Access, £39.99" button for a plan that's no longer sold. Remove it in the next extension version
 - [x] Decided 25 Dec 2026: new customers buy the Cloud API through the £50 a month plan only. Existing customers keep theirs
@@ -35,6 +36,7 @@ Names only. Never write a secret in this file. Updated as each step is built.
 - [ ] Privacy policy: say that signed-in exports are recorded as a tool name, a random ID and a date (kept about 100 days), and that a coded form of a deleted account's email is kept until the month ends
 - [ ] Set `NEW_PLANS` to `on` and deploy. This also turns on the 10 exports a month
 - [ ] Check real Google, emailed link, Turnstile, the www redirect and one checkout page
+- [ ] Check the step totals go up: /backroom, Stats Key, then your live `STATS_KEY`
 - [ ] Once the owner confirms the redirect works: make it permanent in Cloudflare, leaving out `/api`
 
 ## Undo

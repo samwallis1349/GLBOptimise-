@@ -98,6 +98,12 @@ export function recordToolRun(toolId) {
   report(toolId, 'run').catch(() => {});
 }
 
+/** Counts one step towards a purchase (shared/config/steps.js): its name and nothing else. Fire-and-forget. */
+export function recordStep(step) {
+  if (!shouldCount()) return;
+  fetch(USAGE_API, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ kind: 'step', step }), keepalive: true }).catch(() => {});
+}
+
 const lastDownloadAt = new Map();
 /** Records one file download/export from a tool. Fire-and-forget. */
 export function recordToolDownload(toolId) {

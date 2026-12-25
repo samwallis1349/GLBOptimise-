@@ -39,6 +39,8 @@ import { handleCheckout, handleCheckoutResult, handleStripeWebhook, handleLicens
 import { cleanUpAuth, handleAuth } from './auth.js';
 import { handleAccount } from './account.js';
 import { cleanUpExports, handleExports } from './exports.js';
+import { addStep, countStep, readSteps, sumSteps } from './steps.js';
+import { BROWSER_STEPS } from '../src/shared/config/steps.js';
 import { handleBasketApi } from './basketCheckout.js';
 import { handleShopOrdersApi, markShopOrderPaid } from './shopOrders.js';
 import { handleApiBillingEvent, isApiProduct } from './api/billing.js';
@@ -57,7 +59,7 @@ const USAGE_CACHE_SECONDS = 60;
 const USAGE_KINDS = new Set(['open', 'run', 'download']);
 const ITEM_DOWNLOAD_ID = /^[a-z0-9][a-z0-9._:/-]{0,118}$/i;
 // Same visitor + tool within this window counts once: an open is one visit (30 min), a run one file batch (10 s), a download one save (4 s).
-const USAGE_DEDUPE_MS = { open: 30 * 60 * 1000, run: 10 * 1000, download: 4 * 1000, item_download: 4 * 1000 };
+const USAGE_DEDUPE_MS = { open: 30 * 60 * 1000, run: 10 * 1000, download: 4 * 1000, item_download: 4 * 1000, step: 1000, limit_reached: 30 * 60 * 1000 };
 // Crawlers, link previews and headless browsers render tool pages and would count as opens.
 const BOT_UA = /bot|crawl|spider|slurp|preview|fetch|headless|lighthouse|pagespeed|phantom|puppeteer|playwright|selenium|python|curl|wget|httpclient|axios|node-fetch|go-http|java\//i;
 const TRIAL_PREFIX = 'trial:';
@@ -248,6 +250,13 @@ async function handleUsage(request, env, ctx) {
       }
       return json({ ok: true });
     }
+    if (kind === 'step') {
+      if (!BROWSER_STEPS.has(body?.step)) return json({ error: 'Unknown step' }, 400);
+      if (!ua || BOT_UA.test(ua)) return json({ ok: true });
+      const ip = request.headers.get('CF-Connecting-IP');
+      await countStep(env, body.step, ip ? await hashKey(`${ip}|${ua}`, env.TRIAL_SALT || 'assetbench-usage') : null);
+      return json({ ok: true });
+    }
     const tool = body?.tool;
     if (!TOOL_IDS.has(tool) || !USAGE_KINDS.has(kind)) return json({ error: 'Unknown tool' }, 400);
     if (!ua || BOT_UA.test(ua)) return json({ ok: true }); // not counted
@@ -330,7 +339,7 @@ export class UsageCounter {
     const now = Date.now();
     const key = `${kind}|${tool}|${visitor}`;
     const last = this.recent.get(key);
-    if (last && now - last < USAGE_DEDUPE_MS[kind]) return true;
+    if (last && now - last < (USAGE_DEDUPE_MS[tool] ?? USAGE_DEDUPE_MS[kind])) return true;
     this.recent.set(key, now);
     if (this.recent.size > 20000) {
       for (const [k, t] of this.recent) if (now - t > USAGE_DEDUPE_MS.open) this.recent.delete(k);
@@ -394,6 +403,12 @@ export class UsageCounter {
       ]);
       return json({ ok: true });
     }
+    if (pathname === '/step' && request.method === 'POST') {
+      const { step, visitor } = await request.json();
+      if (!this.seenRecently('step', step, visitor)) await addStep(this.storage, step);
+      return json({ ok: true });
+    }
+    if (pathname === '/steps') return json(await sumSteps(this.storage, Math.min(400, Math.max(1, Number(new URL(request.url).searchParams.get('days')) || 30))));
     if (pathname === '/counts') {
       const all = await this.storage.list();
       const opens = {};
@@ -569,6 +584,7 @@ async function handleStats(request, env) {
     active: since(4 * DAY_MS), // trials still running (4-day trial)
     days,
     undated: unknown,
+    journey: await readSteps(env, 30),
     sales: { count: saleCount, amounts: [...sales].map(([currency, cents]) => ({ currency, cents })) },
     now,
   });

@@ -10,6 +10,7 @@
 
 import './backroom.css';
 import { TOOLS, getCategoryById } from '../../shared/config/tools.js';
+import { STEPS } from '../../shared/config/steps.js';
 import { navigate } from '../../app/router.js';
 import { emitSitePulse, getRecentPulses, onSitePulse, PULSE_TYPES } from '../../services/SitePulseBus.js';
 import { cachedUsageCounts, cachedUsageRuns } from '../../services/UsageService.js';
@@ -24,6 +25,13 @@ function esc(s) {
 function fmtTime(ts) {
   const d = new Date(ts || Date.now());
   return d.toLocaleTimeString('en-GB', { hour12: false, hour: '2-digit', minute: '2-digit', second: '2-digit' });
+}
+
+/** Owner only: each step from opening a tool to paying, last 30 days. They count events, not people. */
+function journeyHtml(j) {
+  if (!j) return '';
+  return `<table class="br-journey"><caption>From opening a tool to paying: ${j.since ? `last ${j.days} days, counted since ${esc(j.since)}` : 'nothing counted yet'}</caption>
+    ${STEPS.map(([id, label]) => `<tr><th scope="row">${label}</th><td>${fmtNum(j.steps?.[id])}</td></tr>`).join('')}</table>`;
 }
 
 function fmtNum(n) {
@@ -428,6 +436,7 @@ export function render(container) {
         <span><b>${fmtNum(stats.last7)}</b> 7d</span>
         <span><b>${fmtNum(stats.total)}</b> visitors</span>
         <span><b>${fmtNum(stats.sales?.count)}</b> sales${salesTotal ? ` (${esc(salesTotal)})` : ''}</span>
+        ${journeyHtml(stats.journey)}
       `;
       keyStatusEl.textContent = 'Connected to live /api/stats.';
       keyDrawerEl.hidden = true;
