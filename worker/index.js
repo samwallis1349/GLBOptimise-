@@ -41,8 +41,9 @@ import { handleAccount } from './account.js';
 import { cleanUpExports, handleExports } from './exports.js';
 import { addStep, countStep, readSteps, sumSteps } from './steps.js';
 import { BROWSER_STEPS } from '../src/shared/config/steps.js';
-import { handleBasketApi } from './basketCheckout.js';
-import { handleShopOrdersApi, markShopOrderPaid } from './shopOrders.js';
+import { deliverBasketOrder, handleBasketApi } from './basketCheckout.js';
+import { deliverShopOrder, handleShopOrdersApi } from './shopOrders.js';
+import { deliverPackOrder, PACK_LINK_ID } from './packs.js';
 import { handleApiBillingEvent, isApiProduct } from './api/billing.js';
 import { handleVaultApi, serveVault, serveShop, serveSitemap } from './vault.js';
 import { handleDesktopApi } from './desktop.js';
@@ -68,6 +69,7 @@ const LICENSE_PRODUCT_ID = 1420844;
 const SINGLE_TOOL_PRODUCT_ID = 1420925;
 const BACKFILL_PER_CALL = 200; // older trial records without metadata, upgraded a few at a time
 const DAY_MS = 86_400_000;
+const VISIT_DAYS_KEPT = 400;
 
 function trialPrefix(env) {
   return env.TRIAL_GENERATION ? `${TRIAL_PREFIX}${env.TRIAL_GENERATION}:` : TRIAL_PREFIX;
@@ -114,56 +116,27 @@ function json(body, status = 200) {
   return new Response(JSON.stringify(body), { status, headers: JSON_HEADERS });
 }
 
-const MIN_TRIAL_EPOCH = Date.UTC(2026, 0, 1);
-const TRIAL_WINDOW_MS = 4 * DAY_MS;
-const MAX_CLIENT_AGE_MS = 365 * DAY_MS;
-
-async function handleTrial(request, env) {
+/**
+ * New visitors: adds one to today's total in the UsageCounter, and stores nothing about who it was. The browser asks
+ * once, and only while Analytics is on (services/VisitService.js).
+ */
+async function handleVisit(request, env) {
   if (request.method !== 'POST') return json({ error: 'Method not allowed' }, 405);
+  const ua = request.headers.get('User-Agent') || '';
+  if (ua && !BOT_UA.test(ua) && env.USAGE) await usageStub(env).fetch('https://usage/visit', { method: 'POST' });
+  return json({ ok: true });
+}
 
+/**
+ * Tabs opened before 26 Dec 2026 still ask for a first-visit time. They get an answer, nothing is stored, and the old
+ * 10-year cookie is removed. The `trial:` records from before stay only for the owner's stats (handleStats).
+ */
+async function handleOldTrial(request) {
+  if (request.method !== 'POST') return json({ error: 'Method not allowed' }, 405);
   const now = Date.now();
-  const minValid = Math.max(MIN_TRIAL_EPOCH, now - MAX_CLIENT_AGE_MS);
-  const body = await request.json().catch(() => ({}));
-  const clientStart = Number(body?.startedAt);
-  const validClientStart = Number.isFinite(clientStart) && clientStart >= minValid && clientStart <= now ? clientStart : null;
-
-  // Read cookie backup if present
-  const cookieHeader = request.headers.get('Cookie') || '';
-  const cookieMatch = cookieHeader.match(/(?:^|;\s*)__ab_trial=([0-9]+)/);
-  const cookieStart = cookieMatch ? Number(cookieMatch[1]) : null;
-  const validCookieStart = Number.isFinite(cookieStart) && cookieStart >= minValid && cookieStart <= now ? cookieStart : null;
-
-  const ip = request.headers.get('CF-Connecting-IP');
-  const salt = env.TRIAL_SALT || 'assetbench-trial';
-
-  if (!ip || !env.TRIALS) {
-    // No IP (local dev) or KV not bound — fall back to the browser's own clock, cookie, or now.
-    const startedAt = Math.min(...[validClientStart, validCookieStart, now].filter(Boolean));
-    const res = json({ startedAt, now });
-    res.headers.set('Set-Cookie', `__ab_trial=${startedAt}; Path=/; Max-Age=315360000; SameSite=Lax; Secure`);
-    return res;
-  }
-
-  const ipKey = `${trialPrefix(env)}${await hashIp(ip, salt)}`;
-  const storedIpStart = Number(await env.TRIALS.get(ipKey)) || null;
-
-  // Only allow an active (non-expired) client/cookie timestamp to backdate a
-  // shared network IP record, preventing an attacker from sending { startedAt: 1 }
-  // to expire the trial for everyone on the same office/VPN/carrier subnet.
-  const activeClientStart = validClientStart && validClientStart >= now - TRIAL_WINDOW_MS ? validClientStart : null;
-  const activeCookieStart = validCookieStart && validCookieStart >= now - TRIAL_WINDOW_MS ? validCookieStart : null;
-  const ipStart = Math.min(...[storedIpStart, activeCookieStart, activeClientStart, now].filter(Boolean));
-
-  if (ipStart !== storedIpStart) {
-    // No expiry: one trial per visitor, ever.
-    await env.TRIALS.put(ipKey, String(ipStart), { metadata: { startedAt: ipStart } });
-  }
-
-  // Earliest anchor wins for this visitor: IP store, cookie, localStorage, or now.
-  const startedAt = Math.min(...[ipStart, validCookieStart, validClientStart, now].filter(Boolean));
-
-  const res = json({ startedAt, now });
-  res.headers.set('Set-Cookie', `__ab_trial=${startedAt}; Path=/; Max-Age=315360000; SameSite=Lax; Secure`);
+  const start = Number((await request.json().catch(() => ({})))?.startedAt);
+  const res = json({ startedAt: start > 0 && start <= now ? start : now, now });
+  res.headers.set('Set-Cookie', '__ab_trial=; Path=/; Max-Age=0; SameSite=Lax; Secure');
   return res;
 }
 
@@ -176,6 +149,7 @@ async function handleTrial(request, env) {
  */
 const USES_PREFIX = 'uses:';
 const USES_COOKIE = '__ab_uses';
+const USES_COOKIE_SECONDS = 365 * 24 * 3600; // was 10 years; restarts with each count
 function parseUsesCookie(request, clean) {
   try {
     const raw = request.headers.get('Cookie') || '';
@@ -190,7 +164,7 @@ function parseUsesCookie(request, clean) {
 function serializeUsesCookie(counts) {
   const entries = Object.entries(counts).filter(([, n]) => n > 0).slice(0, 48);
   const val = encodeURIComponent(JSON.stringify(Object.fromEntries(entries)));
-  return `${USES_COOKIE}=${val}; Path=/; Max-Age=315360000; SameSite=Lax; Secure; HttpOnly`;
+  return `${USES_COOKIE}=${val}; Path=/; Max-Age=${USES_COOKIE_SECONDS}; SameSite=Lax; Secure; HttpOnly`;
 }
 async function handleUses(request, env) {
   if (request.method !== 'POST') return json({ error: 'Method not allowed' }, 405);
@@ -409,6 +383,21 @@ export class UsageCounter {
       return json({ ok: true });
     }
     if (pathname === '/steps') return json(await sumSteps(this.storage, Math.min(400, Math.max(1, Number(new URL(request.url).searchParams.get('days')) || 30))));
+    if (pathname === '/visit' && request.method === 'POST') {
+      const key = `visit:${new Date().toISOString().slice(0, 10)}`;
+      const count = (await this.storage.get(key)) ?? 0;
+      await this.storage.put(key, count + 1);
+      if (!count) { // first of the day: drop totals past their time
+        const oldest = `visit:${new Date(Date.now() - VISIT_DAYS_KEPT * DAY_MS).toISOString().slice(0, 10)}`;
+        const old = await this.storage.list({ prefix: 'visit:', end: oldest });
+        if (old.size) await this.storage.delete([...old.keys()].slice(0, 128));
+      }
+      return json({ ok: true });
+    }
+    if (pathname === '/visits') {
+      const all = await this.storage.list({ prefix: 'visit:' });
+      return json(Object.fromEntries([...all].map(([key, n]) => [key.slice(6), n])));
+    }
     if (pathname === '/counts') {
       const all = await this.storage.list();
       const opens = {};
@@ -560,8 +549,16 @@ async function handleStats(request, env) {
   const dayOf = (ms) => new Date(ms).toISOString().slice(0, 10);
   const byDay = new Map();
   for (const s of starts) byDay.set(dayOf(s), (byDay.get(dayOf(s)) ?? 0) + 1);
+  // Since 26 Dec 2026 new visitors are only a total per day; the records above are from before.
+  const visits = env.USAGE ? await (await usageStub(env).fetch('https://usage/visits')).json() : {};
+  let visitTotal = 0;
+  for (const [date, n] of Object.entries(visits)) {
+    byDay.set(date, (byDay.get(date) ?? 0) + n);
+    visitTotal += n;
+  }
   const days = Array.from({ length: 30 }, (_, i) => dayOf(now - (29 - i) * DAY_MS)).map((date) => ({ date, trials: byDay.get(date) ?? 0 }));
-  const since = (ms) => starts.filter((s) => s >= now - ms).length;
+  const since = (ms) => starts.filter((s) => s >= now - ms).length
+    + Object.entries(visits).reduce((sum, [date, n]) => sum + (date > dayOf(now - ms) ? n : 0), 0);
   const sales = new Map();
   let saleCount = 0;
   let saleCursor;
@@ -577,7 +574,7 @@ async function handleStats(request, env) {
   } while (saleCursor);
   return json({
     ok: true,
-    total: starts.length + unknown,
+    total: starts.length + unknown + visitTotal,
     today: byDay.get(dayOf(now)) ?? 0,
     last7: since(7 * DAY_MS),
     last30: since(30 * DAY_MS),
@@ -1214,7 +1211,10 @@ async function route(request, env, ctx) {
   if (pathname === '/api/checkout/result') return handleCheckoutResult(request, env);
   if (pathname === '/api/stripe/webhook') {
     return handleStripeWebhook(request, env, {
-      onShopOrderPaid: (e, id, session) => markShopOrderPaid(e, id, session, { strict: true }),
+      onBasketPaid: deliverBasketOrder,
+      isPackLink: (session) => (session.payment_link?.id ?? session.payment_link) === PACK_LINK_ID,
+      onPackPaid: deliverPackOrder,
+      onShopOrderPaid: deliverShopOrder,
       onGameSubmissionPaid: async (e, id, session) => {
         if (!await markGameSubmissionPaid(e, id, session)) throw new Error(`Paid game ${id} was not found`);
       },
@@ -1261,7 +1261,8 @@ async function route(request, env, ctx) {
   if (pathname === '/api/ai/name-parts' && request.method === 'POST') return nameParts(request, env);
   if (pathname === '/api/ai/book-cover' && request.method === 'POST') return bookCover(request, env);
   if (pathname === '/api/ai/chibi-promo' && request.method === 'POST') return chibiPromoArt(request, env);
-  if (pathname === '/api/trial') return handleTrial(request, env);
+  if (pathname === '/api/visit') return handleVisit(request, env);
+  if (pathname === '/api/trial') return handleOldTrial(request);
   if (pathname === '/api/uses') return handleUses(request, env);
   if (pathname === '/api/usage') return handleUsage(request, env, ctx);
   if (pathname === '/api/tool-binding') return handleToolBinding(request, env);

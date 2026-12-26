@@ -9,7 +9,7 @@ import { openPrivacyChoices } from '../../shared/components/ConsentBanner.js';
  * Privacy Policy. Every statement here is tied to the code it describes, so
  * keep them in step when the code changes:
  *
- *   Free trial ........... services/TrialService.js + worker/index.js (/api/trial)
+ *   New visitors ......... services/VisitService.js + worker/index.js (/api/visit)
  *   Usage counter ........ services/UsageService.js + worker/index.js (/api/usage)
  *   Licence keys ......... services/LicenseService.js -> worker/stripe.js (our own licence API)
  *   Checkout / donations . shared/config/billing.js (Stripe Checkout, PayPal donation link)
@@ -26,7 +26,7 @@ import { openPrivacyChoices } from '../../shared/components/ConsentBanner.js';
  * describes it.
  */
 
-const UPDATED = '23 December 2026'; // Added Meshy (premium pipeline in the AI Game-Ready Optimiser)
+const UPDATED = '26 December 2026'; // First-visit records and Robot Lair saving stopped, ads off, cookies listed
 const SITE = 'www.assetbench.co.uk';
 
 const ext = (href, text) => `<a href="${href}" target="_blank" rel="noopener noreferrer">${text}</a>`;
@@ -36,7 +36,7 @@ const sessionHours = Math.round(SESSION_EXPIRY_MS / 3_600_000);
 /** Everything Asset Bench's own code keeps in your browser. [name, kind, purpose, how long] */
 const STORAGE = [
   ['assetbench_uses_v1', 'Local storage', 'How many free downloads each tool had used, before the monthly allowance.', 'Until you clear it'],
-  ['assetbench_trial_v2', 'Local storage', 'When you first visited, so we can count new visitors.', 'Until you clear it'],
+  ['assetbench_visited_v1', 'Local storage', 'While Analytics is on: that this browser has been counted as a visitor, so it is only counted once.', 'Until you switch Analytics off or clear it'],
   ['assetbench_license_v1', 'Local storage', 'Your Full Access, Lifetime (or earlier All Access / Team) licence key, its activation ID and whether it was valid when last checked. Only set if you activate a key.', 'Until you remove the key or clear it'],
   ['assetbench_tool_licenses_v1', 'Local storage', 'Individual tool licence keys, as above. Only set if you activate one.', 'Until you remove the key or clear it'],
   ['assetbench_consent_v1', 'Local storage', 'Your privacy choices (Analytics and Advertising on or off), the version of this notice and the date you chose.', 'Until you change it or clear it'],
@@ -79,19 +79,8 @@ function advertisingSection() {
 
   if (!ADSENSE_ENABLED) {
     return `
-      <h2 id="advertising">Advertising (Google AdSense)</h2>
-      <p>
-        ${APP_NAME} uses <strong>Google AdSense</strong> as its advertising provider. Google and its third-party
-        vendors use cookies or similar technologies to show and measure ads, limit how often you see an ad, and
-        prevent ad fraud.
-      </p>
-      <p>
-        <strong>Personalised ads are only shown with your consent.</strong> Visitors in the UK, the European Economic
-        Area and Switzerland are asked for their consent through Google’s certified consent message before advertising
-        cookies or personalised ads are used. If you do not consent, only non-personalised ads (or no ads) are shown.
-        Ads are clearly labelled “Advertisement” and are never shown to licence holders.
-      </p>
-      ${googleLinks}`;
+      <h2 id="advertising">Advertising</h2>
+      <p>${APP_NAME} doesn’t show ads at the moment, and doesn’t load Google’s advertising code.</p>`;
   }
 
   return `
@@ -151,12 +140,12 @@ export function render(container) {
         <h2 id="privacy-summary">In short</h2>
         <ul>
           <li>Core browser tools process your files locally on your device. Optional AI features and the Cloud API send the submitted file or prompt to our server and AI sub-processors solely to produce your result.</li>
-          <li>To run the free downloads, our server keeps a one-way hashed form of your IP address with your download counts and first-visit time.</li>
+          <li>To run the free downloads, our server keeps a one-way hashed form of your IP address with your download counts.</li>
           <li>While Analytics is on, we count how often each tool is opened, without storing who opened it.</li>
           <li>Payments go through Stripe, and donations through PayPal.</li>
           <li>We use Cloudflare to host the site and provide privacy-focused visitor statistics, which you can switch off at any time.</li>
           <li>You can change your choices at any time from “Privacy choices” at the bottom of every page.</li>
-          <li>We use Google AdSense for advertising; Google uses cookies to show and measure ads, and personalised ads are only shown with your consent.</li>
+          <li>${ADSENSE_ENABLED ? 'We use Google AdSense for advertising; Google uses cookies to show and measure ads, and personalised ads are only shown with your consent.' : 'We don’t show ads at the moment.'}</li>
         </ul>
       </section>
 
@@ -172,8 +161,7 @@ export function render(container) {
         plan / search) or call the AssetBench Cloud API (<code>/api/v1/*</code>), the submitted file, prompt or check
         summary is sent over HTTPS to our Cloudflare Worker and, where you choose a third-party AI model, to the
         relevant AI provider (Cloudflare Workers AI, OpenAI or Anthropic) solely to generate your output. Submitted
-        files are not retained by our code after the response is returned (except where you explicitly submit artwork
-        through the Robot Lair inbox).
+        files are not retained by our code after the response is returned.
       </p>
       <p>
         <strong>Premium pipeline (Meshy):</strong> if you press “Send to Meshy” in the AI Game-Ready Optimiser, your
@@ -189,17 +177,18 @@ export function render(container) {
 
       <h2 id="information">Information we handle</h2>
 
-      <h3>Free downloads and first visit</h3>
+      <h3>Free downloads</h3>
       <p>
         Each account gets ${FREE_ALLOWANCES.exportsPerMonth} free exports a month. Your browser counts the downloads you use and
-        sends those counts to our server, which also records the time of your first visit. To recognise returning visitors
+        sends those counts to our server. To recognise returning visitors
         fairly, the server turns your IP address (for IPv6, its /64 network prefix) into a one-way cryptographic hash.
-        It stores that hash with your download counts and first-visit time. Our code does not store your raw IP address. Your browser also keeps its own copy of both.
+        It stores that hash with your download counts. Our code does not store your raw IP address. Your browser also keeps its own copy of the counts, in its storage and in a cookie.
       </p>
       <p>
         A hashed IP address can still count as personal information, because it relates to your connection. We use
-        it solely to run the free downloads fairly, so that switching networks or clearing browser storage cannot unfairly reset them. We also count how many
-        new visitors arrive each day, without looking at any IP addresses or hashes.
+        it solely to run the free downloads fairly, so that switching networks or clearing browser storage cannot unfairly reset them. We used
+        to keep the time of a first visit against the same hash. We’ve stopped doing that, and nothing is added to those
+        older records.
       </p>
 
       <h3>Tool usage counts</h3>
@@ -280,6 +269,12 @@ export function render(container) {
         ${ext('https://www.cloudflare.com/web-analytics/', 'how Cloudflare Web Analytics works')}.
       </p>
 
+      <p>
+        While Analytics is on, we also count how many new visitors arrive each day. The first time you visit, our server
+        adds one to that day’s total, and your browser remembers that it has been counted. We keep only the daily totals,
+        for about 400 days, and nothing about you.
+      </p>
+
       <h3>Code libraries and fonts</h3>
       <p>
         Some tools, including Convert Files, Model Splitter, Mobile Ready Checker, KTX2 Texture Encoder and Line
@@ -292,7 +287,7 @@ export function render(container) {
 
       <h2 id="storage">Browser storage</h2>
       <p>
-        ${APP_NAME}’s own code does not set cookies. It does keep some information in your browser’s local storage,
+        ${APP_NAME}’s own code sets two cookies, listed under <a href="#cookies">Cookies</a>. It also keeps some information in your browser’s local storage,
         session storage and IndexedDB, all of which stay on your device. These are not cookies, but UK privacy law
         covers any technology that stores or reads information on your device, so we list everything here.
       </p>
@@ -316,7 +311,7 @@ export function render(container) {
 
       <h2 id="cookies">Cookies and similar technologies</h2>
       <ul>
-        <li><strong>Necessary:</strong> the trial, licence and privacy-choice storage above, plus the 2-hour <code>__ab_games_dev</code> session cookie if you sign into the Indie Games Developer Portal. Cloudflare may also use strictly necessary security cookies to protect the site from abuse, as described in its ${ext('https://www.cloudflare.com/cookie-policy/', 'cookie policy')}.</li>
+        <li><strong>Necessary:</strong> the free-download, licence and privacy-choice storage above; the <code>__ab_uses</code> cookie, which holds your free-download counts for a year after they last changed; and the 2-hour <code>__ab_games_dev</code> session cookie if you sign into the Indie Games Developer Portal. Cloudflare may also use strictly necessary security cookies to protect the site from abuse, as described in its ${ext('https://www.cloudflare.com/cookie-policy/', 'cookie policy')}.</li>
         <li><strong>Preferences:</strong> the other browser storage above, which remembers your settings and saved models on your device.</li>
         <li><strong>Analytics (on by default, with opt-out):</strong> Cloudflare Web Analytics, which Cloudflare says works without cookies, and aggregate tool-usage counts. Switch it off at any time using “Privacy choices” in the footer.</li>
         <li><strong>Advertising (your choice):</strong> none at the moment. If Google ads are added, Google and its partners may place or read cookies and similar technologies, as described under <a href="#advertising">Advertising</a>.</li>
@@ -353,10 +348,10 @@ export function render(container) {
         <li><strong>OpenAI:</strong> processes image and prompt inputs only when you explicitly run an OpenAI-powered AI feature (such as Pro AI colouring or Robot Lair Sunburst) (${ext('https://openai.com/policies/privacy-policy', 'privacy policy')}).</li>
         <li><strong>Anthropic:</strong> processes image and prompt inputs only when you explicitly run a Claude-powered AI feature (${ext('https://www.anthropic.com/legal/privacy', 'privacy policy')}).</li>
         <li><strong>Meshy:</strong> remakes, rigs and animates a model only when you press “Send to Meshy” in the AI Game-Ready Optimiser (${ext('https://www.meshy.ai/privacy-policy', 'privacy policy')}).</li>
-        <li><strong>Resend:</strong> delivers transactional licence-key emails when you purchase or request a key resend (${ext('https://resend.com/legal/privacy-policy', 'privacy policy')}).</li>
+        <li><strong>Resend:</strong> delivers order and licence-key emails when you buy, and sign-in links for game developers (${ext('https://resend.com/legal/privacy-policy', 'privacy policy')}).</li>
         <li><strong>PayPal:</strong> processes optional donations (${ext('https://www.paypal.com/uk/legalhub/privacy-full', 'privacy statement')}).</li>
         <li><strong>jsDelivr</strong> and <strong>Google Fonts</strong>: deliver code libraries and fonts used by some tools.</li>
-        <li><strong>Google AdSense</strong>: serves advertising when enabled, with personalised ads gated on UK/EEA consent (see <a href="#advertising">Advertising</a>).</li>
+        <li><strong>Google AdSense</strong>: not used at the moment (see <a href="#advertising">Advertising</a>).</li>
       </ul>
       <p>
         These providers may process information outside the UK. Where they do, they are responsible for doing so
@@ -376,7 +371,9 @@ export function render(container) {
 
       <h2 id="retention">How long information is kept</h2>
       <ul>
-        <li><strong>Trial records</strong> on our server have no expiry date, so a trial can’t be restarted. They hold only the hashed value and the start time.</li>
+        <li><strong>Free-download records</strong> on our server have no expiry date, so the free downloads can’t be restarted. They hold only the hashed value and the counts.</li>
+        <li><strong>Older first-visit records</strong> hold only the hashed value and a time. Nothing is added to them any more.</li>
+        <li><strong>Daily visitor totals</strong> are kept for about 400 days.</li>
         <li><strong>Tool usage counts</strong> are running totals with no personal information, kept for as long as the site uses them.</li>
         <li><strong>Browser storage</strong> stays until it expires as shown in the table above, or until you clear it.</li>
         <li><strong>Order, payment and donation records</strong> are kept by Stripe and PayPal under their own retention policies. Licence key records stay while the key exists.</li>

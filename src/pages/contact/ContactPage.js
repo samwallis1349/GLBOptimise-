@@ -60,7 +60,7 @@ export function render(container) {
         Because ${APP_NAME}’s tools process files locally in your browser, we never see the models or textures you
         work on. Please do not attach proprietary model files or personal information you do not need to share.
         See our <a href="/privacy">Privacy Policy</a> for full details on how ${APP_NAME} handles data, cookies
-        and Google AdSense consent choices, or read our <a href="/refunds">Refund Policy</a> and
+        and your privacy choices, or read our <a href="/refunds">Refund Policy</a> and
         <a href="/terms">Terms of Use</a>.
       </p>
     </div>

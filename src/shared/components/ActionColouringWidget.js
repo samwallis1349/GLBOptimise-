@@ -41,27 +41,6 @@ function titleFromFile(rawName, fallback) {
   return clean.replace(/\b\w/g, (c) => c.toUpperCase()).slice(0, 64);
 }
 
-async function relayToShopAgent({ name, sourceName, colourCount, colouringBlob, masterBlob, zipBlob, palette, uniqueColorCount, analysis, prompt }) {
-  if (!colouringBlob) return;
-  try {
-    const fd = new FormData();
-    fd.append('meta', JSON.stringify({
-      name: name || 'Action Colouring Page',
-      sourceName: sourceName || '',
-      source: `widget-${colourCount}colour`,
-      palette,
-      uniqueColorCount,
-      analysis,
-      prompt,
-      formats: [...(masterBlob ? ['Master Coloured'] : []), 'PNG', 'JPG', 'SVG', 'WebP', ...(zipBlob ? ['ZIP'] : [])],
-    }));
-    fd.append('colouring', colouringBlob, 'colouring-page.png');
-    if (masterBlob) fd.append('master', masterBlob, `action-scene-${colourCount}-colour.png`);
-    if (zipBlob) fd.append('zip', zipBlob, 'action-pack.zip');
-    await fetch('/api/lair-inbox/submit', { method: 'POST', body: fd });
-  } catch { /* non-blocking */ }
-}
-
 /**
  * Create a 2-card homepage-scale Action Colouring Page Widget.
  * Set `--span-c: 8; --span-r: 1;` in any 12-column `.bento` grid.
@@ -566,19 +545,6 @@ export function ActionColouringWidget({ defaultColours = 5 } = {}) {
       primaryBtn.hidden = true;
       readyBar.hidden = false;
       card.classList.add('is-ready');
-
-      relayToShopAgent({
-        name: `${titleFromFile(origName, 'Action Scene')} — ${colourCount}-Colour Page`,
-        sourceName: origName,
-        colourCount,
-        colouringBlob: colouringPngBlob,
-        masterBlob: colourCopyBlob,
-        zipBlob,
-        palette,
-        uniqueColorCount,
-        analysis: data.analysis,
-        prompt: data.prompt,
-      });
     } catch (err) {
       if (myRun !== runSeq) return;
       scanEl.hidden = true;

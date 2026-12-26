@@ -17,6 +17,7 @@
  *   POST /api/shop-orders/habitat/readiness    <- { products: { [productId]: { liveEnabled, lastTestPassed, lastTestAt } } }
  */
 
+import { alertOwner, mailSender, sendOrderEmail } from './orderMail.js';
 import {
   SHOP_CATEGORIES,
   SHOP_PRODUCTS,
@@ -241,6 +242,27 @@ export async function shopOrdersForEmail(env, email) {
     const token = await orderAccessToken(env, o.orderId, o.nonce);
     return { ...publicOrderView(o, token), viewUrl: `/shop?order=${encodeURIComponent(o.orderId)}&token=${encodeURIComponent(token)}` };
   }));
+}
+
+/** The webhook's side of a made-to-order payment: hands it over, then emails the buyer the link to their order. */
+export async function deliverShopOrder(env, orderId, session) {
+  const order = await markShopOrderPaid(env, orderId, session, { strict: true });
+  const done = `order-email:${orderId}`;
+  if (await env.TRIALS.get(done)) return order;
+  if (!mailSender(env)) { // the workshop has the order, so it isn't lost: log it, don't fail the payment
+    console.error('order email not sent, email is not set up:', orderId);
+    return order;
+  }
+  const to = session?.customer_details?.email || order.customerEmail;
+  const token = await orderAccessToken(env, orderId, order.nonce);
+  const sent = Boolean(to) && await sendOrderEmail(env, {
+    session, to, names: [order.productName], path: `/shop?order=${encodeURIComponent(orderId)}&token=${encodeURIComponent(token)}`,
+  });
+  if (!sent && !await alertOwner(env, `shop-${orderId}`, 'a shop order email was refused', [`Order: ${orderId}`, 'The buyer has not been sent their order link.'])) {
+    throw new Error('the owner could not be alerted about this shop order');
+  }
+  await env.TRIALS.put(done, '1', { expirationTtl: 40 * 86400 });
+  return order;
 }
 
 // ── Public Handlers ──────────────────────────────────────────────────────────

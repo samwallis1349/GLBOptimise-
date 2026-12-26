@@ -40,6 +40,7 @@ import { bump } from './api/stats.js';
 import { newPlansOn, planEvent } from './accountPlans.js';
 import { EXTENSIONS } from '../src/shared/config/extensions.js';
 import { claimEvent, failEvent, finishEvent } from './stripeEvents.js';
+import { alertOwner, mailSender } from './orderMail.js';
 
 const STRIPE_API = 'https://api.stripe.com/v1';
 const RESEND_API = 'https://api.resend.com/emails';
@@ -372,7 +373,8 @@ async function refundsOldPeriod(env, subscription, charge) {
 // ── Email (Resend) ──
 const SITE = 'https://www.assetbench.co.uk';
 async function emailKey(env, to, key, record) {
-  if (!env.RESEND_API_KEY || !to) return false;
+  const sender = mailSender(env);
+  if (!sender || !to) return false;
   const dlLimit = (record.plan === 'tool' || record.plan === 'desktop') ? null : (record.downloadsLimit ?? STRIPE_PLANS[record.plan]?.downloads ?? null);
   const what = record.plan === 'desktop'
     ? `Asset Bench ${record.tool || 'tool'} — Windows Desktop Edition`
@@ -399,11 +401,12 @@ async function emailKey(env, to, key, record) {
     <p style="color:#6b6790;font-size:13px">Keep this email. Questions? <a href="${SITE}/contact">Contact us</a>.</p></div>`;
   const res = await (env.fetch ?? fetch)(RESEND_API, {
     method: 'POST',
-    headers: { Authorization: `Bearer ${env.RESEND_API_KEY}`, 'Content-Type': 'application/json' },
-    body: JSON.stringify({ from: env.MAIL_FROM || 'Asset Bench <keys@assetbench.co.uk>', to: [to], subject: 'Your Asset Bench licence key', text, html }),
+    headers: { Authorization: `Bearer ${sender.key}`, 'Content-Type': 'application/json' },
+    body: JSON.stringify({ from: sender.from, to: [to], subject: 'Your Asset Bench licence key', text, html }),
   });
   // Resend being down is worth Stripe's retry; an address it refuses is not (the key is on the receipt and /thanks too)
   if (res.status === 429 || res.status >= 500) throw new Error(`Key email failed (${res.status})`);
+  if (!res.ok) console.error('licence key email refused:', res.status);
   return res.ok;
 }
 
@@ -568,12 +571,15 @@ export async function handleStripeWebhook(request, env, deliver = {}) {
   } catch (e) {
     console.error('stripe webhook delivery failed', event.type, event.id, e.message);
     if (event.id) await failEvent(env, event, e).catch(() => {});
+    if (event.type?.startsWith('checkout.session.')) {
+      await alertOwner(env, `failed-${event.id}`, 'a paid order could not be delivered', [`Checkout: ${event.data?.object?.id}`, `Event: ${event.id}`, `Reason: ${e.message}`, 'Stripe will try again for up to 3 days.']);
+    }
     return json({ error: 'Delivery failed' }, 500);
   }
 }
 
 /** Does what one verified event asks for. Throws if it couldn't, and is safe to run again after that. */
-async function deliverStripeEvent(env, event, { onShopOrderPaid, onGameSubmissionPaid, onPipelinePassPaid }) {
+async function deliverStripeEvent(env, event, { onBasketPaid, isPackLink, onPackPaid, onShopOrderPaid, onGameSubmissionPaid, onPipelinePassPaid }) {
   if (await planEvent(env, event)) return { ok: true, action: 'account_plan' }; // passes and Pro belong to accounts, not keys
   const o = event.data?.object ?? {};
   const at = Number(event.created) || null;
@@ -602,9 +608,16 @@ async function deliverStripeEvent(env, event, { onShopOrderPaid, onGameSubmissio
         }
         return { ok: true, action: 'tip' };
       }
-      // shop baskets are delivered on the thank-you page (basketCheckout.js)
-      const plan = o.metadata?.source === 'shop_basket' ? null : await resolveSessionPlan(env, o, { strict: true });
-      if (!plan) return { ok: true, ignored: true };
+      if (o.metadata?.source === 'shop_basket' && onBasketPaid) return onBasketPaid(env, o);
+      if (onPackPaid && isPackLink?.(o)) return onPackPaid(env, o);
+      const plan = await resolveSessionPlan(env, o, { strict: true });
+      if (!plan) {
+        if (!Number(o.amount_total)) return { ok: true, ignored: 'nothing was paid' };
+        // Money taken for something we don't recognise: never ignored quietly.
+        const told = await alertOwner(env, `unknown-${o.id}`, 'a payment was not recognised', [`Checkout: ${o.id}`, `Amount: ${(Number(o.amount_total) / 100).toFixed(2)} ${String(o.currency || 'gbp').toUpperCase()}`, 'Nothing was delivered automatically.']);
+        if (!told) throw new Error('unrecognised payment, and the owner could not be alerted');
+        return { ok: true, action: 'needs_attention' };
+      }
       const { key, record } = await licenceForSession(env, o);
       if (!record.emailed && await emailKey(env, o.customer_details?.email, key, record)) {
         record.emailed = true;

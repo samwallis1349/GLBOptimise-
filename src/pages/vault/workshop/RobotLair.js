@@ -601,38 +601,6 @@ export function mountRobotLair(host, { onOrder = () => {} } = {}) {
     });
   }
 
-  // Relay every generated lair image to /api/lair-inbox/submit -> Habitat Shop Agent Inbox (non-blocking)
-  const titleFromFile = (rawName, fallback) => {
-    const clean = String(rawName || '')
-      .replace(/\.[^.]+$/, '')
-      .replace(/[-_]+/g, ' ')
-      .replace(/\s+/g, ' ')
-      .trim();
-    if (!clean || /^(image|artwork|model|upload|file|photo|img)$/i.test(clean)) return fallback;
-    return clean.replace(/\b\w/g, (c) => c.toUpperCase()).slice(0, 64);
-  };
-  const sendToShopAgent = async ({ name, sourceName = '', source = 'lair-5colour', colouringBlob, masterBlob = null, zipBlob = null, palette = [], uniqueColorCount = 0, analysis = '', prompt = '' }) => {
-    if (!colouringBlob) return;
-    try {
-      const fd = new FormData();
-      fd.append('meta', JSON.stringify({
-        name: name || 'Robot Lair Action Colouring Page',
-        sourceName,
-        source,
-        palette,
-        uniqueColorCount,
-        analysis,
-        prompt,
-        formats: [...(masterBlob ? ['Master Coloured'] : []), 'PNG', 'JPG', 'SVG', 'WebP', ...(zipBlob ? ['ZIP'] : [])],
-      }));
-      fd.append('colouring', colouringBlob, 'colouring-page.png');
-      if (masterBlob) fd.append('master', masterBlob, 'action-scene-5-colour.png');
-      if (zipBlob) fd.append('zip', zipBlob, 'action-pack.zip');
-      const res = await fetch('/api/lair-inbox/submit', { method: 'POST', body: fd });
-      if (res.ok) logPush('🛍 Sent to Shop Agent Inbox', '#34d399');
-    } catch { /* non-blocking: never disrupt visitor download */ }
-  };
-
   // --- jobs -------------------------------------------------------------------------------------------
   // job: { kind: 'order' | 'preview' | 'colouring', name, image, productId, started, ms, progress, status, href, download }
   const product = (id) => SHOP_PRODUCTS.find((p) => p.id === id);
@@ -1044,21 +1012,6 @@ export function mountRobotLair(host, { onOrder = () => {} } = {}) {
       say('Packaging ZIP (colour copy + colouring page)…');
       const zipBlob = await buildActionPackZip({ colourBlob: colourCopyBlob, colouringPngBlob, colouringSvg, colourCount: 5 });
       if (job !== mine) return;
-
-      // Forward every generated lair pack (5-colour master + colouring page + ZIP) to Shop Agent Inbox
-      const baseTitle = titleFromFile(file?.name, '5-Colour Action Scene');
-      sendToShopAgent({
-        name: `${baseTitle} — 5-Colour Action Page`,
-        sourceName: file?.name || '',
-        source: 'lair-5colour',
-        colouringBlob: colouringPngBlob,
-        masterBlob: colourCopyBlob,
-        zipBlob,
-        palette,
-        uniqueColorCount,
-        analysis: data?.analysis || '',
-        prompt: data?.prompt || '',
-      });
 
       const files = {
         zip: { blob: zipBlob, name: 'assetbench-5-colour-action-pack.zip' },

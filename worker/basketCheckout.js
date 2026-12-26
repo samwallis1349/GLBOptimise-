@@ -17,6 +17,7 @@ import { getShopProduct } from '../src/shared/config/shopProducts.js';
 import { getImagePack, imagePackDescription } from '../src/shared/config/imagePacks.js';
 import { stripe, hmac, shopOrigin } from './stripe.js';
 import { PACK_PENCE } from './packs.js';
+import { alertOwner, sendOrderEmail } from './orderMail.js';
 
 const SESSION_RE = /^cs_(live|test)_[A-Za-z0-9]{10,200}$/;
 const SAFE_ID = /^[a-z0-9](?:[a-z0-9-]{0,68}[a-z0-9])?$/;
@@ -309,36 +310,8 @@ async function createBasketCheckout(request, env) {
   }
 }
 
-async function getBasketResult(request, env, url) {
-  const sessionId = url.searchParams.get('session_id') || '';
-  if (!SESSION_RE.test(sessionId)) {
-    return json({ ok: false, error: 'Missing or invalid Stripe session reference.' }, 400);
-  }
-
-  let session;
-  try {
-    session = await stripe(env, 'GET', `/checkout/sessions/${encodeURIComponent(sessionId)}`);
-  } catch (err) {
-    return json({ ok: false, error: `Stripe: ${err instanceof Error ? err.message : 'lookup failed'}` }, 502);
-  }
-
-  const isPaid = session?.payment_status === 'paid' || session?.payment_status === 'no_payment_required';
-  if (!isPaid) {
-    return json({ ok: false, pending: true, error: 'Stripe has not confirmed this payment yet.' }, 202);
-  }
-
-  const basketRef = session?.metadata?.basket_ref || '';
-  if (!basketRef || session?.metadata?.source !== 'shop_basket') {
-    return json({ ok: false, error: 'This payment session was not created from the Shop basket.' }, 403);
-  }
-
-  const manifest = env.TRIALS
-    ? await env.TRIALS.get(`basket:${basketRef}`, 'json').catch(() => null)
-    : null;
-  if (!manifest) {
-    return json({ ok: false, error: 'Basket receipt record expired. Reply to your Stripe receipt email and we will send your downloads right away.' }, 404);
-  }
-
+/** What the buyer gets, with fresh 24-hour download links. An item with a `note` couldn't be linked. */
+async function deliverables(env, manifest) {
   const exp = Date.now() + TTL_MS;
   const items = [];
   for (const p of manifest.paidItems || []) {
@@ -379,7 +352,10 @@ async function getBasketResult(request, env, url) {
   for (const f of manifest.freeItems || []) {
     items.push(f);
   }
+  return items;
+}
 
+async function recordSale(env, session, manifest) {
   // Record live sale once for owner analytics
   if (env.TRIALS && session.livemode) {
     const saleKey = `site-sale:basket:${session.id}`;
@@ -395,6 +371,74 @@ async function getBasketResult(request, env, url) {
       await env.TRIALS.put(saleKey, JSON.stringify(sale), { metadata: sale }).catch(() => {});
     }
   }
+}
+
+/**
+ * The webhook's side of a paid basket (26 Dec 2026; before this only the thank-you page delivered, so a buyer who
+ * closed it got nothing). Emails the buyer a link to that page, which works for 30 days from payment, and alerts the
+ * owner about anything a person has to do. Throws if it couldn't, so Stripe tries again; safe to run twice.
+ */
+export async function deliverBasketOrder(env, session) {
+  const ref = session?.metadata?.basket_ref || '';
+  const manifest = ref ? await env.TRIALS.get(`basket:${ref}`, 'json') : null;
+  if (!manifest) throw new Error('the saved basket for this payment was not found');
+  const items = await deliverables(env, manifest);
+  await recordSale(env, session, manifest);
+
+  const names = items.map((x) => (x.qty > 1 ? `${x.qty} × ${x.name}` : x.name));
+  const problems = [];
+  if (!manifest.emailedAt) {
+    const to = session.customer_details?.email || manifest.email;
+    const sent = Boolean(to) && await sendOrderEmail(env, {
+      session, to, names, path: `/basket/thanks?session_id=${encodeURIComponent(session.id)}`, days: BASKET_TTL_S / 86400,
+    });
+    if (sent) {
+      manifest.emailedAt = new Date().toISOString();
+      await env.TRIALS.put(`basket:${ref}`, JSON.stringify(manifest), { expirationTtl: BASKET_TTL_S });
+    } else problems.push('The email to the buyer was refused. Their address is on the payment in Stripe.');
+  }
+  for (const x of items) {
+    if (x.note) problems.push(`No download file for: ${x.name}`);
+    else if (x.kind === 'merch' || x.kind === 'studio') problems.push(`To make and send by hand: ${x.qty} × ${x.name}`);
+  }
+  if (problems.length && !await alertOwner(env, `basket-${session.id}`, 'a shop order needs you', [`Checkout: ${session.id}`, ...problems])) {
+    throw new Error('the owner could not be alerted about this order');
+  }
+  return { ok: true, action: 'basket_order', ...(problems.length ? { needsAttention: true } : {}) };
+}
+
+async function getBasketResult(request, env, url) {
+  const sessionId = url.searchParams.get('session_id') || '';
+  if (!SESSION_RE.test(sessionId)) {
+    return json({ ok: false, error: 'Missing or invalid Stripe session reference.' }, 400);
+  }
+
+  let session;
+  try {
+    session = await stripe(env, 'GET', `/checkout/sessions/${encodeURIComponent(sessionId)}`);
+  } catch (err) {
+    return json({ ok: false, error: `Stripe: ${err instanceof Error ? err.message : 'lookup failed'}` }, 502);
+  }
+
+  const isPaid = session?.payment_status === 'paid' || session?.payment_status === 'no_payment_required';
+  if (!isPaid) {
+    return json({ ok: false, pending: true, error: 'Stripe has not confirmed this payment yet.' }, 202);
+  }
+
+  const basketRef = session?.metadata?.basket_ref || '';
+  if (!basketRef || session?.metadata?.source !== 'shop_basket') {
+    return json({ ok: false, error: 'This payment session was not created from the Shop basket.' }, 403);
+  }
+
+  const manifest = env.TRIALS
+    ? await env.TRIALS.get(`basket:${basketRef}`, 'json').catch(() => null)
+    : null;
+  if (!manifest) {
+    return json({ ok: false, error: 'Basket receipt record expired. Reply to your Stripe receipt email and we will send your downloads right away.' }, 404);
+  }
+
+  const items = await deliverables(env, manifest);
+  await recordSale(env, session, manifest);
 
   return json({
     ok: true,
