@@ -70,12 +70,12 @@ function liveShopItems() {
 // The first entry is the first map on the home page; keep it the same as LEAD_MAP_ID in vault/liveListings.js.
 const FEATURED_SEED_MAPS = [
   { id: 'babylonian-hanging-gardens-ziggurat-30deg-map-pack-3-maps', name: 'Babylonian Hanging Gardens & Ziggurat Map Pack (3 Maps)', price: 4, count: 3 },
-  { id: 'world-citadel-temple-islands-30deg-map-pack-4-maps', name: 'World Citadel & Temple Islands Map Pack (4 Maps)', price: 7, count: 4, angle: 31.4 },
+  { id: 'world-citadel-temple-islands-30deg-map-pack-4-maps', name: 'World Citadel & Temple Islands Map Pack (4 Maps)', price: 4, count: 4, angle: 31.4 },
   { id: 'moroccan-medina-island-base-30deg-map-pack', name: 'Moroccan Medina Island Base Map Pack (1 Map)', price: 3, count: 1, angle: 31.9 },
-  { id: 'gothic-vampire-castle-map-pack-4-maps', name: 'Gothic Vampire Castle & Courtyard Map Pack (4 Maps)', price: 5, count: 4 },
-  { id: 'steampunk-brass-foundry-skydock-map-pack-4-maps', name: 'Steampunk Brass Foundry & Sky-Dock Map Pack (4 Maps)', price: 5, count: 4 },
-  { id: 'elven-canopy-sanctuary-glade-map-pack-4-maps', name: 'Elven Canopy Sanctuary & Glade Map Pack (4 Maps)', price: 5, count: 4 },
-  { id: 'medieval-alpine-timber-town-map-pack-4-maps', name: 'Medieval Alpine Timber Town Map Pack (4 Maps)', price: 5, count: 4 },
+  { id: 'gothic-vampire-castle-map-pack-4-maps', name: 'Gothic Vampire Castle & Courtyard Map Pack (4 Maps)', price: 4, count: 4 },
+  { id: 'steampunk-brass-foundry-skydock-map-pack-4-maps', name: 'Steampunk Brass Foundry & Sky-Dock Map Pack (4 Maps)', price: 4, count: 4 },
+  { id: 'elven-canopy-sanctuary-glade-map-pack-4-maps', name: 'Elven Canopy Sanctuary & Glade Map Pack (4 Maps)', price: 4, count: 4 },
+  { id: 'medieval-alpine-timber-town-map-pack-4-maps', name: 'Medieval Alpine Timber Town Map Pack (4 Maps)', price: 4, count: 4 },
   { id: 'caribbean-pirate-fortress-port-30deg-map-pack', name: 'Caribbean Pirate Fortress Port Map Pack (3 Maps)', price: 4, count: 3 },
   { id: 'aztec-mayan-temple-city-30deg-map-pack', name: 'Aztec & Mayan Stepped Temple City Map Pack (3 Maps)', price: 4, count: 3 },
 ];
