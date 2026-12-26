@@ -11,6 +11,8 @@
  *  - Compact in-gadget order status & secure download tracker (for returning Stripe customers)
  */
 
+import { CONSENT } from '../../../shared/config/buyWords.js';
+import { consentBoxHtml } from '../../../shared/components/consentBox.js';
 import {
   SHOP_CATEGORIES,
   SHOP_PRODUCTS,
@@ -318,11 +320,12 @@ export function mountShopGadget(payCard, { onOrderQueued } = {}) {
           </label>
         ` : ''}
 
+        ${consentBoxHtml(`£${p.priceGbp} in total, once. It doesn’t renew. ${CONSENT.order}`).replace('data-consent', 'name="consent" value="yes" required data-consent')}
         <p class="swg__err" data-swg-err hidden></p>
 
         <div class="swg__form-foot">
           <button type="submit" class="swg__submit" data-swg-submit ${live ? '' : 'disabled'}>
-            ${live ? `🔒 Order · £${p.priceGbp}` : 'Pipeline verifying — not yet open'}
+            ${live ? `🔒 Pay £${p.priceGbp}` : 'Pipeline verifying — not yet open'}
           </button>
           <span class="swg__eta">${esc(p.eta)} turnaround</span>
         </div>
@@ -371,6 +374,7 @@ export function mountShopGadget(payCard, { onOrderQueued } = {}) {
         payload.set('email', email);
         payload.set('brief', brief);
         payload.set('options', JSON.stringify(opts));
+        payload.set('consent', 'yes'); // the box is required, so the form isn't sent without it
         if (file && typeof file !== 'string' && file.size > 0) {
           payload.append('file', file, file.name);
         }
@@ -401,7 +405,7 @@ export function mountShopGadget(payCard, { onOrderQueued } = {}) {
       } catch (err) {
         submitting = false;
         submitBtn.disabled = false;
-        submitBtn.textContent = `🔒 Order · £${p.priceGbp}`;
+        submitBtn.textContent = `🔒 Pay £${p.priceGbp}`;
         errEl.textContent = err.message || 'Could not start order.';
         errEl.hidden = false;
       }

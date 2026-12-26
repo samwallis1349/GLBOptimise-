@@ -97,6 +97,17 @@ export async function passStatus(pass, signal) {
   return (await r.json()).status;
 }
 
+/** True when the last run with this paid pass failed, so its £2 can be refunded instead of used again. */
+export async function canRefund(pass) {
+  const r = await fetch(`/api/ai/autorig/pass/${pass}`).catch(() => null);
+  return Boolean(r?.ok && (await r.json()).refundable);
+}
+export async function refundRun(pass) {
+  const r = await fetch(`/api/ai/autorig/pass/${pass}/refund`, { method: 'POST' });
+  if (!r.ok) throw await errorFrom(r);
+  savePass(null);
+}
+
 /** How this visitor would run now: 'owner' | 'included' | 'paid' | 'pay'. */
 export function runMode(info, savedPassPaid) {
   if (info?.owner && getStoredLicenceKey()) return 'owner';
@@ -109,14 +120,14 @@ export function runMode(info, savedPassPaid) {
  * Gets a token to run with: the owner's or licence key, a saved paid pass, or a new £2 payment. Call it straight
  * from the click: it opens the Stripe tab before anything else so the browser doesn't block it.
  */
-export async function tokenForRun(info, { savedPassPaid, signal, onCheckout } = {}) {
+export async function tokenForRun(info, { savedPassPaid, signal, onCheckout, consent = false } = {}) {
   const mode = runMode(info, savedPassPaid);
   if (mode === 'owner' || mode === 'included') return getStoredLicenceKey();
   if (mode === 'paid') return getSavedPass();
   const tab = window.open('', '_blank');
   let opened = false;
   try {
-    const r = await fetch('/api/ai/autorig/checkout', { method: 'POST' });
+    const r = await fetch('/api/ai/autorig/checkout', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ consent }) });
     if (!r.ok) throw await errorFrom(r);
     const { pass, url } = await r.json();
     if (tab && !tab.closed) {

@@ -97,6 +97,7 @@ test('secure shop-to-habitat order handover enforces auth, strict agent routing,
   form.set('email', 'dev@indiegame.co.uk');
   form.set('brief', 'Optimise hero sword for Quest VR with LOD0-LOD3');
   form.set('options', JSON.stringify({ target: 'Meta Quest VR' }));
+  form.set('consent', 'yes');
   form.append('file', new Blob([new Uint8Array([0x67, 0x6c, 0x54, 0x46, 2, 0, 0, 0])], { type: 'model/gltf-binary' }), 'sword.glb');
 
   const createRes = await worker.fetch(new Request('https://www.assetbench.co.uk/api/shop-orders/create', { method: 'POST', body: form }), env);
@@ -194,7 +195,7 @@ test('secure shop-to-habitat order handover enforces auth, strict agent routing,
   const blocked = await worker.fetch(new Request('https://www.assetbench.co.uk/api/shop-orders/create', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ productId: 'colouring-page-factory', email: 'a@b.com', brief: 'Dragon castle' }),
+    body: JSON.stringify({ productId: 'colouring-page-factory', email: 'a@b.com', brief: 'Dragon castle', consent: true }),
   }), env);
   assert.equal(blocked.status, 409);
 });

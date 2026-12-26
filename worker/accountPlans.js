@@ -12,6 +12,9 @@
  * as it was; plans already bought keep working either way. Price IDs: PRICE_PASS_7DAY, PRICE_PRO_MONTHLY,
  * PRICE_PRO_YEARLY, PRICE_FOUNDER_YEARLY.
  */
+import { consentMeta, NEEDS_TICK } from './consent.js';
+import { alertOwner, mailSender } from './orderMail.js';
+import { COOLING_DAYS, mailEnded, mailPass, mailRenewed, mailStarted } from './planMail.js';
 import { countStep } from './steps.js';
 import { STRIPE_PLANS, stripe } from './stripe.js';
 
@@ -123,10 +126,12 @@ async function closeSession(env, id) {
 const fail = (status, error) => ({ status, error });
 
 /** Starts a checkout for a signed-in account: { url } or { status, error }. The price is chosen here, never by the page. */
-export async function startCheckout(env, user, planId, { origin, cancelPath = '/account' }) {
+export async function startCheckout(env, user, planId, { origin, cancelPath = '/account', consent = false }) {
   const plan = Object.hasOwn(PLANS, planId) ? PLANS[planId] : null;
   if (!plan) return fail(400, 'Choose a plan.');
   if (!newPlansOn(env)) return fail(503, 'Plans aren’t on sale at the moment.');
+  if (planId === 'pass' && !consent) return fail(400, NEEDS_TICK);
+  if (!mailSender(env)) return fail(503, 'Plans aren’t on sale at the moment.'); // the law asks for emails after each sale and before renewals
   if (await renewingSubscription(env, user.id)) return fail(409, 'You already have Pro. Use Manage billing to change it.');
 
   let row = await env.DB.prepare('SELECT * FROM billing_customers WHERE user_id = ?1').bind(user.id).first();
@@ -142,7 +147,7 @@ export async function startCheckout(env, user, planId, { origin, cancelPath = '/
     // an earlier checkout left open in another tab could otherwise be paid as well
     if (row.open_session && !await closeSession(env, row.open_session) && await renewingSubscription(env, user.id)) return fail(409, 'You already have Pro.');
     if (planId === 'pro-year') place = await holdFounderPlace(env, user.id);
-    const metadata = { kind: KIND, plan: planId, user_id: user.id, ...(place ? { founder: 'yes' } : {}) };
+    const metadata = { kind: KIND, plan: planId, user_id: user.id, ...(place ? { founder: 'yes' } : {}), ...(planId === 'pass' ? consentMeta('pass', now) : {}) };
     const session = await stripe(env, 'POST', '/checkout/sessions', {
       mode: plan.mode,
       customer: row.customer_id,
@@ -211,19 +216,21 @@ export async function syncSubscription(env, id, now = Date.now()) {
   const priceId = idOf(item?.price);
   const term = priceId === env[FOUNDER_PRICE] ? 'founder' : item?.price?.recurring?.interval === 'year' ? 'year' : 'month';
   const end = (sub.current_period_end ?? item?.current_period_end ?? 0) * 1000; // moved to the item in newer Stripe versions
+  const periodStart = (sub.current_period_start ?? item?.current_period_start ?? sub.start_date ?? 0) * 1000;
+  const start = (sub.start_date ?? sub.created ?? 0) * 1000 || periodStart;
   const endsAt = sub.cancel_at ? sub.cancel_at * 1000 : sub.cancel_at_period_end ? end : null;
   await env.DB.prepare(`
-    INSERT INTO subscriptions (id, user_id, term, status, period_end, ends_at, past_due_since, synced_at)
-    VALUES (?1, ?2, ?3, ?4, ?5, ?6, CASE WHEN ?4 = 'past_due' THEN ?7 END, ?8)
-    ON CONFLICT (id) DO UPDATE SET term = ?3, status = ?4, period_end = ?5, ends_at = ?6, synced_at = ?8,
+    INSERT INTO subscriptions (id, user_id, term, status, period_end, ends_at, past_due_since, synced_at, started_at, period_start, amount)
+    VALUES (?1, ?2, ?3, ?4, ?5, ?6, CASE WHEN ?4 = 'past_due' THEN ?7 END, ?8, ?9, ?10, ?11)
+    ON CONFLICT (id) DO UPDATE SET term = ?3, status = ?4, period_end = ?5, ends_at = ?6, synced_at = ?8, started_at = ?9, period_start = ?10, amount = ?11,
       past_due_since = CASE WHEN ?4 = 'past_due' THEN COALESCE(past_due_since, ?7) END
-    WHERE synced_at <= ?8`).bind(id, sub.metadata.user_id, term, sub.status, end, endsAt, now, asked).run();
+    WHERE synced_at <= ?8`).bind(id, sub.metadata.user_id, term, sub.status, end, endsAt, now, asked, start, periodStart, item?.price?.unit_amount ?? null).run();
   return true;
 }
 
 // ── Webhook ──
 /** A full refund (or a dispute) ends what that payment bought, at once. False when it wasn't one of these plans. */
-async function paymentTakenBack(env, o, now) {
+async function paymentTakenBack(env, o, now, disputed = false) {
   const pi = idOf(o.payment_intent);
   if (!pi) return false;
   const pass = await env.DB.prepare('UPDATE passes SET refunded_at = COALESCE(refunded_at, ?2) WHERE payment_intent = ?1 RETURNING session_id').bind(pi, now).first();
@@ -239,8 +246,62 @@ async function paymentTakenBack(env, o, now) {
   if (!sub) throw new Error('A refunded pass was not recorded yet');
   const end = Math.max(...(invoice.lines?.data ?? []).map((l) => l.period?.end ?? 0)) * 1000;
   await syncSubscription(env, sub, now);
-  await env.DB.prepare('UPDATE subscriptions SET refunded_end = MAX(COALESCE(refunded_end, 0), ?2) WHERE id = ?1').bind(sub, end).run();
+  await markPeriodRefunded(env, sub, end);
+  const now2 = await env.DB.prepare('SELECT period_end, status FROM subscriptions WHERE id = ?1').bind(sub).first();
+  // refunding the time that's running now also stops the next payment; an older month given back doesn't
+  if (!disputed && now2 && now2.status !== 'canceled' && end >= now2.period_end) await endSubscription(env, sub);
+  if (disputed) await alertOwner(env, `dispute-${pi}`, 'a Pro payment is disputed', [`Subscription: ${sub}`, 'Pro has stopped for this account, but the subscription will still renew. Decide in Stripe whether to cancel it.']);
   return true;
+}
+const markPeriodRefunded = (env, sub, end) => env.DB.prepare('UPDATE subscriptions SET refunded_end = MAX(COALESCE(refunded_end, 0), ?2) WHERE id = ?1').bind(sub, end).run();
+
+/** Ends a subscription now, so nothing more is taken. Safe to repeat. */
+async function endSubscription(env, id) {
+  try { await stripe(env, 'DELETE', path('subscriptions', id)); } catch (e) {
+    if (e.status !== 404 && (await stripe(env, 'GET', path('subscriptions', id))).status !== 'canceled') throw e;
+  }
+  await syncSubscription(env, id);
+}
+
+// ── Changing your mind: 14 days from starting Pro (all of it back), and from each yearly renewal (less the days used) ──
+/** { sub, kind: 'first' | 'renewal', until, pence } while a refund is due on request, or null. */
+export async function refundOffer(env, userId, now = Date.now()) {
+  const { results } = await env.DB.prepare('SELECT * FROM subscriptions WHERE user_id = ?1').bind(userId).all();
+  for (const s of results) {
+    if (!subscriptionWorks(s, now) || s.status === 'past_due' || !s.amount || !s.started_at) continue;
+    // the day after it started is day 1, so the offer runs to the end of day 14
+    if (now < s.started_at + (COOLING_DAYS + 1) * DAY) return { sub: s.id, kind: 'first', until: s.started_at + COOLING_DAYS * DAY, pence: s.amount };
+    if (s.term !== 'month' && s.period_start > s.started_at + DAY && now < s.period_start + (COOLING_DAYS + 1) * DAY) {
+      const days = Math.round((s.period_end - s.period_start) / DAY);
+      const used = Math.min(days, Math.max(1, Math.ceil((now - s.period_start) / DAY)));
+      return { sub: s.id, kind: 'renewal', until: s.period_start + COOLING_DAYS * DAY, pence: Math.round(s.amount * (days - used) / days) };
+    }
+  }
+  return null;
+}
+
+/** The buyer's own request: refunds that payment and ends Pro now. { pence } or { status, error }. */
+export async function cancelAndRefund(env, userId, now = Date.now()) {
+  const offer = await refundOffer(env, userId, now);
+  if (!offer) return fail(409, 'There’s no Pro payment that can be refunded here. Contact us if you think that’s wrong.');
+  try {
+    const invoice = (await stripe(env, 'GET', `/invoices?subscription=${encodeURIComponent(offer.sub)}&status=paid&limit=1`)).data?.[0];
+    if (!invoice) throw new Error('no paid invoice');
+    const paidPence = Number(invoice.amount_paid) || 0;
+    const pence = offer.kind === 'first' ? paidPence : Math.min(paidPence, offer.pence);
+    if (pence > 0) {
+      const pi = idOf(invoice.payment_intent) ?? idOf((await stripe(env, 'GET', `/invoice_payments?invoice=${encodeURIComponent(invoice.id)}&status=paid`)).data?.[0]?.payment?.payment_intent);
+      if (!pi) throw new Error('no payment on the invoice');
+      // one refund per invoice, however often the button is pressed
+      await stripe(env, 'POST', '/refunds', { payment_intent: pi, amount: pence, reason: 'requested_by_customer' }, { once: `pro-refund-${invoice.id}` });
+    }
+    await endSubscription(env, offer.sub);
+    return { pence };
+  } catch (e) {
+    console.error('Pro refund failed:', e.message);
+    await alertOwner(env, `pro-refund-${offer.sub}`, 'a Pro refund needs you', [`Subscription: ${offer.sub}`, `Reason: ${e.message}`, 'The customer asked for a refund on their account page. Check in Stripe that it was refunded and cancelled.']);
+    return fail(502, 'The refund didn’t go through yet. We’ve been told and will sort it out.');
+  }
 }
 
 /** One verified Stripe event. True when it was about these plans, so stripe.js needn't look at it. Throws to be retried. */
@@ -252,8 +313,14 @@ export async function planEvent(env, event) {
   switch (event.type) {
     case 'checkout.session.completed':
     case 'checkout.session.async_payment_succeeded':
-      if (ours) await deliverPlan(env, o, now);
-      return ours;
+      if (!ours) return false;
+      if (!await deliverPlan(env, o, now)) return true;
+      if (o.mode === 'subscription') await mailStarted(env, idOf(o.subscription));
+      else {
+        const { results } = await env.DB.prepare('SELECT paid_at, refunded_at FROM passes WHERE user_id = ?1').bind(o.metadata.user_id).all();
+        await mailPass(env, o, passEnd(results));
+      }
+      return true;
     case 'checkout.session.expired': {
       if (!ours) return false;
       const held = await env.DB.prepare('SELECT place FROM founder_places WHERE session_id = ?1').bind(o.id).first('place');
@@ -267,12 +334,15 @@ export async function planEvent(env, event) {
       const id = event.type.startsWith('customer.') ? o.id : idOf(o.subscription) ?? idOf(o.parent?.subscription_details?.subscription);
       if (!id) return false;
       if (!ours && !await env.DB.prepare('SELECT 1 AS x FROM subscriptions WHERE id = ?1').bind(id).first()) return false;
-      return syncSubscription(env, id, now);
+      if (!await syncSubscription(env, id, now)) return false;
+      if (event.type === 'invoice.paid' && o.billing_reason === 'subscription_cycle') await mailRenewed(env, id);
+      if (event.type.startsWith('customer.')) await mailEnded(env, id);
+      return true;
     }
     case 'charge.refunded':
       return o.refunded ? paymentTakenBack(env, o, now) : false;
     case 'charge.dispute.created':
-      return paymentTakenBack(env, o, now);
+      return paymentTakenBack(env, o, now, true);
     default:
       return false;
   }
@@ -282,6 +352,7 @@ export async function planEvent(env, event) {
 export async function forgetPlans(env, userId) {
   const row = await env.DB.prepare('SELECT open_session FROM billing_customers WHERE user_id = ?1').bind(userId).first();
   if (row?.open_session && env.STRIPE_SECRET_KEY && !await closeSession(env, row.open_session) && await renewingSubscription(env, userId)) return false;
+  await env.DB.prepare('DELETE FROM plan_emails WHERE EXISTS (SELECT 1 FROM subscriptions s WHERE s.user_id = ?1 AND instr(plan_emails.id, s.id) > 0)').bind(userId).run();
   await env.DB.batch(['passes', 'subscriptions', 'billing_customers'].map((t) => env.DB.prepare(`DELETE FROM ${t} WHERE user_id = ?1`).bind(userId)));
   return true;
 }

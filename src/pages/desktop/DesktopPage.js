@@ -1,3 +1,4 @@
+import { FREE_ALLOWANCES } from '../../shared/config/pricing.js';
 import {
   DESKTOP_CATEGORIES,
   DESKTOP_COMPAT,
@@ -33,7 +34,7 @@ export function render(container) {
         <div class="ab-desk-tiers" aria-label="Browser vs Windows Edition comparison">
           <div class="ab-desk-tier">
             <strong>Free Browser Tool</strong>
-            <p>Run any tool instantly in your browser with 10 free exports a month. No installation required.</p>
+            <p>Run any tool instantly in your browser with ${FREE_ALLOWANCES.exportsPerMonth} free exports a month. No installation required.</p>
           </div>
           <div class="ab-desk-tier ab-desk-tier--gold">
             <strong>Windows Desktop Edition · ${DESKTOP_PRICE_LABEL} Once</strong>

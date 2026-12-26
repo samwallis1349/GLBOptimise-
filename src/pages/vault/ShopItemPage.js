@@ -1,3 +1,5 @@
+import { CONSENT } from '../../shared/config/buyWords.js';
+import { consentBoxHtml } from '../../shared/components/consentBox.js';
 import { listedMapAngle, mapAnglePillHtml } from '../../shared/components/MapAnglePill.js';
 import { ASSETS, MERCH, ANIMATION_PACKS, isModel, isNewsArtPack } from './vaultCatalog.js';
 import { SHOP_CATEGORIES, SHOP_PRODUCTS, getShopProduct } from '../../shared/config/shopProducts.js';
@@ -308,10 +310,11 @@ function renderStudioProduct(container, p) {
               </label>
             ` : ''}
 
+            ${consentBoxHtml(`£${p.priceGbp} in total, once. It doesn’t renew. ${CONSENT.order}`).replace('data-consent', 'name="consent" value="yes" required data-consent')}
             <p class="swg__err" data-form-err hidden></p>
 
             <div class="shp-item__actions">
-              <button type="submit" class="vlt-btn vlt-btn--gold" data-form-submit>🔒 Order · £${p.priceGbp}</button>
+              <button type="submit" class="vlt-btn vlt-btn--gold" data-form-submit>🔒 Pay £${p.priceGbp}</button>
               <button type="button" class="vlt-btn vlt-btn--ghost" data-add-basket>Add to basket</button>
             </div>
             ${payMethodsHtml('sws-paymethods')}
@@ -379,6 +382,7 @@ function renderStudioProduct(container, p) {
       payload.set('email', email);
       payload.set('brief', brief);
       payload.set('options', JSON.stringify(opts));
+      payload.set('consent', 'yes'); // the box is required, so the form isn't sent without it
       if (file && typeof file !== 'string' && file.size > 0) {
         payload.append('file', file, file.name);
       }
@@ -406,7 +410,7 @@ function renderStudioProduct(container, p) {
     } catch (err) {
       submitting = false;
       submitBtn.disabled = false;
-      submitBtn.textContent = `🔒 Order · £${p.priceGbp}`;
+      submitBtn.textContent = `🔒 Pay £${p.priceGbp}`;
       errEl.textContent = err.message || 'Could not start order.';
       errEl.hidden = false;
     }

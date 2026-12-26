@@ -1,3 +1,5 @@
+import { planOffer } from '../../shared/config/buyWords.js';
+import { consentBoxHtml, needsConsent } from '../../shared/components/consentBox.js';
 import { FULL_ACCESS_PRODUCT_ID, LICENSE_MACHINE_LIMIT, MY_ORDERS_URL, PAYPAL_ON, TEAM_PRODUCT_ID } from '../../shared/config/billing.js';
 import { FREE_ALLOWANCES, SALE } from '../../shared/config/pricing.js';
 import { buyPlan, currentUser, loadUser, onAccountChange, plansOnSale } from '../../services/AccountService.js';
@@ -174,12 +176,22 @@ function buyPanel(onChange) {
   });
   const pass = buyCard({
     title: '7-day pass', lede: 'For a project you need to finish', head: 'Unlimited exports', lines: ['for 7 days from payment'],
-    price: `<b>${SALE.pass}</b> once`, cta: 'Get 7 days', renews: `${SALE.pass}, paid once. It doesn’t renew.`, features: ['Every tool', 'Batch', 'Buy again to add 7 days'], tone: 'plain',
+    price: `<b>${SALE.pass}</b> once`, cta: planOffer('pass').button, renews: ' ', features: ['Every tool', 'Batch', 'Buy again to add 7 days'], tone: 'plain',
   });
   const pro = buyCard({
     title: 'Pro', badge: 'Best for regular use', lede: 'For work you do all the time', head: 'Unlimited exports', lines: ['for as long as you’re subscribed'],
-    price: '', cta: 'Go Pro', renews: ' ', features: ['Every tool', 'Batch', 'Cancel any time'], tone: 'amber',
+    price: '', cta: planOffer('pro-month').button, renews: ' ', features: ['Every tool', 'Batch', 'Cancel any time'], tone: 'amber',
   });
+
+  const details = (card, plan, left) => {
+    const o = planOffer(plan, left);
+    const info = card.querySelector('.plan-card__renews');
+    info.classList.add('plan-card__offer');
+    card.querySelector('.plan-card__cta').before(info); // the full details come before the button that agrees to them
+    info.innerHTML = `<strong>${o.price}</strong><ul class="offer-points">${o.points.map((x) => `<li>${x}</li>`).join('')}</ul>${o.consent ? consentBoxHtml(o.consent) : ''}`;
+    card.querySelector('.plan-card__cta').textContent = o.button;
+  };
+  details(pass, 'pass');
 
   const terms = document.createElement('div');
   terms.className = 'plan-card__billing';
@@ -195,11 +207,7 @@ function buyPanel(onChange) {
     const left = Number(sale?.founderLeft) || 0;
     terms.querySelectorAll('button').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.term === term)));
     pro.querySelector('.plan-card__price').innerHTML = term === 'month' ? `<b>${SALE.month}</b> a month` : founder() ? `<b>${SALE.founder}</b> a year <s>${SALE.year}</s>` : `<b>${SALE.year}</b> a year`;
-    pro.querySelector('.plan-card__renews').innerHTML = term === 'month'
-      ? `${SALE.month}, renews every month until you cancel.`
-      : founder()
-        ? `${SALE.founder}, renews every year at ${SALE.founder} until you cancel. <strong>Founder price: ${left} of 50 places left.</strong> It stays yours while you’re subscribed.`
-        : `${SALE.year}, renews every year until you cancel.`;
+    details(pro, term === 'month' ? 'pro-month' : 'pro-year', founder() ? left : 0);
   };
   const refresh = () => plansOnSale().then((s) => { sale = s; paint(); }).catch(() => {});
   terms.addEventListener('click', (e) => { const t = e.target.closest('[data-term]')?.dataset.term; if (t) { term = t; paint(); } });
@@ -207,17 +215,18 @@ function buyPanel(onChange) {
   refresh();
 
   const buttons = [pass, pro].map((c) => c.querySelector('button.plan-card__cta'));
+  const agreed = needsConsent(pass, buttons[0]);
   const buy = async (plan, expectFounder) => {
     buttons.forEach((b) => { b.disabled = true; });
     say('');
     try {
       if (!currentUser() && !await (await import('../../shared/components/SignInModal.js')).openSignIn({ reason: 'Sign in first, so the plan is added to your account.' })) return;
       say('Opening the checkout…');
-      location.href = (await buyPlan(plan, { expectFounder })).url;
+      location.href = (await buyPlan(plan, { expectFounder, consent: plan === 'pass' && agreed() })).url;
     } catch (err) {
       say(err instanceof TypeError ? 'Could not reach the site. Check your connection and try again.' : err.message);
       if (err.founderGone) refresh();
-    } finally { buttons.forEach((b) => { b.disabled = false; }); }
+    } finally { buttons[0].disabled = !agreed(); buttons[1].disabled = false; }
   };
   buttons[0].addEventListener('click', () => buy('pass', false));
   buttons[1].addEventListener('click', () => buy(term === 'year' ? 'pro-year' : 'pro-month', founder()));

@@ -1,0 +1,55 @@
+import { SALE } from './pricing.js';
+
+/**
+ * The words beside every buy button (26 Dec 2026). The page shows them, the server checks and records the same ones,
+ * and the confirmation email repeats them, so they can't drift apart. Legal wording: the solicitor checks it before launch.
+ */
+
+/** What the buyer ticks, by kind of purchase. Pro has no box: it comes with a refund for the first 14 days. */
+export const CONSENT = {
+  pass: 'Start my pass as soon as I’ve paid. I understand that I lose my 14-day right to cancel once it starts.',
+  download: 'Make my downloads available as soon as I’ve paid. I understand that I lose my 14-day right to cancel once they’re available.',
+  key: 'Give me my licence key as soon as I’ve paid. I understand that I lose my 14-day right to cancel once I have it.',
+  run: 'Let me start my run as soon as I’ve paid. I understand that I lose my 14-day right to cancel once the run starts.',
+  order: 'Start making my order as soon as I’ve paid. I understand that I lose my 14-day right to cancel once my files are available.',
+};
+
+/** The same words in the confirmation email: "On 3 January 2027 you asked us to …". */
+export const CONSENT_CONFIRMED = {
+  pass: 'you asked us to start your pass straight away, and accepted that you lose your 14-day right to cancel once it starts',
+  download: 'you asked us to make your downloads available straight away, and accepted that you lose your 14-day right to cancel once they’re available',
+  key: 'you asked us to give you your licence key straight away, and accepted that you lose your 14-day right to cancel once you have it',
+  run: 'you asked to be able to start your run straight away, and accepted that you lose your 14-day right to cancel once the run starts',
+  order: 'you asked us to start making your order straight away, and accepted that you lose your 14-day right to cancel once your files are available',
+};
+
+export const REMIND_DAYS = { month: 7, yearFirst: 30, yearSecond: 7 };
+
+/** One plan's offer: { price, points, consent?, button }. `founderLeft` is how many founder places the server has left. */
+export function planOffer(plan, founderLeft = 0) {
+  if (plan === 'pass') {
+    return { price: `${SALE.pass} in total, once.`, points: ['Unlimited exports and batch for 7 days.', 'It doesn’t renew, so there’s nothing to cancel.'], consent: CONSENT.pass, button: `Pay ${SALE.pass}` };
+  }
+  const cancel = 'Cancel any time, with no notice: Account → Manage billing.';
+  if (plan === 'pro-month') {
+    return {
+      price: `${SALE.month} today, then ${SALE.month} every month until you cancel.`,
+      points: ['Unlimited exports and batch.', `The least you’ll pay is ${SALE.month}.`, cancel, '14 days to change your mind, with a full refund of your first payment.', `We’ll email a reminder about every 6 months, ${REMIND_DAYS.month} days before you’re charged.`],
+      button: `Subscribe and pay ${SALE.month}`,
+    };
+  }
+  const founder = founderLeft > 0;
+  const price = founder ? SALE.founder : SALE.year;
+  return {
+    price: `${price} today, then ${price} every year until you cancel. The same as ${founder ? '£4.92' : '£6.58'} a month.`,
+    points: [
+      'Unlimited exports and batch.',
+      ...(founder ? [`Founder price: ${founderLeft} of 50 places left. It stays ${price} while you’re subscribed. If you cancel or have a refund, your place isn’t resold and you can’t get it back.`] : []),
+      `The least you’ll pay is ${price}.`,
+      cancel,
+      '14 days to change your mind, with a full refund of your first payment. You also get 14 days after each renewal, less the days used.',
+      `We’ll email you twice before each renewal: ${REMIND_DAYS.yearFirst} days and ${REMIND_DAYS.yearSecond} days before.`,
+    ],
+    button: `Subscribe and pay ${price}`,
+  };
+}

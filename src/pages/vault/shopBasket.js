@@ -3,6 +3,7 @@
  * Persists items in localStorage, supports qty +/- steppers, free-item instant downloads,
  * and unified multi-item Stripe Checkout via POST /api/basket/checkout.
  */
+import { CONSENT } from '../../shared/config/buyWords.js';
 import { MERCH } from './vaultCatalog.js';
 
 const STORAGE_KEY = 'ab_shop_basket_v1';
@@ -354,10 +355,10 @@ function createBasketDrawer(root) {
         ${hasDigital ? `
         <label class="shp-basket__consent" style="display:flex;gap:8px;align-items:flex-start;font-size:12.5px;line-height:1.4;margin:10px 0 4px;cursor:pointer">
           <input type="checkbox" data-basket-consent ${digitalConsent ? 'checked' : ''} style="margin-top:2px;flex:none" />
-          <span>I want my digital items delivered immediately after payment, and I understand I lose my 14-day right to cancel once the download is made available. <a href="/refunds" target="_blank" rel="noopener">Refund policy</a></span>
+          <span>£${total.toFixed(2)} in total, once. It doesn’t renew. ${CONSENT.download} <a href="/refunds" target="_blank" rel="noopener">Refund policy</a></span>
         </label>` : ''}
         <button type="button" class="shp-basket__checkout" data-basket-checkout ${checkingOut || (hasDigital && !digitalConsent) ? 'disabled' : ''}>
-          ${checkingOut ? 'Starting Stripe Checkout…' : `🔒 Checkout with Stripe · £${total.toFixed(2)}`}
+          ${checkingOut ? 'Starting Stripe Checkout…' : `🔒 Pay £${total.toFixed(2)}`}
         </button>
       ` : `
         <button type="button" class="shp-basket__checkout" data-basket-download-free>

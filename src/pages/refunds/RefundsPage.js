@@ -1,7 +1,9 @@
-import { APP_NAME, CONTACT_EMAIL, OPERATOR_NAME } from '../../shared/config/app.js';
+import { APP_NAME, CONTACT_EMAIL } from '../../shared/config/app.js';
 import { FREE_ALLOWANCES } from '../../shared/config/pricing.js';
+import { SELLER } from '../../shared/config/seller.js';
 
-const UPDATED = '15 December 2026';
+const UPDATED = '26 December 2026';
+const mail = `<a href="mailto:${CONTACT_EMAIL}">${CONTACT_EMAIL}</a>`;
 
 export function render(container) {
   container.innerHTML = '';
@@ -16,28 +18,61 @@ export function render(container) {
       </div>
     </div>
     <div class="panel info-page">
-      <h2>All sales are final</h2>
+      <h2>Refunds at a glance</h2>
+      <ul>
+        <li><strong>First Pro payment:</strong> full refund if you ask within 14 days.</li>
+        <li><strong>Yearly Pro renewal:</strong> 14 days to change your mind, less the days used.</li>
+        <li><strong>7-day pass, downloads and licence keys:</strong> no change-of-mind refund once they’ve started or been delivered, if you asked for them straight away.</li>
+        <li><strong>Merchandise:</strong> 14 days to cancel after it arrives.</li>
+        <li><strong>Anything faulty or not as described:</strong> we’ll put it right, whatever you bought.</li>
+      </ul>
+      <p>You can try the tools with your ${FREE_ALLOWANCES.exportsPerMonth} free exports a month before you buy.</p>
+
+      <h2 id="pro">Pro: your first payment</h2>
       <p>
-        ${APP_NAME} licences are digital products, delivered instantly and
-        usable straight away. Because you get
-        ${FREE_ALLOWANCES.exportsPerMonth} free exports a month before you buy, we don't offer refunds if you change
-        your mind, no longer need the tools, or bought without trying them
-        first. This applies to the 7-day pass, Pro payments and earlier
-        licences. You can cancel Pro (or an earlier subscription) at
-        any time to stop future payments; access continues until the end of the
-        billing period you've paid for, and part-months aren't refunded.
+        If you change your mind within 14 days of first paying for Pro, we’ll refund that payment in full, even if you’ve used
+        it. This covers monthly, yearly and founder Pro. You don’t have to give a reason.
+      </p>
+      <p>
+        Sign in, open <a href="/account">Account</a> and choose “End Pro and get a refund”. Or email ${mail} from your account’s
+        address and say you want to cancel and be refunded. The money goes back to the card you paid with, within 14 days of
+        you asking. Pro stops when we refund it, and nothing more is taken. A founder place that is refunded can’t be bought again.
       </p>
 
-      <h2>Shop downloads</h2>
+      <h2 id="renewals">Pro renewals</h2>
+      <ul>
+        <li><strong>Monthly:</strong> cancel at any time to stop the next payment. We don’t refund a month that has already renewed.</li>
+        <li><strong>Yearly:</strong> each time a year renews, you have 14 days to cancel it, in the same way as above. We’ll refund the renewal, less a share for the days you had Pro. We’ll email you when it renews to remind you.</li>
+      </ul>
+
+      <h2 id="pass">7-day pass</h2>
       <p>
-        The same applies to digital items bought in the ${APP_NAME} Shop, including
-        3D model and character packs, AI image packs, animation packs and other
-        downloads. They are delivered as a download link straight after payment,
-        so they can't be returned or refunded once the download has been made
-        available, unless they are faulty or not as described (see below).
-        Physical merchandise is different: you can cancel within 14 days of
-        receiving it by emailing us, then return it unused within a further
-        14 days for a refund of the item price and standard delivery.
+        You normally have 14 days to cancel something you buy online. The pass starts as soon as you’ve paid, so we ask you to
+        tick a box first. By ticking it you ask us to start straight away and accept that you lose the right to cancel once it
+        starts. We confirm this by email. You keep your rights if the pass doesn’t work.
+      </p>
+
+      <h2 id="downloads">Shop downloads</h2>
+      <p>
+        Model packs, image packs, animation packs and other downloads are ready straight after payment. Before you pay, you
+        tick a box to ask for this and accept that you lose the 14-day right to cancel once the download is available. We
+        confirm it by email. Things we make to order work the same way: you ask us to start straight away, and you lose the
+        right to cancel once your files are available.
+      </p>
+
+      <h2 id="keys">Extensions, Windows editions, licence keys and pipeline runs</h2>
+      <p>
+        Licence keys for browser extensions and Windows editions, and premium pipeline runs, work like downloads: you tick a
+        box to have them straight away, and you lose the right to cancel once they’ve been delivered or started.
+      </p>
+      <p>If a premium pipeline run fails, you choose: use it again, or have your money back.</p>
+      <p>If you subscribed to the Cloud API or Full Access, you can have a full refund of your first payment if you email us within 14 days of paying it.</p>
+
+      <h2 id="merchandise">Merchandise</h2>
+      <p>
+        Physical merchandise is different: you can cancel within 14 days of receiving it by emailing us, then return it unused
+        within a further 14 days for a refund of the item price and standard delivery. We pay the return postage if the item is
+        faulty or wrong. Otherwise you pay it.
       </p>
 
       <h2 id="game-admin-fee">Indie Game Showcase admin fee (£5.00)</h2>
@@ -54,37 +89,18 @@ export function render(container) {
         £5.00 fee.
       </p>
 
-      <h2>Try before you buy</h2>
+      <h2 id="wrong">If something is wrong</h2>
       <p>
-        Please use your free exports to check that the tools work with your
-        files, browser and devices before purchasing.
+        Digital things you pay for must be of satisfactory quality, fit for purpose and as described. If yours isn’t, tell us.
+        We’ll repair or replace it. If that can’t be done in a reasonable time, you can have some or all of your money back.
+        If you were charged twice by mistake, we’ll refund the extra payment.
       </p>
+      <p>These rights apply to everything we sell, whether or not you ticked a box. Nothing in this policy affects your legal rights.</p>
 
-      <h2>Your right to cancel</h2>
+      <h2>How refunds are paid</h2>
       <p>
-        UK consumer law normally gives you 14 days to cancel an online
-        purchase. For digital content, that right ends once delivery starts
-        if you agreed to immediate delivery. When you buy, you ask for your
-        licence key or download to be delivered straight away and accept
-        that you lose the right to cancel once it has been delivered. In the
-        Shop basket you confirm this by ticking a box before you go to
-        payment.
-      </p>
-
-      <h2>When we will help</h2>
-      <p>
-        Nothing in this policy affects your statutory rights. If your licence
-        key doesn't work, a tool or download you paid for is faulty, won't
-        open, or doesn't match its description, or you were charged twice for the same
-        purchase, contact us. We'll fix the problem, replace the key, or
-        refund you where the law requires it.
-      </p>
-
-      <h2>Payments</h2>
-      <p>
-        Payments are processed by Stripe, our payment provider; any refund
-        that is due goes back to the card or account you paid with. A
-        refunded licence key stops working.
+        Refunds go back to the card or account you paid with. When we refund a payment in full, what it paid for stops: the
+        pass, Pro, licence key or download link.
       </p>
 
       <h2>Contact</h2>
@@ -93,8 +109,7 @@ export function render(container) {
         order email address and a short description of the problem. If you have
         simply misplaced your licence key or need a copy of your invoice, you can
         recover it immediately on the <a href="/keys">Your keys and orders</a>
-        page without waiting for support. ${APP_NAME} is operated by
-        ${OPERATOR_NAME} in the United Kingdom.
+        page without waiting for support. ${SELLER.line}.
       </p>
     </div>
   `;

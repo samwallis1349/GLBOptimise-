@@ -20,7 +20,8 @@ export function mount(container) {
   frame.title = 'Convert Files';
   frame.setAttribute('allow', 'fullscreen');
   frame.style.cssText = 'display:block;width:100%;height:2100px;color-scheme:dark'; // border, corners and ground from the shared tool card (layout.css)
-  frame.srcdoc = converterHtml;
+  // the same export check as every framed tool (26 Dec 2026: without it, saving here needed no sign-in and wasn't counted)
+  frame.srcdoc = converterHtml.replace('<head>', '<head><script src="/tools/run-beacon.js"></script>');
   column.appendChild(frame);
   container.appendChild(column);
 

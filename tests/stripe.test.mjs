@@ -54,7 +54,7 @@ test('webhook rejects bad signatures and old timestamps', async () => {
   assert.equal(r2.status, 400);
 });
 
-test('paid All Access: webhook and thank-you page give the same key; it activates on 2 machines; it is a Cloud API key; refund disables it', async () => {
+test('paid All Access: webhook and thank-you page give the same key; it activates on 3 devices; it is a Cloud API key; refund disables it', async () => {
   const session = { id: 'cs_test_allaccess000001', payment_status: 'paid', metadata: { plan: 'allaccess', licence_ref: 'ref-aa' }, payment_intent: 'pi_1', customer_details: { email: 'buyer@example.com' }, amount_total: 1000, currency: 'gbp', livemode: false };
   const { f, calls } = fakeStripe({ [session.id]: session });
   const env = envOf({ fetch: f });
@@ -68,8 +68,9 @@ test('paid All Access: webhook and thank-you page give the same key; it activate
   const a1 = await lic(env, 'activate', { license_key: page.key.toLowerCase(), instance_name: 'Chrome on Windows' });
   assert.equal(a1.activated, true); assert.equal(a1.meta.product_id, 'allaccess'); assert.equal(a1.license_key.activation_usage, 1);
   const a2 = await lic(env, 'activate', { license_key: page.key, instance_name: 'Safari' });
-  const a3 = await lic(env, 'activate', { license_key: page.key, instance_name: 'third' });
-  assert.equal(a3.activated, false); assert.match(a3.error, /activation limit/);
+  assert.equal((await lic(env, 'activate', { license_key: page.key, instance_name: 'third' })).activated, true);
+  const a4 = await lic(env, 'activate', { license_key: page.key, instance_name: 'fourth' });
+  assert.equal(a4.activated, false); assert.match(a4.error, /activation limit/);
   assert.equal((await lic(env, 'validate', { license_key: page.key, instance_id: a1.instance.id })).valid, true);
   assert.equal((await lic(env, 'deactivate', { license_key: page.key, instance_id: a2.instance.id })).deactivated, true);
   const hash = await S.sha256(page.key);
@@ -196,7 +197,7 @@ test('£5 site-wide 100-download pack: checkout supports inline GBP £5 fallback
   assert.match(over.error, /100 downloads/);
 });
 
-test('Full Access £7.99/month subscription: checkout mode=subscription, 2-machine limit, Cloud API key, revokes on cancel/unpaid/payment_failed', async () => {
+test('Full Access £7.99/month subscription: checkout mode=subscription, 3-device limit, Cloud API key, revokes on cancel/unpaid/payment_failed', async () => {
   const { f, calls } = fakeStripe({});
   S.resetPriceCache();
   const env = envOf({
@@ -226,15 +227,15 @@ test('Full Access £7.99/month subscription: checkout mode=subscription, 2-machi
   const key = await S.keyForSession(env, session);
   const hash = await S.sha256(key);
 
-  // Activates on up to 2 devices and grants Cloud API fullaccess plan
+  // Activates on up to 3 devices and grants Cloud API fullaccess plan
   const a1 = await lic(env, 'activate', { license_key: key, instance_name: 'Desktop' });
   assert.equal(a1.activated, true);
   assert.equal(a1.meta.product_id, 'fullaccess');
-  assert.equal(a1.license_key.activation_limit, 2);
+  assert.equal(a1.license_key.activation_limit, 3);
   const a2 = await lic(env, 'activate', { license_key: key, instance_name: 'Laptop' });
   assert.equal(a2.activated, true);
-  const a3 = await lic(env, 'activate', { license_key: key, instance_name: 'Third' });
-  assert.equal(a3.activated, false);
+  assert.equal((await lic(env, 'activate', { license_key: key, instance_name: 'Third' })).activated, true);
+  assert.equal((await lic(env, 'activate', { license_key: key, instance_name: 'Fourth' })).activated, false);
   assert.equal(JSON.parse(env.TRIALS.m.get(`apikey:${hash}`)).plan, 'fullaccess');
   assert.equal(JSON.parse(env.TRIALS.m.get(`apikey:${hash}`)).revoked, false);
 

@@ -7,11 +7,13 @@ export const STEPS = [
   ['tool_opened', 'Tool opened'],
   ['file_loaded', 'File loaded'],
   ['export_clicked', 'Export clicked'],
+  ['signin_shown', 'Sign-in prompt shown'],
   ['signed_in', 'Signed in'],
+  ['signin_closed', 'Sign-in prompt closed'],
   ['export_completed', 'Export completed'],
   ['limit_reached', 'Limit reached'],
   ['checkout_started', 'Checkout started'],
   ['payment_completed', 'Payment completed'],
 ];
 /** What a browser may report. Payments are counted by the server, from Stripe. */
-export const BROWSER_STEPS = new Set(['export_clicked', 'signed_in', 'export_completed', 'limit_reached', 'checkout_started']);
+export const BROWSER_STEPS = new Set(['export_clicked', 'signin_shown', 'signin_closed', 'signed_in', 'export_completed', 'limit_reached', 'checkout_started']);

@@ -8,8 +8,8 @@
  *   POST /api/licenses/activate | validate | deactivate | spend             <- licence API
  *
  * Plans:
- *   allaccess  Lifetime £39.99 once (2 machines, Cloud API 'allaccess' 1,000 ops/mo; keeps internal id 'allaccess' for existing buyers)
- *   fullaccess Full Access £7.99/month subscription (2 machines, Cloud API 'allaccess' 1,000 ops/mo while active/trialing)
+ *   allaccess  Lifetime £39.99 once (3 devices, Cloud API 'allaccess' 1,000 ops/mo; keeps internal id 'allaccess' for existing buyers)
+ *   fullaccess Full Access £7.99/month subscription (3 devices, Cloud API 'allaccess' 1,000 ops/mo while active/trialing)
  *   tool       Individual tool £4.99 once (unlimited on one tool, 2 devices)
  *   sitepack   Legacy Site Pack £5 once (100 site-wide downloads, 2 devices — hidden from UI, kept working)
  *   team       Legacy Team £50/month (25 machines, Cloud API 'all' = Studio — hidden from UI, kept working)
@@ -41,6 +41,7 @@ import { newPlansOn, planEvent } from './accountPlans.js';
 import { EXTENSIONS } from '../src/shared/config/extensions.js';
 import { claimEvent, failEvent, finishEvent } from './stripeEvents.js';
 import { alertOwner, isPastOrder, mailSender, sendMail } from './orderMail.js';
+import { consentLine, consentMeta, NEEDS_TICK, saveConsent } from './consent.js';
 
 const STRIPE_API = 'https://api.stripe.com/v1';
 const RESEND_API = 'https://api.resend.com/emails';
@@ -48,14 +49,17 @@ const SESSION_TTL = 30 * 86400;
 const SIG_TOLERANCE_S = 300;
 
 export const STRIPE_PLANS = {
-  allaccess: { id: 'allaccess', name: 'Lifetime', mode: 'payment', limit: 2, apiPlan: 'allaccess' },
-  fullaccess: { id: 'fullaccess', name: 'Full Access', mode: 'subscription', limit: 2, apiPlan: 'fullaccess' },
+  allaccess: { id: 'allaccess', name: 'Lifetime', mode: 'payment', limit: 3, apiPlan: 'allaccess' },
+  fullaccess: { id: 'fullaccess', name: 'Full Access', mode: 'subscription', limit: 3, apiPlan: 'fullaccess' },
   team: { id: 'team', name: 'Team', mode: 'subscription', limit: 25, apiPlan: 'all' },
   tool: { id: 'tool', name: 'Individual tool', mode: 'payment', limit: 2, apiPlan: null },
   desktop: { id: 'desktop', name: 'Windows Desktop Edition', mode: 'payment', limit: 2, unitAmountPence: 999, currency: 'gbp', apiPlan: null, isDesktop: true },
   sitepack: { id: 'sitepack', name: 'Site Pack', mode: 'payment', limit: 2, downloads: 100, unitAmountPence: 500, currency: 'gbp', apiPlan: null },
   coffee: { id: 'coffee', name: 'Buy Dev a Coffee', mode: 'payment', limit: 0, unitAmountPence: 300, currency: 'gbp', apiPlan: null, isTip: true },
 };
+
+/** Devices a key works on: what it was sold with, or today's number if that's higher (Full Access and Lifetime went from 2 to 3). */
+export const deviceLimit = (record) => Math.max(Number(record?.limit) || 0, STRIPE_PLANS[record?.plan]?.limit ?? 0);
 
 const PLAN_ALIASES = { lifetime: 'allaccess', full_access: 'fullaccess', single_tool: 'tool', windows: 'desktop', desktop_edition: 'desktop' };
 export const resolvePlanId = (raw) => {
@@ -124,11 +128,12 @@ function form(params, prefix = '', out = new URLSearchParams()) {
   }
   return out;
 }
-export async function stripe(env, method, path, params) {
+/** `once`: a repeat with the same words does the thing one time only (Stripe's Idempotency-Key), for refunds. */
+export async function stripe(env, method, path, params, { once = '' } = {}) {
   if (!env.STRIPE_SECRET_KEY) throw new Error('Stripe is not configured (STRIPE_SECRET_KEY).');
   const res = await (env.fetch ?? fetch)(`${STRIPE_API}${path}`, {
     method,
-    headers: { Authorization: `Bearer ${env.STRIPE_SECRET_KEY}`, ...(params ? { 'Content-Type': 'application/x-www-form-urlencoded' } : {}) },
+    headers: { Authorization: `Bearer ${env.STRIPE_SECRET_KEY}`, ...(params ? { 'Content-Type': 'application/x-www-form-urlencoded' } : {}), ...(once ? { 'Idempotency-Key': once } : {}) },
     body: params ? form(params).toString() : undefined,
   });
   const body = await res.json().catch(() => ({}));
@@ -372,7 +377,7 @@ async function refundsOldPeriod(env, subscription, charge) {
 
 // ── Email (Resend) ──
 const SITE = 'https://www.assetbench.co.uk';
-async function emailKey(env, to, key, record) {
+async function emailKey(env, to, key, record, session) {
   const sender = mailSender(env);
   if (!sender || !to) return false;
   const dlLimit = (record.plan === 'tool' || record.plan === 'desktop') ? null : (record.downloadsLimit ?? STRIPE_PLANS[record.plan]?.downloads ?? null);
@@ -383,7 +388,8 @@ async function emailKey(env, to, key, record) {
       : record.plan === 'sitepack'
         ? `your Asset Bench ${dlLimit || 100}-download Site Pack`
         : `Asset Bench ${STRIPE_PLANS[record.plan].name}`;
-  const machines = `${record.limit} ${record.plan === 'team' ? 'machines' : record.plan === 'desktop' ? 'Windows PCs' : 'devices'}`;
+  const agreed = consentLine(session);
+  const machines = `${deviceLimit(record)} ${record.plan === 'team' ? 'machines' : record.plan === 'desktop' ? 'Windows PCs' : 'devices'}`;
   const packLine = record.plan === 'desktop'
     ? ' Paste this key into the installed Windows application once to activate it; afterwards it works offline.'
     : record.plan === 'tool'
@@ -391,13 +397,14 @@ async function emailKey(env, to, key, record) {
       : dlLimit
         ? ` It includes ${dlLimit} downloads usable across every tool on Asset Bench.`
         : '';
-  const text = `Thanks for buying ${what}.\n\nYour licence key:\n${key}\n\nPaste it into any Asset Bench tool's licence box (or the Pricing page) to activate it.${packLine} It works on up to ${machines}; remove one from the Pricing page to move it.${STRIPE_PLANS[record.plan].apiPlan ? '\n\nIt is also your Cloud API key: ' + SITE + '/docs/' : ''}\n\nKeep this email. Questions: ${SITE}/contact`;
+  const text = `Thanks for buying ${what}.\n\nYour licence key:\n${key}\n\nPaste it into any Asset Bench tool's licence box (or the Pricing page) to activate it.${packLine} It works on up to ${machines}; remove one from the Pricing page to move it.${STRIPE_PLANS[record.plan].apiPlan ? '\n\nIt is also your Cloud API key: ' + SITE + '/docs/' : ''}${agreed ? `\n\n${agreed}` : ''}\n\nKeep this email. Questions: ${SITE}/contact`;
   const html = `<div style="font-family:Segoe UI,Arial,sans-serif;max-width:520px;margin:auto;color:#15132b">
     <h2 style="margin:0 0 12px">Thanks for buying ${what}</h2>
     <p>Your licence key:</p>
     <p style="font:700 18px Consolas,monospace;background:#f3f0ff;padding:14px 16px;border-radius:10px;letter-spacing:.04em">${key}</p>
     <p>Paste it into any Asset Bench tool's licence box, or on the <a href="${SITE}/pricing">Pricing page</a>.${packLine} It works on up to ${machines}; remove one from the Pricing page to move it.</p>
     ${STRIPE_PLANS[record.plan].apiPlan ? `<p>It is also your <a href="${SITE}/docs/">Cloud API</a> key.</p>` : ''}
+    ${agreed ? `<p>${agreed}</p>` : ''}
     <p style="color:#6b6790;font-size:13px">Keep this email. Questions? <a href="${SITE}/contact">Contact us</a>.</p></div>`;
   const res = await (env.fetch ?? fetch)(RESEND_API, {
     method: 'POST',
@@ -436,15 +443,35 @@ export function shopOrigin(request, env = {}) {
 const EXTENSION_TOOLS = new Set(EXTENSIONS.flatMap((e) => e.tools));
 const forExtension = (plan, params) => plan.id === 'tool' && params.get('from') === 'extension' && EXTENSION_TOOLS.has(params.get('tool'));
 
-export async function handleCheckout(request, env, toolIds = null) {
+/** Replaced by the pass and Pro (accountPlans.js); keys already bought keep working. */
+const replaced = (env, plan, params) => newPlansOn(env) && ['tool', 'fullaccess', 'allaccess', 'sitepack'].includes(plan.id) && !forExtension(plan, params);
+
+/**
+ * /checkout as the site uses it. A link (GET) only opens /buy, which shows the price and what the buyer agrees to; that
+ * page then POSTs { consent } here and gets the Stripe address back. One-off keys can't be bought without the tick.
+ */
+export async function checkoutRoute(request, env, toolIds = null) {
+  const url = new URL(request.url);
+  const plan = STRIPE_PLANS[resolvePlanId(url.searchParams.get('plan'))];
+  if (request.method !== 'POST') {
+    if (!plan || plan.isTip || replaced(env, plan, url.searchParams)) return handleCheckout(request, env, toolIds);
+    return Response.redirect(`${shopOrigin(request, env)}/buy${url.search}`, 303);
+  }
+  if (!plan || !(request.headers.get('Content-Type') || '').startsWith('application/json')) return json({ ok: false, error: 'Choose what to buy.' }, 400);
+  const consent = plan.mode === 'payment' && !plan.isTip ? 'key' : null;
+  if (consent && (await request.json().catch(() => ({})))?.consent !== true) return json({ ok: false, error: NEEDS_TICK }, 400);
+  const to = (await handleCheckout(request, env, toolIds, { consent })).headers.get('Location') || '';
+  return /[?&]checkout=/.test(to) ? json({ ok: false, error: 'The checkout can’t be opened right now. Please try again.' }, 502) : json({ ok: true, url: to });
+}
+
+export async function handleCheckout(request, env, toolIds = null, { consent = null } = {}) {
   const url = new URL(request.url);
   const origin = shopOrigin(request, env);
   const back = (why) => Response.redirect(`${origin}/pricing?checkout=${encodeURIComponent(why)}`, 303);
   const planId = resolvePlanId(url.searchParams.get('plan'));
   const plan = planId ? STRIPE_PLANS[planId] : null;
   if (!plan) return back('unknown-plan');
-  // replaced by the pass and Pro (accountPlans.js); keys already bought keep working
-  if (newPlansOn(env) && ['tool', 'fullaccess', 'allaccess', 'sitepack'].includes(plan.id) && !forExtension(plan, url.searchParams)) return Response.redirect(`${origin}/account?plans=1`, 303);
+  if (replaced(env, plan, url.searchParams)) return Response.redirect(`${origin}/account?plans=1`, 303);
   const needsTool = plan.id === 'tool' || plan.id === 'desktop';
   const tool = needsTool ? url.searchParams.get('tool') : null;
   if (needsTool && (!tool || (toolIds && !toolIds.has(tool)))) return back('pick-a-tool');
@@ -484,7 +511,7 @@ export async function handleCheckout(request, env, toolIds = null) {
       success_url: `${origin}/thanks?session_id={CHECKOUT_SESSION_ID}`,
       cancel_url: cancel,
       allow_promotion_codes: true,
-      metadata: { plan: plan.id, licence_ref: ref, ...(tool ? { tool } : {}) },
+      metadata: { plan: plan.id, licence_ref: ref, ...(tool ? { tool } : {}), ...(consent ? consentMeta(consent) : {}) },
       ...(plan.mode === 'payment'
         ? { invoice_creation: { enabled: true, invoice_data: { custom_fields: fields, footer, metadata: { licence_ref: ref } } }, payment_intent_data: { metadata: { plan: plan.id, licence_ref: ref, ...(tool ? { tool } : {}) } } }
         : { subscription_data: { metadata: { plan: plan.id, licence_ref: ref } } }),
@@ -518,7 +545,7 @@ export async function handleCheckoutResult(request, env) {
     ({ key, record } = await licenceForSession(env, session));
   }
   const downloads = (record.plan === 'tool' || record.plan === 'desktop') ? null : (record.downloadsLimit ?? STRIPE_PLANS[record.plan]?.downloads ?? null);
-  return json({ ok: true, key, plan: record.plan, tool: record.tool, limit: record.limit, ...(downloads != null ? { downloads } : {}), status: record.status });
+  return json({ ok: true, key, plan: record.plan, tool: record.tool, limit: deviceLimit(record), ...(downloads != null ? { downloads } : {}), status: record.status });
 }
 
 /** Checks Stripe-Signature: t=…,v1=… over "t.body" with the endpoint's signing secret. */
@@ -580,6 +607,7 @@ export async function handleStripeWebhook(request, env, deliver = {}) {
 
 /** Does what one verified event asks for. Throws if it couldn't, and is safe to run again after that. */
 async function deliverStripeEvent(env, event, { onBasketPaid, isPackLink, onPackPaid, onShopRefund, onShopOrderPaid, onGameSubmissionPaid, onPipelinePassPaid }) {
+  if (/^checkout\.session\.(completed|async_payment_succeeded)$/.test(event.type) && paid(event.data?.object ?? {})) await saveConsent(env, event.data.object);
   if (await planEvent(env, event)) return { ok: true, action: 'account_plan' }; // passes and Pro belong to accounts, not keys
   const o = event.data?.object ?? {};
   const at = Number(event.created) || null;
@@ -619,7 +647,7 @@ async function deliverStripeEvent(env, event, { onBasketPaid, isPackLink, onPack
         return { ok: true, action: 'needs_attention' };
       }
       const { key, record } = await licenceForSession(env, o);
-      if (!record.emailed && !isPastOrder(o) && await emailKey(env, o.customer_details?.email, key, record)) {
+      if (!record.emailed && !isPastOrder(o) && await emailKey(env, o.customer_details?.email, key, record, o)) {
         record.emailed = true;
         await writeRecord(env, await sha256(key), record);
       }
@@ -676,7 +704,7 @@ export async function handleLicenses(request, env, action) {
     return {
       license_key: {
         status: record.status === 'active' ? 'active' : record.status === 'refunded' ? 'disabled' : 'expired',
-        activation_limit: record.limit,
+        activation_limit: deviceLimit(record),
         activation_usage: record.instances.length,
         ...(downloadsLimit != null ? { downloads_limit: downloadsLimit, downloads_used: used, downloads_remaining: remaining } : {}),
       },
@@ -722,7 +750,7 @@ export async function handleLicenses(request, env, action) {
       const proof = await makeProof(existingMachine.id);
       return json({ activated: true, reinstalled: true, proof, error: null, instance: { id: existingMachine.id, name: existingMachine.name }, ...view() }, 200, CORS);
     }
-    if (record.instances.length >= record.limit) return json({ activated: false, error: 'This license key has reached the activation limit.', ...view() }, 400, CORS);
+    if (record.instances.length >= deviceLimit(record)) return json({ activated: false, error: 'This license key has reached the activation limit.', ...view() }, 400, CORS);
     const inst = { id: crypto.randomUUID(), name: String(body.instance_name || 'Browser').slice(0, 60), ...(machineId ? { machineId } : {}), at: new Date().toISOString() };
     record.instances.push(inst);
     await writeRecord(env, hash, record);

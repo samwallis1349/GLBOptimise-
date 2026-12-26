@@ -1435,10 +1435,6 @@
     max-width: 460px;
   }
 
-  /* Lead with All Access on phones. */
-  .plan-card--amber {
-    order: -1;
-  }
 }
 
 .pricing-tool-keys {
@@ -6173,7 +6169,7 @@ html.has-consent-notice .uses-nudge { bottom: calc(var(--space-5) + 60px + var(-
   }
 }
 
-/* 25 Dec 2026: Free, 7-day pass and Pro. On a phone Pro comes first. */
+/* 25 Dec 2026: Free, 7-day pass and Pro, in that order at every width. */
 .plan-grid--three { max-width: 1120px; }
 .plan-card__price s { margin-left: 6px; opacity: 0.7; }
 button.plan-card__cta { border: 0; width: 100%; font-family: inherit; cursor: pointer; }
@@ -6181,10 +6177,25 @@ button.plan-card__cta:disabled { opacity: 0.6; cursor: default; }
 .plan-card__billing button { min-height: 44px; }
 .pricing-status { padding: 10px 14px; border: 1px solid var(--accent); }
 @media (min-width: 681px) and (max-width: 1180px) { .plan-grid--three { grid-template-columns: repeat(3, minmax(0, 1fr)); max-width: 1000px; gap: 12px; } }
-@media (max-width: 680px) { .plan-grid--three .plan-card--amber { order: -1; } }
 .plan-card--amber .plan-card__billing { background: rgba(255, 255, 255, 0.06); }
 .plan-card--amber .plan-card__billing button { flex: 1; }
 .plan-card--amber .plan-card__renews { color: var(--text-secondary); }
 .license-form__row { flex-wrap: wrap; }
 .license-form__row .field-input { flex: 1 1 200px; min-width: 0; }
 .account .plan-choices { margin-top: 20px; }
+
+/* The tick box and price details beside a buy button (shared/components/consentBox.js, config/buyWords.js) */
+.consent-box { display: flex; gap: 10px; align-items: flex-start; font-size: 14px; line-height: 1.45; text-align: left; cursor: pointer; }
+.consent-box input { flex: none; width: 20px; height: 20px; margin: 0; }
+.offer-points { margin: 0; padding-left: 18px; display: grid; gap: 4px; font-size: 14px; line-height: 1.45; text-align: left; }
+
+/* How many exports are left, on the tools' export buttons (services/DownloadGate.js) */
+[data-ab-left]::after { content: " · " attr(data-ab-left); font-size: .82em; font-weight: 500; opacity: .85; }
+
+/* On the pricing cards the details sit above the pay button, in normal text */
+.plan-card .plan-card__offer { display: grid; gap: 10px; margin: 4px 0 14px; text-align: left; color: var(--color-text-primary, inherit); font-size: 14px; line-height: 1.45; opacity: 1; }
+.plan-card .plan-card__offer .offer-points { list-style: disc; }
+.plan-card .plan-card__offer .offer-points li { display: list-item; padding: 0; }
+
+/* With the account button too, the header ran 34px off a 1024px screen */
+@media (max-width: 1100px) { html .ab-header__basket-label { display: none; } }

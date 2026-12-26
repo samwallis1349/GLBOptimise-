@@ -88,7 +88,7 @@ export const LICENSE_STORE_ID = 'assetbench';
 export const LICENSE_PRODUCT_ID = 'allaccess';
 
 /** Machines one key can unlock. Must match STRIPE_PLANS.allaccess.limit in worker/stripe.js. */
-export const LICENSE_MACHINE_LIMIT = 2;
+export const LICENSE_MACHINE_LIMIT = 3;
 
 /** Where customers find a lost key (it's on their Stripe receipt), see receipts and manage Team (pages/keys/KeysPage.js). */
 export const MY_ORDERS_URL = '/keys';

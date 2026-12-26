@@ -9,7 +9,7 @@ const FLOATING_PROMO_KEY = 'ab_floating_promo_shown';
 const COOLDOWN_MS = 24 * 60 * 60 * 1000; // 24 hours after user closes it
 const SHOW_DELAY_MS = 45000; // Delayed trigger (or exit intent after 8s)
 const EXIT_MIN_TIME_MS = 8000;
-const HIDDEN_PATHS = new Set(['/', '/pricing', '/thanks', '/vault/thanks', '/keys', '/checkout', '/backroom', '/colouring-studio', '/line-studio']);
+const HIDDEN_PATHS = new Set(['/', '/pricing', '/thanks', '/vault/thanks', '/keys', '/account', '/buy', '/checkout', '/backroom', '/colouring-studio', '/line-studio']);
 
 function isDismissed() {
   try {

@@ -37,21 +37,21 @@ function site(over = {}) {
   return { env, kv, call, signIn, start, finish, left, userId };
 }
 
-test('exports 1 to 10 work across tools, the 11th is refused, also from a new browser and address', async () => {
+test('exports 1 to 5 work across tools, the 6th is refused, also from a new browser and address', async () => {
   const s = site();
   const cookie = await s.signIn('a@example.org');
-  for (let i = 1; i <= 10; i++) { const r = await s.start(cookie, { tool: i % 2 ? 'glb-builder' : 'texture-resizer' }); assert.equal(r.status, 200); assert.equal(r.left, 10 - i); }
+  for (let i = 1; i <= 5; i++) { const r = await s.start(cookie, { tool: i % 2 ? 'glb-builder' : 'texture-resizer' }); assert.equal(r.status, 200); assert.equal(r.left, 5 - i); }
   assert.equal((await s.start(cookie)).status, 402);
   const fresh = await s.signIn('a@example.org');
   assert.equal((await s.start(fresh, { ip: '1.2.3.4' })).status, 402);
-  assert.equal((await s.start(await s.signIn('b@example.org'))).left, 9);
+  assert.equal((await s.start(await s.signIn('b@example.org'))).left, 4);
 });
 
 test('many at the same moment never pass the limit', async () => {
   const s = site();
   const cookie = await s.signIn('a@example.org');
   const all = await Promise.all(Array.from({ length: 40 }, () => s.start(cookie)));
-  assert.equal(all.filter((r) => r.ok).length, 10);
+  assert.equal(all.filter((r) => r.ok).length, 5);
   assert.equal(await s.left(cookie), 0);
 });
 
@@ -60,12 +60,12 @@ test('a double click or retry counts once, a failed export is given back', async
   const cookie = await s.signIn('a@example.org');
   const id = randomUUID();
   assert.ok((await Promise.all([1, 2, 3].map(() => s.start(cookie, { id })))).every((r) => r.ok));
-  assert.equal(await s.left(cookie), 9);
+  assert.equal(await s.left(cookie), 4);
   await s.finish(cookie, id, true);
-  assert.equal((await s.finish(cookie, id, false)).left, 9, 'a saved export can’t be handed back');
+  assert.equal((await s.finish(cookie, id, false)).left, 4, 'a saved export can’t be handed back');
   const b = await s.start(cookie);
-  assert.equal((await s.finish(cookie, b.id, false)).left, 9);
-  assert.equal((await s.start(cookie, { id: b.id })).left, 8, 'trying the failed one again counts it');
+  assert.equal((await s.finish(cookie, b.id, false)).left, 4);
+  assert.equal((await s.start(cookie, { id: b.id })).left, 3, 'trying the failed one again counts it');
   while ((await s.start(cookie)).ok);
   assert.equal((await s.start(cookie, { id })).ok, true, 'the same export can still be saved at the limit');
   assert.equal((await s.start(cookie, { id, tool: 'texture-resizer' })).status, 409);
@@ -77,7 +77,7 @@ test('giving exports back is limited', async () => {
   const s = site();
   const cookie = await s.signIn('a@example.org');
   for (let i = 0; i < 25; i++) { const r = await s.start(cookie); await s.finish(cookie, r.id, false); }
-  assert.equal(await s.left(cookie), 5);
+  assert.equal(await s.left(cookie), 0, '20 are given back, then failures count');
 });
 
 test('a new month starts again', async () => {
@@ -99,14 +99,14 @@ test('pass, Pro and keys don’t use the allowance; when a pass ends the free on
   await s.start(cookie);
   const user = await s.userId('a@example.org');
   await s.env.DB.prepare("INSERT INTO passes (payment_intent, session_id, user_id, paid_at) VALUES ('pi', 'cs', ?1, ?2)").bind(user, Date.now()).run();
-  for (let i = 0; i < 15; i++) assert.equal((await s.start(cookie)).left, 9);
+  for (let i = 0; i < 15; i++) assert.equal((await s.start(cookie)).left, 4);
   await s.env.DB.prepare('UPDATE passes SET paid_at = ?1').bind(Date.now() - 8 * DAY).run();
-  assert.equal((await s.start(cookie)).left, 8);
+  assert.equal((await s.start(cookie)).left, 3);
   const hash = await sha256('K');
   s.kv.set(`lic:${hash}`, JSON.stringify({ plan: 'tool', tool: 'glb-builder', status: 'active' }));
   await s.env.DB.prepare("INSERT INTO licence_claims (key_hash, user_id, key_last4, claimed_at) VALUES (?1, ?2, 'KKKK', 1)").bind(hash, user).run();
-  assert.equal((await s.start(cookie)).left, 8, 'a £4.99 key covers its own tool');
-  assert.equal((await s.start(cookie, { tool: 'texture-resizer' })).left, 7, 'and only that one');
+  assert.equal((await s.start(cookie)).left, 3, 'a £4.99 key covers its own tool');
+  assert.equal((await s.start(cookie, { tool: 'texture-resizer' })).left, 2, 'and only that one');
 });
 
 test('sign-in, our own site, a real tool and a proper ID are needed; free tools are never counted', async () => {
@@ -117,7 +117,7 @@ test('sign-in, our own site, a real tool and a proper ID are needed; free tools 
   assert.equal((await s.start(cookie, { tool: 'nope' })).status, 400);
   assert.equal((await s.start(cookie, { id: 'x' })).status, 400);
   assert.equal((await s.start(cookie, { tool: 'thumbnail-maker' })).left, undefined);
-  assert.equal(await s.left(cookie), 10);
+  assert.equal(await s.left(cookie), 5);
   const cols = (await s.env.DB.prepare("SELECT name FROM pragma_table_info('exports')").all()).results.map((c) => c.name).sort();
   assert.deepEqual(cols, ['counted', 'created_at', 'id', 'month', 'state', 'tool', 'user_id'], 'no file names or addresses');
 });
@@ -125,7 +125,7 @@ test('sign-in, our own site, a real tool and a proper ID are needed; free tools 
 test('deleting the account and signing up again doesn’t refill the month', async () => {
   const s = site();
   let cookie = await s.signIn('sam.ple@gmail.com');
-  for (let i = 0; i < 7; i++) await s.start(cookie);
+  for (let i = 0; i < 2; i++) await s.start(cookie);
   for (const [email, left] of [['sample+2@gmail.com', 3], ['s.ample@gmail.com', 1]]) {
     assert.equal((await s.call(handleAccount, '/api/account/delete', { cookie, body: { confirm: 'DELETE' } })).status, 200);
     assert.equal((await s.env.DB.prepare('SELECT COUNT(*) AS n FROM exports').first('n')), 0);
@@ -148,5 +148,5 @@ test('with the new plans off nothing is counted, and the account page shows what
   const cookie = await s.signIn('a@example.org');
   await s.start(cookie);
   const a = await (await s.call(handleAccount, '/api/account', { cookie })).json();
-  assert.equal(a.exports.left, 9);
+  assert.equal(a.exports.left, 4);
 });

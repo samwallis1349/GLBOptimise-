@@ -1,3 +1,5 @@
+import { CONSENT } from '../../../shared/config/buyWords.js';
+import { consentBoxHtml } from '../../../shared/components/consentBox.js';
 import * as THREE from 'three';
 import { worldBox } from './bounds.js';
 import { icon } from './icons.js';
@@ -12,6 +14,8 @@ import {
   runMode,
   savePass,
   tokenForRun,
+  canRefund,
+  refundRun,
 } from '../../../shared/services/meshyPipeline.js';
 
 /**
@@ -223,13 +227,20 @@ export function openReadinessDialog(asset, ctx) {
         <p class="aa-ready-muted">Rig + walk & run included. Animations (up to ${info.maxAnims}):</p>
         <div class="aa-ready-chips">${slots.map(([k, label]) => `<button type="button" class="aa-ready-chip${k === 'idle' ? ' is-on' : ''}" data-slot="${k}" aria-pressed="${k === 'idle'}">${esc(label)}</button>`).join('')}</div>
         <label class="aa-ready-height">Character height <input type="number" step="0.05" min="0.3" max="3" value="${(r.heightM >= 0.3 && r.heightM <= 3 ? r.heightM : 1.8).toFixed(2)}" data-height> m</label>
+        <div data-send-consent hidden>${consentBoxHtml(`${price} in total, once. It doesn’t renew. ${CONSENT.run}`)}</div>
         <button class="aa-ready-send" type="button" data-send>${icon('cloud')}<span data-send-label></span></button>
         <p class="aa-ready-muted" data-send-note></p>
+        <button class="aa-ready-btn" type="button" data-run-refund hidden><span>Refund my ${price} instead</span></button>
         <ul class="aa-ready-steps" data-steps hidden></ul>`;
       const label = meshy.querySelector('[data-send-label]');
       const note = meshy.querySelector('[data-send-note]');
+      const sendConsent = meshy.querySelector('[data-send-consent]');
+      const refundBtn = meshy.querySelector('[data-run-refund]');
       const refreshLabel = () => {
         const mode = runMode(info, savedPaid);
+        sendConsent.hidden = mode !== 'pay';
+        refundBtn.hidden = true;
+        if (mode === 'paid') canRefund(getSavedPass()).then((yes) => { refundBtn.hidden = !yes; });
         label.textContent = {
           owner: 'Send to Meshy · free (owner)',
           included: `Send to Meshy · included (${info.included?.left} of ${info.included?.perMonth} left)`,
@@ -237,7 +248,7 @@ export function openReadinessDialog(asset, ctx) {
           pay: `Send to Meshy · ${price}`,
         }[mode];
         note.textContent = mode === 'pay'
-          ? `One payment of ${price} covers everything ticked. Payment opens in a new tab; if Meshy can't rig it, your run is kept for another go.`
+          ? `One payment of ${price} covers everything ticked. Payment opens in a new tab; if Meshy can't rig it, use the run again or have your ${price} back.`
           : mode === 'included' ? "Included with your licence. If Meshy can't rig it, the run isn't counted." : '';
       };
       refreshLabel();
@@ -257,8 +268,21 @@ export function openReadinessDialog(asset, ctx) {
           .join('');
       };
       const send = meshy.querySelector('[data-send]');
+      refundBtn.addEventListener('click', async () => {
+        if (busy) return;
+        refundBtn.disabled = true;
+        try {
+          await refundRun(getSavedPass());
+          savedPaid = false;
+          refreshLabel();
+          say(`Your ${price} is on its way back to your card. It usually takes 5 to 10 days.`);
+        } catch (error) { say(error.message || String(error), 'is-error'); }
+        refundBtn.disabled = false;
+      });
       send.addEventListener('click', async () => {
         if (busy) return;
+        const consent = sendConsent.querySelector('[data-consent]').checked;
+        if (runMode(info, savedPaid) === 'pay' && !consent) { say('Please tick the box first, so your run can start straight away.', 'is-error'); return; }
         busy = true;
         abort = new AbortController();
         send.disabled = true;
@@ -266,6 +290,7 @@ export function openReadinessDialog(asset, ctx) {
         try {
           const token = await tokenForRun(info, {
             savedPassPaid: savedPaid,
+            consent,
             signal: abort.signal,
             onCheckout: (url) => {
               label.textContent = 'Waiting for payment…';

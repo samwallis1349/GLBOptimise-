@@ -5,6 +5,7 @@ import { freeUsesLeft, freeUsesLeftTotal, initUses, spendUse, usesLeft, usesSync
 import { hasSitePackLicense, sitePackDownloadsLeft, spendSitePackDownload } from './LicenseService.js';
 import { exportAllowance, exportId, exportsOn, finishExport, forgetExportId, loadExports, startExport } from './ExportService.js';
 import { accountUnlocks, loadUser } from './AccountService.js';
+import { FREE_ALLOWANCES } from '../shared/config/pricing.js';
 import { trackFunnel, watchCheckoutClicks } from './FunnelService.js';
 import { emitSitePulse } from './SitePulseBus.js';
 import { recordItemDownload, recordStep, recordToolDownload } from './UsageService.js';
@@ -186,7 +187,8 @@ async function hold(tool, a) {
     announce(link);
     nativeClick.call(link);
     link.remove();
-    if (data) setTimeout(() => URL.revokeObjectURL(link.href), 60_000);
+    if (go.prompted) offerFile(link.href, file.name);
+    else if (data) setTimeout(() => URL.revokeObjectURL(link.href), 60_000);
     go.saved(true);
   } catch (err) {
     console.error('[export] not saved:', err);
@@ -207,7 +209,7 @@ function decide(tool, name, size) {
   group = mine;
   countClick(tool);
   let done = false;
-  const counting = (go) => go && { saved(ok) { if (ok && !done) { done = true; recordStep('export_completed'); } go.saved(ok); } };
+  const counting = (go) => go && { prompted: go.prompted, saved(ok) { if (ok && !done) { done = true; recordStep('export_completed'); } go.saved(ok); } };
   mine.answer = size.then((bytes) => permission(tool, `${tool.id}|${name}|${bytes}`)).catch((err) => { console.error('[export]', err); say('Something went wrong. Please try that export again.'); return null; })
     .then(counting).then((r) => { mine.settled = true; mine.last = Date.now(); if (!r && group === mine) group = null; return r; });
   return mine.answer;
@@ -216,12 +218,13 @@ function decide(tool, name, size) {
 async function permission(tool, key) {
   if (exportsOn() === null) await loadExports();
   if (exportsOn() === false || unlockedHere(tool.id)) return allowHere(tool, null, true) ? { saved() {} } : null;
+  let prompted = false; // a sign-in or plan came first, so the browser may no longer link this to the visitor's click
   const passed = (r, id = null) => {
     recordToolDownload(tool.id);
     emitSitePulse({ type: 'download', label: `Saved from ${tool.name}`, toolId: tool.id, category: tool.category, intensity: 1.0 });
     if (r?.counted) { trackFunnel('free_download'); showSavedToast(tool); } else if (r?.repeat) say('Saved again. It didn’t use another export.');
     let told = false;
-    return { saved(ok) { if (told || !id) return; told = true; if (!ok) forgetExportId(key); finishExport(id, ok); } };
+    return { prompted, saved(ok) { if (told || !id) return; told = true; if (!ok) forgetExportId(key); finishExport(id, ok); } };
   };
   const pack = () => (sitePackDownloadsLeft() > 0 && spendSitePackDownload() ? passed(null) : null); // an old Site Pack
   for (let tries = 0; tries < 6; tries++) {
@@ -229,7 +232,8 @@ async function permission(tool, key) {
       const fromPack = pack();
       if (fromPack) return fromPack;
       const { openSignIn } = await import('../shared/components/SignInModal.js');
-      if (!await openSignIn({ reason: 'Your file is ready. Sign in to save it. You get 10 free exports a month, with no card needed.' })) return null;
+      if (!await openSignIn({ reason: `Your file is ready. Sign in free to export it. You get ${FREE_ALLOWANCES.exportsPerMonth} exports a month, no card needed.` })) return null;
+      prompted = true;
       await loadExports({ force: true });
       if (unlockedHere(tool.id)) return passed(null);
     }
@@ -245,6 +249,7 @@ async function permission(tool, key) {
       recordStep('limit_reached');
       const { askForPlan } = await import('../shared/components/ExportPrompt.js');
       if (!await askForPlan({ tool })) return null;
+      prompted = true;
       if (unlockedHere(tool.id)) return passed(null);
       continue;
     }
@@ -270,6 +275,24 @@ export async function allowBatch(files) {
   return yes;
 }
 
+/**
+ * After a sign-in or payment the file is saved without a fresh click, which some browsers block without telling us. So
+ * the note also has a button for it. It's the same export, so it never counts again.
+ */
+function offerFile(href, name) {
+  if (!toast?.isConnected) say('Your file is saved.');
+  clearTimeout(toastTimer); // stays until it's closed or used
+  const mine = toast;
+  const link = document.createElement('a');
+  link.className = 'uses-toast__cta';
+  link.href = href;
+  link.download = name;
+  link.textContent = 'Download your file';
+  link.__abOwn = true;
+  link.addEventListener('click', () => setTimeout(() => mine.remove(), 1000));
+  mine.lastChild.before(link);
+}
+
 /** A short note in the corner. */
 function say(text) {
   if (typeof document === 'undefined') return;
@@ -286,7 +309,36 @@ function say(text) {
   toastTimer = setTimeout(() => mine.remove(), 12_000);
 }
 
-const isDownloadLink = (a) => a instanceof HTMLAnchorElement && a.hasAttribute('download');
+const isDownloadLink = (a) => a instanceof HTMLAnchorElement && a.hasAttribute('download') && !a.__abOwn;
+
+/** What an export button says beside its name: how many are left, or nothing when there's no limit. */
+export function exportNote(tool) {
+  const a = exportAllowance();
+  if (!tool || !a || isUnlocked(tool.id) || sitePackDownloadsLeft() > 0) return '';
+  return a.signedIn ? `${a.left} of ${a.limit} free left` : `${a.limit} free a month`;
+}
+// Tools name their own export buttons, so they're found by their words. The note is drawn with CSS from an attribute:
+// nothing is added to the tool's page, and it's part of the button's name for screen readers. Framed tools: run-beacon.js.
+const EXPORT_WORDS = /^\W*(export|download|save \w)|\band download$|\(zip\)$/i;
+const NOT_EXPORT = /\b(sample|example|project|preset|settings|template|session|key|extension|app|windows|installer|layout|site)\b/i;
+function labelExportButtons() {
+  let due = 0;
+  const run = () => {
+    due = 0;
+    const note = exportNote(currentTool());
+    const root = document.querySelector('#app main') || document.querySelector('#app') || document.body;
+    const seen = new Set();
+    if (note) root.querySelectorAll('button, a[download]').forEach((b) => {
+      const words = b.textContent.replace(/\s+/g, ' ').trim();
+      if (words.length < 40 && EXPORT_WORDS.test(words) && !NOT_EXPORT.test(words) && !b.closest('.uses-toast, .modal')) { seen.add(b); if (b.dataset.abLeft !== note) b.dataset.abLeft = note; }
+    });
+    document.querySelectorAll('[data-ab-left]').forEach((b) => { if (!seen.has(b)) delete b.dataset.abLeft; });
+  };
+  const soon = () => { due ||= setTimeout(run, 200); };
+  new MutationObserver(soon).observe(document.body, { childList: true, subtree: true });
+  onUsesChange(soon);
+  soon();
+}
 
 let open = null;
 /** The pricing block (the same plans as the locked tool page) over the tool, without losing the visitor's work. */
@@ -337,6 +389,8 @@ export function installDownloadGate() {
   installed = true;
   watchCheckoutClicks();
 
+  labelExportButtons();
+
   // Code-started downloads: link.click(), whether or not the link is on the page.
   HTMLAnchorElement.prototype.click = function gatedClick() {
     if (isDownloadLink(this)) {
@@ -349,7 +403,7 @@ export function installDownloadGate() {
   // Clicks on download links in the page.
   document.addEventListener('click', (e) => {
     const a = e.target?.closest?.('a[download]');
-    if (!a) return;
+    if (!a || a.__abOwn) return;
     if (a.__abAllowed) { a.__abAllowed = false; return; }
     if (!allow(a)) { e.preventDefault(); e.stopImmediatePropagation(); return; }
     announce(a);
@@ -360,7 +414,7 @@ export function installDownloadGate() {
   const tell = (win) => {
     const tool = currentTool();
     const left = !tool || isUnlocked(tool.id) ? -1 : usesLeft(tool.id); // -1: no limit
-    win.postMessage({ type: 'assetbench:uses', left, ask: asksServer(tool) }, '*');
+    win.postMessage({ type: 'assetbench:uses', left, ask: asksServer(tool), note: exportNote(tool) }, '*');
   };
   const held = new Map(); // framed exports being saved
   window.addEventListener('message', (e) => {
@@ -368,11 +422,11 @@ export function installDownloadGate() {
     if (!['assetbench:uses?', 'assetbench:spent', 'assetbench:locked', 'assetbench:download', 'assetbench:export', 'assetbench:export-saved', 'assetbench:batch'].includes(type)) return;
     if (!frames().some((f) => f.contentWindow === e.source)) return;
     const tool = currentTool();
-    const answer = (ok) => e.source?.postMessage({ type: 'assetbench:export-answer', n: e.data.n, ok }, '*');
+    const answer = (ok, prompted = false) => e.source?.postMessage({ type: 'assetbench:export-answer', n: e.data.n, ok, prompted }, '*');
     if (type === 'assetbench:batch') { allowBatch(Number(e.data.files) || 0).then(answer, () => answer(false)); return; }
     if (type === 'assetbench:export') {
       if (!tool) { answer(true); return; }
-      decide(tool, String(e.data.name ?? '').slice(0, 200), Promise.resolve(Number(e.data.size) || 0)).then((go) => { if (go) held.set(e.data.n, go); answer(Boolean(go)); });
+      decide(tool, String(e.data.name ?? '').slice(0, 200), Promise.resolve(Number(e.data.size) || 0)).then((go) => { if (go) held.set(e.data.n, go); answer(Boolean(go), Boolean(go?.prompted)); });
       return;
     }
     if (type === 'assetbench:export-saved') { held.get(e.data.n)?.saved(e.data.ok === true); held.delete(e.data.n); return; }

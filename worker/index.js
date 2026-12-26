@@ -33,11 +33,14 @@ import { bump } from './api/stats.js';
 import { fixPlan, optimiserAdvice, routeQuery, colouringPage, colouringPipeline, pipelineConfig, pbrTexture, boneMap, iconGenerate, screenshotCopy, bookCover, chibiPromoArt, aiSegment } from './api/ai.js';
 import { nameParts, writeListing } from './api/assetWriter.js'; // listing writer + part namer (23 Dec)
 import { assetIdentify } from './api/assetIdentify.js';
-import { autorigInfo, autorigStart, autorigStatus, autorigFile, pipelineCheckout, pipelinePass, pipelinePaidPage, onPipelinePassPaid } from './api/autorig.js';
+import { autorigInfo, autorigStart, autorigStatus, autorigFile, pipelineCheckout, pipelinePass, refundPass, pipelinePaidPage, onPipelinePassPaid } from './api/autorig.js';
 import { handleApiV1 } from './api/index.js';
-import { handleCheckout, handleCheckoutResult, handleStripeWebhook, handleLicenses, handleResendKeys, sha256 as sha256Hex2 } from './stripe.js';
+import { checkoutRoute, handleCheckoutResult, handleStripeWebhook, handleLicenses, handleResendKeys, sha256 as sha256Hex2 } from './stripe.js';
 import { cleanUpAuth, handleAuth } from './auth.js';
 import { handleAccount } from './account.js';
+import { newPlansOn, syncSubscription } from './accountPlans.js';
+import { sendReminders } from './planMail.js';
+import { cleanUpEnquiries, cleanUpUnusedAccounts } from './retention.js';
 import { cleanUpExports, handleExports } from './exports.js';
 import { addStep, countStep, readSteps, sumSteps } from './steps.js';
 import { BROWSER_STEPS } from '../src/shared/config/steps.js';
@@ -176,6 +179,15 @@ async function handleUses(request, env) {
   const cookieCounts = parseUsesCookie(request, clean);
   const tool = USES_IDS.has(body?.tool) ? body.tool : null;
   const ip = request.headers.get('CF-Connecting-IP');
+  if (newPlansOn(env)) { // only the API page's sandbox still counts by network, on its own and for 90 days
+    const at = ip && env.TRIALS ? `sandbox:${await hashIp(ip, env.TRIAL_SALT || 'assetbench-trial')}` : null;
+    const had = at ? Number(await env.TRIALS.get(at)) || 0 : 0;
+    const n = tool === 'api-sandbox' || (client['api-sandbox'] ?? 0) > had ? had + 1 : had;
+    if (at && n !== had) await env.TRIALS.put(at, String(n), { expirationTtl: 90 * 86400 });
+    const res = json({ counts: n ? { 'api-sandbox': n } : {} });
+    if (parseUsesCookie(request, clean) && /__ab_uses=/.test(request.headers.get('Cookie') || '')) res.headers.set('Set-Cookie', `${USES_COOKIE}=; Path=/; Max-Age=0; SameSite=Lax; Secure`);
+    return res;
+  }
   const key = ip && env.TRIALS ? `${USES_PREFIX}${await hashIp(ip, env.TRIAL_SALT || 'assetbench-trial')}` : null;
   const stored = key ? clean(JSON.parse((await env.TRIALS.get(key)) || '{}')) : {};
   const counts = { ...stored };
@@ -1074,7 +1086,7 @@ async function handleIllustrationEnquiry(request, env) {
   if (env.TRIALS) {
     const suffix = crypto.randomUUID ? crypto.randomUUID().slice(0, 8) : Math.random().toString(36).slice(2, 10);
     const key = `illustration-enquiry:${Date.now()}-${suffix}`;
-    await env.TRIALS.put(key, JSON.stringify(record), { metadata: { name, email, projectType, budget, submittedAt: record.submittedAt } });
+    await env.TRIALS.put(key, JSON.stringify(record), { metadata: { name, email, projectType, budget, submittedAt: record.submittedAt }, expirationTtl: 365 * 86400 });
   }
 
   return json({
@@ -1196,6 +1208,9 @@ export default {
       backupCriticalKv(env).catch((err) => console.error('[backup] failed:', err)),
       cleanUpAuth(env).catch((err) => console.error('[accounts] clean-up failed:', err)),
       cleanUpExports(env).catch((err) => console.error('[exports] clean-up failed:', err)),
+      sendReminders(env, syncSubscription).catch((err) => console.error('[plans] reminders failed:', err)),
+      cleanUpUnusedAccounts(env).catch((err) => console.error('[accounts] unused accounts failed:', err)),
+      cleanUpEnquiries(env).catch((err) => console.error('[enquiries] clean-up failed:', err)),
     ]);
     if (ctx?.waitUntil) ctx.waitUntil(run);
     else await run;
@@ -1207,7 +1222,7 @@ async function route(request, env, ctx) {
   // /go/tripo: our own short link to the Tripo affiliate link, counted here (tripo_go) whatever the visitor's blocker
   // does next. Compare it with Impact's click count to see how many are lost (services/TripoLinks.js).
   // 💳 Stripe (16 Nov 2026, replaces Lemon Squeezy): /checkout sends the buyer to Stripe; keys are ours (stripe.js).
-  if (pathname === '/checkout') return handleCheckout(request, env, TOOL_IDS);
+  if (pathname === '/checkout') return checkoutRoute(request, env, TOOL_IDS);
   if (pathname === '/api/checkout/result') return handleCheckoutResult(request, env);
   if (pathname === '/api/stripe/webhook') {
     return handleStripeWebhook(request, env, {
@@ -1245,6 +1260,7 @@ async function route(request, env, ctx) {
   // the £2 premium pipeline run: Stripe Checkout, the pass it pays for, and the page Stripe returns to
   if (pathname === '/api/ai/autorig/checkout' && request.method === 'POST') return pipelineCheckout(request, env);
   if (pathname === '/api/ai/autorig/paid' && request.method === 'GET') return pipelinePaidPage(request);
+  { const m = pathname.match(/^\/api\/ai\/autorig\/pass\/(pp_[0-9a-f]{32})\/refund$/); if (m && request.method === 'POST') return refundPass(request, env, m[1]); }
   { const m = pathname.match(/^\/api\/ai\/autorig\/pass\/(pp_[0-9a-f]{32})$/); if (m && request.method === 'GET') return pipelinePass(request, env, m[1]); }
   { const m = pathname.match(/^\/api\/ai\/autorig\/([0-9a-f-]{36})(?:\/file\/([a-z_]{1,32}))?$/i); if (m && request.method === 'GET') return m[2] ? autorigFile(request, env, m[1], m[2]) : autorigStatus(request, env, m[1]); }
   if (pathname === '/api/ai-segment' && request.method === 'POST') return aiSegment(request, env);

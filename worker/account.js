@@ -2,7 +2,8 @@
  * The signed-in visitor's account (sign-in itself is worker/auth.js).
  *   GET  /api/account           plan, licences, shop orders made with the account's email
  *   GET  /api/account/plans     what's on sale (no sign-in needed)
- *   POST /api/account/checkout  { plan: 'pass' | 'pro-month' | 'pro-year' }: { url } of a Stripe checkout
+ *   POST /api/account/checkout  { plan: 'pass' | 'pro-month' | 'pro-year', consent? }: { url } of a Stripe checkout
+ *   POST /api/account/refund    { confirm: 'REFUND' }: ends Pro and refunds it, within 14 days of starting or of a year renewing
  *   POST /api/account/confirm   { session }: back from Stripe, perhaps before its event
  *   POST /api/account/claim     { key }: ties a licence key to this account. Each key belongs to one account; it keeps
  *                               working in the browsers that already use it either way
@@ -10,7 +11,7 @@
  *   POST /api/account/delete    { confirm: 'DELETE' }
  */
 import { allowed, clearSessionCookies, currentSession, fromOurSite, reply, settings, withCookies } from './auth.js';
-import { confirmCheckout, forgetPlans, planOf, plansOnSale, renewingSubscription, startCheckout } from './accountPlans.js';
+import { cancelAndRefund, confirmCheckout, forgetPlans, planOf, plansOnSale, refundOffer, renewingSubscription, startCheckout } from './accountPlans.js';
 import { allowance, forgetExports } from './exports.js';
 import { STRIPE_PLANS, sha256, stripe } from './stripe.js';
 import { shopOrdersForEmail } from './shopOrders.js';
@@ -21,6 +22,18 @@ async function licencesOf(env, userId) {
     const rec = await env.TRIALS.get(`lic:${c.key_hash}`, 'json');
     return { id: c.key_hash, last4: c.key_last4, plan: rec?.plan ?? null, name: STRIPE_PLANS[rec?.plan]?.name ?? 'Licence', tool: rec?.tool ?? null, active: rec?.status === 'active', billing: Boolean(rec?.subscription) };
   }));
+}
+
+/** Removes the account itself; the caller has made sure no plan is left on it. */
+export async function handleAccountDeletion(env, cfg, user) {
+  await forgetExports(env, cfg, user);
+  await env.DB.batch([
+    env.DB.prepare('DELETE FROM sessions WHERE user_id = ?1').bind(user.id),
+    env.DB.prepare('DELETE FROM identities WHERE user_id = ?1').bind(user.id),
+    env.DB.prepare('DELETE FROM licence_claims WHERE user_id = ?1').bind(user.id), // the keys stay valid
+    env.DB.prepare('DELETE FROM login_tokens WHERE email_norm = ?1').bind(user.email_norm),
+    env.DB.prepare('DELETE FROM users WHERE id = ?1').bind(user.id),
+  ]);
 }
 
 export async function handleAccount(request, env) {
@@ -34,17 +47,23 @@ export async function handleAccount(request, env) {
   const body = request.method === 'POST' ? await request.json().catch(() => ({})) : {};
 
   if (route === 'GET /api/account') {
-    const [plan, licences, orders, customer, exportsLeft] = await Promise.all([
+    const [plan, licences, orders, customer, exportsLeft, refund] = await Promise.all([
       planOf(env, user.id), licencesOf(env, user.id), shopOrdersForEmail(env, user.email),
       env.DB.prepare('SELECT 1 AS yes FROM billing_customers WHERE user_id = ?1').bind(user.id).first(),
-      allowance(env, cfg, user),
+      allowance(env, cfg, user), refundOffer(env, user.id),
     ]);
-    return withCookies(reply({ ok: true, email: user.email, name: user.name, plan, exports: exportsLeft, billing: Boolean(customer), licences, orders }), session.renew);
+    return withCookies(reply({ ok: true, email: user.email, name: user.name, plan, exports: exportsLeft, billing: Boolean(customer), refund: refund && { kind: refund.kind, until: refund.until, pence: refund.pence }, licences, orders }), session.renew);
   }
   if (route === 'POST /api/account/checkout') {
     if (!await allowed(env, cfg, 'checkout', user.id, 20, 3600_000)) return reply({ ok: false, error: 'Too many tries. Please wait an hour and try again.' }, 429);
-    const r = await startCheckout(env, user, String(body?.plan ?? ''), { origin: cfg.origin });
+    const r = await startCheckout(env, user, String(body?.plan ?? ''), { origin: cfg.origin, consent: body?.consent === true });
     return r.url ? reply({ ok: true, url: r.url, founder: r.founder }) : reply({ ok: false, error: r.error }, r.status);
+  }
+  if (route === 'POST /api/account/refund') {
+    if (body?.confirm !== 'REFUND') return reply({ ok: false, error: 'Please confirm the refund.' }, 400);
+    if (!await allowed(env, cfg, 'refund', user.id, 10, 3600_000)) return reply({ ok: false, error: 'Too many tries. Please wait an hour and try again.' }, 429);
+    const r = await cancelAndRefund(env, user.id);
+    return r.error ? reply({ ok: false, error: r.error }, r.status) : reply({ ok: true, pence: r.pence });
   }
   if (route === 'POST /api/account/confirm') {
     if (!await allowed(env, cfg, 'confirm-plan', user.id, 60, 3600_000)) return reply({ ok: false, error: 'Please wait a while and try again.' }, 429);
@@ -84,14 +103,7 @@ export async function handleAccount(request, env) {
     const pro = await renewingSubscription(env, user.id);
     if (pro && !pro.ends_at) return reply({ ok: false, error: 'You have Pro. Cancel it with Manage billing first, so you aren’t charged again.' }, 409);
     if (!await forgetPlans(env, user.id)) return reply({ ok: false, error: 'You’ve just bought Pro. Cancel it with Manage billing first.' }, 409);
-    await forgetExports(env, cfg, user);
-    await env.DB.batch([
-      env.DB.prepare('DELETE FROM sessions WHERE user_id = ?1').bind(user.id),
-      env.DB.prepare('DELETE FROM identities WHERE user_id = ?1').bind(user.id),
-      env.DB.prepare('DELETE FROM licence_claims WHERE user_id = ?1').bind(user.id), // the keys stay valid
-      env.DB.prepare('DELETE FROM login_tokens WHERE email_norm = ?1').bind(user.email_norm),
-      env.DB.prepare('DELETE FROM users WHERE id = ?1').bind(user.id),
-    ]);
+    await handleAccountDeletion(env, cfg, user);
     return withCookies(reply({ ok: true }), clearSessionCookies(cfg));
   }
   return reply({ error: 'Not found' }, 404);

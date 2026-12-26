@@ -1,9 +1,10 @@
 import './exportPrompt.css';
 import { openModal } from './Modal.js';
-import { planChoicesHtml } from './planChoices.js';
+import { enablePlanButtons, planChoicesHtml, wirePlanChoices } from './planChoices.js';
 import { LicenseActivationForm } from './LicenseActivationForm.js';
 import { openSignIn } from './SignInModal.js';
 import { isUnlocked } from '../config/billing.js';
+import { FREE_ALLOWANCES } from '../config/pricing.js';
 import { buyPlan, currentUser, loadUser, plansOnSale } from '../../services/AccountService.js';
 import { exportAllowance } from '../../services/ExportService.js';
 
@@ -33,7 +34,7 @@ export function askForPlan({ tool, files = 0 }) {
     shut.type = 'button';
     shut.className = 'btn btn--secondary';
     shut.textContent = 'Not now';
-    const close = openModal({ title: files ? 'Save them all at once' : !none ? 'Get unlimited exports' : `You’ve used your ${a?.limit ?? 10} free exports this month`, content: el, actions: [shut], className: 'modal--export' });
+    const close = openModal({ title: files ? 'Save them all at once' : !none ? 'Get unlimited exports' : `You’ve used your ${a?.limit ?? FREE_ALLOWANCES.exportsPerMonth} free exports this month`, content: el, actions: [shut], className: 'modal--export' });
     shut.addEventListener('click', () => close());
 
     const done = (ok) => {
@@ -51,6 +52,7 @@ export function askForPlan({ tool, files = 0 }) {
     window.addEventListener('assetbench:uses', check);
     document.addEventListener('visibilitychange', look);
 
+    wirePlanChoices(el);
     el.addEventListener('click', async (e) => {
       const b = e.target.closest('[data-buy]');
       if (!b) return;
@@ -61,7 +63,7 @@ export function askForPlan({ tool, files = 0 }) {
       try {
         if (!currentUser() && !await openSignIn({ reason: 'Sign in first, so the plan is added to your account.' })) { $('msg').textContent = ''; return; }
         if (!el.isConnected) return; // signing in was enough
-        const { url } = await buyPlan(b.dataset.buy, { expectFounder: 'founder' in b.dataset });
+        const { url } = await buyPlan(b.dataset.buy, { expectFounder: 'founder' in b.dataset, consent: b.dataset.buy === 'pass' });
         if (tab) { tab.opener = null; tab.location.replace(url); $('msg').textContent = 'Finish paying in the other tab, then come back here.'; } else {
           const link = document.createElement('a');
           Object.assign(link, { href: url, target: '_blank', rel: 'noopener', textContent: 'Open the checkout', className: 'btn btn--primary' });
@@ -71,7 +73,7 @@ export function askForPlan({ tool, files = 0 }) {
         tab?.close();
         if (err.founderGone) showPlans();
         $('msg').textContent = err instanceof TypeError ? 'Could not reach the site. Check your connection and try again.' : err.message;
-      } finally { all.forEach((x) => { x.disabled = false; }); }
+      } finally { enablePlanButtons(el); }
     });
     el.querySelector('details').append(LicenseActivationForm({ toolId: tool.id, onActivated: () => { if (isUnlocked(tool.id)) { done(true); return null; } return 'That key is for a different tool.'; } }));
     const showPlans = () => plansOnSale().then((sale) => { $('plans').innerHTML = planChoicesHtml(sale); }).catch(() => {});

@@ -1,12 +1,13 @@
 import '../../shared/components/signIn.css';
 import { APP_NAME } from '../../shared/config/app.js';
 import { getToolById } from '../../shared/config/tools.js';
-import { planChoicesHtml } from '../../shared/components/planChoices.js';
+import { enablePlanButtons, planChoicesHtml, wirePlanChoices } from '../../shared/components/planChoices.js';
 import { openSignIn } from '../../shared/components/SignInModal.js';
-import { billingLink, buyPlan, claimKey, confirmPlan, deleteAccount, getAccount, loadUser, onAccountChange, plansOnSale, signOut } from '../../services/AccountService.js';
+import { billingLink, buyPlan, claimKey, confirmPlan, deleteAccount, getAccount, loadUser, onAccountChange, plansOnSale, refundPro, signOut } from '../../services/AccountService.js';
 
 /** /account: plan, licence keys, billing, shop orders, delete (25 Dec 2026; server: worker/account.js). */
 const esc = (v) => String(v ?? '').replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
+const pounds = (pence) => `£${(pence / 100).toFixed(pence % 100 ? 2 : 0)}`;
 const day = (ms) => new Date(ms).toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric' });
 const licenceName = (l) => (l.tool ? `${l.name}: ${getToolById(l.tool)?.name ?? l.tool}` : l.name);
 const STATUS = { queued_for_habitat: 'Queued', in_production: 'Being made', quality_check: 'Being checked', delivered: 'Ready to download', failed: 'Delayed' };
@@ -29,6 +30,7 @@ export function render(container) {
   const section = document.createElement('section');
   section.className = 'section container account';
   container.appendChild(section);
+  wirePlanChoices(section);
   const head = '<div class="tool-page__header"><div><h1 class="tool-page__title">Your account</h1></div></div>';
 
   let deleted = false; // set while deleting, so the sign-out it causes says why
@@ -50,6 +52,7 @@ export function render(container) {
       ${a.plan.paymentProblem ? '<p><strong>Your last Pro payment didn’t go through.</strong> Update your card in Manage billing to keep Pro.</p>' : ''}
       ${planButtons(a.plan, sale)}
       ${a.billing ? '<p><button type="button" class="btn btn--secondary" data-billing="">Manage billing</button></p>' : ''}
+      ${a.refund ? `<div data-refund><p>${a.refund.kind === 'first' ? `Changed your mind? Until ${esc(day(a.refund.until))} you can end Pro and have your first payment of ${pounds(a.refund.pence)} back in full.` : `Your year has just renewed. Until ${esc(day(a.refund.until))} you can end Pro and have ${pounds(a.refund.pence)} back: the renewal, less the days used.`}</p><p><button type="button" class="btn btn--secondary" data-refund-ask>End Pro and get a refund</button></p></div>` : ''}
       <h2>Licence keys</h2>
       ${a.licences.length ? `<ul class="account__list">${a.licences.map((l) => `<li><span><strong>${esc(licenceName(l))}</strong><br>Key ending ${esc(l.last4)}${l.active ? '' : ' (not active)'}</span>${l.billing ? `<button type="button" class="btn btn--secondary" data-billing="${esc(l.id)}">Manage billing</button>` : ''}</li>`).join('')}</ul>` : '<p>No keys on this account yet.</p>'}
       <form data-claim><label class="visually-hidden" for="claim-key">Licence key</label><input id="claim-key" name="key" required autocomplete="off" autocapitalize="characters" spellcheck="false" maxlength="60" placeholder="Paste a licence key"><button type="submit" class="btn btn--primary">Add key</button></form>
@@ -68,8 +71,25 @@ export function render(container) {
       const all = section.querySelectorAll('[data-buy]');
       all.forEach((x) => { x.disabled = true; });
       planMsg.textContent = 'Opening the checkout…';
-      try { location.href = (await buyPlan(b.dataset.buy, { expectFounder: 'founder' in b.dataset })).url; } catch (err) { if (err.founderGone) { notice = err.message; load(); return; } planMsg.textContent = err.message; all.forEach((x) => { x.disabled = false; }); }
+      try { location.href = (await buyPlan(b.dataset.buy, { expectFounder: 'founder' in b.dataset, consent: b.dataset.buy === 'pass' })).url; } catch (err) { if (err.founderGone) { notice = err.message; load(); return; } planMsg.textContent = err.message; enablePlanButtons(section); }
     }));
+    const ask = section.querySelector('[data-refund-ask]');
+    ask?.addEventListener('click', async () => {
+      if (!ask.dataset.sure) {
+        ask.dataset.sure = '1';
+        ask.textContent = `Yes, end Pro now and refund ${pounds(a.refund.pence)}`;
+        ask.closest('div').insertAdjacentHTML('beforeend', `<p>Pro stops straight away.${a.plan.term === 'founder' ? ' You lose your founder place and can’t get it back.' : ''} The money goes back to the card you paid with.</p>`);
+        return;
+      }
+      ask.disabled = true;
+      planMsg.textContent = 'Refunding…';
+      try {
+        const r = await refundPro();
+        notice = `Pro has ended and ${pounds(r.pence)} is on its way back to your card. It usually takes 5 to 10 days.`;
+        await loadUser({ force: true });
+        load();
+      } catch (err) { planMsg.textContent = err.message; ask.disabled = false; }
+    });
     section.querySelector('[data-out]').addEventListener('click', () => signOut().catch((e) => { msg.textContent = e.message; }));
     section.querySelector('[data-claim]').addEventListener('submit', async (e) => {
       e.preventDefault();

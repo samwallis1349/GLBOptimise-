@@ -175,13 +175,13 @@ test('steps to a purchase: names only, owner only, and payments never come from 
   env.USAGE = memoryUsage(env);
   const step = (name, ip = '1.1.1.1', ua = UA['User-Agent']) => worker.fetch(new Request('https://x.test/api/usage', { method: 'POST', headers: { 'User-Agent': ua, 'CF-Connecting-IP': ip }, body: JSON.stringify({ kind: 'step', step: name, file: 'secret-model.glb', tool: 'reduce-polys' }) }), env);
   await worker.fetch(hit('reduce-polys', 'open'), env); await worker.fetch(hit('reduce-polys', 'run'), env);
-  for (const name of ['export_clicked', 'signed_in', 'export_completed', 'checkout_started']) assert.equal((await step(name)).status, 200);
+  for (const name of ['export_clicked', 'signin_shown', 'signin_closed', 'signed_in', 'export_completed', 'checkout_started']) assert.equal((await step(name)).status, 200);
   await step('limit_reached'); await step('limit_reached'); await step('limit_reached', '2.2.2.2');
   await step('export_clicked', '3.3.3.3', 'Googlebot/2.1');
   for (const bad of ['payment_completed', 'tool_opened', 'nope', undefined]) assert.equal((await step(bad)).status, 400);
   await countStep(env, 'payment_completed');
   const stats = await (await worker.fetch(new Request('https://x.test/api/stats', { headers: { Authorization: 'Bearer k' } }), env)).json();
-  assert.deepEqual(stats.journey.steps, { tool_opened: 1, file_loaded: 1, export_clicked: 1, signed_in: 1, export_completed: 1, limit_reached: 2, checkout_started: 1, payment_completed: 1 });
+  assert.deepEqual(stats.journey.steps, { tool_opened: 1, file_loaded: 1, export_clicked: 1, signin_shown: 1, signed_in: 1, signin_closed: 1, export_completed: 1, limit_reached: 2, checkout_started: 1, payment_completed: 1 });
   assert.equal((await worker.fetch(new Request('https://x.test/api/stats'), env)).status, 401);
   const open = await (await worker.fetch(new Request('https://x.test/api/usage'), env)).text();
   assert.doesNotMatch(open, /payment|checkout|secret-model/, 'the public counts say nothing about sales or files');

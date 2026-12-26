@@ -35,7 +35,7 @@ function palmBakeApp() {
     apply: 'build',
     closeBundle() {
       const src = 'palm-bake/dist';
-      if (existsSync(src)) cpSync(src, 'dist/tools/palm-bake', { recursive: true });
+      if (existsSync(src)) { cpSync(src, 'dist/tools/palm-bake', { recursive: true }); keepExportCheck('dist/tools/palm-bake'); }
     },
   };
 }
@@ -59,6 +59,7 @@ function modelSplitterApp() {
           html = html.replace('</head>', '<style data-ab-sharp>*,*::before,*::after{border-radius:0!important}input[type=range]::-webkit-slider-thumb,input[type=range]::-moz-range-thumb{border-radius:50%!important}</style>\n</head>');
         }
         writeFileSync(idx, html);
+        keepExportCheck(dst);
       }
     },
   };
@@ -67,6 +68,12 @@ function modelSplitterApp() {
 // Asset Bench is a single-page app with client-side routing, so every
 // unknown path must fall through to index.html (handled automatically by
 // Vite's dev server and by most static hosts in "SPA fallback" mode).
+/** Older prebuilt copies of these tools load run-beacon.js with the export check switched off (found 26 Dec 2026). */
+function keepExportCheck(dir) {
+  const file = `${dir}/index.html`;
+  writeFileSync(file, readFileSync(file, 'utf8').replace(/(run-beacon\.js")\s+data-runs-only/, '$1'));
+}
+
 export default defineConfig({
   root: '.',
   // seoPages writes a per-tool HTML file and sitemap.xml after each build.

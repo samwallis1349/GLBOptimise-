@@ -70,7 +70,7 @@
   window.addEventListener('message', function (e) {
     var d = e.data;
     if (e.source !== parent || !d || d.type !== 'assetbench:export-answer' || !waiting[d.n]) return;
-    waiting[d.n](d.ok ? d.n : null);
+    waiting[d.n](d.ok ? { n: d.n, prompted: d.prompted === true } : null);
     delete waiting[d.n];
   });
   /** For tools that save several input files together: resolves true if that's allowed. */
@@ -88,17 +88,57 @@
       }
       blob.then(function (b) {
         if (b === null) return;
-        question('assetbench:export', { name: name, size: b ? b.size : 0 }).then(function (n) {
-          if (!n) return;
+        question('assetbench:export', { name: name, size: b ? b.size : 0 }).then(function (go) {
+          if (!go) return;
           var ok = true;
-          try { save(href, name, b); } catch (err) { ok = false; console.error(err); }
-          parent.postMessage({ type: 'assetbench:export-saved', n: n, ok: ok }, '*');
+          try { save(href, name, b, go.prompted); } catch (err) { ok = false; console.error(err); }
+          parent.postMessage({ type: 'assetbench:export-saved', n: go.n, ok: ok }, '*');
         });
       });
     };
     if (left === null) { early.push(decided); parent.postMessage({ type: 'assetbench:uses?' }, '*'); } else decided();
   }
-  function save(href, name, blob) {
+  // After a sign-in the save has no fresh click behind it, and some browsers block that: a button for the same file.
+  function offer(href, name) {
+    var bar = document.createElement('div');
+    bar.setAttribute('role', 'status');
+    bar.style.cssText = 'position:fixed;left:50%;top:12px;transform:translateX(-50%);z-index:2147483647;display:flex;gap:12px;align-items:center;width:max-content;max-width:calc(100vw - 24px);box-sizing:border-box;padding:10px 12px;border-radius:12px;background:#15132b;color:#fff;font:600 14px/1.4 system-ui,sans-serif;box-shadow:0 8px 30px rgba(0,0,0,.4)';
+    var a = document.createElement('a');
+    a.href = href; a.download = name; a.__abOwn = true; a.textContent = 'Download your file';
+    a.style.cssText = 'background:#f5a524;color:#15132b;padding:10px 14px;border-radius:8px;text-decoration:none;white-space:nowrap';
+    var x = document.createElement('button');
+    x.type = 'button'; x.textContent = '×'; x.setAttribute('aria-label', 'Close');
+    x.style.cssText = 'background:none;border:0;color:#fff;font-size:20px;min-width:32px;min-height:32px;cursor:pointer';
+    x.onclick = function () { bar.remove(); };
+    a.addEventListener('click', function () { setTimeout(function () { bar.remove(); }, 1000); });
+    bar.append('Your file is ready.', a, x);
+    document.body.appendChild(bar);
+  }
+  // How many exports are left, on the tool's own export buttons (the page sends the words; see DownloadGate.js).
+  var note = '';
+  var due = 0;
+  function label() {
+    due = 0;
+    var seen = [];
+    if (note) document.querySelectorAll('button, a[download]').forEach(function (b) {
+      var words = (b.textContent || '').replace(/\s+/g, ' ').trim();
+      if (words.length < 40 && /^\W*(export|download|save \w)|\band download$|\(zip\)$/i.test(words) && !/\b(sample|example|project|preset|settings|template|session|key|extension|app|windows|installer|layout|site)\b/i.test(words) && !b.__abOwn) { seen.push(b); if (b.getAttribute('data-ab-left') !== note) b.setAttribute('data-ab-left', note); }
+    });
+    document.querySelectorAll('[data-ab-left]').forEach(function (b) { if (seen.indexOf(b) < 0) b.removeAttribute('data-ab-left'); });
+  }
+  function soon() { if (!due) due = setTimeout(label, 200); }
+  var labelling = false;
+  function startLabels() {
+    if (labelling || runsOnly || !document.body) return;
+    labelling = true;
+    var css = document.createElement('style');
+    css.textContent = '[data-ab-left]::after{content:" · " attr(data-ab-left);font-size:.82em;font-weight:500;opacity:.85}';
+    document.head.appendChild(css);
+    new MutationObserver(soon).observe(document.body, { childList: true, subtree: true });
+    soon();
+  }
+
+  function save(href, name, blob, prompted) {
     var link = document.createElement('a');
     link.href = blob ? URL.createObjectURL(blob) : href;
     link.download = name;
@@ -107,13 +147,17 @@
     (document.body || document.documentElement).appendChild(link);
     click.call(link);
     link.remove();
-    if (blob) setTimeout(function () { URL.revokeObjectURL(link.href); }, 60000);
+    if (prompted) offer(link.href, name);
+    else if (blob) setTimeout(function () { URL.revokeObjectURL(link.href); }, 60000);
   }
   if (!runsOnly) {
     window.addEventListener('message', function (e) {
       if (e.source === parent && e.data && e.data.type === 'assetbench:uses') {
         left = e.data.left;
         ask = e.data.ask === true;
+        note = typeof e.data.note === 'string' ? e.data.note : '';
+        if (document.body) startLabels(); else window.addEventListener('load', startLabels);
+        soon();
         if (early.length) early.splice(0).forEach(function (f) { f(); });
       }
     });
@@ -150,7 +194,7 @@
     parent.postMessage({ type: 'assetbench:spent' }, '*');
     return true;
   }
-  var isDownload = function (a) { return a && a.tagName === 'A' && a.hasAttribute('download'); };
+  var isDownload = function (a) { return a && a.tagName === 'A' && a.hasAttribute('download') && !a.__abOwn; };
   var click = HTMLAnchorElement.prototype.click;
   HTMLAnchorElement.prototype.click = function () {
     if (isDownload(this)) {
@@ -162,7 +206,7 @@
   };
   document.addEventListener('click', function (e) {
     var a = e.target && e.target.closest ? e.target.closest('a[download]') : null;
-    if (!a) return;
+    if (!a || a.__abOwn) return;
     if (a.__abAllowed) { a.__abAllowed = false; return; }
     if (!runsOnly && (ask || left === null)) { e.preventDefault(); e.stopImmediatePropagation(); hold(a); return; }
     if (!allow()) { e.preventDefault(); e.stopImmediatePropagation(); }

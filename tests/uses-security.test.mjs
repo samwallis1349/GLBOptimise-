@@ -48,6 +48,10 @@ test('all gated framed tools include run-beacon.js without data-runs-only', () =
     assert.match(html, /(?:\/tools\/|\.\.\/)run-beacon\.js/, `${slug} must load run-beacon.js`);
     assert.doesNotMatch(html, /run-beacon\.js[^>]*data-runs-only/, `${slug} must not disable gating with data-runs-only`);
   }
+  // these two are copied over the ones above at build time
+  for (const app of ['palm-bake', 'splitfit']) assert.doesNotMatch(fs.readFileSync(path.join(app, 'index.html'), 'utf8'), /data-runs-only/, app);
+  assert.equal(fs.readFileSync('vite.config.js', 'utf8').match(/keepExportCheck\(/g).length, 3, 'defined, and used for both');
+  assert.match(fs.readFileSync(path.join('src', 'tools', 'convert-files', 'index.js'), 'utf8'), /run-beacon\.js/);
 });
 
 test('App.js enforces DownloadGate and initUses in Desktop Widget mode', () => {

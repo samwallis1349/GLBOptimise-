@@ -372,6 +372,10 @@ export const routes = [
     handler: page('/thanks', () => import('../pages/thanks/ThanksPage.js')),
   },
   {
+    path: '/buy',
+    handler: page('/buy', () => import('../pages/buy/BuyPage.js')),
+  },
+  {
     path: '/account',
     handler: page('/account', () => import('../pages/account/AccountPage.js')),
   },

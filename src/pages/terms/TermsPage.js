@@ -1,13 +1,14 @@
-import { APP_NAME, OPERATOR_NAME } from '../../shared/config/app.js';
-import { ALL_TOOLS_FREE } from '../../shared/config/billing.js';
+import { APP_NAME, CONTACT_EMAIL, OPERATOR_NAME } from '../../shared/config/app.js';
+import { ALL_TOOLS_FREE, LICENSE_MACHINE_LIMIT, TEAM_PRICE_LABEL } from '../../shared/config/billing.js';
+import { REMIND_DAYS } from '../../shared/config/buyWords.js';
+import { SELLER } from '../../shared/config/seller.js';
 import { FREE_ALLOWANCES, SALE } from '../../shared/config/pricing.js';
 
-const UPDATED = '15 December 2026';
+const UPDATED = '26 December 2026';
+const mail = `<a href="mailto:${CONTACT_EMAIL}">${CONTACT_EMAIL}</a>`;
 
 export function render(container) {
   container.innerHTML = '';
-
-  // Single-tool packs are described whenever single-tool checkout is active.
 
   const section = document.createElement('section');
   section.className = 'section container';
@@ -20,10 +21,8 @@ export function render(container) {
     </div>
     <div class="panel info-page">
       <p>
-        These terms cover your use of the ${APP_NAME} website and tools.
-        ${APP_NAME} is operated by ${OPERATOR_NAME} ("we", "us"). By using
-        the site you agree to these terms. Nothing in these terms affects your
-        statutory rights as a consumer.
+        These terms cover your use of the ${APP_NAME} website and tools. ${SELLER.line} ("we", "us"). Email: ${mail}.
+        By using the site you agree to these terms. Nothing in them takes away your legal rights as a consumer.
       </p>
 
       <h2>Using ${APP_NAME}</h2>
@@ -40,49 +39,102 @@ export function render(container) {
       </p>
 
       <h2>Your files</h2>
+      <p>Most tools work inside your browser. Your files stay on your device and aren’t uploaded. Some optional features do need to send something:</p>
+      <ul>
+        <li>AI features send the picture, text or model details you submit to our server and to the AI company that makes the result.</li>
+        <li>The Cloud API sends the files you submit to our server, which returns the result and doesn’t keep them.</li>
+        <li>“Send to Meshy” in a tool sends your model, or pictures of it, to Meshy.</li>
+        <li>Shop orders and game listings send us the pictures and details you submit, and we store them.</li>
+      </ul>
+      <p>The <a href="/privacy">privacy page</a> says who receives what and how long it’s kept.</p>
+
+      <h2 id="free">Free</h2>
       <p>
-        The tools process your files in your browser, on your own device. Your
-        models, textures and images are not uploaded to ${APP_NAME}'s servers.
-        The few things the site does send — such as trial and licence checks
-        and anonymous tool-usage counts — are described on the
-        <a href="/privacy">privacy page</a>.
+        Free costs nothing. You can open any tool, load files and see the result without an account. To save a file you
+        sign in, and each account gets ${FREE_ALLOWANCES.exportsPerMonth} exports a calendar month across all tools.
+        ${ALL_TOOLS_FREE ? 'At the moment, every tool is unlocked for everyone; this may end at any time, and then these rules apply.' : ''}
+      </p>
+      <ul>
+        <li>Your ${FREE_ALLOWANCES.exportsPerMonth} exports start again on the 1st of each month (UK winter time). Unused ones don’t carry over.</li>
+        <li>An export that fails isn’t counted, up to 20 times a month.</li>
+        <li>Tools marked as free, such as RetopoLab, 3D Model Viewer, Merch Studio and Thumbnail Maker, have no limit and need no account.</li>
+        <li>Saving several files together (batch) isn’t included. You can save them one at a time.</li>
+      </ul>
+
+      <h2 id="pass">7-day pass</h2>
+      <p>The 7-day pass costs ${SALE.pass} once. For 7 days from payment you get unlimited exports and batch in the website tools.</p>
+      <ul>
+        <li>It doesn’t renew, so there’s nothing to cancel.</li>
+        <li>Buying another while one is running adds 7 days.</li>
+      </ul>
+
+      <h2 id="pro">Pro</h2>
+      <p>Pro gives you unlimited exports and batch in the website tools for as long as you subscribe.</p>
+      <ul>
+        <li><strong>Monthly:</strong> ${SALE.month}, taken today and then every month.</li>
+        <li><strong>Yearly:</strong> ${SALE.year}, taken today and then every year (the same as £6.58 a month).</li>
+      </ul>
+      <p>
+        Pro renews automatically until you cancel. There’s no minimum time after the period you’ve paid for. We’ll email you
+        ${REMIND_DAYS.month} days before a payment about every 6 months on monthly Pro, and ${REMIND_DAYS.yearFirst} days and ${REMIND_DAYS.yearSecond} days before each yearly renewal.
+      </p>
+      <p>If we change the price, we’ll email you at least 30 days before it affects you, so you can cancel first.</p>
+      <h3 id="cancel">How to cancel Pro</h3>
+      <p>
+        You can cancel at any time, with no notice and no charge: sign in, open <a href="/account">Account</a>, choose
+        Manage billing and then cancel. You can also just email us and say you want to cancel. Pro then works until the end
+        of the time you’ve paid for, and you aren’t charged again. We’ll email you the end date.
+      </p>
+      <p>If you cancel within 14 days of first paying, you can have a full refund instead: see the <a href="/refunds#pro">refund policy</a>.</p>
+      <h3>If a payment fails</h3>
+      <p>If a renewal payment fails, Pro keeps working for up to 7 days while the payment is retried. After that it stops until the payment goes through.</p>
+
+      <h2 id="founder">Founder price</h2>
+      <p>The first 50 people to buy yearly Pro at the founder price pay ${SALE.founder} a year instead of ${SALE.year} (the same as £4.92 a month).</p>
+      <ul>
+        <li>There are 50 places in total, one per account.</li>
+        <li>Your price stays at ${SALE.founder} at each renewal for as long as your subscription continues.</li>
+        <li>If your subscription ends, or you have a refund, the founder price ends too and you can’t get it back.</li>
+        <li>We don’t resell places that people give up.</li>
+        <li>Founder Pro includes the same things as Pro and renews in the same way.</li>
+      </ul>
+
+      <h2 id="included">What the pass and Pro include</h2>
+      <p>
+        An account is for one person’s own use, on any device they sign in on. Don’t share or resell it. “Batch” means saving
+        several files together, in the tools that offer it. “Unlimited” has a safety limit of 1,000 exports an hour.
+      </p>
+      <p>
+        These are sold separately and aren’t part of the pass or Pro: browser extensions, the Cloud API
+        (${FREE_ALLOWANCES.cloudApiOpsFree} free operations a month, or ${TEAM_PRICE_LABEL} for 5,000), Windows editions, Pro AI images, premium
+        pipeline runs and the Shop.
       </p>
 
-      <h2>Free exports, plans and licences</h2>
+      <h2 id="keys">Existing keys and purchases</h2>
       <p>
-        You can open any tool, load files and preview the result without an account. Saving a file needs you to sign in,
-        except in tools marked as free without limits or with a licence key.
-        Each account gets ${FREE_ALLOWANCES.exportsPerMonth} free exports a calendar month in total across all tools;
-        files saved together count as one.
-        ${ALL_TOOLS_FREE ? 'At the moment, every tool is temporarily unlocked for everyone; this may end at any time, after which the free export and licence rules apply.' : ''}
+        If you bought a licence key or subscription before these plans, nothing changes. It keeps the price, tools,
+        extensions, Cloud API allowance and downloads it was sold with. You don’t need an account to use it. This covers
+        single-tool, Full Access, Lifetime, All Access, Site Pack and Team keys. Full Access, Lifetime and All Access keys
+        work on up to ${LICENSE_MACHINE_LIMIT} devices. Earlier subscriptions keep renewing until you cancel, by emailing us or, if
+        you’ve added the key to an account, through Manage billing.
       </p>
       <p>
-        The <strong>7-day pass</strong> is a one-time payment of ${SALE.pass} for unlimited exports and batch processing for 7 days
-        from payment. It does not renew. Buying another adds 7 days.
-      </p>
-      <p>
-        <strong>Pro</strong> is a subscription at ${SALE.month} a month or ${SALE.year} a year for unlimited exports and batch processing.
-        It renews until you cancel. If you cancel, it keeps working until the end of the period you’ve paid for.
-      </p>
-      <p>
-        Licence keys bought before these plans (single-tool, Full Access, Lifetime, All Access, Site Pack and Team) are no longer sold to new
-        customers through the pricing page and continue to be honoured on their original terms.
-      </p>
-      <p>
-        Licence keys are checked with our payment provider from time to time.
-        A key that is refunded or disabled may stop unlocking tools, and a key
-        can't be activated on more machines than its limit. Keep your key
-        private.
+        Licence keys are checked with our server from time to time. A key that has been refunded or disabled stops unlocking
+        tools. A key can’t be active on more devices than its limit; remove one device to add another. Keep your key private.
       </p>
 
       <h2>Payments</h2>
       <p>
-        Payments are processed by Stripe, which handles checkout, payment
-        and receipts. ${APP_NAME} never sees or stores your card
-        details. Licences are delivered instantly, so all sales are final
-        except where the law requires otherwise — see the
-        <a href="/refunds">refund policy</a>. Questions about an order can be
-        sent through the <a href="/contact">contact page</a>.
+        Payments are taken by Stripe. We never see or store your card details. The price shown beside each buy button is the
+        total you pay. Refunds and your right to cancel are explained in the <a href="/refunds">refund policy</a>.
+      </p>
+
+      <h2>Closing your account</h2>
+      <p>
+        You can delete your account at any time from the <a href="/account">Account</a> page. If you have Pro, cancel it first.
+        Deleting your account ends any time left on a pass or Pro. Licence keys keep working. If a free account isn’t used for
+        24 months we delete it, after an email warning at least 30 days before. We never do that to an account with a purchase,
+        an active plan or a licence key. The <a href="/privacy#deleting">privacy page</a> lists what is deleted.
       </p>
 
       <h2 id="game-hosting">Indie Games Showcase &amp; Hosting Terms</h2>
@@ -156,9 +208,9 @@ export function render(container) {
 
       <h2>Availability</h2>
       <p>
-        ${APP_NAME} is provided "as is" and "as available". We aim to keep it
-        running smoothly, but we can't promise it will always be available,
-        uninterrupted or error-free.
+        We aim to keep ${APP_NAME} running smoothly, but we can’t promise it will always be available or free of errors.
+        Nothing in these terms takes away your legal rights. If something you paid for is faulty or not as described, see the
+        <a href="/refunds#wrong">refund policy</a>.
       </p>
 
       <h2>Intellectual property</h2>
@@ -178,7 +230,7 @@ export function render(container) {
         <li>use ${APP_NAME} for anything unlawful</li>
         <li>try to disrupt, overload or abuse the site or its services</li>
         <li>use the tools with malicious files designed to cause harm</li>
-        <li>try to bypass the trial or licensing, or share or resell licence keys</li>
+        <li>try to get around the export limits or licensing, or share or resell accounts or licence keys</li>
         <li>try to attack, probe or compromise ${APP_NAME}'s systems</li>
       </ul>
 
@@ -187,9 +239,9 @@ export function render(container) {
 
       <h2>Changes to these terms</h2>
       <p>
-        These terms may be updated. The date at the top shows when they last
-        changed. Continuing to use the site after a change means you accept
-        the updated terms.
+        We may update these terms. The date at the top shows when they last changed. If a change affects something you’re
+        paying for, we’ll email you at least 30 days before it applies, and you can cancel. Changes don’t reduce what you’ve
+        already bought.
       </p>
 
       <h2>Contact and privacy</h2>

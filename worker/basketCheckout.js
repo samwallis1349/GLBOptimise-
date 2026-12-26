@@ -18,6 +18,7 @@ import { getImagePack, imagePackDescription } from '../src/shared/config/imagePa
 import { stripe, hmac, shopOrigin } from './stripe.js';
 import { PACK_PENCE } from './packs.js';
 import { alertOwner, isPastOrder, isRefunded, markRefunded, ORDER_TTL_S, REFUNDED, sendOrderEmail } from './orderMail.js';
+import { consentMeta } from './consent.js';
 
 const SESSION_RE = /^cs_(live|test)_[A-Za-z0-9]{10,200}$/;
 const SAFE_ID = /^[a-z0-9](?:[a-z0-9-]{0,68}[a-z0-9])?$/;
@@ -290,7 +291,7 @@ async function createBasketCheckout(request, env) {
       source: 'shop_basket',
       basket_ref: basketRef,
       item_count: String(paidItems.length),
-      ...(hasDigital ? { digital_consent: 'immediate_delivery_waiver_accepted', digital_consent_at: consentAt } : {}),
+      ...(hasDigital ? { digital_consent: 'immediate_delivery_waiver_accepted', digital_consent_at: consentAt, ...consentMeta('download') } : {}),
     },
     ...(hasDigital ? { custom_text: { submit: { message: 'Digital items are delivered immediately after payment. You agreed to immediate delivery and that your 14-day right to cancel ends once the download is made available.' } } } : {}),
   };

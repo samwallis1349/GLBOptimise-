@@ -170,6 +170,7 @@ test('stand-ins are only reachable from the local-only Worker', () => {
   assert.ok(seen.size > 10);
   for (const f of seen) {
     assert.ok(!f.endsWith('/dev.js'), 'production imports the stand-ins');
+    assert.doesNotMatch(readFileSync(new URL(f), 'utf8'), /Test mode: open your email/, f);
     if (!f.endsWith('/auth.js')) assert.doesNotMatch(readFileSync(new URL(f), 'utf8'), /useStandIns/, f);
   }
 });

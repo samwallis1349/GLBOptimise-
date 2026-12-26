@@ -1,5 +1,6 @@
 import { openModal } from './Modal.js';
-import { emailLink, expectSignIn, googleUrl, onSignInOutcome, signInOptions } from '../../services/AccountService.js';
+import { currentUser, emailLink, expectSignIn, googleUrl, onAccountChange, onSignInOutcome, signInOptions } from '../../services/AccountService.js';
+import { recordStep } from '../../services/UsageService.js';
 
 const TURNSTILE = 'https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit';
 let turnstileReady = null;
@@ -54,8 +55,11 @@ export function openSignIn({ reason = 'Your tool stays open while you sign in.' 
 
     let widget = null;
     let token = '';
+    recordStep('signin_shown');
     const done = (ok) => {
       stop();
+      stopLate();
+      if (!ok) recordStep('signin_closed');
       gone.disconnect();
       if (widget !== null) try { window.turnstile.remove(widget); } catch { /* already gone */ }
       open = null;
@@ -64,6 +68,8 @@ export function openSignIn({ reason = 'Your tool stays open while you sign in.' 
       resolve(ok);
     };
     const stop = onSignInOutcome((outcome) => { if (outcome === 'ok') done(true); else $('msg').textContent = MESSAGES[outcome] || MESSAGES.failed; });
+    // a phone can miss that message while this tab sleeps; the account is noticed when the visitor comes back to it
+    const stopLate = onAccountChange(() => { if (currentUser()) done(true); });
     const gone = new MutationObserver(() => { if (!el.isConnected) done(false); }); // closed with Escape or a click outside
     gone.observe(document.body, { childList: true });
 
@@ -84,7 +90,12 @@ export function openSignIn({ reason = 'Your tool stays open while you sign in.' 
       btn.disabled = true;
       $('msg').textContent = 'Sending…';
       try {
-        $('msg').textContent = await emailLink(form.email.value, token);
+        const r = await emailLink(form.email.value, token);
+        $('msg').textContent = r.message;
+        if (r.note) { // only the local test site sends one (worker/dev.js)
+          const a = Object.assign(document.createElement('a'), { href: r.note.href, textContent: r.note.text, target: '_blank', rel: 'opener' });
+          $('msg').append(document.createElement('br'), a);
+        }
       } catch (err) {
         $('msg').textContent = err instanceof TypeError ? 'Could not reach the site. Check your connection and try again.' : err.message;
       }

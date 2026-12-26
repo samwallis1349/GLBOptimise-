@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { autorigFile, autorigInfo, autorigStart, autorigStatus, onPipelinePassPaid, pipelineCheckout, pipelinePass } from '../worker/api/autorig.js';
+import { autorigFile, autorigInfo, autorigStart, autorigStatus, onPipelinePassPaid, pipelineCheckout, pipelinePass, refundPass } from '../worker/api/autorig.js';
 
 const KEY = 'msy_secret';
 function kv() {
@@ -11,6 +11,8 @@ function kv() {
 function setup(meshy = () => null) {
   const calls = [], sessions = {};
   const env = { TRIALS: kv(), MESHY_API_KEY: KEY, STRIPE_SECRET_KEY: 'sk_test_x', ADMIN_UNLOCK_KEY: 'owner-key' };
+  const refunds = [];
+  let refundOk = () => true;
   env.fetch = async (url, init = {}) => {
     const method = init.method || 'GET';
     if (url.startsWith('https://api.stripe.com/v1/checkout/sessions')) {
@@ -21,6 +23,7 @@ function setup(meshy = () => null) {
       }
       return Response.json(sessions[url.split('/').pop()]);
     }
+    if (url === 'https://api.stripe.com/v1/refunds') { refunds.push(init.headers['Idempotency-Key']); return refundOk() ? Response.json({ id: 're_1' }) : Response.json({ error: { message: 'no' } }, { status: 500 }); }
     if (url.startsWith('https://files.example/')) return new Response('GLB');
     const path = url.replace('https://api.meshy.ai/openapi', '');
     calls.push(`${method} ${path}`);
@@ -36,12 +39,13 @@ function setup(meshy = () => null) {
   const req = (path, token, init = {}) => new Request(`https://www.assetbench.co.uk/api/ai/autorig${path}`, { ...init, headers: token ? { Authorization: `Bearer ${token}` } : {} });
   const read = async (r) => ({ http: r.status, ...(await r.json()) });
   const api = {
-    env, calls, sessions, req, read,
+    env, calls, sessions, req, read, refunds, failRefunds: (yes) => { refundOk = () => !yes; },
+    refund: async (p) => read(await refundPass(req(''), env, p)),
     start: async (token, qs = '?anims=idle') => read(await autorigStart(req(qs, token, { method: 'POST', body: new TextEncoder().encode('glTF-model') }), env)),
     status: async (token, id) => read(await autorigStatus(req(`/${id}`, token), env, id)),
     pass: async (p) => read(await pipelinePass(req(''), env, p)),
     buy: async () => {
-      const { pass } = await read(await pipelineCheckout(req('/checkout', null, { method: 'POST' }), env));
+      const { pass } = await read(await pipelineCheckout(req('/checkout', null, { method: 'POST', body: '{"consent":true}' }), env));
       const session = Object.values(sessions).at(-1);
       session.payment_status = 'paid';
       return { pass, session };
@@ -55,7 +59,7 @@ test('nothing runs without payment, and an unpaid pass is refused', async () => 
   const t = setup();
   assert.equal((await t.start(null)).http, 402);
   assert.equal((await t.start(`pp_${'0'.repeat(32)}`)).http, 402);
-  const { pass } = await t.read(await pipelineCheckout(t.req('/checkout', null, { method: 'POST' }), t.env));
+  const { pass } = await t.read(await pipelineCheckout(t.req('/checkout', null, { method: 'POST', body: '{"consent":true}' }), t.env));
   assert.equal(Object.values(t.sessions)[0].amount_total, 200);
   assert.equal((await t.pass(pass)).status, 'pending');
   assert.equal((await t.start(pass)).error, 'not_paid');
@@ -105,6 +109,34 @@ test('a refused or failed rig gives the payment back', async () => {
   assert.equal(s.status, 'failed');
   assert.equal(s.passReturned, true);
   assert.equal((await bad.pass(b.pass)).status, 'paid');
+});
+
+test('after a failed run the buyer chooses: use it again, or have the £2 back once', async () => {
+  let ok = false;
+  const t = setup((m, p) => (!ok && m === 'POST' && p === '/v1/rigging' ? Response.json({ message: 'no' }, { status: 400 }) : null));
+  const { pass } = await t.buy();
+  assert.equal((await t.refund(pass)).error, 'not_failed', 'an unused run that hasn’t failed isn’t refunded by itself');
+  await t.start(pass);
+  assert.equal((await t.pass(pass)).refundable, true);
+  t.failRefunds(true);
+  assert.equal((await t.refund(pass)).http, 502);
+  assert.equal((await t.start(pass)).ok, false, 'not run again while it is being refunded');
+  t.failRefunds(false);
+  assert.equal((await t.refund(pass)).http, 200);
+  assert.equal((await t.refund(pass)).http, 200);
+  assert.equal((await t.pass(pass)).status, 'refunded');
+  assert.equal((await t.start(pass)).error, 'pass_used');
+  assert.deepEqual(new Set(t.refunds).size, 1, 'always the same refund');
+  const again = await t.buy();
+  await t.start(again.pass); ok = true;
+  assert.equal((await t.start(again.pass)).ok, true, 'or it runs again');
+  assert.equal((await t.refund(again.pass)).error, 'pass_used');
+});
+
+test('a £2 run is not sold without the tick', async () => {
+  const t = setup();
+  assert.equal((await t.read(await pipelineCheckout(t.req('/checkout', null, { method: 'POST' }), t.env))).http, 400);
+  assert.equal(Object.keys(t.sessions).length, 0);
 });
 
 test('a dropped connection or a busy Meshy does not end the run', async () => {

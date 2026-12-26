@@ -3,6 +3,7 @@
  * Sent with Resend, using RESEND_API_KEY, or the sign-in key (AUTH_RESEND_API_KEY) from its own verified domain.
  */
 import { CONTACT_EMAIL } from '../src/shared/config/app.js';
+import { consentLine } from './consent.js';
 
 const RESEND_API = 'https://api.resend.com/emails';
 const SITE = 'https://www.assetbench.co.uk';
@@ -42,18 +43,20 @@ export const isPastOrder = (session) => Number(session?.created) * 1000 < EMAILS
 export function sendOrderEmail(env, { session, to, names, path, note = '' }) {
   const link = `${env.SITE_URL || SITE}${path}`;
   const total = `£${((Number(session.amount_total) || 0) / 100).toFixed(2)}`;
+  const agreed = consentLine(session);
   const help = "Keep this email: the link opens your order again later. If something is missing or doesn't work, reply to it.";
   return sendMail(env, {
     id: `order-${session.id}`,
     to,
     subject: 'Your Asset Bench order',
-    text: `Thanks for your order. You paid ${total}.\n\n${names.map((n) => `- ${n}`).join('\n')}\n\nOpen your order:\n${link}\n\n${note ? `${note}\n\n` : ''}${help}`,
+    text: `Thanks for your order. You paid ${total}.\n\n${names.map((n) => `- ${n}`).join('\n')}\n\nOpen your order:\n${link}\n\n${note ? `${note}\n\n` : ''}${agreed ? `${agreed}\n\n` : ''}${help}`,
     html: `<div style="font-family:Segoe UI,Arial,sans-serif;max-width:520px;margin:auto;color:#15132b">
       <h2 style="margin:0 0 12px">Thanks for your order</h2>
       <p>You paid ${total}.</p>
       <ul>${names.map((n) => `<li>${esc(n)}</li>`).join('')}</ul>
       <p><a href="${esc(link)}" style="display:inline-block;background:#6d28d9;color:#fff;padding:12px 18px;text-decoration:none;font-weight:700">Open your order</a></p>
       ${note ? `<p>${esc(note)}</p>` : ''}
+      ${agreed ? `<p>${esc(agreed)}</p>` : ''}
       <p>${help}</p></div>`,
   });
 }

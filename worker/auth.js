@@ -76,6 +76,7 @@ export function settings(request, env) {
     send: ready && turnstile ? send : null, // the emailed link is never offered without its Turnstile check
     fetch: standIns?.fetch ?? env.fetch ?? ((...a) => fetch(...a)),
     ready,
+    sentNote: standIns?.sentNote ?? null, // where a stand-in keeps its emails; never set in production
   };
 }
 
@@ -159,6 +160,7 @@ export async function currentSession(request, env, cfg = settings(request, env),
   if (expires - now < SESSION_MS / 2) {
     await env.DB.prepare('UPDATE sessions SET expires_at = ?2 WHERE token_hash = ?1').bind(tokenHash, now + SESSION_MS).run();
     renew = sessionCookies(cfg, token);
+    await env.DB.prepare('UPDATE users SET last_login_at = ?2 WHERE id = ?1').bind(user.id, Date.now()).run(); // still in use (retention.js)
   }
   return { user, tokenHash, renew };
 }
@@ -351,7 +353,7 @@ async function emailStart(request, env, cfg) {
     return reply({ ok: false, error: 'We couldn’t send the email. Please try again in a few minutes.' }, 502);
   }
   // the same answer for new and existing accounts
-  return reply({ ok: true, message: 'Check your inbox for a sign-in link. It works once and expires in 15 minutes.' });
+  return reply({ ok: true, message: 'Check your inbox for a sign-in link. It works once and expires in 15 minutes.', ...(cfg.sentNote && { note: cfg.sentNote }) });
 }
 
 const badLink = (cfg) => page(cfg, { title: 'This link has expired', status: 410, body: '<p>Sign-in links work once and last 15 minutes. Go back to Asset Bench and ask for a new one.</p><a class="go" href="/">Go to Asset Bench</a>' });

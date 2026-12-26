@@ -1,6 +1,7 @@
 import { APP_NAME, OPERATOR_NAME, CONTACT_EMAIL } from '../../shared/config/app.js';
 import { ADSENSE_ENABLED } from '../../shared/config/ads.js';
 import { MY_ORDERS_URL } from '../../shared/config/billing.js';
+import { SELLER } from '../../shared/config/seller.js';
 import { FREE_ALLOWANCES } from '../../shared/config/pricing.js';
 import { SESSION_EXPIRY_MS } from '../../shared/config/limits.js';
 import { openPrivacyChoices } from '../../shared/components/ConsentBanner.js';
@@ -10,6 +11,9 @@ import { openPrivacyChoices } from '../../shared/components/ConsentBanner.js';
  * keep them in step when the code changes:
  *
  *   New visitors ......... services/VisitService.js + worker/index.js (/api/visit)
+ *   Accounts, sign-in .... worker/auth.js, account.js, retention.js
+ *   Exports .............. services/DownloadGate.js + worker/exports.js
+ *   Plans, emails ........ worker/accountPlans.js, planMail.js, consent.js, orderMail.js
  *   Usage counter ........ services/UsageService.js + worker/index.js (/api/usage)
  *   Licence keys ......... services/LicenseService.js -> worker/stripe.js (our own licence API)
  *   Checkout / donations . shared/config/billing.js (Stripe Checkout, PayPal donation link)
@@ -26,40 +30,57 @@ import { openPrivacyChoices } from '../../shared/components/ConsentBanner.js';
  * describes it.
  */
 
-const UPDATED = '26 December 2026'; // First-visit records and Robot Lair saving stopped, ads off, cookies listed
+const UPDATED = '26 December 2026'; // Accounts, exports, plans, emails, Shop orders, retention and the full storage list
 const SITE = 'www.assetbench.co.uk';
 
 const ext = (href, text) => `<a href="${href}" target="_blank" rel="noopener noreferrer">${text}</a>`;
 
 const sessionHours = Math.round(SESSION_EXPIRY_MS / 3_600_000);
 
-/** Everything Asset Bench's own code keeps in your browser. [name, kind, purpose, how long] */
+/** Everything Asset Bench's own code keeps in your browser, listed from the code on 26 Dec 2026. [name, kind, purpose, how long] */
+const L = 'Local storage';
+const S = 'Session storage';
+const CLEAR = 'Until you clear it';
+const TAB = 'Until you close the tab';
 const STORAGE = [
-  ['assetbench_uses_v1', 'Local storage', 'How many free downloads each tool had used, before the monthly allowance.', 'Until you clear it'],
-  ['assetbench_visited_v1', 'Local storage', 'While Analytics is on: that this browser has been counted as a visitor, so it is only counted once.', 'Until you switch Analytics off or clear it'],
-  ['assetbench_license_v1', 'Local storage', 'Your Full Access, Lifetime (or earlier All Access / Team) licence key, its activation ID and whether it was valid when last checked. Only set if you activate a key.', 'Until you remove the key or clear it'],
-  ['assetbench_tool_licenses_v1', 'Local storage', 'Individual tool licence keys, as above. Only set if you activate one.', 'Until you remove the key or clear it'],
-  ['assetbench_consent_v1', 'Local storage', 'Your privacy choices (Analytics and Advertising on or off), the version of this notice and the date you chose.', 'Until you change it or clear it'],
-  ['assetbench_usage_v1', 'Local storage', 'While Analytics is on: how many times this browser has opened each tool, used to order the tool lists when our server can’t be reached.', 'Until you clear it'],
-  ['assetbench_usage_sent_v1', 'Local storage', 'While Analytics is on: the date each tool was last counted, so a tool is counted at most once a day.', 'Until you clear it'],
-  ['assetbench_usage_cache_v1', 'Local storage', 'The last site-wide tool popularity figures, so lists appear in order straight away.', 'Until you clear it'],
-  ['assetbench.commandPalette.recents', 'Local storage', 'Tools you recently opened from the search box (Ctrl/Cmd + K).', 'Until you clear it'],
-  ['assetbench.thumbnail-presets.v1', 'Local storage', 'Presets you save in Thumbnail Maker.', 'Until you delete them or clear it'],
-  ['assetbench.isometric.scale', 'Local storage', 'Your scale setting in Model to Isometric.', 'Until you clear it'],
-  ['assetbench:layout-editor:v1', 'Local storage', 'Layout changes made with the built-in page layout editor. Only set if you use it.', 'Until you reset it or clear it'],
-  ['assetbench_trial_banner_dismissed', 'Session storage', 'That you closed the trial banner.', 'Until you close the tab'],
-  ['assetbench.promoBot.nudged', 'Session storage', 'That the Bench Bot helper has already shown its prompt.', 'Until you close the tab'],
+  ['assetbench_consent_v1', L, 'Your privacy choices (Analytics and Advertising on or off), the version of this notice and the date you chose.', 'Until you change it or clear it'],
+  ['assetbench_license_v1, assetbench_tool_licenses_v1, assetbench_site_pack_v1', L, 'Licence keys you activate, with their activation ID and whether they were valid when last checked.', 'Until you remove the key or clear it'],
+  ['ab_api_key', L, 'Your Cloud API key, if you make or enter one on a tool page.', CLEAR],
+  ['assetbench_uses_v1', L, 'How many free downloads each tool had used before the monthly allowance, and how many of the Cloud API sandbox’s you’ve used.', CLEAR],
+  ['ab_shop_basket_v1, ab_basket_email_v1', L, 'What’s in your Shop basket, and the email address you typed there.', CLEAR],
+  ['assetbench_shop_orders_v1', L, 'Shop orders you made in this browser, so you can check on them.', CLEAR],
+  ['assetbench_pipeline_pass_v1, assetbench_pipeline_job_v1', L, 'A premium pipeline run you’ve paid for, and one in progress, so you can come back to it.', 'Until it’s used or you clear it'],
+  ['assetbench_visited_v1', L, 'While Analytics is on: that this browser has been counted as a visitor, so it is only counted once.', 'Until you switch Analytics off or clear it'],
+  ['assetbench_usage_v1, assetbench_runs_local_v1, assetbench_downloads_local_v1, assetbench_usage_sent_v2', L, 'While Analytics is on: how often this browser has opened, run and downloaded from each tool, and when each was last counted, so nothing is counted twice.', CLEAR],
+  ['assetbench_usage_cache_v1, assetbench_runs_cache_v1, assetbench_downloads_cache_v1, assetbench_row_turn_v1', L, 'The last site-wide popularity figures and which tools were shown first, so lists appear straight away.', CLEAR],
+  ['ab-scheme', L, 'Light or dark colours.', CLEAR],
+  ['assetbench.commandPalette.recents', L, 'Tools you recently opened from the search box (Ctrl/Cmd + K).', CLEAR],
+  ['ab_splash_v1, ab_what_is_seen, assetbench_api_launch_v3, assetbench_ext_launch_v1, assetbench_low_uses_nudge_v1, assetbench_popout_promo_v2, assetbench_visits_v1, ab_all_tools_popup_dismissed_at', L, 'Which introductions and messages you’ve already seen or closed, and how many separate visits you’ve made, so they don’t keep appearing.', CLEAR],
+  ['ab-lair-gallery-v1, ab-lair-shelf-v1, ab-lair-collapsed-v2, ab-swg-collapsed-v1, habitat:live3d:…', L, 'Pictures you made in the Robot Lair, kept on your device only, and which Shop panels you’ve closed or moved.', CLEAR],
+  ['ab:tool:…, aa_ai_tidy, ab_cea_physics_presets_v1, ab_retarget_map_…, assetbench.thumbnail-presets.v1, assetbench.pipeline.profiles, assetbench.pipeline.current, mis-card-layout-v1, palmbake.tutorial.v1, ab-tour-…, ab-icon-generator-tour-v1, vlt-tool, vlt-mock, assetbench_ai_optimiser_…, assetbench_pbr_…, assetbench_studio_…', L, 'Settings, presets, saved bone matches, materials, logos and designs, and finished tutorials in the tools you use.', 'Until you delete them or clear it'],
+  ['assetbench:layout-editor:v1, assetbench_backroom_pulse_v1', L, 'Used only by the site’s own page editor and private statistics page.', CLEAR],
+  ['ab-chunk-reload, ab_floating_promo_shown, ab_promo_modal_shown, assetbench.promoBot.nudged, assetbench_api_launch_v3, assetbench_popout_launch_v1, assetbench_tc_last_group, assetbench_trial_banner_dismissed, assetbench_visits_v1', S, 'Messages already shown on this visit, the tool group you last chose, and that a page was reloaded to fetch an update.', TAB],
+  ['ab_games_admin_key, assetbench_backroom_stats_key, assetbench_owner_unlocked', S, 'Used only by the site’s owner.', TAB],
   ['asset-bench', 'IndexedDB', 'Models passed from one tool to another (for example from Optimise GLB to Compress Textures), so you don’t have to choose the file again.', `Removed the next time you open ${APP_NAME} once it is ${sessionHours} hours old`],
+  ['assetbench-iso-scene', 'IndexedDB', 'Pieces you save in Iso Scene Builder, on your device only.', 'Until you delete them or clear it'],
   ['assetbench-thumbnails-…', 'IndexedDB', 'Images made during a Thumbnail Maker batch, held while you download them.', 'Deleted when the batch is closed'],
 ];
 
-function storageTable() {
-  const rows = STORAGE.map(
+/** Cookies set by our own server code (worker/auth.js, games.js, index.js). */
+const COOKIES = [
+  ['__Host-ab_session', 'Cookie', 'Keeps you signed in.', '30 days, restarted while you keep visiting'],
+  ['ab_signed_in', 'Cookie', 'Tells the page that you’re signed in.', '30 days, restarted while you keep visiting'],
+  ['__Host-ab_oauth', 'Cookie', 'Protects Google sign-in while it’s happening.', '10 minutes'],
+  ['__ab_games_dev', 'Cookie', 'Signs in game developers to the Developer Portal.', '2 hours'],
+];
+
+function storageTable(items = STORAGE, label = 'Browser storage') {
+  const rows = items.map(
     ([name, kind, purpose, kept]) =>
-      `<tr><th scope="row"><code>${name}</code></th><td data-label="Type">${kind}</td><td data-label="What it’s for">${purpose}</td><td data-label="How long">${kept}</td></tr>`,
+      `<tr><th scope="row">${name.split(', ').map((n) => `<code>${n}</code>`).join(' ')}</th><td data-label="Type">${kind}</td><td data-label="What it’s for">${purpose}</td><td data-label="How long">${kept}</td></tr>`,
   ).join('');
   return `
-    <div class="privacy-page__table-wrap" role="region" aria-label="Browser storage used by ${APP_NAME}" tabindex="0">
+    <div class="privacy-page__table-wrap" role="region" aria-label="${label} used by ${APP_NAME}" tabindex="0">
       <table class="privacy-page__table">
         <thead><tr><th scope="col">Name</th><th scope="col">Type</th><th scope="col">What it’s for</th><th scope="col">How long</th></tr></thead>
         <tbody>${rows}</tbody>
@@ -104,7 +125,7 @@ function advertisingSection() {
 }
 
 function contactSection() {
-  const who = OPERATOR_NAME ? `${APP_NAME} is run by ${OPERATOR_NAME}, and ${OPERATOR_NAME} is responsible for the information described here.` : '';
+  const who = `${SELLER.line}, and ${OPERATOR_NAME} is responsible for the information described here (the “data controller”).`;
   const how = CONTACT_EMAIL
     ? `For any privacy question or request, email <a href="mailto:${CONTACT_EMAIL}">${CONTACT_EMAIL}</a>, or see our <a href="/contact">Contact page</a>.`
     : 'We have not yet published an email address for privacy requests. It will be listed here and on our <a href="/contact">Contact page</a> as soon as it is available.';
@@ -139,12 +160,13 @@ export function render(container) {
       <section class="privacy-page__summary" aria-labelledby="privacy-summary">
         <h2 id="privacy-summary">In short</h2>
         <ul>
-          <li>Core browser tools process your files locally on your device. Optional AI features and the Cloud API send the submitted file or prompt to our server and AI sub-processors solely to produce your result.</li>
-          <li>To run the free downloads, our server keeps a one-way hashed form of your IP address with your download counts.</li>
-          <li>While Analytics is on, we count how often each tool is opened, without storing who opened it.</li>
+          <li>Most tools work on your device and don’t upload your files. AI features, the Cloud API, Meshy, Shop orders and game listings do.</li>
+          <li>If you make an account, we keep your email address, your plan and a count of your exports.</li>
+          <li>We never record the names or contents of files you export.</li>
+          <li>We use a few cookies, mainly to keep you signed in.</li>
+          <li>You can delete your account yourself.</li>
           <li>Payments go through Stripe, and donations through PayPal.</li>
-          <li>We use Cloudflare to host the site and provide privacy-focused visitor statistics, which you can switch off at any time.</li>
-          <li>You can change your choices at any time from “Privacy choices” at the bottom of every page.</li>
+          <li>Statistics are on by default and only count totals. Switch them off at any time with “Privacy choices” at the bottom of every page.</li>
           <li>${ADSENSE_ENABLED ? 'We use Google AdSense for advertising; Google uses cookies to show and measure ads, and personalised ads are only shown with your consent.' : 'We don’t show ads at the moment.'}</li>
         </ul>
       </section>
@@ -156,47 +178,69 @@ export function render(container) {
         own storage so you can pass it to another tool (see <a href="#storage">Browser storage</a>).
       </p>
       <p>
-        <strong>Optional AI features and the Cloud API:</strong> if you choose to use an AI feature (such as
-        ColouringStudio AI generation, VectorForge AI, Pack PBR AI, Icon Generator AI, the Shop Listing Writer, AI naming in GLB Inspector, the Robot Lair, or the AI fix
-        plan / search) or call the AssetBench Cloud API (<code>/api/v1/*</code>), the submitted file, prompt or check
-        summary is sent over HTTPS to our Cloudflare Worker and, where you choose a third-party AI model, to the
-        relevant AI provider (Cloudflare Workers AI, OpenAI or Anthropic) solely to generate your output. Submitted
-        files are not retained by our code after the response is returned.
+        <strong>AI features:</strong> when you use one, we send what it needs (such as a picture, a description or a summary of
+        your model) to our server on Cloudflare and to the AI service that makes the result: Cloudflare Workers AI, OpenAI or
+        Anthropic. We don’t keep the files. We keep some written answers for up to 7 days, and suggested names for 3D parts for
+        up to 30 days, stored under a code made from the request. Longer phrases typed into the site’s search box are also sent
+        to Cloudflare’s AI to find matching tools. The suggested tools are kept for up to 7 days, but not your words.
       </p>
       <p>
-        <strong>Premium pipeline (Meshy):</strong> if you press “Send to Meshy” in the AI Game-Ready Optimiser, your
-        model, or pictures of it if you choose Remake, is sent through our Cloudflare Worker to Meshy, which rigs and
-        animates it. We keep the run’s progress for up to 3 days and the payment pass for up to 30 days, but not your
-        model. Meshy handles the files it receives under its own privacy policy. Nothing is sent unless you press that
-        button.
+        <strong>Cloud API:</strong> files you send are processed on our server and returned. We don’t keep them. We keep a hashed
+        copy of your API key and how many operations it used each month. For a free key we also keep a one-way hash of your
+        network address, so there’s one free key per network.
       </p>
       <p>
-        Your browser still talks to servers to load the site itself, to run the free downloads and licence checks, and,
-        for some tools, to download code libraries and fonts. Those are described below.
+        <strong>Meshy:</strong> if you press “Send to Meshy”, your model, or pictures of it, goes to Meshy to be rigged and
+        animated. We keep the run’s progress for up to 3 days and the payment pass for up to 30 days, but not your model. Meshy
+        handles it under its own policy.
+      </p>
+      <p>
+        Your browser still talks to servers to load the site itself, to sign in and check exports and licences, and, for some
+        tools, to download code libraries and fonts. Those are described below.
       </p>
 
       <h2 id="information">Information we handle</h2>
 
-      <h3>Free downloads</h3>
+      <h3 id="accounts">Accounts</h3>
+      <p>You only need an account to export files or buy a plan. We keep:</p>
+      <ul>
+        <li>your email address, and your name if Google gives it</li>
+        <li>when you joined and last signed in</li>
+        <li>your plan, its dates and your Stripe customer number</li>
+        <li>licence keys you add, as a one-way hash and the last 4 characters</li>
+      </ul>
+      <p>We don’t use passwords.</p>
       <p>
-        Each account gets ${FREE_ALLOWANCES.exportsPerMonth} free exports a month. Your browser counts the downloads you use and
-        sends those counts to our server. To recognise returning visitors
-        fairly, the server turns your IP address (for IPv6, its /64 network prefix) into a one-way cryptographic hash.
-        It stores that hash with your download counts. Our code does not store your raw IP address. Your browser also keeps its own copy of the counts, in its storage and in a cookie.
+        <strong>Google:</strong> if you choose “Continue with Google”, Google tells us your email address, your name and an
+        account number so we can recognise you. We don’t get your password, contacts or files, and we don’t post anything.
       </p>
       <p>
-        A hashed IP address can still count as personal information, because it relates to your connection. We use
-        it solely to run the free downloads fairly, so that switching networks or clearing browser storage cannot unfairly reset them. We used
-        to keep the time of a first visit against the same hash. We’ve stopped doing that, and nothing is added to those
-        older records.
+        <strong>Email link:</strong> if you ask for a link, we email it using Resend. It works once and expires after 15 minutes.
+        We remove our record of it within about a day.
+      </p>
+      <p>
+        <strong>Checks against abuse:</strong> when you ask for an email link, Cloudflare Turnstile checks that you’re a person.
+        It receives your IP address and information about your browser. We also count sign-in tries for each network and email
+        address for up to an hour. We keep these as scrambled codes, not the address itself, and remove them within about a day.
       </p>
 
-      <h3>Tool usage counts</h3>
+      <h3 id="exports">Exports</h3>
       <p>
-        While Analytics is on, when you open a tool your browser tells our server which tool it was, at
-        most once a day per tool. The
-        server adds one to a single site-wide counter for that tool, which we use to show the most popular tools
-        first. Nothing that identifies you is stored with these counts.
+        When you export while signed in, we record the tool’s name, a random export number, the time, whether it used your free
+        allowance and whether it worked. We don’t record the file’s name or contents, or your IP address. We delete each record
+        after 100 days.
+      </p>
+      <p>
+        Before accounts, we counted free downloads using a one-way hash of your network address. We don’t add to those records
+        any more, and will delete them. The sandbox on our Cloud API page still counts its ${FREE_ALLOWANCES.sandboxDownloads} free downloads this way, for up to 90 days.
+      </p>
+
+      <h3>Tool counts</h3>
+      <p>
+        While Analytics is on, we add to a total when a tool is opened, run or downloaded from, and at each step from opening a
+        tool to paying, including when the sign-in prompt is shown, completed or closed. We keep the tool or step name and the
+        total, not who did it. To avoid counting twice, the server remembers a scrambled code made from your IP address and
+        browser for up to 30 minutes. It isn’t saved. A finished payment is always counted, as a number only.
       </p>
 
       <h3>Licence keys</h3>
@@ -215,9 +259,24 @@ export function render(container) {
         email address, billing country and card or PayPal details. We don’t receive or store your card details. As
         the seller, we can see order information that Stripe makes available to us, such as your name, email
         address and what you bought. Your licence key is shown after you pay and printed on the receipt Stripe
-        emails you, which is why the key is stored with your purchase on Stripe. For a Shop basket, we also keep what was
+        emails you, which is why the key is stored with your purchase on Stripe. We keep your Stripe customer and payment numbers so your plan works. For a Shop basket, we also keep what was
         in the order and its Stripe reference, without your name or email address, for up to 6 years, so you can download it again. Read
         ${ext('https://stripe.com/privacy', 'Stripe’s privacy policy')}.
+      </p>
+
+      <p>
+        When you ask for something to start straight away, we record what you bought, the words you agreed to, when, and the
+        Stripe payment. We email you about your order, renewals and cancellation using Resend.
+      </p>
+
+      <h3>Shop orders and enquiries</h3>
+      <p>
+        <strong>Made-to-order Shop items:</strong> we keep your email address, name if given, instructions, pictures you upload
+        and the finished files. We use them to make and deliver your order.
+      </p>
+      <p>
+        <strong>Project enquiries:</strong> we keep your name, email address, project type, budget and message, with a one-way
+        hash of your network address.
       </p>
 
       <h3>Email updates</h3>
@@ -288,31 +347,30 @@ export function render(container) {
 
       <h2 id="storage">Browser storage</h2>
       <p>
-        ${APP_NAME}’s own code sets two cookies, listed under <a href="#cookies">Cookies</a>. It also keeps some information in your browser’s local storage,
-        session storage and IndexedDB, all of which stay on your device. These are not cookies, but UK privacy law
-        covers any technology that stores or reads information on your device, so we list everything here.
+        ${APP_NAME} keeps some information in your browser’s local storage, session storage and IndexedDB, all of which stay on
+        your device. These are not cookies, but UK privacy law covers any technology that stores or reads information on your
+        device, so we list everything here. Most entries exist only if you use the feature they belong to.
       </p>
       ${storageTable()}
       <p>
-        The trial, licence and privacy-choice entries are needed for the site to work as you’d expect. The two
-        usage entries are used for aggregate tool popularity counts while Analytics is on. The others remember your settings or make
-        the site faster. None of them are used for advertising or to track you on other sites.
-        You can delete all of them at any time by clearing this site’s data in your browser settings. If you do,
-        your free downloads are not reset, because our server still holds its count of them.
+        None of them are used for advertising or to track you on other sites. You can delete all of them at any time by clearing
+        this site’s data in your browser settings. If you do, your free exports are not reset, because they’re counted on your account.
       </p>
 
-      <h2 id="extension">Browser extension</h2>
+      <h2 id="extension">Browser extensions</h2>
       <p>
-        Our browser extension (Reduce Polys, for Chrome and Microsoft Edge) processes your 3D models on your own computer. Models are never
-        uploaded to us or anyone else. The extension keeps your licence key and its last settings in Chrome’s
-        extension storage on your device. When you enter a key, it is sent to our server to check it is valid, and a one-way hash of it is stored on our server so an individual-tool key stays linked to the
-        tool it was bought for. The extension does not use analytics, advertising or cookies, and collects nothing
-        else. Removing the extension deletes everything it stored.
+        Our browser extensions work on your own computer. They don’t upload your files. They keep your licence key, your settings
+        and how many free runs you’ve used in the browser’s extension storage, which your browser may sync to your other
+        computers. When you enter a key, it is sent to our server to check it is valid, and a one-way hash of it is stored there
+        so it stays linked to the tool it was bought for. The extensions don’t use analytics, advertising or cookies. Removing an
+        extension deletes what it stored on that computer.
       </p>
 
       <h2 id="cookies">Cookies and similar technologies</h2>
+      <p>These are the cookies our own code sets. They’re all needed for the thing they do, and are only set if you use it.</p>
+      ${storageTable(COOKIES, 'Cookies')}
       <ul>
-        <li><strong>Necessary:</strong> the free-download, licence and privacy-choice storage above; the <code>__ab_uses</code> cookie, which holds your free-download counts for a year after they last changed; and the 2-hour <code>__ab_games_dev</code> session cookie if you sign into the Indie Games Developer Portal. Cloudflare may also use strictly necessary security cookies to protect the site from abuse, as described in its ${ext('https://www.cloudflare.com/cookie-policy/', 'cookie policy')}.</li>
+        <li><strong>Necessary:</strong> the cookies in this table, and the sign-in, licence, basket and privacy-choice storage above. Cloudflare may also use strictly necessary security cookies to protect the site from abuse, as described in its ${ext('https://www.cloudflare.com/cookie-policy/', 'cookie policy')}.</li>
         <li><strong>Preferences:</strong> the other browser storage above, which remembers your settings and saved models on your device.</li>
         <li><strong>Analytics (on by default, with opt-out):</strong> Cloudflare Web Analytics, which Cloudflare says works without cookies, and aggregate tool-usage counts. Switch it off at any time using “Privacy choices” in the footer.</li>
         <li><strong>Advertising (your choice):</strong> none at the moment. If Google ads are added, Google and its partners may place or read cookies and similar technologies, as described under <a href="#advertising">Advertising</a>.</li>
@@ -329,7 +387,7 @@ export function render(container) {
       <ul>
         <li><strong>Necessary</strong> is always active, because the site can’t work without it.</li>
         <li><strong>Analytics</strong> covers Cloudflare Web Analytics and aggregate tool-usage counts. It is on by default; switch it off from the notice, footer, or this page.</li>
-        <li><strong>Advertising</strong> is off unless you allow it. ${APP_NAME} doesn’t show ads yet, so it has no effect at the moment.</li>
+        <li><strong>Advertising</strong> is off unless you allow it. ${APP_NAME} doesn’t show ads, so it has no effect at the moment.</li>
       </ul>
       <p>
         If you switch Analytics off, that choice is saved in this browser. You can change it at any time with
@@ -337,19 +395,20 @@ export function render(container) {
       </p>
       <p><button type="button" class="btn btn--secondary" data-open-choices>Change privacy choices</button></p>
       <p>
-        You can also clear the site’s browser storage, or block it in your browser settings, although the free downloads
-        and licence won’t work without it. If advertising is switched on, visitors in the UK, the European Economic
+        You can also clear the site’s browser storage, or block it in your browser settings, although signing in
+        and licences won’t work without it. If advertising is switched on, visitors in the UK, the European Economic
         Area and Switzerland will also be asked through Google’s consent message.
       </p>
 
       <h2 id="third-parties">Sub-processors and who else is involved</h2>
       <ul>
-        <li><strong>Cloudflare (Workers, KV, R2, Workers AI, Web Analytics):</strong> hosts the site, runs server endpoints, stores hashed trial/usage/licence records and private packs, provides free AI inference, and collects privacy-focused visitor statistics (${ext('https://www.cloudflare.com/privacypolicy/', 'privacy policy')}).</li>
+        <li><strong>Cloudflare (Workers, KV, D1, R2, Workers AI, Turnstile, Web Analytics):</strong> hosts the site, runs our server code, stores accounts, orders, licence records and packs, checks that you’re a person when you ask for a sign-in link, provides free AI inference, and collects privacy-focused visitor statistics (${ext('https://www.cloudflare.com/privacypolicy/', 'privacy policy')}).</li>
+        <li><strong>Google:</strong> tells us your name and email address, if you choose to sign in with Google (${ext('https://policies.google.com/privacy', 'privacy policy')}).</li>
         <li><strong>Stripe:</strong> takes payment for one-time licences, subscriptions, Shop orders and packs, and issues receipts (${ext('https://stripe.com/privacy', 'privacy policy')}).</li>
         <li><strong>OpenAI:</strong> processes image and prompt inputs only when you explicitly run an OpenAI-powered AI feature (such as Pro AI colouring or Robot Lair Sunburst) (${ext('https://openai.com/policies/privacy-policy', 'privacy policy')}).</li>
         <li><strong>Anthropic:</strong> processes image and prompt inputs only when you explicitly run a Claude-powered AI feature (${ext('https://www.anthropic.com/legal/privacy', 'privacy policy')}).</li>
         <li><strong>Meshy:</strong> remakes, rigs and animates a model only when you press “Send to Meshy” in the AI Game-Ready Optimiser (${ext('https://www.meshy.ai/privacy-policy', 'privacy policy')}).</li>
-        <li><strong>Resend:</strong> delivers order and licence-key emails when you buy, and sign-in links for game developers (${ext('https://resend.com/legal/privacy-policy', 'privacy policy')}).</li>
+        <li><strong>Resend:</strong> delivers sign-in links, and emails about orders, licence keys and plans (${ext('https://resend.com/legal/privacy-policy', 'privacy policy')}).</li>
         <li><strong>PayPal:</strong> processes optional donations (${ext('https://www.paypal.com/uk/legalhub/privacy-full', 'privacy statement')}).</li>
         <li><strong>jsDelivr</strong> and <strong>Google Fonts</strong>: deliver code libraries and fonts used by some tools.</li>
         <li><strong>Google AdSense</strong>: not used at the moment (see <a href="#advertising">Advertising</a>).</li>
@@ -360,31 +419,51 @@ export function render(container) {
       </p>
 
       <h2 id="legal-bases">Why we’re allowed to use this information</h2>
-      <p>
-        Under UK data protection law, we rely on our <strong>legitimate interests</strong> in running the free downloads
-        fairly and keeping the site secure and working. For UK visitors, we use the PECR statistical-purposes
-        exception for analytics to produce aggregate statistics that help us improve the site; the notice explains
-        this use and provides a simple opt-out. You can switch Analytics off at any time. We rely on
-        <strong>performing our contract with you</strong> to provide and check a licence you’ve bought. Where the law
-        requires your <strong>consent</strong>, for example for advertising cookies, we will ask for it first, and
-        you can withdraw it at any time.
-      </p>
+      <ul>
+        <li><strong>Our contract with you:</strong> your account, exports, plans, licences and orders.</li>
+        <li><strong>Legal duty:</strong> notices we must send, and tax and refund records.</li>
+        <li><strong>Legitimate interests:</strong> preventing abuse, keeping the site secure, answering enquiries, and totals that help us improve it. UK cookie law allows simple statistics like ours if you’re told and can easily switch them off.</li>
+        <li><strong>Consent:</strong> email updates, and advertising if we ever show it. You can withdraw it at any time.</li>
+      </ul>
 
       <h2 id="retention">How long information is kept</h2>
       <ul>
-        <li><strong>Free-download records</strong> on our server have no expiry date, so the free downloads can’t be restarted. They hold only the hashed value and the counts.</li>
-        <li><strong>Older first-visit records</strong> hold only the hashed value and a time. Nothing is added to them any more.</li>
+        <li><strong>Account, plan and added keys:</strong> until you delete your account. If a free account isn’t used for 24 months, we delete it, after an email warning at least 30 days before. We never do that to an account with a purchase, an active plan or a licence key.</li>
+        <li><strong>Sign-in session:</strong> 30 days after it was last extended.</li>
+        <li><strong>Email links and sign-in limits:</strong> removed within about a day.</li>
+        <li><strong>Export records:</strong> 100 days.</li>
+        <li><strong>What you agreed to when you paid, and Shop orders:</strong> 6 years.</li>
+        <li><strong>Project enquiries:</strong> 12 months.</li>
+        <li><strong>Licence key records:</strong> while the key exists. The same goes for Cloud API keys, including the hashed network address for free ones.</li>
+        <li><strong>Email updates list and game listings:</strong> until you ask us to remove them.</li>
+        <li><strong>Backups:</strong> up to 30 days.</li>
+        <li><strong>Older free-download and first-visit records:</strong> a hashed value with counts or a time. Nothing is added to them any more, and we’ll delete them.</li>
         <li><strong>Daily visitor totals</strong> are kept for about 400 days.</li>
         <li><strong>Tool usage counts</strong> are running totals with no personal information, kept for as long as the site uses them.</li>
         <li><strong>Browser storage</strong> stays until it expires as shown in the table above, or until you clear it.</li>
-        <li><strong>Order, payment and donation records</strong> are kept by Stripe and PayPal under their own retention policies. Licence key records stay while the key exists.</li>
+        <li><strong>Order, payment and donation records</strong> are kept by Stripe and PayPal under their own retention policies.</li>
         <li><strong>Hosting and analytics data</strong> is kept by Cloudflare under its own retention policies.</li>
+      </ul>
+
+      <h2 id="deleting">Deleting your account</h2>
+      <p>
+        You can delete your account on the <a href="/account">Account</a> page. If Pro will renew, cancel it first. We then delete
+        your account, sign-ins, plan, added keys and export records straight away. These stay:
+      </p>
+      <ul>
+        <li>this month’s export count, under a scrambled code of your email address, until the month ends, so free exports can’t be reset</li>
+        <li>a used founder place, under a random number</li>
+        <li>licence keys, which keep working</li>
+        <li>records of what you agreed to when you paid, and Shop orders</li>
+        <li>email-list sign-ups: ask us to remove them</li>
+        <li>payment records at Stripe</li>
+        <li>backups, until they expire</li>
       </ul>
 
       <h2 id="security">Security</h2>
       <p>
         The site is served over HTTPS, so information sent between your browser and the site is encrypted. We keep
-        as little as we can: a one-way hash instead of your IP address, and nothing about your files. Payments are
+        as little as we can, and nothing about the files you export. Payments are
         handled entirely by Stripe and PayPal. No way of sending or storing information online is completely
         secure, but we work to protect the information we handle.
       </p>
@@ -399,19 +478,18 @@ export function render(container) {
         <li>withdraw consent, where we rely on consent</li>
       </ul>
       <p>
-        Because our server only stores a hashed value, not your name, email or IP address, we may not be able to
-        link a trial record to you. You can remove everything we keep in your browser yourself by clearing this
-        site’s data. For order details, contact us or use <a href="${MY_ORDERS_URL}">Your keys and orders</a>.
+        You can remove everything we keep in your browser yourself by clearing this site’s data. For order details, contact us or
+        use <a href="${MY_ORDERS_URL}">Your keys and orders</a>.
       </p>
 
       ${contactSection()}
 
       <h2 id="complaints">Complaints</h2>
       <p>
-        If you’re unhappy with how we handle your information, please contact us first so we can try to put it
-        right. You also have the right to complain to the UK’s data protection regulator, the Information
-        Commissioner’s Office (ICO), at ${ext('https://ico.org.uk/make-a-complaint/', 'ico.org.uk/make-a-complaint')}
-        or on 0303 123 1113.
+        To complain about how we handle your information, email <a href="mailto:${CONTACT_EMAIL}">${CONTACT_EMAIL}</a> with
+        “Privacy complaint” in the subject. We’ll confirm we’ve received it within 30 days, look into it and tell you the result.
+        You can also complain to the UK’s data protection regulator, the Information Commissioner’s Office (ICO), at
+        ${ext('https://ico.org.uk/make-a-complaint/', 'ico.org.uk/make-a-complaint')} or on 0303 123 1113.
       </p>
 
       <h2 id="changes">Changes to this policy</h2>

@@ -37,6 +37,8 @@
  */
 import { verifyProLicense } from './ai.js';
 import { stripe, shopOrigin } from '../stripe.js';
+import { consentMeta, NEEDS_TICK } from '../consent.js';
+import { sendOrderEmail } from '../orderMail.js';
 import { PIPELINE_RUN_PENCE, PIPELINE_RUNS_INCLUDED } from '../../src/shared/config/pricing.js';
 
 const MESHY = 'https://api.meshy.ai/openapi';
@@ -178,6 +180,12 @@ const usedKey = (pass) => `autorig:used:${pass}`;
 const STUCK_MS = 10 * 60000;
 const markUsed = (env, pass, job) => env.TRIALS.put(usedKey(pass), JSON.stringify({ job, at: Date.now() }), { expirationTtl: PASS_TTL });
 const giveBack = (env, pass) => env.TRIALS.delete(usedKey(pass));
+/** After a run that failed: the buyer may use the pass again or have the £2 back (refundPass). */
+async function giveBackFailed(env, pass) {
+  const rec = await getPass(env, pass);
+  if (rec) await putPass(env, pass, { ...rec, failedAt: Date.now() });
+  await giveBack(env, pass);
+}
 
 /** A pass's state, asking Stripe if it is still pending (the webhook usually gets there first). */
 async function passState(env, pass) {
@@ -220,6 +228,11 @@ export async function onPipelinePassPaid(env, session) {
   const rec = await getPass(env, pass);
   if (!rec) throw new Error('Paid pipeline pass was not found'); // Stripe retries
   if (rec.session === session.id && Number(session.amount_subtotal ?? session.amount_total) >= PIPELINE_RUN_PENCE) await markPaid(env, pass, rec, session);
+  const mailed = `autorig:mailed:${pass}`;
+  const to = session.customer_details?.email;
+  if (!to || await env.TRIALS.get(mailed)) return;
+  if (!await sendOrderEmail(env, { session, to, names: ['One premium pipeline run'], path: '/glb-builder', note: 'If a run fails, you can use it again or have your £2 back: choose either in the tool, or reply to this email.' })) console.error('pipeline run email refused:', session.id);
+  await env.TRIALS.put(mailed, '1', { expirationTtl: PASS_TTL });
 }
 
 /**
@@ -331,6 +344,7 @@ export async function autorigInfo(request, env) {
 
 /** POST /api/ai/autorig/checkout - a £2 Stripe Checkout for one run; the page opens it in a new tab */
 export async function pipelineCheckout(request, env) {
+  if ((await request.json().catch(() => ({})))?.consent !== true) return json({ ok: false, error: 'tick_needed', message: NEEDS_TICK }, 400);
   if (!env.MESHY_API_KEY || !env.STRIPE_SECRET_KEY || !env.TRIALS) return json({ ok: false, error: 'not_configured' }, 503);
   if ((await siteCount(env)) >= SITE_DAILY_CAP) return json({ ok: false, error: 'busy' }, 429);
   const left = await balance(env);
@@ -356,7 +370,7 @@ export async function pipelineCheckout(request, env) {
       },
       success_url: `${origin}/api/ai/autorig/paid?session_id={CHECKOUT_SESSION_ID}`,
       cancel_url: `${origin}/api/ai/autorig/paid?cancelled=1`,
-      metadata: { kind: 'pipeline_pass', pass },
+      metadata: { kind: 'pipeline_pass', pass, ...consentMeta('run') },
       payment_intent_data: { metadata: { kind: 'pipeline_pass', pass } },
     });
   } catch (e) {
@@ -371,7 +385,27 @@ export async function pipelinePass(request, env, pass) {
   if (!PASS.test(pass)) return json({ ok: false, error: 'not_found' }, 404);
   const rec = await passState(env, pass);
   if (!rec) return json({ ok: false, error: 'not_found' }, 404);
-  return json({ ok: true, status: rec.status, ...(rec.job ? { job: rec.job } : {}) });
+  return json({ ok: true, status: rec.status, ...(rec.job ? { job: rec.job } : {}), ...(rec.status === 'paid' && rec.failedAt ? { refundable: true } : {}) });
+}
+
+/** POST /api/ai/autorig/pass/<pass>/refund: the £2 back after a failed run, instead of another go. Safe to repeat. */
+export async function refundPass(request, env, pass) {
+  if (!PASS.test(pass)) return json({ ok: false, error: 'not_found' }, 404);
+  const rec = await passState(env, pass);
+  if (!rec) return json({ ok: false, error: 'not_found' }, 404);
+  if (rec.status === 'refunded') return json({ ok: true });
+  if (rec.status !== 'paid' && rec.status !== 'refunding') return json({ ok: false, error: 'pass_used' }, 409);
+  if (!rec.failedAt) return json({ ok: false, error: 'not_failed' }, 409);
+  await putPass(env, pass, { ...rec, status: 'refunding' }); // can't be run any more
+  try {
+    const s = await stripe(env, 'GET', `/checkout/sessions/${encodeURIComponent(rec.session)}`);
+    await stripe(env, 'POST', '/refunds', { payment_intent: typeof s.payment_intent === 'string' ? s.payment_intent : s.payment_intent?.id, reason: 'requested_by_customer' }, { once: `run-refund-${pass}` });
+  } catch (e) {
+    console.error('pipeline refund failed:', e.message);
+    return json({ ok: false, error: 'stripe', message: 'The refund didn’t go through. Please try again, or contact us.' }, 502);
+  }
+  await putPass(env, pass, { ...rec, status: 'refunded' });
+  return json({ ok: true });
 }
 
 /** GET /api/ai/autorig/paid - where Stripe sends the buyer back to (the tab they paid in) */
@@ -451,7 +485,7 @@ export async function autorigStart(request, env) {
   if (job.pass) await markUsed(env, job.pass, job.id);
   if (job.included) await bumpIncluded(env, job.included, 1);
   const refuse = async (e) => {
-    if (job.pass) await giveBack(env, job.pass);
+    if (job.pass) await giveBackFailed(env, job.pass);
     if (job.included) await bumpIncluded(env, job.included, -1);
     return json({ ok: false, error: 'meshy', message: e.message }, e.status === 400 ? 400 : 502);
   };
@@ -516,7 +550,7 @@ async function failFrom(env, job, message) {
   if (job.pass && job.rig.status !== 'done' && !job.passReturned) {
     const used = await env.TRIALS.get(usedKey(job.pass), 'json');
     if (used?.job === job.id) {
-      await giveBack(env, job.pass);
+      await giveBackFailed(env, job.pass);
       job.passReturned = true;
     }
   }

@@ -17,7 +17,8 @@
  *   POST /api/shop-orders/habitat/readiness    <- { products: { [productId]: { liveEnabled, lastTestPassed, lastTestAt } } }
  */
 
-import { alertOwner, isPastOrder, isRefunded, mailSender, REFUNDED, sendOrderEmail } from './orderMail.js';
+import { alertOwner, isPastOrder, isRefunded, mailSender, ORDER_TTL_S, REFUNDED, sendOrderEmail } from './orderMail.js';
+import { consentMeta, NEEDS_TICK } from './consent.js';
 import {
   SHOP_CATEGORIES,
   SHOP_PRODUCTS,
@@ -116,7 +117,7 @@ async function readOrder(env, orderId) {
 async function writeOrder(env, order) {
   if (!env.TRIALS) throw new Error('Order store (TRIALS KV) is not configured.');
   order.updatedAt = new Date().toISOString();
-  await env.TRIALS.put(ORDER_PREFIX + order.orderId, JSON.stringify(order));
+  await env.TRIALS.put(ORDER_PREFIX + order.orderId, JSON.stringify(order), { expirationTtl: ORDER_TTL_S });
   const ids = (await readIndex(env)).filter((id) => id !== order.orderId);
   ids.unshift(order.orderId);
   await writeIndex(env, ids);
@@ -371,6 +372,7 @@ async function handleCreateOrder(request, env) {
   let productId = '';
   let customerEmail = '';
   let customerName = '';
+  let agreed = false;
   let brief = '';
   let options = {};
   const uploadedFiles = [];
@@ -382,6 +384,7 @@ async function handleCreateOrder(request, env) {
     productId = clean(form.get('productId'), 60);
     customerEmail = clean(form.get('email'), 160).toLowerCase();
     customerName = clean(form.get('name'), 80);
+    agreed = form.get('consent') === 'yes';
     brief = clean(form.get('brief'), 2000);
     try { options = JSON.parse(String(form.get('options') || '{}')) || {}; } catch { options = {}; }
     for (const [key, val] of form.entries()) {
@@ -395,6 +398,7 @@ async function handleCreateOrder(request, env) {
     productId = clean(body?.productId, 60);
     customerEmail = clean(body?.email, 160).toLowerCase();
     customerName = clean(body?.name, 80);
+    agreed = body?.consent === true;
     brief = clean(body?.brief, 2000);
     options = body?.options && typeof body.options === 'object' ? body.options : {};
   }
@@ -416,6 +420,8 @@ async function handleCreateOrder(request, env) {
   if (product.requiresFile && uploadedFiles.length === 0) {
     return json({ ok: false, error: `${product.name} requires an uploaded file (${product.fileUpload?.label || 'input file'}).` }, 400);
   }
+
+  if (!agreed) return json({ ok: false, error: NEEDS_TICK }, 400);
 
   const orderId = makeOrderId();
   const nonce = crypto.randomUUID().replace(/-/g, '').slice(0, 16);
@@ -491,6 +497,7 @@ async function handleCreateOrder(request, env) {
           orderId,
           productId: product.id,
           agentId: product.agentId,
+          ...consentMeta('order'),
         },
         payment_intent_data: {
           metadata: {

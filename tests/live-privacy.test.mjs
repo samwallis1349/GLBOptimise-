@@ -169,7 +169,7 @@ test('ads are off everywhere, and the privacy page matches', async () => {
     render(main);
     const text = main.textContent.replace(/\s+/g, ' ');
     for (const wrong of ['does not set cookies', 'explicitly submit', 'time of your first visit', 'We use Google AdSense', '10 years', 'undefined']) assert.ok(!text.includes(wrong), wrong);
-    for (const right of ['doesn’t show ads at the moment', '__ab_uses', 'daily totals, for about 400 days']) assert.ok(text.includes(right), right);
+    for (const right of ['doesn’t show ads at the moment', 'ab_session', 'daily totals, for about 400 days']) assert.ok(text.includes(right), right);
   } finally {
     if (saved) Object.defineProperty(globalThis, 'document', saved); else delete globalThis.document;
   }

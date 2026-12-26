@@ -53,7 +53,7 @@ export const googleUrl = () => `/api/auth/google/start?returnTo=${encodeURICompo
 export async function emailLink(email, turnstile) {
   const r = await call('/api/auth/email', { email, turnstile, returnTo: location.pathname + location.search + location.hash });
   expectSignIn();
-  return r.message;
+  return r;
 }
 export function expectSignIn() { waitingUntil = Date.now() + 16 * 60_000; }
 export function onSignInOutcome(fn) { outcomeListeners.add(fn); return () => outcomeListeners.delete(fn); }
@@ -67,9 +67,9 @@ export async function signOut() {
 export const getAccount = () => call('/api/account');
 export const plansOnSale = () => call('/api/account/plans');
 /** expectFounder: the button said the founder price, so never send them to the full one without saying so. */
-export async function buyPlan(plan, { expectFounder = false } = {}) {
-  const r = await call('/api/account/checkout', { plan });
-  if (expectFounder && !r.founder) throw Object.assign(new Error('The last founder place has just gone. Pro is now £79 a year. Press the button again if you’d like it.'), { founderGone: true });
+export async function buyPlan(plan, { expectFounder = false, consent = false } = {}) {
+  const r = await call('/api/account/checkout', { plan, consent });
+  if (expectFounder && !r.founder) throw Object.assign(new Error('The last founder place has just gone. Pro is now £79 a year. Check the new price and press the button again if you’d like it.'), { founderGone: true });
   recordStep('checkout_started');
   return r;
 }
@@ -78,6 +78,8 @@ export async function confirmPlan(session) {
   if (r.paid) channel?.postMessage({ type: 'plan' }); // the tab with the tool open is waiting for it
   return r;
 }
+/** Ends Pro now and refunds what the account page offered. */
+export const refundPro = () => call('/api/account/refund', { confirm: 'REFUND' });
 export const claimKey = (key) => call('/api/account/claim', { key });
 export const billingLink = (licence) => call('/api/account/billing', licence ? { licence } : {});
 export async function deleteAccount() {

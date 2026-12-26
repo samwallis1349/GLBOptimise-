@@ -6,7 +6,7 @@
  * Real keys put in .dev.vars are used instead of the matching stand-in.
  *   /dev/google  a pretend Google: pick any email. It signs real ID tokens with its own key, so sign-in runs the same
  *                checks as with Google.
- *   /dev/mail    the emails that would have been sent
+ *   /dev/mail    the emails that would have been sent: sign-in links, orders and plans. Kept over a restart.
  */
 import worker from './index.js';
 import { useStandIns } from './auth.js';
@@ -18,7 +18,22 @@ const b64url = (v) => btoa(typeof v === 'string' ? unescape(encodeURIComponent(v
 const esc = (v) => String(v ?? '').replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
 const html = (title, body) => new Response(`<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>${title}</title><style>body{font:16px/1.5 system-ui;max-width:640px;margin:30px auto;padding:0 18px}input,button{font:inherit;padding:10px;margin:4px 0;width:100%;box-sizing:border-box}label{display:block;margin:10px 0}label input[type=checkbox]{width:auto}pre{white-space:pre-wrap;overflow-wrap:anywhere;background:#eee;padding:14px}</style><p><b>Local stand-in. Not a real service.</b></p>${body}`, { headers: { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-store' } });
 
-const mails = [];
+const MAILS = 'dev:mails';
+const readMails = async (env) => (await env.TRIALS.get(MAILS, 'json')) ?? [];
+async function keepMail(env, mail) {
+  await env.TRIALS.put(MAILS, JSON.stringify([{ ...mail, at: new Date().toLocaleString('en-GB') }, ...await readMails(env)].slice(0, 20)));
+  console.log(`[local mail] ${mail.subject}: open /dev/mail`);
+}
+/** Order and plan emails go to /dev/mail too, unless a real Resend key is in .dev.vars. */
+const withMailbox = (env) => (env.AUTH_RESEND_API_KEY || env.RESEND_API_KEY ? env : {
+  ...env,
+  AUTH_RESEND_API_KEY: 'local', // no AUTH_MAIL_FROM, so sign-in still uses the stand-in below
+  fetch: async (to, init) => {
+    if (!String(to).startsWith('https://api.resend.com/')) return fetch(to, init);
+    await keepMail(env, JSON.parse(init.body));
+    return Response.json({ id: 'local' });
+  },
+});
 const codes = new Map();
 let keys = null;
 const signingKeys = async () => (keys ??= await crypto.subtle.generateKey({ name: 'RSASSA-PKCS1-v1_5', modulusLength: 2048, publicExponent: new Uint8Array([1, 0, 1]), hash: 'SHA-256' }, true, ['sign', 'verify']));
@@ -55,6 +70,7 @@ async function pretendGoogle(path, request) {
 
 export default {
   ...worker,
+  scheduled: (event, env, ctx) => worker.scheduled(event, withMailbox(env), ctx),
   async fetch(request, env, ctx) {
     const url = new URL(request.url);
     if (!LOCAL.test(url.hostname)) return new Response('This is the local test version and only runs on this PC.', { status: 403 });
@@ -64,13 +80,15 @@ export default {
       google: { authorize: google, token: `${google}/token`, jwks: `${google}/certs`, issuers: [google], clientId: 'local-google', clientSecret: 'local' },
       // Cloudflare's published test keys: always pass. (Failing pair: 2x00000000000000000000AB / 2x0000000000000000000000000000000AA)
       turnstile: { siteKey: '1x00000000000000000000AA', secret: '1x0000000000000000000000000000000AA' },
-      sendEmail: async (_env, mail) => { mails.unshift({ ...mail, at: new Date().toLocaleTimeString() }); mails.length = Math.min(mails.length, 20); console.log(`[local mail] to ${mail.to}: open /dev/mail`); },
+      sendEmail: (_env, mail) => keepMail(env, mail),
+      sentNote: { text: 'Test mode: open your email here', href: '/dev/mail' },
       fetch: (to, init) => (String(to).startsWith(google) ? pretendGoogle(String(to).slice(google.length), new Request(to, init)) : fetch(to, init)),
     });
     if (url.pathname.startsWith('/dev/google')) return pretendGoogle(url.pathname.slice('/dev/google'.length), request);
     if (url.pathname === '/dev/mail') {
+      const mails = await readMails(env);
       return html('Emails', `<h1>Emails (${mails.length})</h1>${mails.map((m) => `<h2>${esc(m.subject)}</h2><p>To ${esc(m.to)} at ${esc(m.at)}</p>${(m.text.match(/https?:\S+/g) || []).map((l) => `<p><a href="${esc(l)}">Open the link</a></p>`).join('')}<pre>${esc(m.text)}</pre>`).join('') || '<p>Nothing sent yet.</p>'}`);
     }
-    return worker.fetch(request, env, ctx);
+    return worker.fetch(request, withMailbox(env), ctx);
   },
 };

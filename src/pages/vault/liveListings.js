@@ -9,14 +9,15 @@ import { ASSETS } from './vaultCatalog.js';
  */
 /**
  * 💷 £3 character packs (21 Nov, worker/packs.js): the payment link, and the ids whose ZIP is stored and so can be
- * sold. buyLink(a) is the Stripe link for one model (client_reference_id = its id), or '' when it can't be bought.
+ * sold. buyLink(a) opens /buy for one model, with the price and tick box (26 Dec 2026; it was a fixed Stripe link, which
+ * couldn't ask for one), or '' when it can't be bought.
  */
 export const PACK_PRICE = '3.00';
 const packInfo = { link: '', ids: new Set() };
 const LINK_OK = /^https:\/\/buy\.stripe\.com\/[A-Za-z0-9]+$/;
 export function buyLink(a) {
   if (!a || (a.price ?? 2.5) === 0 || !packInfo.link || !packInfo.ids.has(a.id)) return '';
-  return `${packInfo.link}?${new URLSearchParams({ client_reference_id: a.id })}`;
+  return `/buy?${new URLSearchParams({ pack: a.id })}`;
 }
 
 /** The isometric map shown first in the shop; the rest stay newest first. */
