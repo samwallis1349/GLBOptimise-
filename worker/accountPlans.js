@@ -19,6 +19,7 @@ import { alertOwner, mailSender } from './orderMail.js';
 import { COOLING_DAYS, mailEnded, mailPass, mailRenewed, mailStarted } from './planMail.js';
 import { countStep } from './steps.js';
 import { STRIPE_PLANS, stripe } from './stripe.js';
+import { SALE } from '../src/shared/config/pricing.js';
 
 const HOUR = 3600_000;
 const DAY = 24 * HOUR;
@@ -27,9 +28,9 @@ const GRACE_MS = 7 * DAY; // a failed renewal keeps access this long while Strip
 const CHECKOUT_MIN = 31; // Stripe's shortest is 30 minutes
 const KIND = 'account_plan';
 const PLANS = {
-  pass: { mode: 'payment', price: 'PRICE_PASS_7DAY' },
-  'pro-month': { mode: 'subscription', price: 'PRICE_PRO_MONTHLY', term: 'month' },
-  'pro-year': { mode: 'subscription', price: 'PRICE_PRO_YEARLY', term: 'year' },
+  pass: { mode: 'payment', price: 'PRICE_PASS_7DAY', shown: SALE.pass },
+  'pro-month': { mode: 'subscription', price: 'PRICE_PRO_MONTHLY', term: 'month', shown: SALE.month },
+  'pro-year': { mode: 'subscription', price: 'PRICE_PRO_YEARLY', term: 'year', shown: SALE.year },
 };
 const FOUNDER_PRICE = 'PRICE_FOUNDER_YEARLY';
 
@@ -166,6 +167,12 @@ export async function startCheckout(env, user, planId, { origin, cancelPath = '/
       metadata,
       ...(plan.mode === 'payment' ? { invoice_creation: { enabled: true, invoice_data: { footer: `${sellerLine(env)}.` } }, payment_intent_data: { metadata } } : { subscription_data: { metadata } }),
     });
+    // a wrong price ID must never charge anything but the price on our page: the buyer isn't given this checkout
+    const pence = Math.round(Number((place ? SALE.founder : plan.shown).slice(1)) * 100);
+    if (session.amount_total !== pence || session.currency !== 'gbp') {
+      await closeSession(env, session.id);
+      throw new Error(`${place ? FOUNDER_PRICE : plan.price} would charge ${session.amount_total} ${session.currency}, not ${pence} gbp`);
+    }
     await env.DB.prepare('UPDATE billing_customers SET open_session = ?2 WHERE user_id = ?1').bind(user.id, session.id).run();
     if (place && !await env.DB.prepare('UPDATE founder_places SET session_id = ?2 WHERE place = ?1 AND user_id = ?3 RETURNING place').bind(place, session.id, user.id).first()) {
       place = null; // lost while Stripe was answering: this checkout must not be paid

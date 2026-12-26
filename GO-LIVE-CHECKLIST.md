@@ -21,7 +21,8 @@ The owner first:
 
 Needs the owner's yes, in this order:
 1. [x] **Database:** `assetbench-accounts` made 26 Dec, EU only, migrations 0001 to 0005 run, connected as `DB` in `wrangler.jsonc`, empty (`founder_places` holds its 50 unused places). Undo before launch: remove the `d1_databases` line, then `npx wrangler d1 delete assetbench-accounts`. After launch, keep it: it holds people's accounts
-2. [ ] **Stripe live mode:** product "Asset Bench 7-day pass", £4.99 once; its price ID goes in `wrangler.jsonc` as `PRICE_PASS_7DAY`. Webhook events: `checkout.session.completed`, `checkout.session.async_payment_succeeded`, `checkout.session.expired`, `charge.refunded`, `charge.dispute.created`. Undo: archive the product
+2. [x] **Stripe live mode:** product "Asset Bench 7-day pass" (`prod_Vsirg9icjGa64c`), £4.99 once, made and checked by the owner 26 Dec; its price ID is in `wrangler.jsonc` as `PRICE_PASS_7DAY`
+   - [ ] Check the live webhook has these events: `checkout.session.completed`, `checkout.session.async_payment_succeeded`, `checkout.session.expired`, `charge.refunded`, `charge.dispute.created`. Undo: archive the product
 3. [ ] **Wording:** terms, refunds, privacy, the tick box and the pass email. Undo: roll back
 4. [ ] **Deploy:** note the live version first. Undo: see below
 

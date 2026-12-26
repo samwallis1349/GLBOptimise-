@@ -10,7 +10,7 @@ import { sellerDetails, sellerLine, withSeller } from '../worker/seller.js';
 import { testD1 } from './helpers/d1.mjs';
 
 const DAY = 86_400_000;
-const AMOUNT = { price_month: 900, price_year: 7900, price_founder: 5900 };
+const AMOUNT = { price_pass: 499, price_month: 900, price_year: 7900, price_founder: 5900 };
 const SECRET = 'whsec_test';
 const ORIGIN = 'https://www.assetbench.co.uk';
 
@@ -37,8 +37,9 @@ function shop(over = {}) {
         if (p === '/refunds') { S.refunds.set(init.headers['Idempotency-Key'], { pi: f.get('payment_intent'), amount: Number(f.get('amount')) }); return Response.json({ id: 're_1' }); }
         if (p === '/customers') return Response.json({ id: `cus_${++S.customers}` });
         if (p === '/checkout/sessions') {
+          if (f.get('line_items[0][price]') === 'price_typo') return no(400); // no such price
           const meta = Object.fromEntries(['kind', 'plan', 'user_id', 'founder', 'consent', 'consent_words', 'consent_at'].flatMap((k) => (f.get(`metadata[${k}]`) ? [[k, f.get(`metadata[${k}]`)]] : [])));
-          const s = { id: `cs_test_${String(++S.n).padStart(12, '0')}`, url: 'https://checkout.stripe.com/x', status: 'open', payment_status: 'unpaid', mode: f.get('mode'), customer: f.get('customer'), metadata: meta, price: f.get('line_items[0][price]'), livemode: false, form: f };
+          const s = { id: `cs_test_${String(++S.n).padStart(12, '0')}`, url: 'https://checkout.stripe.com/x', status: 'open', payment_status: 'unpaid', mode: f.get('mode'), customer: f.get('customer'), metadata: meta, price: f.get('line_items[0][price]'), amount_total: AMOUNT[f.get('line_items[0][price]')], currency: 'gbp', ...S.wrong, livemode: false, form: f };
           S.sessions.set(s.id, s); return Response.json(s);
         }
         if ((m = p.match(/^\/checkout\/sessions\/(.+)\/expire$/))) { const s = S.sessions.get(m[1]); if (s?.status !== 'open') return no(400); s.status = 'expired'; return Response.json(s); }
@@ -285,6 +286,22 @@ test('switching the new plans off restores the old checkout and keeps what was b
   assert.equal((await s.buy('b', 'pass')).status, 503); assert.deepEqual(await plansOnSale(s.env), { on: false, pro: false, founderLeft: 0 });
   assert.equal((await s.plan('a')).id, 'pass');
   s.env.NEW_PLANS = 'on'; s.env.PRICE_PASS_7DAY = ''; assert.equal((await s.buy('b', 'pass')).status, 503, 'a missing price turns them off');
+});
+
+test('a wrong or missing price ID never opens a checkout, or charges another amount', async () => {
+  const s = shop();
+  const refused = async (user, plan) => { const r = await s.buy(user, plan); assert.equal(r.url, undefined); return r.status; };
+  for (const missing of [undefined, '']) { s.env.PRICE_PASS_7DAY = missing; assert.equal(await refused('a', 'pass'), 503); }
+  s.env.PRICE_PASS_7DAY = 'price_typo'; assert.equal(await refused('a', 'pass'), 502, 'Stripe doesn’t know it');
+  assert.equal(s.S.sessions.size, 0);
+  s.env.PRICE_PASS_7DAY = 'price_year'; assert.equal(await refused('a', 'pass'), 502, 'a real price, but £79');
+  assert.equal(s.last().status, 'expired', 'and it can’t be paid');
+  s.env.PRICE_PASS_7DAY = 'price_pass';
+  for (const wrong of [{ currency: 'usd' }, { amount_total: 0 }, { amount_total: null }]) { s.S.wrong = wrong; assert.equal(await refused('a', 'pass'), 502); assert.equal(s.last().status, 'expired'); }
+  delete s.S.wrong;
+  s.env.PRICE_FOUNDER_YEARLY = 'price_year'; assert.equal(await refused('b', 'pro-year'), 502);
+  assert.equal((await plansOnSale(s.env)).founderLeft, 50, 'the place is given back');
+  assert.ok((await s.buy('a', 'pass')).url, 'works again with the right one');
 });
 
 test('claimed keys count for the account; a refunded key does not; forged events change nothing', async () => {
