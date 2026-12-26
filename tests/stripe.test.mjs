@@ -39,8 +39,13 @@ test('checkout redirects to Stripe with the product default price and plan metad
   assert.equal(p.get('invoice_creation[invoice_data][custom_fields][0][value]'), key);
   assert.equal(p.get('customer'), 'cus_1');
   assert.equal(await S.keyForSession(env, { id: 'cs_x', metadata: { licence_ref: ref } }), key); assert.match(p.get('success_url'), /\/thanks\?session_id=\{CHECKOUT_SESSION_ID\}$/);
-  const t = await S.handleCheckout(new Request('https://www.assetbench.co.uk/checkout?plan=team'), env);
-  assert.equal(new URLSearchParams(calls.filter((c) => c.url.endsWith('/checkout/sessions')).at(-1).init.body).get('mode'), 'subscription');
+  // monthly plans aren't on sale: every name for them is refused before Stripe is asked for anything
+  const before = calls.length;
+  for (const plan of ['team', 'TEAM', 'fullaccess', 'full_access', ' FullAccess ']) {
+    const r = await S.handleCheckout(new Request(`https://www.assetbench.co.uk/checkout?plan=${encodeURIComponent(plan)}`), env);
+    assert.match(r.headers.get('Location'), /\/pricing\?checkout=monthly-paused$/, plan);
+  }
+  assert.equal(calls.length, before, 'no Stripe calls');
   const bad = await S.handleCheckout(new Request('https://www.assetbench.co.uk/checkout?plan=tool&tool=nope'), env, new Set(['reduce-polys']));
   assert.match(bad.headers.get('Location'), /pricing\?checkout=pick-a-tool/);
 });
@@ -206,12 +211,10 @@ test('Full Access £7.99/month subscription: checkout mode=subscription, 3-devic
     PRICE_FULL_ACCESS_MONTHLY: 'price_test_full_799',
   });
 
+  // not on sale any more, but one bought before still gets its key and keeps renewing
   const res = await S.handleCheckout(new Request('https://www.assetbench.co.uk/checkout?plan=fullaccess'), env);
-  assert.equal(res.status, 303);
-  const params = new URLSearchParams(calls.find((c) => c.url.endsWith('/checkout/sessions')).init.body);
-  assert.equal(params.get('mode'), 'subscription');
-  assert.equal(params.get('line_items[0][price]'), 'price_test_full_799');
-  assert.equal(params.get('metadata[plan]'), 'fullaccess');
+  assert.match(res.headers.get('Location'), /checkout=monthly-paused/);
+  assert.equal(calls.length, 0);
 
   const session = {
     id: 'cs_test_fullaccess0001',
@@ -270,14 +273,11 @@ test('live price IDs, ?plan=lifetime alias, and legacy price ID webhook recognit
 
   // Live defaults use the new GBP price IDs directly without needing a product lookup
   await S.handleCheckout(new Request('https://www.assetbench.co.uk/checkout?plan=tool&tool=reduce-polys'), env, new Set(['reduce-polys']));
-  await S.handleCheckout(new Request('https://www.assetbench.co.uk/checkout?plan=fullaccess'), env);
   await S.handleCheckout(new Request('https://www.assetbench.co.uk/checkout?plan=lifetime'), env);
   const checkouts = calls.filter((c) => c.url.endsWith('/checkout/sessions')).map((c) => new URLSearchParams(c.init.body));
   assert.equal(checkouts[0].get('line_items[0][price]'), 'price_1Ulp8eDI4yFTZUk4KtnsEe7W');
-  assert.equal(checkouts[1].get('line_items[0][price]'), 'price_1UlpAWDI4yFTZUk4tMg2YP6N');
-  assert.equal(checkouts[1].get('mode'), 'subscription');
-  assert.equal(checkouts[2].get('line_items[0][price]'), 'price_1Ulp9kDI4yFTZUk4jy6JEeum');
-  assert.equal(checkouts[2].get('metadata[plan]'), 'allaccess', 'lifetime alias stores canonical allaccess plan');
+  assert.equal(checkouts[1].get('line_items[0][price]'), 'price_1Ulp9kDI4yFTZUk4jy6JEeum');
+  assert.equal(checkouts[1].get('metadata[plan]'), 'allaccess', 'lifetime alias stores canonical allaccess plan');
 
   // Webhook recognises legacy price IDs even when metadata.plan is absent
   const legacyAllAccess = {

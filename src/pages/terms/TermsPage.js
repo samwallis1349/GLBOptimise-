@@ -161,7 +161,8 @@ export function render(container) {
           or mirror your executable binaries on our servers.
         </li>
         <li>
-          <strong>One-off £5.00 admin fee:</strong> Submitting a game carries a
+          <strong>One-off £5.00 admin fee:</strong> Paid submissions are paused at the
+          moment. When they're open, submitting a game carries a
           one-off <strong>£5.00 GBP admin fee</strong> collected via Stripe Checkout.
           This fee covers manual safety review, link verification, and showcase
           administration. ${APP_NAME} takes <strong>0% revenue share</strong> and

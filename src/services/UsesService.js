@@ -4,7 +4,7 @@ import { exportAllowance, exportsOn, loadExports } from './ExportService.js';
 /**
  * Free downloads across the site (3 free downloads per tool, no site-wide cap). Tools always open and fully
  * function; once a visitor has used their 3 free downloads on a tool, clicking download opens the pricing popup
- * (£4.99 once to unlock that tool unlimited, £7.99/month Full Access, or £39.99 Lifetime).
+ * (£4.99 once to unlock that tool unlimited, or £39.99 Lifetime).
  *
  * With the new plans on (25 Dec 2026) none of that applies: free exports are 10 a month per account, counted by the
  * server (ExportService.js), and the per-tool counts below are only used while the plans are switched off.

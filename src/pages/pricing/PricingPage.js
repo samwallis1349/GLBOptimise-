@@ -292,7 +292,10 @@ export async function render(container) {
         <h1 class="pricing-page__title">${license ? `You have ${activePlanName(license)}` : 'Make your 3D assets game-ready.'}</h1>
         <p class="pricing-page__sub">${license ? 'Your key unlocks every tool in this browser.' : `Try every tool free. Get ${EXPORTS} exports a month, no card needed.`}</p>
       </div>`;
-    if (new URLSearchParams(location.search).get('checkout')) {
+    const why = new URLSearchParams(location.search).get('checkout');
+    if (why === 'ended' || why === 'monthly-paused') {
+      section.insertAdjacentHTML('beforeend', '<p class="plan-note pricing-status" role="status">That plan isn’t on sale any more, and nothing has been charged. Keys already bought keep working.</p>');
+    } else if (why) {
       section.insertAdjacentHTML('beforeend', '<p class="plan-note pricing-status" role="status">That checkout couldn’t be opened. Please try again below, or contact us if it keeps happening.</p>');
     }
     if (license) {

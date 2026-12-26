@@ -79,16 +79,9 @@ export function render(container) {
 
       <h2 id="game-admin-fee">Indie Game Showcase admin fee (£5.00)</h2>
       <p>
-        Submitting a game to the <a href="/games">${APP_NAME} Indie Games Showcase</a>
-        requires a one-off <strong>£5.00 GBP admin fee</strong>. Because this fee
-        covers manual safety review, link verification, and showcase administration
-        that begins straight after submission, it is non-refundable once review
-        has started or if a listing is rejected or removed for breaking our
-        <a href="/terms#game-hosting">Indie Games hosting terms</a> (such as
-        malware, copyright infringement, or prohibited links). If you were charged
-        twice in error, or a technical fault on our side prevented your submission
-        from being reviewed, contact us and we will put it right or refund the
-        £5.00 fee.
+        Paid game submissions to the <a href="/games">${APP_NAME} Indie Games Showcase</a> are paused at the moment, so nobody is being charged this
+        fee. If you've already paid it and have a question or want to ask for a
+        refund, email us.
       </p>
 
       <h2 id="wrong">If something is wrong</h2>

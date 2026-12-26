@@ -467,7 +467,7 @@ export function renderPage(indexHtml, path, preRendered = null) {
             <li>Nothing is uploaded — every tool processes files on your device, so unreleased work stays private.</li>
             <li>Nothing to install — open a tool and drop a file in. You sign in when you save.</li>
             <li>${esc(PLANS_LINE)}</li>
-            <li>A free Cloud API for checks, plus paid API operations for pipeline automation.</li>
+            <li>A free Cloud API, with 100 operations a month for your own code.</li>
           </ul>
           <h2>Start here</h2>
           <ul>

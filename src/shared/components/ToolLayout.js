@@ -11,7 +11,7 @@ const esc = (v) => String(v ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').
 
 /**
  * The shared tool page (16 Dec 2026 design; Texture Resizer is the pilot). Top to bottom:
- *   header bar (breadcrumb, All tools, Full Access) · hero (trust chips, H1, one line, free-downloads meter)
+ *   header bar (breadcrumb, All tools, pricing) · hero (trust chips, H1, one line, free-downloads meter)
  *   · the tool itself (`toolArea`: the tool's mount() draws its "1 · Add files" and "2 · Choose output" cards there)
  *   · tips · What next? · How it works + Questions · More from this tool · unlock panel.
  * The site header and footer stay as they are, around it. routes.js mountToolV2() fills the slots with the shared

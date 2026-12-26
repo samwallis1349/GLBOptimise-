@@ -226,7 +226,7 @@ test('the £4.99 unlock stays on sale for browser extensions only', async () => 
   const s = shop(); s.env.PRICE_SINGLE_TOOL = 'price_tool';
   const go = async (query) => (await handleCheckout(new Request(`${ORIGIN}/checkout?${query}`), s.env, new Set(['reduce-polys', 'inspect-glb', 'retarget-baker']))).headers.get('Location');
   assert.equal(await go('plan=tool&tool=reduce-polys&from=extension'), 'https://checkout.stripe.com/x');
-  for (const q of ['plan=tool&tool=reduce-polys', 'plan=tool&tool=reduce-polys&from=/reduce-polys', 'plan=tool&tool=retarget-baker&from=extension', 'plan=allaccess&tool=reduce-polys&from=extension']) assert.match(await go(q), /\/account\?plans=1$/, q);
+  for (const q of ['plan=tool&tool=reduce-polys', 'plan=tool&tool=reduce-polys&from=/reduce-polys', 'plan=tool&tool=retarget-baker&from=extension', 'plan=allaccess&tool=reduce-polys&from=extension']) assert.match(await go(q), /\/pricing\?checkout=ended$/, q);
 });
 
 test('launch 1: with Pro off only the pass is sold, and nobody who has Pro loses it', async () => {
@@ -269,7 +269,8 @@ test('every page, email and invoice we write takes the seller from one place', a
 test('switching the new plans off restores the old checkout and keeps what was bought', async () => {
   const s = shop(); await s.buy('a', 'pass'); await s.event('checkout.session.completed', s.pay());
   const old = (env, plan) => handleCheckout(new Request(`${ORIGIN}/checkout?plan=${plan}&tool=x`), env);
-  for (const p of ['tool', 'fullaccess', 'lifetime', 'sitepack']) assert.match((await old(s.env, p)).headers.get('Location'), /\/account\?plans=1$/);
+  for (const p of ['tool', 'lifetime', 'sitepack']) assert.match((await old(s.env, p)).headers.get('Location'), /\/pricing\?checkout=ended$/);
+  for (const p of ['fullaccess', 'team']) assert.match((await old(s.env, p)).headers.get('Location'), /checkout=monthly-paused$/);
   s.env.NEW_PLANS = undefined;
   assert.equal((await s.buy('b', 'pass')).status, 503); assert.deepEqual(await plansOnSale(s.env), { on: false, pro: false, founderLeft: 0 });
   assert.equal((await s.plan('a')).id, 'pass');
@@ -392,7 +393,7 @@ test('project enquiries go after 12 months', async () => {
   assert.equal(await cleanUpEnquiries({ TRIALS }, now), 1); assert.match(gone[0], /-a$/);
 });
 
-test('/checkout links open the confirm page; paying needs the tick, except for a subscription', async () => {
+test('/checkout links open the confirm page; paying needs the tick; monthly plans are refused', async () => {
   const s = shop({ NEW_PLANS: undefined, PRICE_SINGLE_TOOL: 'price_tool', PRICE_TEAM: 'price_team' });
   const f = s.env.fetch; s.env.fetch = (u, i) => (String(u).includes('/prices/') ? Response.json({ id: 'price_tool', active: true }) : f(u, i));
   const url = `${ORIGIN}/checkout?plan=tool&tool=reduce-polys&from=extension`;
@@ -402,5 +403,10 @@ test('/checkout links open the confirm page; paying needs the tick, except for a
   assert.equal((await post(url, {})).status, 400); assert.equal(s.S.sessions.size, 0);
   assert.equal((await (await post(url, { consent: true })).json()).url, 'https://checkout.stripe.com/x');
   assert.equal(s.last().form.get('metadata[consent_words]'), CONSENT.key);
-  assert.equal((await (await post(`${ORIGIN}/checkout?plan=team`, {})).json()).ok, true);
+  const made = s.S.sessions.size;
+  for (const p of ['team', 'fullaccess']) {
+    assert.equal((await post(`${ORIGIN}/checkout?plan=${p}`, { consent: true })).status, 503);
+    assert.match((await checkoutRoute(new Request(`${ORIGIN}/checkout?plan=${p}`), s.env)).headers.get('Location'), /monthly-paused$/);
+  }
+  assert.equal(s.S.sessions.size, made);
 });

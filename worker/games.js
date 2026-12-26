@@ -798,6 +798,10 @@ function projectGame(store, game, { includePrivate = false } = {}) {
   };
 }
 
+/** 26 Dec 2026: the £5 fee isn't taken until its form asks for the right agreement. GAME_SUBMISSIONS=on opens it again. */
+const PAUSED_TEXT = 'Paid game submissions are paused at the moment. Nothing has been charged.';
+const submissionsPaused = (env) => env.GAME_SUBMISSIONS !== 'on';
+
 async function createStripeGameCheckout(env, origin, { email, game, studio }) {
   if (!env.STRIPE_SECRET_KEY) return null;
   const params = new URLSearchParams();
@@ -1084,6 +1088,7 @@ export async function handleGamesApi(request, env, url) {
 
   // 7. Submit a new game + start £5 Stripe Checkout: POST /api/games/submit
   if (pathname === '/api/games/submit' && method === 'POST') {
+    if (submissionsPaused(env)) return json({ error: PAUSED_TEXT }, 503);
     const body = await request.json().catch(() => ({}));
     const email = String(body.email || '').trim().toLowerCase();
     const studioName = String(body.studioName || '').trim().slice(0, 60);
@@ -1447,6 +1452,7 @@ export async function handleGamesApi(request, env, url) {
       const studio = store.studios.find((s) => s.id === submitterId);
       if (!game || !studio) return json({ error: 'Game not found.' }, 404);
       if (game.paymentStatus === 'PAID') return json({ ok: true, alreadyPaid: true });
+      if (submissionsPaused(env)) return json({ error: PAUSED_TEXT }, 503);
       if (!env.STRIPE_SECRET_KEY) return json({ ok: true, checkoutUrl: `/games/manage?paid=dev&game=${encodeURIComponent(game.slug)}` });
       const checkout = await createStripeGameCheckout(env, url.origin, { email: studio.email, game, studio });
       game.stripeSessionId = checkout.sessionId;

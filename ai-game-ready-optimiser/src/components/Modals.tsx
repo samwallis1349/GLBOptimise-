@@ -81,7 +81,7 @@ export function PricingModal({ open, onClose, gate, onUpgrade }: PricingModalPro
           </button>
         </div>
 
-        <div className="p-6 grid grid-cols-1 md:grid-cols-3 gap-4 max-h-[75vh] overflow-y-auto">
+        <div className="p-6 grid grid-cols-1 md:grid-cols-2 gap-4 max-h-[75vh] overflow-y-auto">
           {plans.map((plan) => {
             const active = gate.tier === plan.tier;
             return (

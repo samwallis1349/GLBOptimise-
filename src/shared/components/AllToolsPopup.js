@@ -51,7 +51,7 @@ function claimFloatingPromo() {
 }
 
 /**
- * Compact bottom-left pop-up nudging visitors toward Full Access (£7.99/month) and Lifetime (£39.99 once).
+ * Compact bottom-left pop-up nudging visitors toward Lifetime (£39.99 once).
  * Respects existing licences, checkout/pricing routes, open modals, and a 24-hour dismiss cooldown.
  */
 export function initAllToolsPopup() {

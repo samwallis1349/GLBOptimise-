@@ -454,6 +454,9 @@ const replaced = (env, plan, params) => newPlansOn(env) && ['tool', 'fullaccess'
 export async function checkoutRoute(request, env, toolIds = null) {
   const url = new URL(request.url);
   const plan = STRIPE_PLANS[resolvePlanId(url.searchParams.get('plan'))];
+  if (plan?.mode === 'subscription') {
+    return request.method === 'POST' ? json({ ok: false, error: 'That plan isn’t on sale. Nothing has been charged.' }, 503) : handleCheckout(request, env, toolIds);
+  }
   if (request.method !== 'POST') {
     if (!plan || plan.isTip || replaced(env, plan, url.searchParams)) return handleCheckout(request, env, toolIds);
     return Response.redirect(`${shopOrigin(request, env)}/buy${url.search}`, 303);
@@ -472,7 +475,9 @@ export async function handleCheckout(request, env, toolIds = null, { consent = n
   const planId = resolvePlanId(url.searchParams.get('plan'));
   const plan = planId ? STRIPE_PLANS[planId] : null;
   if (!plan) return back('unknown-plan');
-  if (replaced(env, plan, url.searchParams)) return Response.redirect(`${origin}/account?plans=1`, 303);
+  // 26 Dec 2026: no new monthly sign-ups. Keys and renewals that already exist carry on as before.
+  if (plan.mode === 'subscription') return back('monthly-paused');
+  if (replaced(env, plan, url.searchParams)) return back('ended');
   const needsTool = plan.id === 'tool' || plan.id === 'desktop';
   const tool = needsTool ? url.searchParams.get('tool') : null;
   if (needsTool && (!tool || (toolIds && !toolIds.has(tool)))) return back('pick-a-tool');

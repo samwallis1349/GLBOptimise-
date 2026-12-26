@@ -1,5 +1,5 @@
 import { APP_NAME } from '../../shared/config/app.js';
-import { FULL_ACCESS_PRICE_LABEL, PRICE_LABEL, SITE_PACK_PRICE_LABEL, TEAM_PRICE_LABEL } from '../../shared/config/billing.js';
+import { PRICE_LABEL, SITE_PACK_PRICE_LABEL } from '../../shared/config/billing.js';
 import { CONSENT } from '../../shared/config/buyWords.js';
 import { DESKTOP_PRICE_LABEL } from '../../shared/config/desktopCatalog.js';
 import { TOOL_PRICE_LABEL } from '../../shared/config/toolProducts.js';
@@ -19,14 +19,11 @@ const once = (label) => label.replace(/ once$/, '');
 function planItem(plan, tool, fromExtension) {
   const name = getToolById(tool)?.name ?? tool;
   const key = (title, price, points) => ({ title, price: once(price), points: [...points, 'It doesn’t renew, so there’s nothing to cancel.'], consent: CONSENT.key });
-  const monthly = (title, label, points) => { const p = label.replace(/\/month$/, ''); return { title, price: p, monthly: true, points: [...points, `The least you’ll pay is ${p}.`, 'Cancel any time, with no notice: email us, or use Manage billing if the key is on your account.', '14 days to change your mind, with a full refund of your first payment.'] }; };
   switch (plan) {
     case 'tool': case 'single_tool': return key(fromExtension ? `${name}: browser extension` : name, TOOL_PRICE_LABEL, ['One licence key, unlimited use, on up to 2 devices.']);
     case 'desktop': case 'windows': case 'desktop_edition': return key(`${name}: Windows Desktop Edition`, DESKTOP_PRICE_LABEL, ['One licence key, on up to 2 Windows PCs.', 'Works offline once it’s activated.']);
     case 'allaccess': case 'lifetime': return key('Lifetime', PRICE_LABEL, ['One licence key for every tool, on up to 3 devices.']);
     case 'sitepack': return key('Site Pack', SITE_PACK_PRICE_LABEL, ['100 downloads to use across every tool.']);
-    case 'fullaccess': case 'full_access': return monthly('Full Access', FULL_ACCESS_PRICE_LABEL, ['One licence key for every tool, on up to 3 devices.']);
-    case 'team': return monthly('Cloud API', TEAM_PRICE_LABEL, ['5,000 Cloud API operations a month.', 'The licence key is your API key.']);
     default: return null;
   }
 }
@@ -51,10 +48,10 @@ export async function render(container) {
   }
   section.innerHTML = `${head}<div class="panel info-page" style="max-width:560px;display:grid;gap:14px">
     <h2 style="margin:0">${esc(item.title)}</h2>
-    <p style="margin:0"><b>${item.monthly ? `${esc(item.price)} today, then ${esc(item.price)} every month until you cancel.` : `${esc(item.price)} in total, once.`}</b></p>
+    <p style="margin:0"><b>${esc(item.price)} in total, once.</b></p>
     <ul class="offer-points">${item.points.map((p) => `<li>${esc(p)}</li>`).join('')}</ul>
     ${item.consent ? consentBoxHtml(item.consent) : ''}
-    <button type="button" class="btn btn--primary" data-pay style="min-height:48px;justify-content:center">${item.monthly ? 'Subscribe and pay' : 'Pay'} ${esc(item.price)}</button>
+    <button type="button" class="btn btn--primary" data-pay style="min-height:48px;justify-content:center">Pay ${esc(item.price)}</button>
     <p data-msg role="status" aria-live="polite" style="margin:0"></p>
     <p class="text-secondary" style="margin:0">You pay on Stripe’s secure page. No account needed. See the <a href="/terms">terms</a> and <a href="/refunds">refund policy</a>.</p>
   </div>`;

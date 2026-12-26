@@ -3,7 +3,7 @@
  *
  * Routes handled:
  * - /games                        -> Public Catalog (search, genre, platform filters)
- * - /games/submit                 -> Submit a Game (£5.00 GBP one-off Stripe Checkout)
+ * - /games/submit                 -> Submissions, paused for now
  * - /games/auth/magic             -> Single-use Magic Link Sign-In Exchange
  * - /games/manage                 -> Passwordless Developer Studio Portal
  * - /games/admin                  -> Admin Review Queue & Studio Trust Controls
@@ -138,7 +138,7 @@ async function apiJson(url, opts = {}) {
  * 1. PUBLIC CATALOG (/games) — HERO SPLASH + GAME CHOOSER + SHOWCASE GRID
  * ========================================================================== */
 function renderCatalog(root) {
-  document.title = 'Indie Games Showcase — Free Downloads · £5 Admin Fee | Asset Bench';
+  document.title = 'Indie Games Showcase — Free Downloads | Asset Bench';
   root.innerHTML = `
     <div class="container">
       <section class="abg__splash" data-splash aria-label="Featured indie games hero splash">
@@ -147,7 +147,7 @@ function renderCatalog(root) {
         <div class="abg__splash-content">
           <div class="abg__splash-copy" data-splash-copy>
             <p class="abg__eyebrow">🎮 Asset Bench Indie Games · Free &amp; Open-Source Showcase</p>
-            <h1>Play Indie Games Free. Submit Yours for a £5 Admin Fee.</h1>
+            <h1>Play Indie Games Free</h1>
             <p class="abg__sub">Loading featured royalty-free indie releases…</p>
           </div>
           <div class="abg__splash-art-wrap" data-splash-art></div>
@@ -157,7 +157,6 @@ function renderCatalog(root) {
           <div class="abg__splash-controls">
             <button type="button" class="abg__icon-btn" data-splash-prev aria-label="Previous featured game">◀</button>
             <button type="button" class="abg__icon-btn" data-splash-next aria-label="Next featured game">▶</button>
-            <a class="abg__btn abg__btn--primary" href="/games/submit">+ Submit a Game (£5 Admin Fee)</a>
             <a class="abg__btn" href="/games/manage">Developer Portal</a>
             <a class="abg__btn" href="/games/admin">Admin</a>
           </div>
@@ -198,17 +197,6 @@ function renderCatalog(root) {
         <p style="color:var(--abg-muted)">Loading indie games…</p>
       </div>
 
-      <section class="abg__submit-banner" aria-label="Submit your indie game">
-        <div>
-          <p class="abg__eyebrow" style="margin-bottom:4px">🚀 Ship Your Indie Game</p>
-          <h3>Want your game showcased here? One-off £5.00 admin fee.</h3>
-          <p class="abg__sub">Keep 100% ownership &amp; host builds on GitHub Releases, itch.io, or R2. We wrap your download links in AES-256 encryption, run a human safety check, and give you a clean showcase page with zero player logins.</p>
-        </div>
-        <div class="abg__actions">
-          <a class="abg__btn abg__btn--primary" href="/games/submit">+ Submit a Game (£5 Admin Fee)</a>
-          <a class="abg__btn" href="/games/manage">Open Developer Portal</a>
-        </div>
-      </section>
     </div>
   `;
 
@@ -359,7 +347,7 @@ function renderCatalog(root) {
     const filtered = getFilteredGames();
     chooserStatEl.textContent = `${filtered.length} of ${allGames.length} free games shown`;
     if (!filtered.length) {
-      gridEl.innerHTML = `<div class="abg__box" style="grid-column:1/-1;text-align:center"><p style="margin:0 0 12px;color:var(--abg-muted)">No games match those filters yet.</p><a class="abg__btn abg__btn--primary" href="/games/submit">Submit the first game (£5 Admin Fee) →</a></div>`;
+      gridEl.innerHTML = `<div class="abg__box" style="grid-column:1/-1;text-align:center"><p style="margin:0 0 12px;color:var(--abg-muted)">No games match those filters yet.</p></div>`;
       return;
     }
     gridEl.innerHTML = filtered.map(gameCardHtml).join('');
@@ -628,164 +616,20 @@ function renderStudio(root, studioSlug) {
 }
 
 /* ============================================================================
- * 4. SUBMIT A GAME (£5 ONE-OFF STRIPE CHECKOUT) (/games/submit)
+ * 4. SUBMIT A GAME: paused since 26 Dec 2026 (/games/submit; worker/games.js GAME_SUBMISSIONS)
  * ========================================================================== */
 function renderSubmit(root) {
-  document.title = 'Submit Your Indie Game (£5.00 Admin Fee) — Asset Bench Games';
-  const cancelled = new URLSearchParams(location.search).get('cancelled') === '1';
+  document.title = 'Game submissions are paused | Asset Bench Games';
   root.innerHTML = `
     <div class="container" style="max-width:860px">
       <nav class="abg__crumbs"><a href="/games">← Indie Games</a><span>›</span><span>Submit a Game</span></nav>
-      <header class="abg__hero">
-        <div>
-          <p class="abg__eyebrow">One-Off £5.00 GBP Admin Fee</p>
-          <h1>Publish Your Indie Game Showcase</h1>
-          <p class="abg__sub">One-off £5.00 admin fee per game (covers manual listing moderation, safety checks &amp; anti-spam review). Your external build links are AES-256 encrypted, served through our safe download gateway, and 100% free for players to download.</p>
-        </div>
-      </header>
-
-      ${cancelled ? '<div class="abg__alert abg__alert--err">Checkout was cancelled — your draft is saved or you can submit again below.</div>' : ''}
-      <div data-submit-msg></div>
-
       <section class="abg__box">
-        <form class="abg__form" data-submit-form>
-          <div class="abg__form-grid">
-            <label class="abg__field">Developer Email *
-              <input class="abg__input" type="email" name="email" required placeholder="dev@yourstudio.com" />
-              <small>Used for passwordless magic links &amp; review updates.</small>
-            </label>
-            <label class="abg__field">Studio Name *
-              <input class="abg__input" type="text" name="studioName" required minlength="2" maxlength="60" placeholder="e.g. Northlight Foundry" />
-            </label>
-          </div>
-
-          <div class="abg__form-grid">
-            <label class="abg__field">Game Title *
-              <input class="abg__input" type="text" name="gameTitle" required minlength="2" maxlength="80" placeholder="e.g. Cinder Relay" />
-            </label>
-            <label class="abg__field">Genre
-              <select class="abg__select" name="genre">
-                ${GENRES.map((g) => `<option value="${esc(g)}">${esc(g)}</option>`).join('')}
-              </select>
-            </label>
-          </div>
-
-          <label class="abg__field">Short Pitch * (max 140 chars)
-            <input class="abg__input" type="text" name="pitch" required minlength="10" maxlength="140" placeholder="One crisp sentence explaining what makes your game special." />
-          </label>
-
-          <label class="abg__field">Full Description (Markdown supported)
-            <textarea class="abg__textarea" name="description" placeholder="## About the game&#10;&#10;Key features, controls, and story…"></textarea>
-          </label>
-
-          <div class="abg__form-grid">
-            <label class="abg__field">Game Engine
-              <input class="abg__input" type="text" name="engine" placeholder="Godot 4.3, Unity, Unreal, Love2D…" />
-            </label>
-            <label class="abg__field">Version
-              <input class="abg__input" type="text" name="version" value="1.0.0" />
-            </label>
-          </div>
-
-          <div class="abg__form-grid">
-            <label class="abg__field">Release Status
-              <select class="abg__select" name="releaseStatus">
-                ${RELEASE_STATUSES.map((r) => `<option value="${r}" ${r === 'RELEASED' ? 'selected' : ''}>${RELEASE_LABELS[r]}</option>`).join('')}
-              </select>
-            </label>
-            <label class="abg__field">Age Rating
-              <select class="abg__select" name="ageRating">
-                ${AGE_RATINGS.map((a) => `<option value="${esc(a)}">${esc(a)}</option>`).join('')}
-              </select>
-            </label>
-          </div>
-
-          <div class="abg__field">Platforms *
-            <div class="abg__checks">
-              ${PLATFORMS.map((p, i) => `
-                <label class="abg__check">
-                  <input type="checkbox" name="platforms" value="${p}" ${i === 0 ? 'checked' : ''} />
-                  <span>${PLATFORM_LABELS[p]}</span>
-                </label>`).join('')}
-            </div>
-          </div>
-
-          <div class="abg__form-grid">
-            <label class="abg__field">Primary External Build URL (HTTPS, optional now)
-              <input class="abg__input" type="url" name="buildUrl" placeholder="https://github.com/you/game/releases/download/v1.0/game.zip" />
-              <small>Encrypted with AES-256-GCM. Never exposed raw in HTML/JSON. You can add more platforms &amp; upload screenshots in Manage.</small>
-            </label>
-            <label class="abg__field">Build Platform
-              <select class="abg__select" name="buildPlatform">
-                ${PLATFORMS.map((p) => `<option value="${p}">${PLATFORM_LABELS[p]}</option>`).join('')}
-              </select>
-            </label>
-          </div>
-
-          <label class="abg__field">System Requirements
-            <input class="abg__input" type="text" name="sysReqs" placeholder="64-bit OS, 4 GB RAM, 500 MB free disk space" />
-          </label>
-
-          <label class="abg__check" style="align-items:flex-start;line-height:1.45;padding:10px 12px">
-            <input type="checkbox" name="acceptTerms" required style="margin-top:3px" />
-            <span>I confirm I have the rights to distribute this game and media, that my build links are safe HTTPS links, and I agree to the <a class="abg__studio-link" href="/terms#game-hosting" target="_blank" rel="noopener">Indie Games Hosting Terms</a> and <a class="abg__studio-link" href="/refunds#game-admin-fee" target="_blank" rel="noopener">£5.00 Admin Fee Policy</a>.</span>
-          </label>
-
-          <div style="display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:12px;padding-top:8px">
-            <span style="font-size:13.5px;color:var(--abg-muted)">Secure Stripe Checkout · One-off £5.00 GBP admin fee · No subscriptions</span>
-            <button type="submit" class="abg__btn abg__btn--primary" data-sub-btn>🔒 Pay £5.00 Admin Fee →</button>
-          </div>
-        </form>
+        <h1>Game submissions are paused</h1>
+        <p>We aren't taking new paid submissions at the moment. Games already in the showcase stay up, and you can still manage yours in the <a class="abg__studio-link" href="/games/manage">Developer Portal</a>.</p>
+        <p>Already paid the £5 fee? <a class="abg__studio-link" href="/contact">Contact us</a> with any questions.</p>
       </section>
     </div>
   `;
-
-  const form = root.querySelector('[data-submit-form]');
-  const btn = root.querySelector('[data-sub-btn]');
-  const msg = root.querySelector('[data-submit-msg]');
-
-  form.addEventListener('submit', async (e) => {
-    e.preventDefault();
-    msg.innerHTML = '';
-    const fd = new FormData(form);
-    const platforms = fd.getAll('platforms').map(String);
-    if (!platforms.length) {
-      msg.innerHTML = '<div class="abg__alert abg__alert--err">Select at least one platform.</div>';
-      return;
-    }
-    btn.disabled = true;
-    btn.textContent = 'Starting £5.00 Admin Fee Checkout…';
-    try {
-      const data = await apiJson('/api/games/submit', {
-        method: 'POST',
-        body: JSON.stringify({
-          email: fd.get('email'),
-          studioName: fd.get('studioName'),
-          gameTitle: fd.get('gameTitle'),
-          genre: fd.get('genre'),
-          pitch: fd.get('pitch'),
-          description: fd.get('description'),
-          engine: fd.get('engine'),
-          version: fd.get('version'),
-          releaseStatus: fd.get('releaseStatus'),
-          ageRating: fd.get('ageRating'),
-          platforms,
-          buildUrl: fd.get('buildUrl'),
-          buildPlatform: fd.get('buildPlatform'),
-          sysReqs: fd.get('sysReqs'),
-        }),
-      });
-      if (data.checkoutUrl) {
-        window.location.href = data.checkoutUrl;
-        return;
-      }
-      window.location.href = '/games/manage';
-    } catch (err) {
-      btn.disabled = false;
-      btn.textContent = '🔒 Pay £5.00 Admin Fee →';
-      msg.innerHTML = `<div class="abg__alert abg__alert--err">${esc(err.message)}</div>`;
-    }
-  });
 }
 
 /* ============================================================================
@@ -850,7 +694,7 @@ function renderManage(root) {
               <button type="submit" class="abg__btn abg__btn--primary">Send Magic Sign-In Link →</button>
               <div data-magic-res></div>
             </form>
-            <p style="margin:16px 0 0;font-size:13px;color:var(--abg-muted)">New developer? <a class="abg__studio-link" href="/games/submit">Submit your first game (£5 admin fee) →</a></p>
+            <p style="margin:16px 0 0;font-size:13px;color:var(--abg-muted)">New game submissions are paused at the moment.</p>
           </section>
         </div>
       `;
@@ -880,7 +724,6 @@ function renderManage(root) {
             <p class="abg__sub">Edit your showcase pages, upload cover art &amp; screenshots to Cloudflare R2, and manage AES-256 encrypted build links.</p>
           </div>
           <div class="abg__actions">
-            <a class="abg__btn abg__btn--primary" href="/games/submit">+ Submit Another Game (£5 Admin Fee)</a>
             <button type="button" class="abg__btn" data-logout>Sign Out</button>
           </div>
         </header>
@@ -894,7 +737,7 @@ function renderManage(root) {
                 <h2 style="margin:6px 0 0">${esc(g.title)}</h2>
               </div>
               <div style="display:flex;flex-wrap:wrap;gap:8px">
-                ${g.paymentStatus !== 'PAID' ? `<button type="button" class="abg__btn abg__btn--primary" data-pay-draft="${esc(g.id)}">🔒 Pay £5.00 Admin Fee →</button>` : ''}
+                ${g.paymentStatus !== 'PAID' ? '<span>Paid submissions are paused</span>' : ''}
                 ${g.status === 'CHANGES_NEEDED' && g.paymentStatus === 'PAID' ? `<button type="button" class="abg__btn abg__btn--primary" data-resubmit="${esc(g.id)}">↻ Resubmit for Review</button>` : ''}
                 ${g.status === 'LIVE' ? `<a class="abg__btn" href="/games/${encodeURIComponent(studio.studioSlug)}/${encodeURIComponent(g.slug)}">View Public Page →</a>` : ''}
               </div>
@@ -954,7 +797,7 @@ function renderManage(root) {
               </form>
             </div>
           </section>
-        `).join('') : '<div class="abg__box"><p>No games submitted yet.</p><a class="abg__btn abg__btn--primary" href="/games/submit">Submit your first game (£5 admin fee) →</a></div>'}
+        `).join('') : '<div class="abg__box"><p>No games submitted yet.</p></div>'}
       </div>
     `;
 

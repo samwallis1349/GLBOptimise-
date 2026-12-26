@@ -13,7 +13,6 @@ const PRODUCTS = [
 /** worker/api/plans.js */
 const PLANS = [
   { name: 'Free', price: '£0', ops: `${FREE_ALLOWANCES.cloudApiOpsFree} API ops/mo · ${FREE_ALLOWANCES.sandboxDownloads} sandbox downloads`, note: 'No card needed.' },
-  { name: 'Cloud API', price: '£50/mo', ops: '5,000 API ops/mo', note: 'Renews monthly until you cancel.', featured: true },
 ];
 
 function seen(key) {
@@ -72,7 +71,7 @@ export function openApiLaunchModal() {
           </ul>
           <div class="api-launch__actions">
             <a class="api-launch__cta" href="/docs/">Open AI &amp; Sandbox →</a>
-            <a class="api-launch__plans-link" href="/docs/#plans-h">API pricing</a>
+            <a class="api-launch__plans-link" href="/docs/#plans-h">What’s included</a>
             <button class="api-launch__later" type="button">Maybe later</button>
           </div>
         </div>

@@ -94,13 +94,13 @@ export const ADVANCED_ENDPOINTS = [
 ];
 
 /**
- * Plans for display: every plan except retired ones.
+ * Plans for display: every plan except retired ones and, since 26 Dec 2026, monthly ones (not on sale; worker/stripe.js).
  * Checkout links go to the site's own /checkout, which hands over to Stripe (worker/stripe.js; 16 Nov 2026).
  */
-const CHECKOUT_PLAN = { fullaccess: 'fullaccess', allaccess: 'allaccess', all: 'team' };
+const CHECKOUT_PLAN = { allaccess: 'allaccess' };
 export function publicPlans(env = {}) {
-  // with the new site plans on, Full Access and Lifetime are no longer sold: the £50 plan is the paid API
-  const listed = env.NEW_PLANS === 'on' ? [PLANS.trial, { ...PLANS.all, name: 'Cloud API', summary: '5,000 operations a month for your own code. Renews monthly until you cancel.' }] : Object.values(PLANS).filter((p) => !p.legacy);
+  // with the new site plans on, Lifetime is no longer sold either: only the free allowance is left
+  const listed = env.NEW_PLANS === 'on' ? [PLANS.trial] : Object.values(PLANS).filter((p) => !p.legacy && p.price.interval !== 'month');
   return listed.map(({ id, name, price, quota, period, engines, maxUploadMB, batchMaxMB, summary, bestValue }) => ({
     id, name, price, quota, period, engines, maxUploadMB, batchMaxMB, summary, bestValue: Boolean(bestValue),
     checkoutUrl: CHECKOUT_PLAN[id] ? `${env.SITE_URL || 'https://www.assetbench.co.uk'}/checkout?plan=${CHECKOUT_PLAN[id]}` : null,
