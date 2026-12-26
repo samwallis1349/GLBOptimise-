@@ -154,7 +154,7 @@ export const STATIC_PAGES = [
     path: '/privacy',
     name: 'Privacy Policy',
     title: `Privacy Policy | ${SITE_NAME}`,
-    description: 'How Asset Bench handles information: your files stay in your browser, what the free downloads, licence checks and visitor statistics use, browser storage, and Google AdSense consent choices.',
+    description: 'How Asset Bench handles information: your files stay in your browser, what the free downloads, licence checks and visitor statistics use, browser storage, cookies and your privacy choices.',
     changefreq: 'yearly',
     priority: '0.3',
   },

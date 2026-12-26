@@ -19,6 +19,7 @@
 import { authorised } from './vault.js';
 import { stripe, hmac } from './stripe.js';
 import { bump } from './api/stats.js';
+import { alertOwner, sendOrderEmail } from './orderMail.js';
 import { IMAGE_PACK_PREFIX, getImagePack } from '../src/shared/config/imagePacks.js';
 import { getShopProduct } from '../src/shared/config/shopProducts.js';
 import { ASSETS } from '../src/pages/vault/vaultCatalog.js';
@@ -176,6 +177,27 @@ async function purchase(request, env, url) {
   if (!env.PACKS || !(await env.PACKS.head(keyOf(id)))) return json({ ok: false, id, name, error: 'Your payment went through, but this pack is not uploaded yet. Reply to your Stripe receipt and we will send it.' }, 404);
   const exp = Date.now() + TTL_MS;
   return json({ ok: true, id, name, url: await signed(env, id, exp), expires: exp });
+}
+
+/**
+ * The webhook's side of the £3 pack link (26 Dec 2026): emails the buyer their thank-you page, so closing it loses
+ * nothing. A payment that can't be matched to a pack goes to the owner. Throws if neither worked, so Stripe tries again.
+ */
+export async function deliverPackOrder(env, session) {
+  const path = `/api/vault/purchase?session_id=${encodeURIComponent(session.id)}`;
+  const url = new URL(path, 'https://www.assetbench.co.uk');
+  const res = await purchase(new Request(url), env, url);
+  const pack = await res.json();
+  if (res.status === 502) throw new Error(pack.error); // couldn't ask Stripe
+  const to = session.customer_details?.email;
+  if (pack.ok && to && await sendOrderEmail(env, { session, to, names: [pack.name], path: `/vault/thanks?session_id=${encodeURIComponent(session.id)}` })) {
+    return { ok: true, action: 'pack_order' };
+  }
+  const why = pack.ok ? 'The email to the buyer was refused. Their address is on the payment in Stripe.' : pack.error;
+  if (!await alertOwner(env, `pack-${session.id}`, 'a £3 pack order needs you', [`Checkout: ${session.id}`, `Item: ${session.client_reference_id || 'not given'}`, why])) {
+    throw new Error('the owner could not be alerted about this pack order');
+  }
+  return { ok: true, action: 'pack_order', needsAttention: true };
 }
 
 async function download(request, env, url) {

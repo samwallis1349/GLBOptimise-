@@ -7,7 +7,7 @@ import { registerRoutes, setRouteContainer, startRouter } from './router.js';
 import { routes, notFound } from './routes.js';
 import { cleanupStaleSessions } from '../shared/storage/sessionCleanup.js';
 import { revalidateStoredLicense } from '../services/LicenseService.js';
-import { initTrial } from '../services/TrialService.js';
+import { countNewVisitor } from '../services/VisitService.js';
 import { initLayoutEditor } from '../editor/LayoutEditor.js';
 import { initCommandPalette } from '../shared/effects/CommandPalette.js';
 import { initPromoBot } from '../shared/effects/PromoBot.js';
@@ -107,8 +107,8 @@ export function App(rootEl) {
     rootEl.prepend(notice);
   }
 
-  // The visitor record /api/trial keeps is still what /api/stats counts new visitors by (no longer a time limit).
-  initTrial();
+  // New visitors per day, for /api/stats. Only while Analytics is on (services/VisitService.js).
+  countNewVisitor();
   // Free downloads per tool (3 since 20 Nov; was 10) (14 Nov 2026, replacing the 4-day trial): each download spends one, and a tool with
   // none left shows the pricing block (services/UsesService.js, services/DownloadGate.js).
   installDownloadGate();

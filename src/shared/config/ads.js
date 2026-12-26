@@ -24,8 +24,8 @@
  * Google's own consent signals once adsbygoogle.js loads.
  */
 
-/** Master switch. Leave false until AdSense has approved assetbench.co.uk. */
-export const ADSENSE_ENABLED = true;
+/** Master switch. Off since 26 Dec 2026, until Google's consent message is confirmed as published. */
+export const ADSENSE_ENABLED = false;
 
 /**
  * Your AdSense publisher ID, exactly as AdSense shows it: "ca-pub-" followed
