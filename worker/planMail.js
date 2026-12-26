@@ -4,9 +4,10 @@
  * (plan_emails). Wording: legal-drafts; the solicitor checks it before launch.
  */
 import { APP_NAME, CONTACT_EMAIL } from '../src/shared/config/app.js';
-import { planOffer, REMIND_DAYS } from '../src/shared/config/buyWords.js';
+import { CANCEL_FORM, planOffer, REMIND_DAYS } from '../src/shared/config/buyWords.js';
 import { FREE_ALLOWANCES } from '../src/shared/config/pricing.js';
-import { sellerLine } from './seller.js';
+import { SELLER } from '../src/shared/config/seller.js';
+import { sellerAddress, sellerLine } from './seller.js';
 import { consentLine, longDate } from './consent.js';
 import { alertOwner, sendMail } from './orderMail.js';
 
@@ -50,6 +51,10 @@ export async function mailPass(env, session, until) {
       'Browser extensions, the Cloud API, Windows editions, Pro AI images, premium pipeline runs and the Shop are separate.',
     ],
     `If something doesn’t work or you have a complaint, reply to this email or write to ${CONTACT_EMAIL}. We’ll repair or replace what’s faulty, and if we can’t, you can have some or all of your money back.`,
+    `${CANCEL_FORM.before} ${CANCEL_FORM.after}`,
+    CANCEL_FORM.title,
+    `To ${[SELLER.name, sellerAddress(env), CONTACT_EMAIL].filter(Boolean).join(', ')}:`,
+    ...CANCEL_FORM.lines,
   ].filter(Boolean));
 }
 

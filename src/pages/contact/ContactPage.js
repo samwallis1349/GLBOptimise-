@@ -1,5 +1,6 @@
 import { APP_NAME, CONTACT_EMAIL } from '../../shared/config/app.js';
 import { SELLER } from '../../shared/config/seller.js';
+import { followHash, sellerAddressHtml, wireSellerAddress } from '../../shared/components/sellerAddress.js';
 import { MY_ORDERS_URL } from '../../shared/config/billing.js';
 
 export function render(container) {
@@ -33,7 +34,7 @@ export function render(container) {
       <h2 id="seller">Business details</h2>
       <ul>
         <li><strong>Run by:</strong> ${SELLER.name}</li>
-        <li><strong>Address:</strong> <span data-seller role="status"><button type="button" class="btn btn--secondary" style="min-height:44px">Show business address</button></span></li>
+        <li><strong>Address:</strong> ${sellerAddressHtml()}</li>
         <li><strong>Country:</strong> United Kingdom</li>
         <li><strong>Email:</strong> ${address}</li>
         <li><strong>Website:</strong> www.assetbench.co.uk</li>
@@ -68,17 +69,7 @@ export function render(container) {
     </div>
   `;
 
-  // asked for, not printed: the address stays out of the page's code and search results (worker/seller.js)
-  const seller = section.querySelector('[data-seller]');
-  const button = seller.querySelector('button');
-  button.addEventListener('click', async () => {
-    button.disabled = true;
-    const r = await fetch('/api/seller').then((x) => x.json()).catch(() => null);
-    if (r?.address) { seller.textContent = r.address; return; }
-    button.disabled = false;
-    button.textContent = 'Couldn’t load it. Try again';
-  });
-
+  const button = wireSellerAddress(section);
   container.appendChild(section);
-  if (location.hash === '#seller') setTimeout(() => { section.querySelector('#seller').scrollIntoView({ block: 'center' }); button.isConnected && button.focus({ preventScroll: true }); }, 60); // from the terms, checkouts and emails
+  followHash(section, 'seller', button); // from the terms, checkouts and emails
 }

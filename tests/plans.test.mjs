@@ -263,6 +263,8 @@ test('every page, email and invoice we write takes the seller from one place', a
   assert.match(mail.text, /doesn’t renew/);
   assert.match(mail.text, /cancel within 14 days of buying it, we’ll refund any days you haven’t used\. You keep/);
   assert.match(mail.text, /complaint/);
+  assert.match(mail.text, /Model cancellation form\n\nTo Sam Wallis, trading as Workbench Labs, 1 Test Street, Testville, ZZ1 1ZZ, \S+@assetbench\.co\.uk:\n\nI\/We \[\*\] hereby give notice/);
+  assert.match(mail.text, /You don’t have to use this form\./);
   const { text, html } = withSeller({ text: 'Hello', html: '<p>Hello</p>' });
   assert.ok(text.includes(SELLER.name) && html.includes(SELLER.name));
   assert.ok(!/Test Street/.test(text + html), 'other emails give the name only');
@@ -286,6 +288,19 @@ test('switching the new plans off restores the old checkout and keeps what was b
   assert.equal((await s.buy('b', 'pass')).status, 503); assert.deepEqual(await plansOnSale(s.env), { on: false, pro: false, founderLeft: 0 });
   assert.equal((await s.plan('a')).id, 'pass');
   s.env.NEW_PLANS = 'on'; s.env.PRICE_PASS_7DAY = ''; assert.equal((await s.buy('b', 'pass')).status, 503, 'a missing price turns them off');
+});
+
+test('an abandoned checkout breaks nothing when Stripe never tells us it expired', async () => {
+  const s = shop();
+  await s.buy('a', 'pass'); const left = s.last(); left.status = 'expired'; // no checkout.session.expired event
+  assert.equal((await s.plan('a')).id, 'free');
+  assert.ok((await s.buy('a', 'pass')).url, 'can start again after it expired');
+  const open = s.last();
+  assert.ok((await s.buy('a', 'pass')).url, 'and while one is still open');
+  assert.equal(open.status, 'expired', 'the older one can’t be paid too');
+  await s.event('checkout.session.completed', s.pay());
+  assert.equal((await s.plan('a')).id, 'pass');
+  assert.equal(s.env.DB.prepare ? (await s.env.DB.prepare('SELECT COUNT(*) AS n FROM passes').first('n')) : 1, 1);
 });
 
 test('a wrong or missing price ID never opens a checkout, or charges another amount', async () => {

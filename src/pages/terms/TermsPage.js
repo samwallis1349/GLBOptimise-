@@ -101,7 +101,7 @@ export function render(container) {
         <li>Buying another while one is running adds 7 days.</li>
         <li>It works in current versions of Chrome, Edge, Firefox and Safari. Large models need a computer with enough memory, so try your own file with a free export first.</li>
         <li>Before you pay, you tick a box asking us to start straight away.</li>
-        <li>You can cancel within 14 days of buying it, and we’ll refund the days you haven’t used. See the <a href="/refunds#pass">refund policy</a>.</li>
+        <li>You can cancel within 14 days of buying it, and we’ll refund the days you haven’t used. See the <a href="/refunds#pass">refund policy</a> and the <a href="/refunds#cancel-form">cancellation form</a>.</li>
         <li>We email you a confirmation with the price, the end time and what you agreed to.</li>
       </ul>
 

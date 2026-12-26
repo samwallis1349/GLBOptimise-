@@ -1,6 +1,6 @@
 /**
  * The seller's postal address, kept in ONE place: the secret SELLER_ADDRESS (`npx wrangler secret put SELLER_ADDRESS`;
- * .dev.vars on this PC). Customers must be able to find it, so it's on the contact page behind a button (GET /api/seller,
+ * .dev.vars on this PC). Customers must be able to find it, so it's on the contact page and the cancellation form behind a button (GET /api/seller,
  * kept out of search engines), in emails that confirm a purchase, and on the invoices we make. Nowhere else.
  */
 import { SELLER } from '../src/shared/config/seller.js';

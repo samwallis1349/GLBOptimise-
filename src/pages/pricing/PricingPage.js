@@ -193,7 +193,7 @@ function buyPanel(onChange) {
     card.querySelector('.plan-card__cta').textContent = o.button;
   };
   details(pass, 'pass');
-  for (const card of [pass, pro]) card.querySelector('.plan-card__cta').insertAdjacentHTML('afterend', soldByHtml());
+  for (const card of [pass, pro]) card.querySelector('.plan-card__cta').insertAdjacentHTML('afterend', soldByHtml({ cancel: true }));
 
   const terms = document.createElement('div');
   terms.className = 'plan-card__billing';

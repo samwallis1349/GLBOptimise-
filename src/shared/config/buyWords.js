@@ -23,6 +23,22 @@ export const CONSENT_CONFIRMED = {
   order: 'you asked us to start making your order straight away, and accepted that you lose your 14-day right to cancel once your files are available',
 };
 
+/** The model cancellation form, word for word: Consumer Contracts Regulations 2013 (SI 2013/3134), Schedule 3, part B. */
+export const CANCEL_FORM = {
+  before: 'Complete and return this form only if you wish to cancel.',
+  title: 'Model cancellation form',
+  lines: [
+    'I/We [*] hereby give notice that I/We [*] cancel my/our [*] contract of sale of the following goods [*]/for the supply of the following service [*],',
+    'Ordered on [*]/received on [*],',
+    'Name of consumer(s),',
+    'Address of consumer(s),',
+    'Signature of consumer(s) (only if this form is notified on paper),',
+    'Date',
+    '[*] Delete as appropriate.',
+  ],
+  after: 'You don’t have to use this form. You can also email us and say you want to cancel.',
+};
+
 export const REMIND_DAYS = { month: 7, yearFirst: 30, yearSecond: 7 };
 
 /** One plan's offer: { price, points, consent?, button }. `founderLeft` is how many founder places the server has left. */

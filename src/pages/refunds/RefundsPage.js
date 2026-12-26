@@ -1,6 +1,8 @@
 import { APP_NAME, CONTACT_EMAIL } from '../../shared/config/app.js';
 import { FREE_ALLOWANCES, PRO_ON_SALE } from '../../shared/config/pricing.js';
 import { SELLER } from '../../shared/config/seller.js';
+import { CANCEL_FORM } from '../../shared/config/buyWords.js';
+import { followHash, sellerAddressHtml, wireSellerAddress } from '../../shared/components/sellerAddress.js';
 
 const UPDATED = '26 December 2026';
 const mail = `<a href="mailto:${CONTACT_EMAIL}">${CONTACT_EMAIL}</a>`;
@@ -51,7 +53,7 @@ export function render(container) {
 
       <h2 id="pass">7-day pass</h2>
       <p>
-        You can cancel a pass within 14 days of buying it. We’ll refund the days you haven’t used. Email us to cancel.
+        You can cancel a pass within 14 days of buying it. We’ll refund the days you haven’t used. Email us to cancel, or use the <a href="/refunds#cancel-form">cancellation form</a>.
         The pass starts as soon as you’ve paid, so we ask you to tick a box first to say that’s what you want. We confirm it by
         email. You keep your rights if the pass doesn’t work.
       </p>
@@ -85,6 +87,15 @@ export function render(container) {
         refund, email us.
       </p>
 
+      <h2 id="cancel-form">Cancellation form</h2>
+      <p>${CANCEL_FORM.before}</p>
+      <div style="border:1px solid currentColor;padding:16px 20px;margin:12px 0">
+        <h3 style="margin-top:0">${CANCEL_FORM.title}</h3>
+        <p>To ${SELLER.name}, ${sellerAddressHtml()}, ${CONTACT_EMAIL}:</p>
+        ${CANCEL_FORM.lines.map((l) => `<p>${l}</p>`).join('')}
+      </div>
+      <p>${CANCEL_FORM.after}</p>
+
       <h2 id="wrong">If something is wrong</h2>
       <p>
         Digital things you pay for must be of satisfactory quality, fit for purpose and as described. If yours isn’t, tell us.
@@ -110,5 +121,7 @@ export function render(container) {
     </div>
   `;
 
+  wireSellerAddress(section);
   container.appendChild(section);
+  for (const id of ['pass', 'cancel-form']) followHash(section, id);
 }
