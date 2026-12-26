@@ -4,6 +4,7 @@ import type { CharacterReadiness, CheckState } from '../shared/glb/characterRead
 import {
   AutoRigError,
   buildMixamoPack,
+  canRefund,
   collectRun,
   fetchAutoRigInfo,
   getSavedJob,
@@ -12,6 +13,7 @@ import {
   passStatus,
   pipelineCost,
   pipelinePayload,
+  refundRun,
   runMeshyPipeline,
   saveJob,
   savePass,
@@ -23,6 +25,7 @@ import {
   type PipelineStep,
 } from '../shared/services/autoRigClient';
 import type { LoadedAsset } from '../types/optimiser';
+import { CONSENT } from '../../../src/shared/config/buyWords.js';
 
 /**
  * "Character readiness" (user, 23 Dec 2026): a model isn't game-ready unless it's rigged and in a T-pose.
@@ -123,6 +126,8 @@ export function CharacterReadinessCard(props: Props) {
   const [checkoutUrl, setCheckoutUrl] = useState<string | null>(null); // waiting for payment in this Stripe tab
   const [rigError, setRigError] = useState<string | null>(null);
   const [showMixamo, setShowMixamo] = useState(false);
+  const [agreed, setAgreed] = useState(false); // the "start straight away" tick a £2 payment needs
+  const [refundable, setRefundable] = useState(false); // the last paid run failed
   const abortRef = useRef<AbortController | null>(null);
   const keepRunRef = useRef(false); // the next model is the pipeline's own result: keep its run summary showing
   const fileRef = useRef<HTMLInputElement>(null);
@@ -159,7 +164,8 @@ export function CharacterReadinessCard(props: Props) {
     passStatus(saved)
       .then((st) => {
         if (st === 'paid') setPaidPass(saved);
-        else if (st === 'missing') savePass(null);
+        else if (st === 'missing' || st === 'refunded') savePass(null);
+        if (st === 'paid') canRefund(saved).then(setRefundable);
         setWaitingRun(!!getSavedJob());
       })
       .catch(() => {});
@@ -232,11 +238,23 @@ export function CharacterReadinessCard(props: Props) {
     const saved = getSavedPass();
     if (saved) {
       const st = await passStatus(saved).catch(() => null);
-      if (st === 'missing') savePass(null);
+      if (st === 'missing' || st === 'refunded') savePass(null);
       setPaidPass(st === 'paid' ? saved : null);
+      setRefundable(st === 'paid' && (await canRefund(saved)));
     }
     setWaitingRun(!!getSavedJob());
   };
+
+  /** The £2 back after a failed run, instead of another go. */
+  const refund = () =>
+    run('refund', async () => {
+      if (!paidPass) return;
+      await refundRun(paidPass);
+      setPaidPass(null);
+      setRefundable(false);
+      setRigError(null);
+      props.showToast(`Your ${priceLabel} is on its way back to your card`);
+    });
 
   /** Fetches the result of a run started before a reload or a lost connection. */
   const resumeRun = async () => {
@@ -276,10 +294,11 @@ export function CharacterReadinessCard(props: Props) {
     const tab = needsPayment ? window.open('', '_blank') : null;
     let token = (rigInfo.owner || included) && licence ? licence : paidPass;
     let opened = false;
+    setRefundable(false);
     try {
       const body = await pipelinePayload(asset.scene, pipeRemake, rigInfo.maxBytes);
       if (needsPayment) {
-        const { pass, url } = await startCheckout();
+        const { pass, url } = await startCheckout(agreed);
         savePass(pass); // before paying, so closing this page mid-payment doesn't lose it
         if (tab && !tab.closed) {
           tab.location.href = url;
@@ -338,6 +357,7 @@ export function CharacterReadinessCard(props: Props) {
   const incl = rigInfo?.included;
   const includedLeft = incl?.left ?? 0;
   const priceLabel = rigInfo ? `£${(rigInfo.price / 100).toFixed(rigInfo.price % 100 ? 2 : 0)}` : '';
+  const mustPay = !owner && includedLeft < 1 && !paidPass;
   const credits = (n: number) => (owner ? <span className="font-mono tabular-nums">{n}</span> : null);
   const forcedRemesh = !!rigInfo && !pipeRemake && !pipeRemesh && asset.stats.triangles > rigInfo.triLimit;
 
@@ -574,11 +594,22 @@ export function CharacterReadinessCard(props: Props) {
                   <p className="text-[11px] text-[var(--ab-ink-muted)]">You have a run that hasn't been loaded yet. It opens in place of this model and isn't charged again.</p>
                 </div>
               )}
+              {mustPay && !busy && (
+                <label className="flex items-start gap-1.5 text-[11px] text-[var(--ab-ink-2)]">
+                  <input type="checkbox" className="mt-0.5 shrink-0" checked={agreed} onChange={(e) => setAgreed(e.target.checked)} data-consent />
+                  <span>
+                    {CONSENT.run}{' '}
+                    <a href="/refunds" target="_blank" rel="noopener" className="font-semibold text-[var(--ab-hi)] hover:underline">
+                      Refund policy
+                    </a>
+                  </span>
+                </label>
+              )}
               {/* the one button that matters here (user, 23 Dec 2026: "make the send to meshy button stand out") */}
               <button
                 type="button"
                 className="ab-wb__btn ab-wb__btn--amber ab-wb__btn--block ab-wb__btn--lg agro-meshy-send"
-                disabled={!!busy}
+                disabled={!!busy || (mustPay && !agreed)}
                 onClick={startAutoRig}
               >
                 {busy === 'autorig' ? <Loader2 className="animate-spin" /> : <Wand2 />}
@@ -602,8 +633,14 @@ export function CharacterReadinessCard(props: Props) {
                     ? `Your licence includes ${incl?.perMonth} runs a month. If Meshy can't rig it, the run isn't counted.`
                     : paidPass
                       ? 'You have a paid run ready. Tick what you want, then run it.'
-                      : `${incl?.perMonth ? `You've used this month's ${incl.perMonth} included runs. ` : ''}One payment of ${priceLabel} covers everything ticked. Payment opens in a new tab (Stripe); if Meshy can't rig it, your run is kept for another go.`}
+                      : `${incl?.perMonth ? `You've used this month's ${incl.perMonth} included runs. ` : ''}One payment of ${priceLabel} covers everything ticked. Payment opens in a new tab (Stripe); if Meshy can't rig it, you can use the run again or have your ${priceLabel} back.`}
                 </p>
+              )}
+              {paidPass && refundable && !busy && (
+                <button type="button" className="ab-wb__btn ab-wb__btn--block" onClick={refund}>
+                  <RotateCcw />
+                  <span>Have my {priceLabel} back instead</span>
+                </button>
               )}
               {checkoutUrl && (
                 <div className="flex flex-wrap items-center gap-2 text-[11px] text-[var(--ab-ink-2)]">

@@ -7,19 +7,19 @@ Names only. Never write a secret in this file. Updated as each step is built.
 - [x] Order delivery and the three privacy fixes (saved pictures, 10-year cookie, ads off), commit 6291b87, 26 Dec 2026
 - [x] Shop delivery fix, commit f4ee0c6, 26 Dec 2026
 - [ ] Buy one small Shop item, close the tab, check the email arrives; refund it, check the link stops
-- [ ] Live now: exports in Convert Files, Model Splitter and Weapon Bake skip the free limit. Fixed locally; goes live with launch, or sooner as its own small update
+- [ ] Exports in Convert Files, Model Splitter and Weapon Bake skip the free limit on the live site. Fixed here; goes live with launch, not separately (owner, 26 Dec 2026)
 
 ## Before the new plans launch
 - [ ] **Don't push to `main` until the owner approves go-live.** `.github/workflows/deploy.yml` puts every push to `main` on the staging site; the live site needs a manual run
-- [ ] **Replace the live Stripe signing secret.** The current one was visible as a secret's name in Cloudflare. Roll it in Stripe, then `npx wrangler secret put STRIPE_WEBHOOK_SECRET`
 - [ ] Revoke the exposed OpenAI key, then `npx wrangler secret put OPENAI_API_KEY`
-- [x] Deleted the three entries on `glboptimise` that had a key as their name, 26 Dec 2026. The keys themselves still need replacing: this only removed the names
+- [x] Deleted the three entries on `glboptimise` that had a key as their name, 26 Dec 2026. The OpenAI key still needs replacing. The owner is keeping the current Stripe signing secret
 - [x] Add the secrets: `GOOGLE_CLIENT_SECRET`, `AUTH_TURNSTILE_SECRET_KEY`, `AUTH_RESEND_API_KEY`, `AUTH_SECRET` (names checked on `glboptimise`, 26 Dec 2026; the values get their first real test at launch)
 - [ ] Seller's name and address: confirm what may be published, then fill in `src/shared/config/seller.js` (pages and emails use it)
-- [ ] Solicitor checks the wording: `/terms`, `/refunds`, `/privacy`, `src/shared/config/buyWords.js`, `worker/planMail.js` (questions in `legal-drafts/`)
+- [ ] **Before 1 January 2027:** launch, or stop selling the £7.99 and £50 monthly plans on the live site. New subscriptions from that date come under the new rules, which the live site doesn’t meet
+- [ ] Fix the "Not met" and "Partly" points in `legal-drafts/Asset-Bench-legal-check.docx` (compared with GOV.UK, Business Companion and the ICO). A solicitor’s check is the owner’s choice; the questions are in part 4
 - [ ] Accountant confirms 6 years for order and consent records
-- [ ] Owner confirms: a full refund of the first payment within 14 days also covers the £7.99 and £50 monthly plans (on `/refunds` and `/buy`)
-- [ ] The £50 plan sold by licence key gets no reminder or cancellation emails yet (solicitor question 10)
+- [x] Owner confirmed, 26 Dec 2026: a full refund of the first payment within 14 days also covers the £7.99 and £50 monthly plans
+- [ ] The £50 plan sold by licence key gets no reminder or cancellation emails yet, and can only be ended online if the key is on an account
 - [ ] Approve the legal wording (rewritten 26 Dec 2026; the notes below are what it had to cover)
   - Terms: "all sales are final" and instant delivery, now also covering the 7-day pass and Pro; how Pro renews and is cancelled; accounts
   - Refunds: "All sales are final" and "Your right to cancel", for the pass and for subscriptions
@@ -44,7 +44,7 @@ Names only. Never write a secret in this file. Updated as each step is built.
 ## Launch
 - [ ] Publish the Google app (it's in Testing until then)
 - [ ] Privacy policy: say that signed-in exports are recorded as a tool name, a random ID and a date (kept about 100 days), and that a coded form of a deleted account's email is kept until the month ends
-- [ ] Set `NEW_PLANS` to `on` and deploy. This also turns on the 5 exports a month
+- [ ] Set `NEW_PLANS` to `on` and deploy. This also turns on the 10 exports a month
 - [ ] Check real Google, emailed link, Turnstile, the www redirect and one checkout page
 - [ ] Check the step totals go up: /backroom, Stats Key, then your live `STATS_KEY`
 - [ ] Once the owner confirms the redirect works: make it permanent in Cloudflare, leaving out `/api`

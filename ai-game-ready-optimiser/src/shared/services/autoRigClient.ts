@@ -152,21 +152,32 @@ export function savePass(pass: string | null): void {
   }
 }
 
-/** Starts a £2 Stripe Checkout; returns the pass it pays for and the Checkout link. */
-export async function startCheckout(): Promise<{ pass: string; url: string }> {
-  const r = await fetch('/api/ai/autorig/checkout', { method: 'POST' });
+/** Starts a £2 Stripe Checkout; returns the pass it pays for and the Checkout link. `consent`: the buyer ticked the box. */
+export async function startCheckout(consent: boolean): Promise<{ pass: string; url: string }> {
+  const r = await fetch('/api/ai/autorig/checkout', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ consent }) });
   if (!r.ok) throw await errorFrom(r);
   const j = (await r.json()) as { pass: string; url: string };
   return { pass: j.pass, url: j.url };
 }
 
-export async function passStatus(pass: string, signal?: AbortSignal): Promise<'pending' | 'paid' | 'used' | 'missing'> {
+export async function passStatus(pass: string, signal?: AbortSignal): Promise<'pending' | 'paid' | 'used' | 'refunded' | 'missing'> {
   const r = await fetch(`/api/ai/autorig/pass/${pass}`, { signal });
   if (r.status === 404) return 'missing';
   if (!r.ok) throw await errorFrom(r);
-  const j = (await r.json()) as { status: 'pending' | 'paid' | 'used'; job?: string };
+  const j = (await r.json()) as { status: 'pending' | 'paid' | 'used' | 'refunded'; job?: string };
   if (j.status === 'used' && j.job && getSavedPass() === pass) saveJob({ id: j.job, by: 'pass' });
   return j.status;
+}
+
+/** True when the last run with this pass failed, so its £2 can be refunded instead of used again. */
+export async function canRefund(pass: string): Promise<boolean> {
+  const r = await fetch(`/api/ai/autorig/pass/${pass}`).catch(() => null);
+  return Boolean(r?.ok && ((await r.json()) as { refundable?: boolean }).refundable);
+}
+export async function refundRun(pass: string): Promise<void> {
+  const r = await fetch(`/api/ai/autorig/pass/${pass}/refund`, { method: 'POST' });
+  if (!r.ok) throw await errorFrom(r);
+  savePass(null);
 }
 
 // ───────────────────────────── picking a run up again ─────────────────────────────

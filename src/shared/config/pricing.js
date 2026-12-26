@@ -4,7 +4,7 @@
  */
 
 export const FREE_ALLOWANCES = {
-  exportsPerMonth: 5,    // Free exports a calendar month per account, across every tool (worker/exports.js)
+  exportsPerMonth: 10,  // Free exports a calendar month per account, across every tool (worker/exports.js)
   toolDownloads: 3,      // Per tool, only while the new plans are switched off (services/UsesService.js)
   extensionUses: 10,     // Free uses per Chrome / Edge browser extension
   sandboxDownloads: 10,  // Free downloads in the Cloud API Sandbox (/docs)
