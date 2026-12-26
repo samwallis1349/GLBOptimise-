@@ -2,10 +2,10 @@
 
 Names only. Never write a secret in this file.
 
-## Live now (26 Dec 2026, version `4919b514-af5d-4310-8487-f4c89f5f1733`)
+## Live now (26 Dec 2026, version `e67f2f9e-36d3-4ba7-a67b-bba37e819e32`)
 - [x] Webhook fix, order delivery, Shop delivery fix, the three privacy fixes
 - [x] No new monthly plans, no "All sales are final", paid game submissions paused
-- [ ] Seven free Shop packs return "not found": git ignores ZIP files, so the clean copy was deployed without them
+- [x] Seven free Shop packs restored (git ignores ZIP files, so the clean copy had been deployed without them)
 - [ ] Buy one small Shop item, close the tab, check the email arrives; refund it, check the link stops
 
 ## Launch 1: sign-in, /account, Free with 10 exports, the £4.99 pass, www redirect, three-tool limit fix
