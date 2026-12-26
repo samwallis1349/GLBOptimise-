@@ -17,7 +17,7 @@
  *   POST /api/shop-orders/habitat/readiness    <- { products: { [productId]: { liveEnabled, lastTestPassed, lastTestAt } } }
  */
 
-import { alertOwner, mailSender, sendOrderEmail } from './orderMail.js';
+import { alertOwner, isPastOrder, isRefunded, mailSender, REFUNDED, sendOrderEmail } from './orderMail.js';
 import {
   SHOP_CATEGORIES,
   SHOP_PRODUCTS,
@@ -238,7 +238,7 @@ export async function markShopOrderPaid(env, orderId, session = null, { strict =
 export async function deliverShopOrder(env, orderId, session) {
   const order = await markShopOrderPaid(env, orderId, session, { strict: true });
   const done = `order-email:${orderId}`;
-  if (await env.TRIALS.get(done)) return order;
+  if (await env.TRIALS.get(done) || isPastOrder(session)) return order;
   if (!mailSender(env)) { // the workshop has the order, so it isn't lost: log it, don't fail the payment
     console.error('order email not sent, email is not set up:', orderId);
     return order;
@@ -253,6 +253,14 @@ export async function deliverShopOrder(env, orderId, session) {
   }
   await env.TRIALS.put(done, '1', { expirationTtl: 40 * 86400 });
   return order;
+}
+
+/** For "Your keys and orders": { names, path } of a paid made-to-order job, or null. */
+export async function shopOrderLink(env, session) {
+  const id = session?.metadata?.kind === 'shop_order' ? session.metadata.orderId : null;
+  const order = id && !await isRefunded(env, session.id, session) ? await readOrder(env, id) : null;
+  if (!order) return null;
+  return { names: [order.productName], path: `/shop?order=${encodeURIComponent(id)}&token=${encodeURIComponent(await orderAccessToken(env, id, order.nonce))}` };
 }
 
 // ── Public Handlers ──────────────────────────────────────────────────────────
@@ -530,6 +538,7 @@ async function handleCustomerDownload(request, env, url, orderId) {
   if (!order || !(await verifyOrderToken(env, order, token))) {
     return json({ ok: false, error: 'Order not found or invalid access token.' }, 404);
   }
+  if (order.stripeSessionId && await isRefunded(env, order.stripeSessionId)) return json(REFUNDED, 410);
   if (order.status !== 'delivered' || !order.deliveryFile) {
     return json({ ok: false, error: 'Your deliverables are not ready yet.' }, 409);
   }

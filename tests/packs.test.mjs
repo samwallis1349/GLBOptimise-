@@ -45,7 +45,7 @@ function makeEnv() {
     LICENSE_SECRET: 'licence-secret-test',
     fetch: async (url) => {
       stripeCalls += 1;
-      const id = decodeURIComponent(String(url).split('/checkout/sessions/')[1] ?? '');
+      const id = decodeURIComponent(String(url).split('/checkout/sessions/')[1]?.split('?')[0] ?? '');
       const s = SESSIONS[id];
       return new Response(JSON.stringify(s ? { id, ...s } : { error: { message: 'No such checkout.session' } }), { status: s ? 200 : 404 });
     },
@@ -77,10 +77,12 @@ test('packs: a paid £3 session from this link gets a 24 h download that serves 
   assert.equal(dl.headers.get('Content-Type'), 'application/zip');
   assert.match(dl.headers.get('Content-Disposition'), /attachment; filename="Brass_Knight_GameReady\.zip"/);
   assert.deepEqual([...new Uint8Array(await dl.arrayBuffer())], [80, 75, 3, 4, 9]);
-  // A second visit (refresh, "Download again") is answered from KV, without asking Stripe again.
+  // A second visit (refresh, "Download again") asks Stripe only whether it was refunded, and still works if Stripe is down.
   const before = calls();
   assert.equal((await (await call(env, '/api/vault/purchase?session_id=cs_test_paidbrassknightsession')).json()).ok, true);
-  assert.equal(calls(), before);
+  assert.equal(calls(), before + 1);
+  env.fetch = async () => { throw new Error('Stripe is down'); };
+  assert.equal((await (await call(env, '/api/vault/purchase?session_id=cs_test_paidbrassknightsession')).json()).ok, true);
 });
 
 test('packs: tax on top of £3 is fine (the check is on the price before tax)', async () => {

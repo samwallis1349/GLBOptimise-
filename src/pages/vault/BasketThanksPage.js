@@ -31,7 +31,7 @@ export function render(container) {
     box.innerHTML = `
       <p style="margin:0 0 6px;font-size:12px;letter-spacing:0.1em;text-transform:uppercase;color:#f59e0b;font-weight:700">Checkout</p>
       <h1 style="margin:0 0 12px;font-size:1.65rem">Missing payment reference</h1>
-      <p style="margin:0 0 18px;color:#9aa4b2">Open this page from your Stripe confirmation redirect to access your downloads.</p>
+      <p style="margin:0 0 18px;color:#9aa4b2">Open the link in your order email, or get a new one from <a href="/keys">Your keys and orders</a>.</p>
       <a class="vlt-btn vlt-btn--gold" href="/shop">Back to Shop →</a>
     `;
     return () => {};
@@ -56,10 +56,10 @@ export function render(container) {
       if (!res.ok || !data.ok) {
         box.innerHTML = `
           <p style="margin:0 0 6px;font-size:12px;letter-spacing:0.1em;text-transform:uppercase;color:#f87171;font-weight:700">Checkout Issue</p>
-          <h1 style="margin:0 0 12px;font-size:1.65rem">We couldn't verify this order yet</h1>
+          <h1 style="margin:0 0 12px;font-size:1.65rem">${data.refunded ? 'This order was refunded' : "We couldn't verify this order yet"}</h1>
           <p style="margin:0 0 18px;color:#9aa4b2">${esc(data.error || 'Please refresh in a moment or contact support with your Stripe receipt.')}</p>
           <div style="display:flex;gap:10px;flex-wrap:wrap">
-            <button type="button" class="vlt-btn vlt-btn--gold" data-retry>Try again</button>
+            ${data.refunded ? '' : '<button type="button" class="vlt-btn vlt-btn--gold" data-retry>Try again</button>'}
             <a class="vlt-btn vlt-btn--ghost" href="/shop">Back to Shop</a>
           </div>
         `;
@@ -75,7 +75,7 @@ export function render(container) {
         <p style="margin:0 0 6px;font-size:12px;letter-spacing:0.1em;text-transform:uppercase;color:#34d399;font-weight:700">✓ Payment Confirmed · £${esc(total)} ${esc(data.currency || 'GBP')}</p>
         <h1 style="margin:0 0 8px;font-size:1.75rem">Thank you for your order!</h1>
         <p style="margin:0 0 22px;color:#9aa4b2">
-          ${data.email ? `Receipt sent to <strong>${esc(data.email)}</strong>. ` : ''}Your downloads and next steps are ready below (bookmark this page for 24-hour re-downloads).
+          ${data.email ? `Receipt sent to <strong>${esc(data.email)}</strong>. ` : ''}Your downloads and next steps are ready below.${items.some((it) => it.expires) ? ' Each paid download link works for 24 hours. Open this page again for a new one, or use <a href="/keys">Your keys and orders</a>.' : ''}
         </p>
 
         <div style="display:flex;flex-direction:column;gap:10px;margin-bottom:22px;">

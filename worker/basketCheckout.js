@@ -17,7 +17,7 @@ import { getShopProduct } from '../src/shared/config/shopProducts.js';
 import { getImagePack, imagePackDescription } from '../src/shared/config/imagePacks.js';
 import { stripe, hmac, shopOrigin } from './stripe.js';
 import { PACK_PENCE } from './packs.js';
-import { alertOwner, sendOrderEmail } from './orderMail.js';
+import { alertOwner, isPastOrder, isRefunded, markRefunded, ORDER_TTL_S, REFUNDED, sendOrderEmail } from './orderMail.js';
 
 const SESSION_RE = /^cs_(live|test)_[A-Za-z0-9]{10,200}$/;
 const SAFE_ID = /^[a-z0-9](?:[a-z0-9-]{0,68}[a-z0-9])?$/;
@@ -32,9 +32,10 @@ const json = (data, status = 200) =>
 
 const secretOf = (env) => env.LICENSE_SECRET || env.STRIPE_SECRET_KEY || env.API_ADMIN_KEY || '';
 
-async function signedPackUrl(env, id, exp) {
-  const sig = await hmac(secretOf(env), `pack:${id}:${exp}`);
-  return `/api/vault/pack-download?${new URLSearchParams({ id, exp: String(exp), sig })}`;
+/** `order` ties the link to its payment, so a refund stops it (packs.js checks). */
+async function signedPackUrl(env, id, exp, order) {
+  const sig = await hmac(secretOf(env), `pack:${id}:${exp}:${order}`);
+  return `/api/vault/pack-download?${new URLSearchParams({ id, exp: String(exp), order, sig })}`;
 }
 
 function merchPricePence(m) {
@@ -311,7 +312,7 @@ async function createBasketCheckout(request, env) {
 }
 
 /** What the buyer gets, with fresh 24-hour download links. An item with a `note` couldn't be linked. */
-async function deliverables(env, manifest) {
+async function deliverables(env, manifest, sessionId) {
   const exp = Date.now() + TTL_MS;
   const items = [];
   for (const p of manifest.paidItems || []) {
@@ -320,7 +321,7 @@ async function deliverables(env, manifest) {
       if (hasZip) {
         items.push({
           ...p,
-          downloadUrl: await signedPackUrl(env, p.id, exp),
+          downloadUrl: await signedPackUrl(env, p.id, exp, sessionId),
           filename: `${p.id}.zip`,
           expires: exp,
         });
@@ -342,7 +343,7 @@ async function deliverables(env, manifest) {
       items.push({
         ...p,
         ...(hasZip
-          ? { downloadUrl: await signedPackUrl(env, p.id, exp), filename: `${p.id}.zip`, expires: exp }
+          ? { downloadUrl: await signedPackUrl(env, p.id, exp, sessionId), filename: `${p.id}.zip`, expires: exp }
           : { note: 'Your payment went through, but this pack is not uploaded yet. Reply to your Stripe receipt and we will send it.' }),
       });
     } else {
@@ -373,38 +374,76 @@ async function recordSale(env, session, manifest) {
   }
 }
 
+const orderKey = (sessionId) => `basket-order:${sessionId}`;
+
+/**
+ * What a paid basket held. Saved from the 30-day basket the first time it's needed and then kept, without the buyer's
+ * email address, so the order can be opened again later. Null if there's no record of it.
+ */
+async function savedOrder(env, session) {
+  if (!env.TRIALS) return null;
+  const saved = await env.TRIALS.get(orderKey(session.id), 'json');
+  if (saved) return saved;
+  const ref = session?.metadata?.basket_ref || '';
+  const basket = ref ? await env.TRIALS.get(`basket:${ref}`, 'json') : null;
+  if (!basket) return null;
+  const { email, ...order } = basket;
+  await env.TRIALS.put(orderKey(session.id), JSON.stringify({ ...order, savedAt: new Date().toISOString() }), { expirationTtl: ORDER_TTL_S });
+  return order;
+}
+
+const thanksPath = (session) => `/basket/thanks?session_id=${encodeURIComponent(session.id)}`;
+const label = (x) => (x.qty > 1 ? `${x.qty} × ${x.name}` : x.name);
+
 /**
  * The webhook's side of a paid basket (26 Dec 2026; before this only the thank-you page delivered, so a buyer who
- * closed it got nothing). Emails the buyer a link to that page, which works for 30 days from payment, and alerts the
- * owner about anything a person has to do. Throws if it couldn't, so Stripe tries again; safe to run twice.
+ * closed it got nothing). Emails the buyer a link to their downloads, once, and alerts the owner about anything a
+ * person has to do: merchandise, studio jobs, a missing file. Throws if it couldn't, so Stripe tries again.
  */
 export async function deliverBasketOrder(env, session) {
-  const ref = session?.metadata?.basket_ref || '';
-  const manifest = ref ? await env.TRIALS.get(`basket:${ref}`, 'json') : null;
-  if (!manifest) throw new Error('the saved basket for this payment was not found');
-  const items = await deliverables(env, manifest);
-  await recordSale(env, session, manifest);
+  const order = await savedOrder(env, session);
+  if (!order) throw new Error('the saved basket for this payment was not found');
+  await recordSale(env, session, order);
+  if (await isRefunded(env, session.id)) return { ok: true, action: 'basket_order', refunded: true };
 
-  const names = items.map((x) => (x.qty > 1 ? `${x.qty} × ${x.name}` : x.name));
-  const problems = [];
-  if (!manifest.emailedAt) {
-    const to = session.customer_details?.email || manifest.email;
-    const sent = Boolean(to) && await sendOrderEmail(env, {
-      session, to, names, path: `/basket/thanks?session_id=${encodeURIComponent(session.id)}`, days: BASKET_TTL_S / 86400,
-    });
-    if (sent) {
-      manifest.emailedAt = new Date().toISOString();
-      await env.TRIALS.put(`basket:${ref}`, JSON.stringify(manifest), { expirationTtl: BASKET_TTL_S });
-    } else problems.push('The email to the buyer was refused. Their address is on the payment in Stripe.');
-  }
-  for (const x of items) {
-    if (x.note) problems.push(`No download file for: ${x.name}`);
-    else if (x.kind === 'merch' || x.kind === 'studio') problems.push(`To make and send by hand: ${x.qty} × ${x.name}`);
+  const items = await deliverables(env, order, session.id);
+  const downloads = items.filter((x) => x.downloadUrl);
+  const byHand = items.filter((x) => !x.downloadUrl);
+  const problems = byHand.map((x) => (x.note ? `No download file for: ${label(x)}` : `To make and send by hand: ${label(x)}`));
+  const emailed = `basket-emailed:${session.id}`;
+  let refused = false;
+  if (downloads.length && !order.emailedAt && !await env.TRIALS.get(emailed)) {
+    const to = session.customer_details?.email;
+    if (isPastOrder(session)) problems.push('An older order came through again. The buyer was not emailed.');
+    else if (to && await sendOrderEmail(env, {
+      session, to, names: downloads.map(label), path: thanksPath(session),
+      note: `Each download link on that page works for 24 hours. Open the page again for a new one.${byHand.length ? ' The rest of your order is handled separately.' : ''}`,
+    })) await env.TRIALS.put(emailed, '1', { expirationTtl: ORDER_TTL_S });
+    else { refused = true; problems.push('The email to the buyer was refused, so they have no download link yet. Their address is on the payment in Stripe.'); }
   }
   if (problems.length && !await alertOwner(env, `basket-${session.id}`, 'a shop order needs you', [`Checkout: ${session.id}`, ...problems])) {
     throw new Error('the owner could not be alerted about this order');
   }
+  if (refused) throw new Error('the email to the buyer was refused');
   return { ok: true, action: 'basket_order', ...(problems.length ? { needsAttention: true } : {}) };
+}
+
+/** A payment refunded in full: marks the Shop order it bought, so its downloads stop. False if it wasn't one. */
+export async function markShopRefund(env, charge) {
+  const pi = typeof charge.payment_intent === 'string' ? charge.payment_intent : charge.payment_intent?.id;
+  if (!pi || !env.STRIPE_SECRET_KEY) return false;
+  const s = (await stripe(env, 'GET', `/checkout/sessions?limit=1&payment_intent=${encodeURIComponent(pi)}`)).data?.[0];
+  if (!s || !(s.metadata?.source === 'shop_basket' || s.metadata?.kind === 'shop_order' || s.payment_link)) return false;
+  await markRefunded(env, s.id);
+  return true;
+}
+
+/** For "Your keys and orders": { names, path } of a paid basket with something to download, or null. */
+export async function basketOrderLink(env, session) {
+  if (session?.metadata?.source !== 'shop_basket' || await isRefunded(env, session.id, session)) return null;
+  const order = await savedOrder(env, session);
+  const names = order ? (await deliverables(env, order, session.id)).filter((x) => x.downloadUrl).map(label) : [];
+  return names.length ? { names, path: thanksPath(session) } : null;
 }
 
 async function getBasketResult(request, env, url) {
@@ -415,7 +454,7 @@ async function getBasketResult(request, env, url) {
 
   let session;
   try {
-    session = await stripe(env, 'GET', `/checkout/sessions/${encodeURIComponent(sessionId)}`);
+    session = await stripe(env, 'GET', `/checkout/sessions/${encodeURIComponent(sessionId)}?expand[]=payment_intent.latest_charge`);
   } catch (err) {
     return json({ ok: false, error: `Stripe: ${err instanceof Error ? err.message : 'lookup failed'}` }, 502);
   }
@@ -430,14 +469,14 @@ async function getBasketResult(request, env, url) {
     return json({ ok: false, error: 'This payment session was not created from the Shop basket.' }, 403);
   }
 
-  const manifest = env.TRIALS
-    ? await env.TRIALS.get(`basket:${basketRef}`, 'json').catch(() => null)
-    : null;
+  if (await isRefunded(env, session.id, session)) return json(REFUNDED, 410);
+
+  const manifest = await savedOrder(env, session).catch(() => null);
   if (!manifest) {
     return json({ ok: false, error: 'Basket receipt record expired. Reply to your Stripe receipt email and we will send your downloads right away.' }, 404);
   }
 
-  const items = await deliverables(env, manifest);
+  const items = await deliverables(env, manifest, session.id);
   await recordSale(env, session, manifest);
 
   return json({

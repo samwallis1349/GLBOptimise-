@@ -214,7 +214,8 @@ export function render(container) {
         email address, billing country and card or PayPal details. We don’t receive or store your card details. As
         the seller, we can see order information that Stripe makes available to us, such as your name, email
         address and what you bought. Your licence key is shown after you pay and printed on the receipt Stripe
-        emails you, which is why the key is stored with your purchase on Stripe. Read
+        emails you, which is why the key is stored with your purchase on Stripe. For a Shop basket, we also keep what was
+        in the order and its Stripe reference, without your name or email address, for up to 6 years, so you can download it again. Read
         ${ext('https://stripe.com/privacy', 'Stripe’s privacy policy')}.
       </p>
 

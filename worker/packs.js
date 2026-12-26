@@ -19,7 +19,7 @@
 import { authorised } from './vault.js';
 import { stripe, hmac } from './stripe.js';
 import { bump } from './api/stats.js';
-import { alertOwner, sendOrderEmail } from './orderMail.js';
+import { alertOwner, isPastOrder, isRefunded, REFUNDED, sendOrderEmail } from './orderMail.js';
 import { IMAGE_PACK_PREFIX, getImagePack } from '../src/shared/config/imagePacks.js';
 import { getShopProduct } from '../src/shared/config/shopProducts.js';
 import { ASSETS } from '../src/pages/vault/vaultCatalog.js';
@@ -52,9 +52,9 @@ const json = (data, status = 200) => new Response(JSON.stringify(data), { status
 const secretOf = (env) => env.LICENSE_SECRET || env.STRIPE_SECRET_KEY || env.API_ADMIN_KEY || '';
 
 /** A download link for one pack, good until `exp` (ms). */
-async function signed(env, id, exp) {
-  const sig = await hmac(secretOf(env), `pack:${id}:${exp}`);
-  return `/api/vault/pack-download?${new URLSearchParams({ id, exp: String(exp), sig })}`;
+async function signed(env, id, exp, order) {
+  const sig = await hmac(secretOf(env), `pack:${id}:${exp}:${order}`);
+  return `/api/vault/pack-download?${new URLSearchParams({ id, exp: String(exp), order, sig })}`;
 }
 
 /** The ids with a ZIP in the bucket (for the listings). */
@@ -134,18 +134,21 @@ async function packPart(request, env, url) {
 async function purchase(request, env, url) {
   const sessionId = url.searchParams.get('session_id') || '';
   if (!SESSION.test(sessionId)) return json({ ok: false, error: 'That link is missing its payment reference.' }, 400);
-  // A session already checked: the same answer without asking Stripe again (a refresh, "Download again").
+  // A session already checked needs only the refund check, and works without it if Stripe is down.
+  if (await isRefunded(env, sessionId)) return json(REFUNDED, 410);
   const cached = env.TRIALS ? await env.TRIALS.get(`packsession:${sessionId}`, 'json').catch(() => null) : null;
   let id = cached?.id;
   let name = cached?.name;
+  if (cached && await isRefunded(env, sessionId, await stripe(env, 'GET', `/checkout/sessions/${encodeURIComponent(sessionId)}?expand[]=payment_intent.latest_charge`).catch(() => null))) return json(REFUNDED, 410);
   if (!id) {
     let s;
-    try { s = await stripe(env, 'GET', `/checkout/sessions/${encodeURIComponent(sessionId)}`); } catch (e) { return json({ ok: false, error: `Stripe: ${e.message}` }, 502); }
+    try { s = await stripe(env, 'GET', `/checkout/sessions/${encodeURIComponent(sessionId)}?expand[]=payment_intent.latest_charge`); } catch (e) { return json({ ok: false, error: `Stripe: ${e.message}` }, 502); }
     const link = typeof s.payment_link === 'string' ? s.payment_link : s.payment_link?.id;
     if (link !== PACK_LINK_ID) return json({ ok: false, error: 'That payment was not for a character pack.' }, 403);
     const pence = Number(s.amount_subtotal ?? s.amount_total);
     if (String(s.currency).toLowerCase() !== 'gbp' || pence !== PACK_PENCE) return json({ ok: false, error: 'That payment does not match the pack price.' }, 403);
     if (s.payment_status !== 'paid') return json({ ok: false, pending: true, error: 'Stripe has not confirmed the payment yet.' }, 202);
+    if (await isRefunded(env, sessionId, s)) return json(REFUNDED, 410);
     id = String(s.client_reference_id || '');
     if (!ID.test(id)) return json({ ok: false, error: 'The payment does not say which character it was for. Reply to your Stripe receipt and we will send the pack.' }, 409);
     // SEC-02: The £3 payment link may only unlock £3 character/colouring packs, never £5 AI image packs, Studio orders, or higher-priced packs.
@@ -176,7 +179,7 @@ async function purchase(request, env, url) {
   }
   if (!env.PACKS || !(await env.PACKS.head(keyOf(id)))) return json({ ok: false, id, name, error: 'Your payment went through, but this pack is not uploaded yet. Reply to your Stripe receipt and we will send it.' }, 404);
   const exp = Date.now() + TTL_MS;
-  return json({ ok: true, id, name, url: await signed(env, id, exp), expires: exp });
+  return json({ ok: true, id, name, url: await signed(env, id, exp, sessionId), expires: exp });
 }
 
 /**
@@ -189,15 +192,24 @@ export async function deliverPackOrder(env, session) {
   const res = await purchase(new Request(url), env, url);
   const pack = await res.json();
   if (res.status === 502) throw new Error(pack.error); // couldn't ask Stripe
-  const to = session.customer_details?.email;
+  if (pack.refunded) return { ok: true, action: 'pack_order', refunded: true };
+  const to = isPastOrder(session) ? null : session.customer_details?.email;
   if (pack.ok && to && await sendOrderEmail(env, { session, to, names: [pack.name], path: `/vault/thanks?session_id=${encodeURIComponent(session.id)}` })) {
     return { ok: true, action: 'pack_order' };
   }
-  const why = pack.ok ? 'The email to the buyer was refused. Their address is on the payment in Stripe.' : pack.error;
+  const why = !pack.ok ? pack.error : isPastOrder(session) ? 'An older order came through again. The buyer was not emailed.' : 'The email to the buyer was refused. Their address is on the payment in Stripe.';
   if (!await alertOwner(env, `pack-${session.id}`, 'a £3 pack order needs you', [`Checkout: ${session.id}`, `Item: ${session.client_reference_id || 'not given'}`, why])) {
     throw new Error('the owner could not be alerted about this pack order');
   }
   return { ok: true, action: 'pack_order', needsAttention: true };
+}
+
+/** For "Your keys and orders": { names, path } of a paid £3 pack, or null. */
+export async function packOrderLink(env, session) {
+  if ((session?.payment_link?.id ?? session?.payment_link) !== PACK_LINK_ID || await isRefunded(env, session.id, session)) return null;
+  const url = new URL(`/api/vault/purchase?session_id=${encodeURIComponent(session.id)}`, 'https://www.assetbench.co.uk');
+  const pack = await (await purchase(new Request(url), env, url)).json();
+  return pack.ok ? { names: [pack.name], path: `/vault/thanks?session_id=${encodeURIComponent(session.id)}` } : null;
 }
 
 async function download(request, env, url) {
@@ -206,8 +218,10 @@ async function download(request, env, url) {
   const sig = url.searchParams.get('sig') || '';
   if (!ID.test(id) || !Number.isFinite(exp) || !sig) return new Response('Bad link', { status: 400 });
   if (Date.now() > exp) return new Response('This download link has expired. Open the link from your thank-you page again for a fresh one.', { status: 410 });
-  const want = await hmac(secretOf(env), `pack:${id}:${exp}`);
+  const order = url.searchParams.get('order') || '';
+  const want = await hmac(secretOf(env), `pack:${id}:${exp}${order ? `:${order}` : ''}`);
   if (want.length !== sig.length || want !== sig) return new Response('Bad link', { status: 403 });
+  if (order && await isRefunded(env, order)) return new Response(REFUNDED.error, { status: 410 });
   const obj = env.PACKS ? await env.PACKS.get(keyOf(id)) : null;
   if (!obj) return new Response('Not found', { status: 404 });
   const suffix = id.endsWith('-colouring-page') ? 'ColouringPage.zip' : 'GameReady.zip';
