@@ -54,6 +54,8 @@
   // Workers AI (worker/api/ai.js): the fix plan and plain-English search, on the free daily allowance
   "ai": { "binding": "AI" },
   "kv_namespaces": [{ "binding": "TRIALS", "id": "1bbbbc6dc36f40268430887895a49835" }],
+  // Accounts, passes and exports (migrations/). EU only. Made 26 Dec 2026, empty until launch 1 is deployed.
+  "d1_databases": [{ "binding": "DB", "database_name": "assetbench-accounts", "database_id": "1c25f9b5-d9d7-4677-8c6a-1b78b2835aba", "migrations_dir": "migrations" }],
   // 💷 Paid character packs (21 Nov): the private R2 bucket the £3 downloads come from (worker/packs.js).
   "r2_buckets": [{ "binding": "PACKS", "bucket_name": "assetbench-packs" }],
   // Tool usage (opens + runs + downloads per tool): one Durable Object, so no count is lost (worker/index.js UsageCounter).

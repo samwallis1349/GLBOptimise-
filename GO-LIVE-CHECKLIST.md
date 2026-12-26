@@ -13,14 +13,14 @@ Settings: `NEW_PLANS` = `on`, `PRO_PLANS` not set, `PRO_ON_SALE` = `false` in `s
 
 The owner first:
 - [ ] Business address: `npx wrangler secret put SELLER_ADDRESS --name glboptimise` (a private setting, never in Git; no pass is sold and `npm run deploy` refuses without it). Put the same one in Stripe's public details, which Stripe's own receipts use
-- [ ] Publish the Google app (it's in Testing until then)
+- [x] Google app published: "In production" (owner confirmed, 26 Dec)
 - [ ] Revoke the exposed OpenAI key, then `npx wrangler secret put OPENAI_API_KEY`
 - [ ] Accept Cloudflare's data processing terms in its dashboard, if they aren't already
 - [ ] ICO fee: use the ICO's self-assessment
 - [ ] Accountant confirms 6 years for order and consent records
 
 Needs the owner's yes, in this order:
-1. [ ] **Database:** `npx wrangler d1 create assetbench`, add it to `wrangler.jsonc` as `DB` with `migrations_dir`, then run migrations 0001 to 0005 (they only add). Undo before launch: delete the database. After launch, keep it: it holds people's accounts
+1. [x] **Database:** `assetbench-accounts` made 26 Dec, EU only, migrations 0001 to 0005 run, connected as `DB` in `wrangler.jsonc`, empty (`founder_places` holds its 50 unused places). Undo before launch: remove the `d1_databases` line, then `npx wrangler d1 delete assetbench-accounts`. After launch, keep it: it holds people's accounts
 2. [ ] **Stripe live mode:** product "Asset Bench 7-day pass", £4.99 once; its price ID goes in `wrangler.jsonc` as `PRICE_PASS_7DAY`. Webhook events: `checkout.session.completed`, `checkout.session.async_payment_succeeded`, `checkout.session.expired`, `charge.refunded`, `charge.dispute.created`. Undo: archive the product
 3. [ ] **Wording:** terms, refunds, privacy, the tick box and the pass email. Undo: roll back
 4. [ ] **Deploy:** note the live version first. Undo: see below
