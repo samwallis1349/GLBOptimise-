@@ -39,7 +39,9 @@
     "PRICE_SINGLE_TOOL": "price_1Ulp8eDI4yFTZUk4KtnsEe7W",
     "PRICE_FULL_ACCESS_MONTHLY": "price_1UlpAWDI4yFTZUk4tMg2YP6N",
     "PRICE_LIFETIME": "price_1Ulp9kDI4yFTZUk4jy6JEeum",
-    // Launch 1: the live 7-day pass, £4.99 once (prod_Vsirg9icjGa64c). Not on sale until NEW_PLANS is "on".
+    // Launch 1: the live 7-day pass, £4.99 once (prod_Vsirg9icjGa64c).
+    // NEW_PLANS sells it. Pro and the founder price need PRO_PLANS as well: leave it out until launch 2.
+    "NEW_PLANS": "on",
     "PRICE_PASS_7DAY": "price_1UqxPaDI4yFTZUk4LWuJ2bwk",
     "MAIL_FROM": "Asset Bench <keys@assetbench.co.uk>",
     // Accounts (worker/auth.js). These four are public. Secrets:

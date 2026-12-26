@@ -1,6 +1,6 @@
 import './planChoices.css';
 import { planOffer } from '../config/buyWords.js';
-import { consentBoxHtml } from './consentBox.js';
+import { consentBoxHtml, soldByHtml } from './consentBox.js';
 
 /**
  * The ways to pay (Pro only while the server sells it), each with its full price, renewal and how to cancel beside the button (config/buyWords.js).
@@ -11,7 +11,7 @@ export function planChoicesHtml(sale, { hasPass = false } = {}) {
   const left = Math.max(0, Number(sale?.founderLeft) || 0);
   const item = (id, cls, title) => {
     const o = planOffer(id, left);
-    return `<div class="plan-choice"><h3>${title}</h3><p><b>${o.price}</b></p><ul class="offer-points">${o.points.map((p) => `<li>${p}</li>`).join('')}</ul>${o.consent ? consentBoxHtml(o.consent) : ''}<button type="button" class="btn ${cls}" data-buy="${id}"${id === 'pro-year' && left ? ' data-founder' : ''}${o.consent ? ' disabled' : ''}>${o.button}</button></div>`;
+    return `<div class="plan-choice"><h3>${title}</h3><p><b>${o.price}</b></p><ul class="offer-points">${o.points.map((p) => `<li>${p}</li>`).join('')}</ul>${o.consent ? consentBoxHtml(o.consent) : ''}<button type="button" class="btn ${cls}" data-buy="${id}"${id === 'pro-year' && left ? ' data-founder' : ''}${o.consent ? ' disabled' : ''}>${o.button}</button>${soldByHtml()}</div>`;
   };
   return `<div class="plan-choices">
     ${item('pass', sale?.pro ? 'btn--secondary' : 'btn--primary', hasPass ? 'Add 7 days' : '7-day pass')}

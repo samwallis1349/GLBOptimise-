@@ -102,7 +102,7 @@ test('pass: bought, repeated events count once, expires, extends, refunded', asy
   await s.event('checkout.session.completed', second);
   assert.ok(Math.abs((await s.plan('a')).until - t - 14 * DAY) < 5000);
   await s.event('charge.refunded', { refunded: false, payment_intent: second.payment_intent, customer: second.customer });
-  assert.ok((await s.plan('a')).until > t + 13 * DAY, 'a part refund changes nothing');
+  assert.ok(Math.abs((await s.plan('a')).until - t - 7 * DAY) < 5000, 'a part refund (unused days) ends that pass only');
   await s.event('charge.refunded', { refunded: true, payment_intent: second.payment_intent, customer: second.customer });
   assert.ok(Math.abs((await s.plan('a')).until - t - 7 * DAY) < 5000);
   await s.event('charge.refunded', { refunded: true, payment_intent: first.payment_intent, customer: first.customer });
@@ -261,7 +261,7 @@ test('every page, email and invoice we write takes the seller from one place', a
   const mail = S.mails.at(-1);
   assert.ok(mail.text.includes('1 Test Street') && mail.html.includes(SELLER.name));
   assert.match(mail.text, /doesn’t renew/);
-  assert.match(mail.text, /lose your 14-day right to cancel once it starts/);
+  assert.match(mail.text, /cancel within 14 days of buying it, we’ll refund any days you haven’t used\. You keep/);
   assert.match(mail.text, /complaint/);
   const { text, html } = withSeller({ text: 'Hello', html: '<p>Hello</p>' });
   assert.ok(text.includes(SELLER.name) && html.includes(SELLER.name));
@@ -330,7 +330,7 @@ test('the pass: no sale without the tick; the exact words are saved and confirme
   assert.equal(kept.words, CONSENT.pass); assert.equal(kept.payment, co.payment_intent); assert.equal(kept.account, 'a');
   assert.doesNotMatch(JSON.stringify(kept), /example\.org/);
   assert.deepEqual(subjects(s), ['Your 7-day pass has started']);
-  assert.match(s.S.mails[0].text, /£4\.99 once[^]*accepted that you lose your 14-day right to cancel/);
+  assert.match(s.S.mails[0].text, /£4\.99 once[^]*asked us to start your pass straight away/);
 });
 
 test('Pro: no plan is sold while emails can’t be sent; the welcome has the full details; a failed email is retried', async () => {

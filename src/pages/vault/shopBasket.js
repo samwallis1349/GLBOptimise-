@@ -4,6 +4,7 @@
  * and unified multi-item Stripe Checkout via POST /api/basket/checkout.
  */
 import { CONSENT } from '../../shared/config/buyWords.js';
+import { soldByHtml } from '../../shared/components/consentBox.js';
 import { MERCH } from './vaultCatalog.js';
 
 const STORAGE_KEY = 'ab_shop_basket_v1';
@@ -360,6 +361,7 @@ function createBasketDrawer(root) {
         <button type="button" class="shp-basket__checkout" data-basket-checkout ${checkingOut || (hasDigital && !digitalConsent) ? 'disabled' : ''}>
           ${checkingOut ? 'Starting Stripe Checkout…' : `🔒 Pay £${total.toFixed(2)}`}
         </button>
+        ${soldByHtml()}
       ` : `
         <button type="button" class="shp-basket__checkout" data-basket-download-free>
           ⬇ Download All ${freeItems.length} Free Item${freeItems.length === 1 ? '' : 's'}

@@ -242,12 +242,14 @@ export async function syncSubscription(env, id, now = Date.now()) {
 }
 
 // ── Webhook ──
+/** Any refund ends the pass it paid for: a buyer who cancels gets back only the days they haven't used. */
+const endPass = async (env, o, now) => Boolean(await env.DB.prepare('UPDATE passes SET refunded_at = COALESCE(refunded_at, ?2) WHERE payment_intent = ?1 RETURNING session_id').bind(idOf(o.payment_intent) ?? '', now).first());
+
 /** A full refund (or a dispute) ends what that payment bought, at once. False when it wasn't one of these plans. */
 async function paymentTakenBack(env, o, now, disputed = false) {
   const pi = idOf(o.payment_intent);
   if (!pi) return false;
-  const pass = await env.DB.prepare('UPDATE passes SET refunded_at = COALESCE(refunded_at, ?2) WHERE payment_intent = ?1 RETURNING session_id').bind(pi, now).first();
-  if (pass) return true;
+  if (await endPass(env, o, now)) return true;
   const customer = idOf(o.customer) ?? idOf((await stripe(env, 'GET', path('payment_intents', pi)).catch((e) => { if (e.status === 404) return null; throw e; }))?.customer);
   const known = customer && await env.DB.prepare('SELECT user_id FROM billing_customers WHERE customer_id = ?1').bind(customer).first();
   if (!known) return false;
@@ -353,7 +355,7 @@ export async function planEvent(env, event) {
       return true;
     }
     case 'charge.refunded':
-      return o.refunded ? paymentTakenBack(env, o, now) : false;
+      return o.refunded ? paymentTakenBack(env, o, now) : endPass(env, o, now);
     case 'charge.dispute.created':
       return paymentTakenBack(env, o, now, true);
     default:

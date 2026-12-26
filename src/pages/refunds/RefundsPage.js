@@ -40,7 +40,8 @@ export function render(container) {
       <h2>Refunds at a glance</h2>
       <ul>
         ${PRO_ON_SALE ? '<li><strong>First Pro payment:</strong> full refund if you ask within 14 days.</li><li><strong>Yearly Pro renewal:</strong> 14 days to change your mind, less the days used.</li>' : ''}
-        <li><strong>7-day pass, downloads and licence keys:</strong> no change-of-mind refund once they’ve started or been delivered, if you asked for them straight away.</li>
+        <li><strong>7-day pass:</strong> cancel within 14 days of buying it and we’ll refund the days you haven’t used.</li>
+        <li><strong>Downloads and licence keys:</strong> no change-of-mind refund once they’ve started or been delivered, if you asked for them straight away.</li>
         <li><strong>Merchandise:</strong> 14 days to cancel after it arrives.</li>
         <li><strong>Anything faulty or not as described:</strong> we’ll put it right, whatever you bought.</li>
       </ul>
@@ -50,9 +51,9 @@ export function render(container) {
 
       <h2 id="pass">7-day pass</h2>
       <p>
-        You normally have 14 days to cancel something you buy online. The pass starts as soon as you’ve paid, so we ask you to
-        tick a box first. By ticking it you ask us to start straight away and accept that you lose the right to cancel once it
-        starts. We confirm this by email. You keep your rights if the pass doesn’t work.
+        You can cancel a pass within 14 days of buying it. We’ll refund the days you haven’t used. Email us to cancel.
+        The pass starts as soon as you’ve paid, so we ask you to tick a box first to say that’s what you want. We confirm it by
+        email. You keep your rights if the pass doesn’t work.
       </p>
 
       <h2 id="downloads">Shop downloads</h2>
@@ -95,7 +96,7 @@ export function render(container) {
       <h2>How refunds are paid</h2>
       <p>
         Refunds go back to the card or account you paid with. When we refund a payment in full, what it paid for stops: the
-        pass${PRO_ON_SALE ? ', Pro' : ''}, licence key or download link.
+        pass${PRO_ON_SALE ? ', Pro' : ''}, licence key or download link. A pass you cancel also stops when we refund the unused days.
       </p>
 
       <h2>Contact</h2>

@@ -1,5 +1,5 @@
 import { planOffer } from '../../shared/config/buyWords.js';
-import { consentBoxHtml, needsConsent } from '../../shared/components/consentBox.js';
+import { consentBoxHtml, needsConsent, soldByHtml } from '../../shared/components/consentBox.js';
 import { FULL_ACCESS_PRODUCT_ID, LICENSE_MACHINE_LIMIT, MY_ORDERS_URL, PAYPAL_ON, TEAM_PRODUCT_ID } from '../../shared/config/billing.js';
 import { FREE_ALLOWANCES, PRO_ON_SALE, SALE } from '../../shared/config/pricing.js';
 import { buyPlan, currentUser, loadUser, onAccountChange, plansOnSale } from '../../services/AccountService.js';
@@ -193,6 +193,7 @@ function buyPanel(onChange) {
     card.querySelector('.plan-card__cta').textContent = o.button;
   };
   details(pass, 'pass');
+  for (const card of [pass, pro]) card.querySelector('.plan-card__cta').insertAdjacentHTML('afterend', soldByHtml());
 
   const terms = document.createElement('div');
   terms.className = 'plan-card__billing';

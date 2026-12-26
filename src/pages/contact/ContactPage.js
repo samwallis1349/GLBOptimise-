@@ -80,4 +80,5 @@ export function render(container) {
   });
 
   container.appendChild(section);
+  if (location.hash === '#seller') setTimeout(() => { section.querySelector('#seller').scrollIntoView({ block: 'center' }); button.isConnected && button.focus({ preventScroll: true }); }, 60); // from the terms, checkouts and emails
 }

@@ -6188,6 +6188,8 @@ button.plan-card__cta:disabled { opacity: 0.6; cursor: default; }
 
 /* The tick box and price details beside a buy button (shared/components/consentBox.js, config/buyWords.js) */
 .consent-box { display: flex; gap: 10px; align-items: flex-start; font-size: 14px; line-height: 1.45; text-align: left; cursor: pointer; }
+.sold-by { margin: 0; font-size: 13px; line-height: 1.45; text-align: center; color: var(--text-secondary); }
+.sold-by a { color: inherit; text-decoration: underline; }
 .consent-box input { flex: none; width: 20px; height: 20px; margin: 0; }
 .offer-points { margin: 0; padding-left: 18px; display: grid; gap: 4px; font-size: 14px; line-height: 1.45; text-align: left; }
 

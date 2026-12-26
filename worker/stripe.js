@@ -835,7 +835,7 @@ export async function handleResendKeys(request, env, { orderLink } = {}) {
       ...(keys.length ? [`Your licence keys:\n\n${keys.join('\n')}\n\nPaste one into any Asset Bench tool's licence box, or on ${SITE}/pricing.`] : []),
       ...(orders.length ? [`Your orders and downloads:\n\n${orders.join('\n\n')}\n\nEach download link on those pages works for 24 hours. Open the page again for a new one.`] : []),
     ];
-    const sent = await sendMail(env, { id: `again-${crypto.randomUUID()}`, to: email, subject: 'Your Asset Bench keys and orders', text: `${parts.join('\n\n\n')}\n\nDidn't ask for this? You can ignore it.` });
+    const sent = await sendMail(env, { id: `again-${crypto.randomUUID()}`, purchase: true, to: email, subject: 'Your Asset Bench keys and orders', text: `${parts.join('\n\n\n')}\n\nDidn't ask for this? You can ignore it.` });
     if (!sent) console.error('keys and orders email refused');
   } catch (e) {
     console.error('keys and orders email failed:', e.message);

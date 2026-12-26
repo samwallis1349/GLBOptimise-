@@ -4,7 +4,7 @@ import { CONSENT } from '../../shared/config/buyWords.js';
 import { DESKTOP_PRICE_LABEL } from '../../shared/config/desktopCatalog.js';
 import { TOOL_PRICE_LABEL } from '../../shared/config/toolProducts.js';
 import { getToolById } from '../../shared/config/tools.js';
-import { consentBoxHtml, needsConsent } from '../../shared/components/consentBox.js';
+import { consentBoxHtml, needsConsent, soldByHtml } from '../../shared/components/consentBox.js';
 import { ASSETS } from '../vault/vaultCatalog.js';
 import { plansOnSale } from '../../services/AccountService.js';
 import { loadLiveListings, PACK_PRICE } from '../vault/liveListings.js';
@@ -57,6 +57,7 @@ export async function render(container) {
     <ul class="offer-points">${item.points.map((p) => `<li>${esc(p)}</li>`).join('')}</ul>
     ${item.consent ? consentBoxHtml(item.consent) : ''}
     <button type="button" class="btn btn--primary" data-pay style="min-height:48px;justify-content:center">Pay ${esc(item.price)}</button>
+    ${soldByHtml()}
     <p data-msg role="status" aria-live="polite" style="margin:0"></p>
     <p class="text-secondary" style="margin:0">You pay on Stripe’s secure page. No account needed. See the <a href="/terms">terms</a> and <a href="/refunds">refund policy</a>.</p>
   </div>`;
