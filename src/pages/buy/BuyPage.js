@@ -6,6 +6,7 @@ import { TOOL_PRICE_LABEL } from '../../shared/config/toolProducts.js';
 import { getToolById } from '../../shared/config/tools.js';
 import { consentBoxHtml, needsConsent } from '../../shared/components/consentBox.js';
 import { ASSETS } from '../vault/vaultCatalog.js';
+import { plansOnSale } from '../../services/AccountService.js';
 import { loadLiveListings, PACK_PRICE } from '../vault/liveListings.js';
 
 /**
@@ -34,16 +35,20 @@ export async function render(container) {
   const pack = params.get('pack');
   if (pack) await loadLiveListings();
   const asset = pack ? ASSETS.find((a) => a.id === pack) : null;
-  const item = asset
+  const wanted = (params.get('plan') || '').toLowerCase();
+  const fromExtension = params.get('from') === 'extension';
+  // the server refuses these too once the pass is on sale (worker/stripe.js)
+  const ended = !asset && !/desktop|windows/.test(wanted) && !(fromExtension && /tool/.test(wanted)) && (await plansOnSale().catch(() => null))?.on;
+  const item = ended ? null : asset
     ? { title: asset.name, price: `£${Number(asset.price ?? PACK_PRICE).toFixed(2)}`, points: ['The full pack, as a ZIP to download.', 'It doesn’t renew.'], consent: CONSENT.download }
-    : planItem((params.get('plan') || '').toLowerCase(), params.get('tool'), params.get('from') === 'extension');
+    : planItem(wanted, params.get('tool'), fromExtension);
 
   const section = document.createElement('section');
   section.className = 'section container';
   container.replaceChildren(section);
   const head = '<div class="tool-page__header"><div><h1 class="tool-page__title">Check your order</h1></div></div>';
   if (!item) {
-    section.innerHTML = `${head}<div class="panel info-page"><p>That isn’t on sale any more. See <a href="/pricing">plans</a> or the <a href="/shop">Shop</a>.</p></div>`;
+    section.innerHTML = `${head}<div class="panel info-page"><p>That isn’t on sale any more. Keys already bought keep working. See <a href="/pricing">plans</a> or the <a href="/shop">Shop</a>.</p></div>`;
     return;
   }
   section.innerHTML = `${head}<div class="panel info-page" style="max-width:560px;display:grid;gap:14px">

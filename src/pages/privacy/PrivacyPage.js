@@ -472,7 +472,7 @@ export function render(container) {
       </p>
       <ul>
         <li>this month’s export count, under a scrambled code of your email address, until the month ends, so free exports can’t be reset</li>
-        <li>a used founder place, under a random number</li>
+        ${PRO_ON_SALE ? '<li>a used founder place, under a random number</li>' : ''}
         <li>licence keys, which keep working</li>
         <li>records of what you agreed to when you paid, and Shop orders</li>
         <li>payment records at Stripe</li>
