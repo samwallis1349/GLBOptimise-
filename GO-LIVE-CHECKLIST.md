@@ -2,7 +2,7 @@
 
 Names only. Never write a secret in this file.
 
-## Live now: Launch 1 (26 Dec 2026, version `887d15eb-100c-4a26-b588-81577fe0cb22`)
+## Live now: Launch 1 (26 Dec 2026, version `dfe93d28-fa90-4f53-a5b8-775a2d2c215e`)
 - [x] Webhook fix, order delivery, Shop delivery fix, the three privacy fixes
 - [x] No new monthly plans, no "All sales are final", paid game submissions paused
 - [x] Seven free Shop packs restored (git ignores ZIP files, so the clean copy had been deployed without them)
