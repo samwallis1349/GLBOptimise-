@@ -16,7 +16,7 @@
     theme: 'pine',
     timerMode: 'both',
     promoCode: 'BF10',
-    stripeUrl: 'https://buy.stripe.com/aFafZhcTTazS2bH5kVaVa08?prefilled_promo_code=BF10',
+    stripeUrl: '/pricing',
     bfSeconds: 1 * 86400 + 6 * 3600 + 28 * 60 + 44,
     xmasSeconds: 29 * 86400 + 11 * 3600 + 54 * 60 + 9,
     sharedSeconds: 2 * 86400 + 5 * 3600 + 42 * 60 + 18,
