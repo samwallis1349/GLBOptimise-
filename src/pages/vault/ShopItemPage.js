@@ -197,7 +197,7 @@ function renderMapPage(container, item) {
           <dl class="shp-item__specs">
             ${specs.map(([k, v]) => `<div><dt>${esc(label(k))}</dt><dd>${k === 'viewingAngle' || k === 'view' ? `<strong>${esc(v)}</strong>` : esc(v)}</dd></div>`).join('')}
             ${item.license ? `<div><dt>Licence</dt><dd>${esc(item.license)}</dd></div>` : ''}
-            <div><dt>Delivery</dt><dd>${isFree ? 'Instant ZIP download' : 'Download link straight after payment (valid 24 hours)'}</dd></div>
+            <div><dt>Delivery</dt><dd>${isFree ? 'Instant ZIP download' : 'Download straight after payment. We also email you a link to download it again'}</dd></div>
           </dl>
           ${Array.isArray(item.tags) && item.tags.length ? `<p class="shp-item__hint">${item.tags.map((t) => `#${esc(t)}`).join(' ')}</p>` : ''}
           <div class="shp-item__actions">
@@ -631,7 +631,7 @@ function renderImagePack(container, p) {
             <div><dt>Themes</dt><dd>${esc(p.themes.join(' · '))}</dd></div>
             <div><dt>Content</dt><dd>AI generated content · hand-checked (no logos or watermarks in ZIP)</dd></div>
             <div><dt>Licence</dt><dd>Commercial use · no reselling the images as they are</dd></div>
-            <div><dt>Delivery</dt><dd>Download link straight after payment (valid 24 hours)</dd></div>
+            <div><dt>Delivery</dt><dd>Download straight after payment. We also email you a link to download it again</dd></div>
           </dl>
           <div class="shp-item__actions">
             <button type="button" class="vlt-btn vlt-btn--gold" data-buy-now>🔒 Buy now · ${esc(priceLabel)}</button>
@@ -838,7 +838,7 @@ function renderCharacterKit(container, item) {
             <div><dt>Engines</dt><dd>${esc(s.compatibility || 'Unity, Unreal 5, Godot 4, Blender, Three.js')}</dd></div>
             <div><dt>Content</dt><dd>AI generated (AI-assisted 3D, finished by seller)</dd></div>
             <div><dt>Licence</dt><dd>${esc(s.licenceTerms || 'Commercial use · no resale')}</dd></div>
-            <div><dt>Delivery</dt><dd>Signed ZIP download straight after Stripe checkout (valid 24 hours)</dd></div>
+            <div><dt>Delivery</dt><dd>Download straight after payment. We also email you a link to download it again</dd></div>
           </dl>
           <div class="shp-item__actions">
             <button type="button" class="vlt-btn vlt-btn--gold" data-buy-now>🔒 Buy now · ${esc(priceLabel)}</button>

@@ -34,25 +34,43 @@ export async function sendMail(env, { id, to, subject, text, html }) {
 
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (ch) => `&#${ch.charCodeAt(0)};`);
 
+/** Buyers from before order emails existed are never emailed out of the blue, even if Stripe repeats an old event. */
+const EMAILS_SINCE = Date.UTC(2026, 11, 26, 13, 23);
+export const isPastOrder = (session) => Number(session?.created) * 1000 < EMAILS_SINCE;
+
 /** The buyer's "here's your order" email, with a link to the page that has it. Same answers as sendMail. */
-export function sendOrderEmail(env, { session, to, names, path, days = null }) {
+export function sendOrderEmail(env, { session, to, names, path, note = '' }) {
   const link = `${env.SITE_URL || SITE}${path}`;
   const total = `£${((Number(session.amount_total) || 0) / 100).toFixed(2)}`;
-  const until = days && new Date(Date.now() + days * 86400_000).toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'Europe/London' });
-  const help = `${until ? `The link works until ${until}. ` : ''}If something is missing or doesn't work, reply to this email.`;
+  const help = "Keep this email: the link opens your order again later. If something is missing or doesn't work, reply to it.";
   return sendMail(env, {
     id: `order-${session.id}`,
     to,
     subject: 'Your Asset Bench order',
-    text: `Thanks for your order. You paid ${total}.\n\n${names.map((n) => `- ${n}`).join('\n')}\n\nOpen your order:\n${link}\n\n${help}`,
+    text: `Thanks for your order. You paid ${total}.\n\n${names.map((n) => `- ${n}`).join('\n')}\n\nOpen your order:\n${link}\n\n${note ? `${note}\n\n` : ''}${help}`,
     html: `<div style="font-family:Segoe UI,Arial,sans-serif;max-width:520px;margin:auto;color:#15132b">
       <h2 style="margin:0 0 12px">Thanks for your order</h2>
       <p>You paid ${total}.</p>
       <ul>${names.map((n) => `<li>${esc(n)}</li>`).join('')}</ul>
       <p><a href="${esc(link)}" style="display:inline-block;background:#6d28d9;color:#fff;padding:12px 18px;text-decoration:none;font-weight:700">Open your order</a></p>
+      ${note ? `<p>${esc(note)}</p>` : ''}
       <p>${help}</p></div>`,
   });
 }
+
+// ── Refunds ──
+export const ORDER_TTL_S = 6 * 366 * 86400; // orders are kept 6 years (placeholder until the accountant confirms)
+const refundKey = (sessionId) => `order-refunded:${sessionId}`;
+export const markRefunded = (env, sessionId) => env.TRIALS.put(refundKey(sessionId), '1', { expirationTtl: ORDER_TTL_S });
+
+/** True once a payment was refunded in full. `session` may carry payment_intent.latest_charge, which is checked too. */
+export async function isRefunded(env, sessionId, session = null) {
+  if (env.TRIALS && await env.TRIALS.get(refundKey(sessionId))) return true;
+  if (session?.payment_intent?.latest_charge?.refunded !== true) return false;
+  if (env.TRIALS) await markRefunded(env, sessionId);
+  return true;
+}
+export const REFUNDED = { ok: false, refunded: true, error: 'This order was refunded, so its downloads are no longer available.' };
 
 /**
  * Logs a paid order that needs a person, and emails the owner once per `id`. Never throws; returns false if the email

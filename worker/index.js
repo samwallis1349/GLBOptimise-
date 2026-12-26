@@ -41,9 +41,9 @@ import { handleAccount } from './account.js';
 import { cleanUpExports, handleExports } from './exports.js';
 import { addStep, countStep, readSteps, sumSteps } from './steps.js';
 import { BROWSER_STEPS } from '../src/shared/config/steps.js';
-import { deliverBasketOrder, handleBasketApi } from './basketCheckout.js';
-import { deliverShopOrder, handleShopOrdersApi } from './shopOrders.js';
-import { deliverPackOrder, PACK_LINK_ID } from './packs.js';
+import { basketOrderLink, deliverBasketOrder, handleBasketApi, markShopRefund } from './basketCheckout.js';
+import { deliverShopOrder, handleShopOrdersApi, shopOrderLink } from './shopOrders.js';
+import { deliverPackOrder, PACK_LINK_ID, packOrderLink } from './packs.js';
 import { handleApiBillingEvent, isApiProduct } from './api/billing.js';
 import { handleVaultApi, serveVault, serveShop, serveSitemap } from './vault.js';
 import { handleDesktopApi } from './desktop.js';
@@ -1129,7 +1129,7 @@ const SECURITY_HEADERS = {
 };
 
 // INF-01: Nightly backup of critical KV records (licences, API keys, sales, subscribers, newsroom, games) to private R2.
-const BACKUP_PREFIXES = ['lic:', 'licsub:', 'licpi:', 'liccus:', 'licsession:', 'apikey:', 'apiuse:', 'site-sale:', 'subscriber:', 'newsroom:', 'games:'];
+const BACKUP_PREFIXES = ['basket-order:', 'lic:', 'licsub:', 'licpi:', 'liccus:', 'licsession:', 'apikey:', 'apiuse:', 'site-sale:', 'subscriber:', 'newsroom:', 'games:'];
 const BACKUP_RETENTION_DAYS = 30;
 
 export async function backupCriticalKv(env, now = new Date()) {
@@ -1214,6 +1214,7 @@ async function route(request, env, ctx) {
       onBasketPaid: deliverBasketOrder,
       isPackLink: (session) => (session.payment_link?.id ?? session.payment_link) === PACK_LINK_ID,
       onPackPaid: deliverPackOrder,
+      onShopRefund: markShopRefund,
       onShopOrderPaid: deliverShopOrder,
       onGameSubmissionPaid: async (e, id, session) => {
         if (!await markGameSubmissionPaid(e, id, session)) throw new Error(`Paid game ${id} was not found`);
@@ -1224,7 +1225,7 @@ async function route(request, env, ctx) {
   if (pathname.startsWith('/api/auth/')) return handleAuth(request, env);
   if (pathname === '/api/exports' || pathname.startsWith('/api/exports/')) return handleExports(request, env);
   if (pathname === '/api/account' || pathname.startsWith('/api/account/')) return handleAccount(request, env);
-  if (pathname === '/api/licence/resend') return handleResendKeys(request, env);
+  if (pathname === '/api/licence/resend') return handleResendKeys(request, env, { orderLink: async (e, s) => await basketOrderLink(e, s) ?? await packOrderLink(e, s) ?? await shopOrderLink(e, s) });
   { const m = pathname.match(/^\/api\/licenses\/(activate|validate|deactivate|spend)$/); if (m) return handleLicenses(request, env, m[1]); }
   if (pathname === '/go/tripo') {
     ctx.waitUntil(bump(env, 'tripo_go'));

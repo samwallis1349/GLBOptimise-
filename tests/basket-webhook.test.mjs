@@ -66,7 +66,7 @@ test('the link in that email gives a working download', async () => {
   env.fetch = async (url, init) => (String(url).includes('/checkout/sessions/cs_live_basket') ? Response.json(event().data.object) : resend(url, init));
   const got = await (await worker.fetch(new Request(`${link.origin}/api/basket/result${link.search}`), env, { waitUntil() {} })).json();
   assert.equal(got.paid, true);
-  assert.match(got.items[0].downloadUrl, /^\/api\/vault\/pack-download\?id=funny-tinkerer&exp=\d+&sig=/);
+  assert.match(got.items[0].downloadUrl, /^\/api\/vault\/pack-download\?id=funny-tinkerer&exp=\d+&order=cs_live_basket1234567890&sig=/);
 });
 
 test('a paid basket we have no record of is retried, logged and the owner is told once', async (t) => {
@@ -104,7 +104,9 @@ test('a refused address, a missing file or something to post by hand alerts the 
   quiet(t);
   const refused = site({ mail: (e) => (e.to[0] === 'buyer@example.com' ? 422 : 200) });
   refused.m.set(`basket:${REF}`, basket());
-  assert.deepEqual(await (await post(refused.env, event())).json(), { ok: true, action: 'basket_order', needsAttention: true });
+  assert.equal((await post(refused.env, event())).status, 500, 'Stripe tries again');
+  assert.equal((await post(refused.env, event())).status, 500);
+  assert.equal(refused.sent.filter((x) => /needs you/.test(x.subject)).length, 1, 'the owner is told once');
   assert.match(refused.sent[0].text, /email to the buyer was refused/);
 
   const other = site({ zip: false });

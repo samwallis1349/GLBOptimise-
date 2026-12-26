@@ -40,7 +40,7 @@ import { bump } from './api/stats.js';
 import { newPlansOn, planEvent } from './accountPlans.js';
 import { EXTENSIONS } from '../src/shared/config/extensions.js';
 import { claimEvent, failEvent, finishEvent } from './stripeEvents.js';
-import { alertOwner, mailSender } from './orderMail.js';
+import { alertOwner, isPastOrder, mailSender, sendMail } from './orderMail.js';
 
 const STRIPE_API = 'https://api.stripe.com/v1';
 const RESEND_API = 'https://api.resend.com/emails';
@@ -579,7 +579,7 @@ export async function handleStripeWebhook(request, env, deliver = {}) {
 }
 
 /** Does what one verified event asks for. Throws if it couldn't, and is safe to run again after that. */
-async function deliverStripeEvent(env, event, { onBasketPaid, isPackLink, onPackPaid, onShopOrderPaid, onGameSubmissionPaid, onPipelinePassPaid }) {
+async function deliverStripeEvent(env, event, { onBasketPaid, isPackLink, onPackPaid, onShopRefund, onShopOrderPaid, onGameSubmissionPaid, onPipelinePassPaid }) {
   if (await planEvent(env, event)) return { ok: true, action: 'account_plan' }; // passes and Pro belong to accounts, not keys
   const o = event.data?.object ?? {};
   const at = Number(event.created) || null;
@@ -619,7 +619,7 @@ async function deliverStripeEvent(env, event, { onBasketPaid, isPackLink, onPack
         return { ok: true, action: 'needs_attention' };
       }
       const { key, record } = await licenceForSession(env, o);
-      if (!record.emailed && await emailKey(env, o.customer_details?.email, key, record)) {
+      if (!record.emailed && !isPastOrder(o) && await emailKey(env, o.customer_details?.email, key, record)) {
         record.emailed = true;
         await writeRecord(env, await sha256(key), record);
       }
@@ -640,6 +640,7 @@ async function deliverStripeEvent(env, event, { onBasketPaid, isPackLink, onPack
     case 'charge.refunded': {
       if (!o.refunded) return { ok: true, ignored: 'partial refund' }; // only a full refund takes the key away
       const hash = await licenceHashForPayment(env, o);
+      if (!hash && onShopRefund && await onShopRefund(env, o)) return { ok: true, action: 'shop_refund' };
       const subscription = hash ? (await env.TRIALS.get(recKey(hash), 'json'))?.subscription : null;
       if (subscription && await refundsOldPeriod(env, subscription, o)) return { ok: true, ignored: 'earlier period' };
       // a subscription that keeps renewing works again from its next payment; a one-off refund is final
@@ -763,11 +764,12 @@ export async function handleLicenses(request, env, action) {
  * every key again (keys are re-derived from the sessions, so no emails are stored here). Always answers the same,
  * so it can't be used to find out who bought. Limited to 5 a hour per network and 3 per email.
  */
-export async function handleResendKeys(request, env) {
+export async function handleResendKeys(request, env, { orderLink } = {}) {
   if (request.method !== 'POST') return json({ error: 'Method not allowed' }, 405);
-  if (!env.RESEND_API_KEY || !env.STRIPE_SECRET_KEY || !env.TRIALS) return json({ ok: false, error: 'Key emails are not set up yet - contact us and we\'ll send your key.' }, 503);
+  if (!mailSender(env) || !env.STRIPE_SECRET_KEY || !env.TRIALS) return json({ ok: false, error: 'These emails are not set up yet. Contact us and we\'ll send your order.' }, 503);
   const body = await request.json().catch(() => ({}));
-  const email = String(body?.email ?? '').trim().toLowerCase();
+  const typed = String(body?.email ?? '').trim();
+  const email = typed.toLowerCase();
   if (!/^[^\s@]{1,64}@[^\s@]{1,190}\.[a-z]{2,}$/.test(email)) return json({ ok: false, error: 'Enter the email address you bought with.' }, 400);
   const limit = async (name, max) => {
     const k = `resend:${name}:${await sha256(name === 'ip' ? request.headers.get('CF-Connecting-IP') || 'local' : email)}`;
@@ -777,27 +779,32 @@ export async function handleResendKeys(request, env) {
     return true;
   };
   if (!await limit('ip', 5) || !await limit('email', 3)) return json({ ok: false, error: 'Too many requests - try again in an hour.' }, 429);
-  const done = json({ ok: true, message: 'If that email has bought from Asset Bench, its keys are on their way. Check your spam folder too.' });
-  let list;
-  try { list = await stripe(env, 'GET', `/checkout/sessions?status=complete&limit=50&customer_details[email]=${encodeURIComponent(email)}`); } catch { return done; }
-  const found = [];
-  for (const s of list.data ?? []) {
-    if (!paid(s) || !await resolveSessionPlan(env, s)) continue;
-    const { key, record } = await licenceForSession(env, s);
-    found.push({ key, record });
+  const done = json({ ok: true, message: 'If that email has bought from Asset Bench, its keys and downloads are on their way. Check your spam folder too.' });
+  const sessions = new Map();
+  try {
+    for (const e of new Set([typed, email])) { // Stripe may match the address exactly as it was typed at checkout
+      const list = await stripe(env, 'GET', `/checkout/sessions?status=complete&limit=50&customer_details[email]=${encodeURIComponent(e)}&expand[]=data.payment_intent.latest_charge`);
+      for (const s of list.data ?? []) sessions.set(s.id, s);
+    }
+    const keys = [];
+    const orders = [];
+    for (const s of sessions.values()) {
+      if (!paid(s) || String(s.customer_details?.email ?? '').trim().toLowerCase() !== email) continue;
+      const order = orderLink && await orderLink(env, s);
+      if (order) { orders.push(`${order.names.join(', ')}: ${env.SITE_URL || SITE}${order.path}`); continue; }
+      if (s.metadata?.source === 'shop_basket' || s.metadata?.kind || !await resolveSessionPlan(env, s)) continue;
+      const { key, record } = await licenceForSession(env, s);
+      keys.push(`${STRIPE_PLANS[record.plan].name}${record.tool ? ` (${record.tool})` : ''}: ${key}${record.status === 'active' ? '' : ` - ${record.status}`}`);
+    }
+    if (!keys.length && !orders.length) return done;
+    const parts = [
+      ...(keys.length ? [`Your licence keys:\n\n${keys.join('\n')}\n\nPaste one into any Asset Bench tool's licence box, or on ${SITE}/pricing.`] : []),
+      ...(orders.length ? [`Your orders and downloads:\n\n${orders.join('\n\n')}\n\nEach download link on those pages works for 24 hours. Open the page again for a new one.`] : []),
+    ];
+    const sent = await sendMail(env, { id: `again-${crypto.randomUUID()}`, to: email, subject: 'Your Asset Bench keys and orders', text: `${parts.join('\n\n\n')}\n\nDidn't ask for this? You can ignore it.` });
+    if (!sent) console.error('keys and orders email refused');
+  } catch (e) {
+    console.error('keys and orders email failed:', e.message);
   }
-  if (!found.length) return done;
-  const lines = found.map(({ key, record }) => `${STRIPE_PLANS[record.plan].name}${record.tool ? ` (${record.tool})` : ''}: ${key}${record.status === 'active' ? '' : ` - ${record.status}`}`);
-  await (env.fetch ?? fetch)(RESEND_API, {
-    method: 'POST',
-    headers: { Authorization: `Bearer ${env.RESEND_API_KEY}`, 'Content-Type': 'application/json' },
-    body: JSON.stringify({
-      from: env.MAIL_FROM || 'Asset Bench <keys@assetbench.co.uk>',
-      to: [email],
-      subject: 'Your Asset Bench licence keys',
-      text: `Here are the licence keys bought with this email:\n\n${lines.join('\n')}\n\nPaste one into any Asset Bench tool's licence box, or on ${SITE}/pricing.\n\nDidn't ask for this? You can ignore it.`,
-      html: `<div style="font-family:Segoe UI,Arial,sans-serif;max-width:520px;margin:auto;color:#15132b"><h2>Your Asset Bench licence keys</h2><ul>${lines.map((l) => `<li style="margin:6px 0;font-family:Consolas,monospace">${l.replace(/[<>&]/g, '')}</li>`).join('')}</ul><p>Paste one into any Asset Bench tool's licence box, or on the <a href="${SITE}/pricing">Pricing page</a>.</p><p style="color:#6b6790;font-size:13px">Didn't ask for this? You can ignore it.</p></div>`,
-    }),
-  }).catch(() => {});
   return done;
 }

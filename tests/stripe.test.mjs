@@ -118,7 +118,7 @@ test('thank-you page waits for an unpaid session', async () => {
 });
 
 test('lost key: emails every paid key for that address, same answer either way, rate limited', async () => {
-  const s1 = { id: 'cs_test_lost0000000001', payment_status: 'paid', metadata: { plan: 'allaccess' }, livemode: false };
+  const s1 = { id: 'cs_test_lost0000000001', payment_status: 'paid', metadata: { plan: 'allaccess' }, customer_details: { email: 'found@example.com' }, livemode: false };
   const calls = [];
   const f = async (url, init = {}) => { calls.push({ url, init }); if (url.includes('resend.com')) return new Response('{}'); if (url.includes('customer_details')) return Response.json({ data: url.includes('found%40') ? [s1, { id: 'cs_test_unpaid0000002', payment_status: 'unpaid', metadata: { plan: 'tool' } }] : [] }); return Response.json({}); };
   const env = envOf({ fetch: f });

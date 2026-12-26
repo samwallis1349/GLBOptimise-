@@ -93,8 +93,8 @@ export const LICENSE_MACHINE_LIMIT = 2;
 /** Where customers find a lost key (it's on their Stripe receipt), see receipts and manage Team (pages/keys/KeysPage.js). */
 export const MY_ORDERS_URL = '/keys';
 
-/** The "email me my keys" form on /keys (needs RESEND_API_KEY on the Worker). Off: the key is on Stripe's receipt. */
-export const KEY_EMAILS = false;
+/** The "email me my keys and downloads" form on /keys (needs AUTH_RESEND_API_KEY on the Worker). */
+export const KEY_EMAILS = true;
 
 /** Stripe's customer portal login (invoices, card, cancelling Team). Set once the portal is switched on in Stripe. */
 export const STRIPE_PORTAL_URL = '';

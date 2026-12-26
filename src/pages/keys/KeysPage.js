@@ -15,19 +15,19 @@ export function render(container) {
   section.innerHTML = `
     <div class="tool-page__header"><div>
       <h1 class="tool-page__title">Your keys and orders</h1>
-      <p class="tool-page__description">Find a licence key, get a receipt, or manage your subscription</p>
+      <p class="tool-page__description">Find a licence key, download an order again, or manage your subscription</p>
     </div></div>
     <div class="panel info-page">
       <h2>Find your licence key</h2>
       <p>Bought the 7-day pass or Pro? There’s no key: it’s on <a href="/account">your account</a>.</p>
       <p>Your key is printed on the receipt Stripe emailed you when you bought, under <strong>Licence key</strong>. Search your inbox for <strong>${APP_NAME}</strong> or <strong>Stripe</strong> (check spam too). Full Access and Team keys are on every monthly invoice as well.</p>
       ${KEY_EMAILS ? `
-      <h2>Email me my keys</h2>
-      <p>Enter the email address you bought with. We'll email every ${APP_NAME} key bought with it.</p>
+      <h2>Email me my keys and downloads</h2>
+      <p>Enter the email address you bought with. We'll email the ${APP_NAME} licence keys and Shop orders bought with it, with links to download again.</p>
       <form class="keys-form" data-el="form">
         <label class="visually-hidden" for="keys-email">Email address</label>
         <input id="keys-email" type="email" name="email" required autocomplete="email" placeholder="you@example.com">
-        <button type="submit" class="btn btn--primary">Email my keys</button>
+        <button type="submit" class="btn btn--primary">Email me</button>
       </form>
       <p class="text-secondary" data-el="msg" role="status"></p>` : `<p>Can't find the receipt? <a href="/contact">Contact us</a> with the email address you bought with and we'll send your key.</p>`}
       <h2>Receipts, card and subscriptions</h2>

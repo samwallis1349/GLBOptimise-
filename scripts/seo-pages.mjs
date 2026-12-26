@@ -565,7 +565,7 @@ export function renderNoindexPage(indexHtml, title) {
 }
 
 /** App routes that aren't in the sitemap but must still load on a direct visit. */
-const UNLISTED_ROUTES = ['/wizard-compare', '/thanks', '/vault/thanks', '/keys', '/account', '/illustration']; // /illustration: off-topic portfolio, noindexed (21 Nov 2026)
+const UNLISTED_ROUTES = ['/wizard-compare', '/thanks', '/vault/thanks', '/basket/thanks', '/keys', '/account', '/illustration']; // /illustration: off-topic portfolio, noindexed (21 Nov 2026)
 
 export function renderSitemap({ lastmod = lastModified } = {}) {
   const url = (path, changefreq, priority, tool) => {
@@ -717,6 +717,7 @@ export function seoPages() {
       await mkdir(join(outDir, 'news', 'category'), { recursive: true });
       await mkdir(join(outDir, 'vault', 'models'), { recursive: true });
       await mkdir(join(outDir, 'shop'), { recursive: true });
+      await mkdir(join(outDir, 'basket'), { recursive: true });
       for (const path of paths) {
         // /vault/models/brass-knight → vault/models/brass-knight.html; /shop/<slug> → shop/<slug>.html; /guides/<slug> → guides/<slug>.html; /news/category/<slug> → news/category/<slug>.html
         const file = path.startsWith('/vault/models/')
