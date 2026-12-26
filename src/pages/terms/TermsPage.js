@@ -1,11 +1,44 @@
 import { APP_NAME, CONTACT_EMAIL, OPERATOR_NAME } from '../../shared/config/app.js';
-import { ALL_TOOLS_FREE, LICENSE_MACHINE_LIMIT, TEAM_PRICE_LABEL } from '../../shared/config/billing.js';
+import { ALL_TOOLS_FREE, LICENSE_MACHINE_LIMIT } from '../../shared/config/billing.js';
 import { REMIND_DAYS } from '../../shared/config/buyWords.js';
 import { SELLER } from '../../shared/config/seller.js';
-import { FREE_ALLOWANCES, SALE } from '../../shared/config/pricing.js';
+import { FREE_ALLOWANCES, PRO_ON_SALE, SALE } from '../../shared/config/pricing.js';
 
 const UPDATED = '26 December 2026';
 const mail = `<a href="mailto:${CONTACT_EMAIL}">${CONTACT_EMAIL}</a>`;
+
+/** Launch 2: shown once Pro is on sale. */
+const proTerms = () => `
+      <h2 id="pro">Pro</h2>
+      <p>Pro gives you unlimited exports and batch in the website tools for as long as you subscribe.</p>
+      <ul>
+        <li><strong>Monthly:</strong> ${SALE.month}, taken today and then every month.</li>
+        <li><strong>Yearly:</strong> ${SALE.year}, taken today and then every year (the same as £6.58 a month).</li>
+      </ul>
+      <p>
+        Pro renews automatically until you cancel. There’s no minimum time after the period you’ve paid for. We’ll email you
+        ${REMIND_DAYS.month} days before a payment about every 6 months on monthly Pro, and ${REMIND_DAYS.yearFirst} days and ${REMIND_DAYS.yearSecond} days before each yearly renewal.
+      </p>
+      <p>If we change the price, we’ll email you at least 30 days before it affects you, so you can cancel first.</p>
+      <h3 id="cancel">How to cancel Pro</h3>
+      <p>
+        You can cancel at any time, with no notice and no charge: sign in, open <a href="/account">Account</a>, choose
+        Manage billing and then cancel. You can also just email us and say you want to cancel. Pro then works until the end
+        of the time you’ve paid for, and you aren’t charged again. We’ll email you the end date.
+      </p>
+      <p>If you cancel within 14 days of first paying, you can have a full refund instead: see the <a href="/refunds#pro">refund policy</a>.</p>
+      <h3>If a payment fails</h3>
+      <p>If a renewal payment fails, Pro keeps working for up to 7 days while the payment is retried. After that it stops until the payment goes through.</p>
+
+      <h2 id="founder">Founder price</h2>
+      <p>The first 50 people to buy yearly Pro at the founder price pay ${SALE.founder} a year instead of ${SALE.year} (the same as £4.92 a month).</p>
+      <ul>
+        <li>There are 50 places in total, one per account.</li>
+        <li>Your price stays at ${SALE.founder} at each renewal for as long as your subscription continues.</li>
+        <li>If your subscription ends, or you have a refund, the founder price ends too and you can’t get it back.</li>
+        <li>We don’t resell places that people give up.</li>
+        <li>Founder Pro includes the same things as Pro and renews in the same way.</li>
+      </ul>`;
 
 export function render(container) {
   container.innerHTML = '';
@@ -66,47 +99,21 @@ export function render(container) {
       <ul>
         <li>It doesn’t renew, so there’s nothing to cancel.</li>
         <li>Buying another while one is running adds 7 days.</li>
+        <li>It works in current versions of Chrome, Edge, Firefox and Safari. Large models need a computer with enough memory, so try your own file with a free export first.</li>
+        <li>Before you pay, you tick a box asking us to start straight away. The <a href="/refunds#pass">refund policy</a> says what that means for your right to cancel.</li>
+        <li>We email you a confirmation with the price, the end time and what you agreed to.</li>
       </ul>
 
-      <h2 id="pro">Pro</h2>
-      <p>Pro gives you unlimited exports and batch in the website tools for as long as you subscribe.</p>
-      <ul>
-        <li><strong>Monthly:</strong> ${SALE.month}, taken today and then every month.</li>
-        <li><strong>Yearly:</strong> ${SALE.year}, taken today and then every year (the same as £6.58 a month).</li>
-      </ul>
-      <p>
-        Pro renews automatically until you cancel. There’s no minimum time after the period you’ve paid for. We’ll email you
-        ${REMIND_DAYS.month} days before a payment about every 6 months on monthly Pro, and ${REMIND_DAYS.yearFirst} days and ${REMIND_DAYS.yearSecond} days before each yearly renewal.
-      </p>
-      <p>If we change the price, we’ll email you at least 30 days before it affects you, so you can cancel first.</p>
-      <h3 id="cancel">How to cancel Pro</h3>
-      <p>
-        You can cancel at any time, with no notice and no charge: sign in, open <a href="/account">Account</a>, choose
-        Manage billing and then cancel. You can also just email us and say you want to cancel. Pro then works until the end
-        of the time you’ve paid for, and you aren’t charged again. We’ll email you the end date.
-      </p>
-      <p>If you cancel within 14 days of first paying, you can have a full refund instead: see the <a href="/refunds#pro">refund policy</a>.</p>
-      <h3>If a payment fails</h3>
-      <p>If a renewal payment fails, Pro keeps working for up to 7 days while the payment is retried. After that it stops until the payment goes through.</p>
+      ${PRO_ON_SALE ? proTerms() : ''}
 
-      <h2 id="founder">Founder price</h2>
-      <p>The first 50 people to buy yearly Pro at the founder price pay ${SALE.founder} a year instead of ${SALE.year} (the same as £4.92 a month).</p>
-      <ul>
-        <li>There are 50 places in total, one per account.</li>
-        <li>Your price stays at ${SALE.founder} at each renewal for as long as your subscription continues.</li>
-        <li>If your subscription ends, or you have a refund, the founder price ends too and you can’t get it back.</li>
-        <li>We don’t resell places that people give up.</li>
-        <li>Founder Pro includes the same things as Pro and renews in the same way.</li>
-      </ul>
-
-      <h2 id="included">What the pass and Pro include</h2>
+      <h2 id="included">What the ${PRO_ON_SALE ? 'pass and Pro include' : 'pass includes'}</h2>
       <p>
         An account is for one person’s own use, on any device they sign in on. Don’t share or resell it. “Batch” means saving
         several files together, in the tools that offer it. “Unlimited” has a safety limit of 1,000 exports an hour.
       </p>
       <p>
-        These are sold separately and aren’t part of the pass or Pro: browser extensions, the Cloud API
-        (${FREE_ALLOWANCES.cloudApiOpsFree} free operations a month, or ${TEAM_PRICE_LABEL} for 5,000), Windows editions, Pro AI images, premium
+        These are sold separately and aren’t part of the pass${PRO_ON_SALE ? ' or Pro' : ''}: browser extensions, the Cloud API
+        (${FREE_ALLOWANCES.cloudApiOpsFree} free operations a month), Windows editions, Pro AI images, premium
         pipeline runs and the Shop.
       </p>
 
@@ -131,8 +138,8 @@ export function render(container) {
 
       <h2>Closing your account</h2>
       <p>
-        You can delete your account at any time from the <a href="/account">Account</a> page. If you have Pro, cancel it first.
-        Deleting your account ends any time left on a pass or Pro. Licence keys keep working. If a free account isn’t used for
+        You can delete your account at any time from the <a href="/account">Account</a> page. ${PRO_ON_SALE ? 'If you have Pro, cancel it first. ' : ''}
+        Deleting your account ends any time left on a pass${PRO_ON_SALE ? ' or Pro' : ''}. Licence keys keep working. If a free account isn’t used for
         24 months we delete it, after an email warning at least 30 days before. We never do that to an account with a purchase,
         an active plan or a licence key. The <a href="/privacy#deleting">privacy page</a> lists what is deleted.
       </p>
@@ -239,12 +246,15 @@ export function render(container) {
 
       <h2>Changes to these terms</h2>
       <p>
-        We may update these terms. The date at the top shows when they last changed. If a change affects something you’re
-        paying for, we’ll email you at least 30 days before it applies, and you can cancel. Changes don’t reduce what you’ve
-        already bought.
+        We may update these terms. The date at the top shows when they last changed. Changes don’t reduce what you’ve already
+        bought: a pass keeps the terms it was sold with.${PRO_ON_SALE ? ' If a change affects a subscription, we’ll email you at least 30 days before it applies, and you can cancel.' : ''}
       </p>
 
-      <h2>Contact and privacy</h2>
+      <h2 id="complaints">Questions and complaints</h2>
+      <p>
+        If something has gone wrong, email ${mail} and say what happened. We’ll reply and try to put it right. If you bought
+        something, include the email address you used.
+      </p>
       <p>
         Questions about these terms? See the <a href="/contact">contact page</a>.
         How data is handled is explained on the <a href="/privacy">privacy page</a>.

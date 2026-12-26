@@ -4,7 +4,7 @@ import { enablePlanButtons, planChoicesHtml, wirePlanChoices } from './planChoic
 import { LicenseActivationForm } from './LicenseActivationForm.js';
 import { openSignIn } from './SignInModal.js';
 import { isUnlocked } from '../config/billing.js';
-import { FREE_ALLOWANCES } from '../config/pricing.js';
+import { FREE_ALLOWANCES, PRO_ON_SALE } from '../config/pricing.js';
 import { buyPlan, currentUser, loadUser, plansOnSale } from '../../services/AccountService.js';
 import { exportAllowance } from '../../services/ExportService.js';
 
@@ -27,9 +27,9 @@ export function askForPlan({ tool, files = 0 }) {
     const $ = (n) => el.querySelector(`[data-el="${n}"]`);
     const none = a?.signedIn && a.left === 0;
     $('why').textContent = files
-      ? `Saving ${files} files together needs the 7-day pass or Pro. You can still save them one at a time. Your work stays open.`
-      : !none ? 'A plan gives you unlimited exports and batch from every tool. Your work stays open.'
-      : `They start again on ${new Date(a?.resets ?? Date.now()).toLocaleDateString('en-GB', { day: 'numeric', month: 'long', timeZone: 'UTC' })}. Your work stays open, and this file saves as soon as you have a plan.`;
+      ? `Saving ${files} files together needs the 7-day pass${PRO_ON_SALE ? ' or Pro' : ''}. You can still save them one at a time. Your work stays open.`
+      : !none ? 'The 7-day pass gives you unlimited exports and batch from every tool. Your work stays open.'
+      : `They start again on ${new Date(a?.resets ?? Date.now()).toLocaleDateString('en-GB', { day: 'numeric', month: 'long', timeZone: 'UTC' })}. Your work stays open, and this file saves as soon as you have ${PRO_ON_SALE ? 'a plan' : 'the pass'}.`;
     const shut = document.createElement('button');
     shut.type = 'button';
     shut.className = 'btn btn--secondary';
@@ -77,7 +77,7 @@ export function askForPlan({ tool, files = 0 }) {
     });
     el.querySelector('details').append(LicenseActivationForm({ toolId: tool.id, onActivated: () => { if (isUnlocked(tool.id)) { done(true); return null; } return 'That key is for a different tool.'; } }));
     const showPlans = () => plansOnSale().then((sale) => { $('plans').innerHTML = planChoicesHtml(sale); }).catch(() => {});
-    showPlans().then(() => { if (!el.contains(document.activeElement)) el.querySelector('[data-buy="pro-month"]')?.focus(); });
+    showPlans().then(() => { if (!el.contains(document.activeElement)) (el.querySelector('[data-buy="pro-month"]') ?? el.querySelector('[data-consent]'))?.focus(); });
   });
   return open;
 }

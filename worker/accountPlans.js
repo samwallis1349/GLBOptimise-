@@ -8,10 +8,12 @@
  * They belong to the account, not to a key, so nothing here touches licence keys (stripe.js). Stripe is always asked
  * for a subscription's state instead of trusting the event that mentioned it, so events may repeat or come in any order.
  *
- * NEW_PLANS = "on" sells these and stops selling the £4.99 tool, Full Access and Lifetime. Anything else puts it back
- * as it was; plans already bought keep working either way. Price IDs: PRICE_PASS_7DAY, PRICE_PRO_MONTHLY,
- * PRICE_PRO_YEARLY, PRICE_FOUNDER_YEARLY.
+ * NEW_PLANS = "on" sells the pass and stops selling the £4.99 tool, Full Access and Lifetime. Anything else puts it back
+ * as it was. PRO_PLANS = "on" as well sells Pro and the founder price (launch 2; the pages also need PRO_ON_SALE in
+ * src/shared/config/pricing.js). Plans already bought keep working either way. Price IDs: PRICE_PASS_7DAY, and for Pro
+ * PRICE_PRO_MONTHLY, PRICE_PRO_YEARLY, PRICE_FOUNDER_YEARLY.
  */
+import { SELLER } from '../src/shared/config/seller.js';
 import { consentMeta, NEEDS_TICK } from './consent.js';
 import { alertOwner, mailSender } from './orderMail.js';
 import { COOLING_DAYS, mailEnded, mailPass, mailRenewed, mailStarted } from './planMail.js';
@@ -34,12 +36,15 @@ const FOUNDER_PRICE = 'PRICE_FOUNDER_YEARLY';
 const idOf = (v) => (typeof v === 'string' ? v : v?.id ?? null);
 const path = (kind, id) => `/${kind}/${encodeURIComponent(id)}`;
 
-export const newPlansOn = (env) => Boolean(env.NEW_PLANS === 'on' && env.DB && env.STRIPE_SECRET_KEY && env[FOUNDER_PRICE] && Object.values(PLANS).every((p) => env[p.price]));
+export const newPlansOn = (env) => Boolean(env.NEW_PLANS === 'on' && env.DB && env.STRIPE_SECRET_KEY && env[PLANS.pass.price]);
+/** Pro has its own switch, so the pass can be sold without it. */
+export const proOn = (env) => Boolean(newPlansOn(env) && env.PRO_PLANS === 'on' && env[FOUNDER_PRICE] && Object.values(PLANS).every((p) => env[p.price]));
 
 /** For the plan buttons: what's on sale, and how many founder places are free. */
 export async function plansOnSale(env) {
-  if (!newPlansOn(env)) return { on: false, founderLeft: 0 };
-  return { on: true, founderLeft: await env.DB.prepare('SELECT COUNT(*) AS n FROM founder_places WHERE user_id IS NULL').first('n') };
+  if (!newPlansOn(env)) return { on: false, pro: false, founderLeft: 0 };
+  if (!proOn(env)) return { on: true, pro: false, founderLeft: 0 };
+  return { on: true, pro: true, founderLeft: await env.DB.prepare('SELECT COUNT(*) AS n FROM founder_places WHERE user_id IS NULL').first('n') };
 }
 
 // ── What an account may do now ──
@@ -130,7 +135,7 @@ const fail = (status, error) => ({ status, error });
 export async function startCheckout(env, user, planId, { origin, cancelPath = '/account', consent = false }) {
   const plan = Object.hasOwn(PLANS, planId) ? PLANS[planId] : null;
   if (!plan) return fail(400, 'Choose a plan.');
-  if (!newPlansOn(env)) return fail(503, 'Plans aren’t on sale at the moment.');
+  if (!newPlansOn(env) || (plan.mode === 'subscription' && !proOn(env))) return fail(503, 'Plans aren’t on sale at the moment.');
   if (planId === 'pass' && !consent) return fail(400, NEEDS_TICK);
   if (!mailSender(env)) return fail(503, 'Plans aren’t on sale at the moment.'); // the law asks for emails after each sale and before renewals
   if (await renewingSubscription(env, user.id)) return fail(409, 'You already have Pro. Use Manage billing to change it.');
@@ -159,7 +164,7 @@ export async function startCheckout(env, user, planId, { origin, cancelPath = '/
       cancel_url: `${origin}${cancelPath}`,
       expires_at: Math.floor(now / 1000) + CHECKOUT_MIN * 60,
       metadata,
-      ...(plan.mode === 'payment' ? { invoice_creation: { enabled: true }, payment_intent_data: { metadata } } : { subscription_data: { metadata } }),
+      ...(plan.mode === 'payment' ? { invoice_creation: { enabled: true, invoice_data: { footer: `${SELLER.line}.` } }, payment_intent_data: { metadata } } : { subscription_data: { metadata } }),
     });
     await env.DB.prepare('UPDATE billing_customers SET open_session = ?2 WHERE user_id = ?1').bind(user.id, session.id).run();
     if (place && !await env.DB.prepare('UPDATE founder_places SET session_id = ?2 WHERE place = ?1 AND user_id = ?3 RETURNING place').bind(place, session.id, user.id).first()) {

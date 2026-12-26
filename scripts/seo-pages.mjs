@@ -473,7 +473,7 @@ export function renderPage(indexHtml, path, preRendered = null) {
           <ul>
             <li><a href="/tools">All ${TOOLS.filter((t) => LIVE.has(t.status)).length} tools</a></li>
             <li><a href="/guides">3D &amp; game asset guides</a></li>
-            <li><a href="/pricing">Pricing — Free, 7-day pass and Pro</a></li>
+            <li><a href="/pricing">Pricing — Free and the 7-day pass</a></li>
           </ul>
         </main>
       </div>`

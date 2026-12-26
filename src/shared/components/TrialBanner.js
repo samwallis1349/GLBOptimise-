@@ -1,6 +1,6 @@
 import { accountUnlocks } from '../../services/AccountService.js';
 import { ALL_TOOLS_FREE } from '../config/billing.js';
-import { FREE_ALLOWANCES, SALE } from '../config/pricing.js';
+import { FREE_ALLOWANCES, SALE, PRO_ON_SALE } from '../config/pricing.js';
 import { hasStoredLicense } from '../../services/LicenseService.js';
 
 const DISMISS_KEY = 'assetbench_trial_banner_dismissed';
@@ -20,7 +20,7 @@ export function TrialBanner() {
   const bar = document.createElement('div');
   bar.className = 'trial-banner';
   bar.innerHTML = `
-    <span>Try every tool free: ${FREE_ALLOWANCES.exportsPerMonth} exports a month, no card needed. Need more? 7 days for ${SALE.pass} (doesn’t renew), or Pro from ${SALE.month} a month. <a href="/pricing">See plans</a></span>
+    <span>Try every tool free: ${FREE_ALLOWANCES.exportsPerMonth} exports a month, no card needed. Need more? 7 days for ${SALE.pass} (doesn’t renew)${PRO_ON_SALE ? `, or Pro from ${SALE.month} a month` : ''}. <a href="/pricing">See plans</a></span>
     <button type="button" class="trial-banner__close" aria-label="Dismiss">&times;</button>
   `;
 

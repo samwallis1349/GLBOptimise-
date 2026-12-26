@@ -8,7 +8,7 @@ import { openCommandPalette } from './CommandPalette.js';
 
 /**
  * "Bench Bot" — a small floating helper that points visitors at the right
- * tool and explains the free exports, 7-day pass and Pro. Entirely rule-based: it
+ * tool and explains the free exports and the 7-day pass. Entirely rule-based: it
  * matches what the visitor types against the TOOLS registry plus a few
  * canned FAQ intents, so there's no API, no cost and nothing leaves the
  * browser. Mounted once from App.js, outside the router's DOM, like the

@@ -1,7 +1,7 @@
 import './bench-hero.css';
 import { TOOLS } from '../../../shared/config/tools.js';
 import { COFFEE_CHECKOUT_URL, COFFEE_PRICE_LABEL, isUnlocked } from '../../../shared/config/billing.js';
-import { FREE_ALLOWANCES, SALE } from '../../../shared/config/pricing.js';
+import { FREE_ALLOWANCES, SALE, PRO_ON_SALE } from '../../../shared/config/pricing.js';
 import { iconSvg } from '../../../shared/utils/icons.js';
 import { openCommandPalette } from '../../../shared/effects/CommandPalette.js';
 import { openExtensionsModal, EXTENSION_ICON } from '../../../shared/components/ExtensionsModal.js';
@@ -74,7 +74,7 @@ export function BenchHero({ onAbout }) {
         <p><b>${SALE.pass} for 7 days</b><span>unlimited exports, doesn’t renew</span></p>
         ${isUnlocked()
           ? `<p><b>All ${liveCount} tools</b><span>unlocked on this device</span></p>`
-          : `<a href="/pricing"><b>Pro, ${SALE.month} a month</b><span>unlimited, renews until you cancel <i aria-hidden="true">→</i></span></a>`}
+          : !PRO_ON_SALE ? '<a href="/pricing"><b>See plans</b><span>free, or the 7-day pass <i aria-hidden="true">→</i></span></a>' : `<a href="/pricing"><b>Pro, ${SALE.month} a month</b><span>unlimited, renews until you cancel <i aria-hidden="true">→</i></span></a>`}
         <nav class="bench-hero__links" aria-label="More from Asset Bench">
           <button type="button" data-what-is>${iconSvg('info')}What is Asset Bench?</button>
           <button type="button" data-free-model>${iconSvg('package-open')}Free 3D model</button>

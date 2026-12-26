@@ -28,7 +28,7 @@ export const REMIND_DAYS = { month: 7, yearFirst: 30, yearSecond: 7 };
 /** One plan's offer: { price, points, consent?, button }. `founderLeft` is how many founder places the server has left. */
 export function planOffer(plan, founderLeft = 0) {
   if (plan === 'pass') {
-    return { price: `${SALE.pass} in total, once.`, points: ['Unlimited exports and batch for 7 days.', 'It doesn’t renew, so there’s nothing to cancel.'], consent: CONSENT.pass, button: `Pay ${SALE.pass}` };
+    return { price: `${SALE.pass} in total, once.`, points: ['Unlimited exports and batch in every website tool, for 7 days from payment.', 'It doesn’t renew, so there’s nothing to cancel.'], consent: CONSENT.pass, button: `Pay ${SALE.pass}` };
   }
   const cancel = 'Cancel any time, with no notice: Account → Manage billing.';
   if (plan === 'pro-month') {

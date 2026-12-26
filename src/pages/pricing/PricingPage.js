@@ -1,7 +1,7 @@
 import { planOffer } from '../../shared/config/buyWords.js';
 import { consentBoxHtml, needsConsent } from '../../shared/components/consentBox.js';
 import { FULL_ACCESS_PRODUCT_ID, LICENSE_MACHINE_LIMIT, MY_ORDERS_URL, PAYPAL_ON, TEAM_PRODUCT_ID } from '../../shared/config/billing.js';
-import { FREE_ALLOWANCES, SALE } from '../../shared/config/pricing.js';
+import { FREE_ALLOWANCES, PRO_ON_SALE, SALE } from '../../shared/config/pricing.js';
 import { buyPlan, currentUser, loadUser, onAccountChange, plansOnSale } from '../../services/AccountService.js';
 import { deactivateLicense, deactivateSitePackLicense, deactivateToolLicense, getSitePackLicenses, getStoredLicense, getToolLicenses } from '../../services/LicenseService.js';
 import { TOOLS } from '../../shared/config/tools.js';
@@ -151,14 +151,15 @@ const FAQ = [
   ['Do I need an account?', 'Not to open a tool, load your files or see the result. You sign in when you save, with Google or a link sent to your email. There’s no password.'],
   ['What is batch?', 'Saving several files in one go in Asset Pipeline, Texture Resizer, KTX2 Texture Encoder and AI Game-Ready Optimiser. On Free you can still save them one at a time.'],
   ['Does the 7-day pass renew?', 'No. You pay once and it ends after 7 days. Buying another one adds 7 days.'],
-  ['How do I cancel Pro?', 'Open <a href="/account">your account</a> and choose Manage billing. Pro then works until the end of the time you’ve paid for, and you aren’t charged again.'],
-  ['What isn’t included?', 'The pass and Pro cover the tools on this website. The <a href="/docs/#plans-h">Cloud API</a>, browser extensions, <a href="/desktop">Windows editions</a>, Pro AI images, premium pipeline runs and the <a href="/shop">Shop</a> are separate.'],
+  ...(PRO_ON_SALE ? [['How do I cancel Pro?', 'Open <a href="/account">your account</a> and choose Manage billing. Pro then works until the end of the time you’ve paid for, and you aren’t charged again.']] : []),
+  ['Which browsers does it work in?', 'Current versions of Chrome, Edge, Firefox and Safari, on a computer or phone. Large models need a computer. Try your own file free before you buy.'],
+  ['What isn’t included?', `${PRO_ON_SALE ? 'The pass and Pro cover' : 'The pass covers'} the tools on this website. The <a href="/docs/#plans-h">Cloud API</a>, browser extensions, <a href="/desktop">Windows editions</a>, Pro AI images, premium pipeline runs and the <a href="/shop">Shop</a> are separate.`],
   ['I already have a licence key. Does it still work?', 'Yes. Single-tool, Full Access, Lifetime and All Access keys keep everything they came with, and you don’t need to sign in to use them.'],
   ['What happens to my files?', 'The tools run on your own device and don’t upload your files. When you save, we record only the tool’s name and an export number. Optional AI features and the Cloud API do send the file or prompt you submit.'],
   ['I lost my key.', `It’s on the receipt Stripe emailed you. More help: <a href="${MY_ORDERS_URL}">Your keys and orders</a>.`],
 ];
 
-/** Free, 7-day pass and Pro, then "already have a key" and questions. */
+/** Free, 7-day pass (and Pro once it's on sale), then "already have a key" and questions. */
 function buyPanel(onChange) {
   const wrap = document.createElement('div');
   wrap.className = 'pricing-buy';
@@ -176,7 +177,7 @@ function buyPanel(onChange) {
   });
   const pass = buyCard({
     title: '7-day pass', lede: 'For a project you need to finish', head: 'Unlimited exports', lines: ['for 7 days from payment'],
-    price: `<b>${SALE.pass}</b> once`, cta: planOffer('pass').button, renews: ' ', features: ['Every tool', 'Batch', 'Buy again to add 7 days'], tone: 'plain',
+    price: `<b>${SALE.pass}</b> once`, cta: planOffer('pass').button, renews: ' ', features: ['Every tool', 'Batch', 'Buy again to add 7 days'], tone: PRO_ON_SALE ? 'plain' : 'amber',
   });
   const pro = buyCard({
     title: 'Pro', badge: 'Best for regular use', lede: 'For work you do all the time', head: 'Unlimited exports', lines: ['for as long as you’re subscribed'],
@@ -209,7 +210,7 @@ function buyPanel(onChange) {
     pro.querySelector('.plan-card__price').innerHTML = term === 'month' ? `<b>${SALE.month}</b> a month` : founder() ? `<b>${SALE.founder}</b> a year <s>${SALE.year}</s>` : `<b>${SALE.year}</b> a year`;
     details(pro, term === 'month' ? 'pro-month' : 'pro-year', founder() ? left : 0);
   };
-  const refresh = () => plansOnSale().then((s) => { sale = s; paint(); }).catch(() => {});
+  const refresh = () => PRO_ON_SALE && plansOnSale().then((s) => { sale = s; paint(); }).catch(() => {});
   terms.addEventListener('click', (e) => { const t = e.target.closest('[data-term]')?.dataset.term; if (t) { term = t; paint(); } });
   paint();
   refresh();
@@ -232,8 +233,8 @@ function buyPanel(onChange) {
   buttons[1].addEventListener('click', () => buy(term === 'year' ? 'pro-year' : 'pro-month', founder()));
 
   const grid = document.createElement('div');
-  grid.className = 'plan-grid plan-grid--three';
-  grid.append(free, pass, pro);
+  grid.className = `plan-grid ${PRO_ON_SALE ? 'plan-grid--three' : 'plan-grid--two'}`;
+  grid.append(free, pass, ...(PRO_ON_SALE ? [pro] : []));
 
   const mine = document.createElement('p');
   mine.className = 'plan-note';
@@ -246,7 +247,7 @@ function buyPanel(onChange) {
 
   const note = document.createElement('p');
   note.className = 'plan-note';
-  note.innerHTML = 'Plans start as soon as you’ve paid. See the <a href="/terms">terms</a> and <a href="/refunds">refund policy</a>.';
+  note.innerHTML = 'The pass starts as soon as you’ve paid. See the <a href="/terms">terms</a> and <a href="/refunds">refund policy</a>.';
 
   const trust = document.createElement('section');
   trust.className = 'stripe-trust';
@@ -292,7 +293,7 @@ export async function render(container) {
         <p class="pricing-page__sub">${license ? 'Your key unlocks every tool in this browser.' : `Try every tool free. Get ${EXPORTS} exports a month, no card needed.`}</p>
       </div>`;
     if (new URLSearchParams(location.search).get('checkout')) {
-      section.insertAdjacentHTML('beforeend', '<p class="plan-note pricing-status" role="status">That checkout couldn’t be opened. Choose a plan below, or contact us if it keeps happening.</p>');
+      section.insertAdjacentHTML('beforeend', '<p class="plan-note pricing-status" role="status">That checkout couldn’t be opened. Please try again below, or contact us if it keeps happening.</p>');
     }
     if (license) {
       const card = licensedPanel(license, draw);

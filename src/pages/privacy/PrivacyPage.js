@@ -1,8 +1,8 @@
-import { APP_NAME, OPERATOR_NAME, CONTACT_EMAIL } from '../../shared/config/app.js';
+import { APP_NAME, CONTACT_EMAIL } from '../../shared/config/app.js';
 import { ADSENSE_ENABLED } from '../../shared/config/ads.js';
 import { MY_ORDERS_URL } from '../../shared/config/billing.js';
 import { SELLER } from '../../shared/config/seller.js';
-import { FREE_ALLOWANCES } from '../../shared/config/pricing.js';
+import { FREE_ALLOWANCES, PRO_ON_SALE } from '../../shared/config/pricing.js';
 import { SESSION_EXPIRY_MS } from '../../shared/config/limits.js';
 import { openPrivacyChoices } from '../../shared/components/ConsentBanner.js';
 
@@ -125,7 +125,7 @@ function advertisingSection() {
 }
 
 function contactSection() {
-  const who = `${SELLER.line}, and ${OPERATOR_NAME} is responsible for the information described here (the “data controller”).`;
+  const who = `${SELLER.line}, and is responsible for the information described here (the “data controller”).`;
   const how = CONTACT_EMAIL
     ? `For any privacy question or request, email <a href="mailto:${CONTACT_EMAIL}">${CONTACT_EMAIL}</a>, or see our <a href="/contact">Contact page</a>.`
     : 'We have not yet published an email address for privacy requests. It will be listed here and on our <a href="/contact">Contact page</a> as soon as it is available.';
@@ -211,6 +211,10 @@ export function render(container) {
       </ul>
       <p>We don’t use passwords.</p>
       <p>
+        You don’t have to give us any of this. Without an email address, though, we can’t make an account, so you can use the
+        tools but not save files or buy a plan.
+      </p>
+      <p>
         <strong>Google:</strong> if you choose “Continue with Google”, Google tells us your email address, your name and an
         account number so we can recognise you. We don’t get your password, contacts or files, and we don’t post anything.
       </p>
@@ -283,8 +287,9 @@ export function render(container) {
       <p>
         If you choose to leave your email address when downloading a free model, we store that address, where you
         signed up and when, on our Cloudflare storage, and use it only to email you about new free models and tool
-        updates. Giving it is optional: the download works without it. To unsubscribe, reply to any of our emails
-        or contact us, and we'll delete your address.
+        updates. Giving it is optional: the download works without it. You can also turn these
+        emails on in your account; they’re off unless you choose them. To stop them, turn them off in your account’s Settings,
+        reply to any of our emails or contact us, and we'll delete your address.
       </p>
 
       <h3>Indie Games Showcase (developers &amp; players)</h3>
@@ -414,9 +419,24 @@ export function render(container) {
         <li><strong>Google AdSense</strong>: not used at the moment (see <a href="#advertising">Advertising</a>).</li>
       </ul>
       <p>
-        These providers may process information outside the UK. Where they do, they are responsible for doing so
-        under their own privacy commitments, which are linked above.
+        We don’t sell your information. We only share it with these companies, or where the law requires it.
       </p>
+
+      <h2 id="abroad">Information sent outside the UK</h2>
+      <p>
+        Most of these companies are based in the United States, and may use suppliers in other countries. When we send them your
+        information, it’s protected in one of these ways:
+      </p>
+      <ul>
+        <li><strong>The UK Extension to the EU–US Data Privacy Framework</strong>, which the UK government has approved for companies that sign up to it: Cloudflare, Stripe, Resend and Google.</li>
+        <li><strong>Standard contract terms approved for the UK</strong> (the EU’s standard contractual clauses with the UK Addendum): OpenAI and Anthropic. Cloudflare and Resend use these too.</li>
+        <li><strong>Meshy</strong> gets only the model or pictures you choose to send, never your name, email address or IP address. It may store them in any country, so don’t send it anything personal.</li>
+      </ul>
+      <p>
+        If you pay or donate on Stripe or PayPal, or a tool loads a library or font from jsDelivr or Google Fonts, your browser
+        connects to that company directly, and its own privacy policy covers what it does.
+      </p>
+      <p>For a copy of the protections above, email <a href="mailto:${CONTACT_EMAIL}">${CONTACT_EMAIL}</a>.</p>
 
       <h2 id="legal-bases">Why we’re allowed to use this information</h2>
       <ul>
@@ -447,15 +467,14 @@ export function render(container) {
 
       <h2 id="deleting">Deleting your account</h2>
       <p>
-        You can delete your account on the <a href="/account">Account</a> page. If Pro will renew, cancel it first. We then delete
-        your account, sign-ins, plan, added keys and export records straight away. These stay:
+        You can delete your account on the <a href="/account">Account</a> page. ${PRO_ON_SALE ? 'If Pro will renew, cancel it first. ' : ''}We then delete
+        your account, sign-ins, plan, added keys, export records and place on the email list straight away. These stay:
       </p>
       <ul>
         <li>this month’s export count, under a scrambled code of your email address, until the month ends, so free exports can’t be reset</li>
         <li>a used founder place, under a random number</li>
         <li>licence keys, which keep working</li>
         <li>records of what you agreed to when you paid, and Shop orders</li>
-        <li>email-list sign-ups: ask us to remove them</li>
         <li>payment records at Stripe</li>
         <li>backups, until they expire</li>
       </ul>
@@ -474,9 +493,17 @@ export function render(container) {
         <li>give you a copy of the personal information we hold about you</li>
         <li>correct information that is wrong</li>
         <li>delete your information</li>
-        <li>restrict how we use it, or object to how we use it</li>
+        <li>limit how we use it</li>
+        <li>give you the information you gave us in a file you can take elsewhere: use “Download my data” in your account’s Settings</li>
         <li>withdraw consent, where we rely on consent</li>
       </ul>
+      <h3 id="object">Your right to object</h3>
+      <p>
+        <strong>You can object at any time to anything we do because of our legitimate interests</strong>, such as preventing abuse
+        or counting visits. Email us and say what you object to. We’ll stop unless we have a strong legal reason not to. If you
+        object to marketing emails, we’ll always stop.
+      </p>
+      <p>We’ll answer any of these within one month, free of charge.</p>
       <p>
         You can remove everything we keep in your browser yourself by clearing this site’s data. For order details, contact us or
         use <a href="${MY_ORDERS_URL}">Your keys and orders</a>.

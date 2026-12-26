@@ -13,8 +13,10 @@ export const FREE_ALLOWANCES = {
 
 /** What's on sale (worker/accountPlans.js sells it; the amounts live in Stripe). */
 export const SALE = { pass: '£4.99', month: '£9', year: '£79', founder: '£59' };
+/** Launch 2: true shows Pro and the founder price on the pages. The server has its own switch (PRO_PLANS). */
+export const PRO_ON_SALE = false;
 export const FREE_LINE = `${FREE_ALLOWANCES.exportsPerMonth} free exports a month`;
-export const PLANS_LINE = `Try every tool free, with ${FREE_ALLOWANCES.exportsPerMonth} exports a month and no card needed. The 7-day pass is ${SALE.pass} once and doesn’t renew. Pro is ${SALE.month} a month or ${SALE.year} a year, and renews until you cancel.`;
+export const PLANS_LINE = `Try every tool free, with ${FREE_ALLOWANCES.exportsPerMonth} exports a month and no card needed. The 7-day pass is ${SALE.pass} once and doesn’t renew.${PRO_ON_SALE ? ` Pro is ${SALE.month} a month or ${SALE.year} a year, and renews until you cancel.` : ''}`;
 
 export const PRO_AI_CREDITS = {
   allaccess: 50,

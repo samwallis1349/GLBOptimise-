@@ -12,6 +12,8 @@
 
 const SITE_ORIGIN = 'https://www.assetbench.co.uk';
 const STRIPE_API = 'https://api.stripe.com/v1';
+import { withSeller } from '../src/shared/config/seller.js';
+
 const RESEND_API = 'https://api.resend.com/emails';
 const STORE_KEY = 'games:store:v1';
 const SESSION_COOKIE = '__ab_games_dev';
@@ -221,8 +223,7 @@ async function sendEmail(env, { to, subject, text, html }) {
         from: env.MAIL_FROM || 'Asset Bench <keys@assetbench.co.uk>',
         to: [to],
         subject,
-        text,
-        html,
+        ...withSeller({ text: text || '', html }),
       }),
     });
     return res.ok;

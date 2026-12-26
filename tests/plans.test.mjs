@@ -5,6 +5,7 @@ import { checkoutRoute, handleCheckout, handleStripeWebhook, hmac } from '../wor
 import { reminderDue, sendReminders } from '../worker/planMail.js';
 import { cleanUpUnusedAccounts, cleanUpEnquiries } from '../worker/retention.js';
 import { CONSENT } from '../src/shared/config/buyWords.js';
+import { SELLER, withSeller } from '../src/shared/config/seller.js';
 import { testD1 } from './helpers/d1.mjs';
 
 const DAY = 86_400_000;
@@ -17,7 +18,7 @@ function shop(over = {}) {
   const kv = new Map();
   const S = { customers: 0, sessions: new Map(), subs: new Map(), invoices: new Map(), pis: new Map(), down: false, n: 0, mails: [], refunds: new Map(), mailDown: false };
   const env = {
-    DB: testD1(), NEW_PLANS: 'on', STRIPE_SECRET_KEY: 'sk_test_x', STRIPE_WEBHOOK_SECRET: SECRET,
+    DB: testD1(), NEW_PLANS: 'on', PRO_PLANS: 'on', STRIPE_SECRET_KEY: 'sk_test_x', STRIPE_WEBHOOK_SECRET: SECRET,
     PRICE_PASS_7DAY: 'price_pass', PRICE_PRO_MONTHLY: 'price_month', PRICE_PRO_YEARLY: 'price_year', PRICE_FOUNDER_YEARLY: 'price_founder', AUTH_RESEND_API_KEY: 're_x',
     TRIALS: { get: async (k, t) => { const v = kv.get(k) ?? null; return v && t === 'json' ? JSON.parse(v) : v; }, put: async (k, v) => { kv.set(k, v); } },
     fetch: async (url, init = {}) => {
@@ -228,12 +229,49 @@ test('the £4.99 unlock stays on sale for browser extensions only', async () => 
   for (const q of ['plan=tool&tool=reduce-polys', 'plan=tool&tool=reduce-polys&from=/reduce-polys', 'plan=tool&tool=retarget-baker&from=extension', 'plan=allaccess&tool=reduce-polys&from=extension']) assert.match(await go(q), /\/account\?plans=1$/, q);
 });
 
+test('launch 1: with Pro off only the pass is sold, and nobody who has Pro loses it', async () => {
+  const { env, S, buy, pay, plan, event } = shop();
+  await buy('ann', 'pro-month');
+  const ann = pay();
+  await event('checkout.session.completed', ann);
+  for (const off of [undefined, '', 'off', 'On', 'true']) {
+    env.PRO_PLANS = off;
+    assert.deepEqual(await plansOnSale(env), { on: true, pro: false, founderLeft: 0 });
+    const before = S.sessions.size;
+    for (const id of ['pro-month', 'pro-year']) assert.equal((await buy('bob', id)).status, 503);
+    assert.equal(S.sessions.size, before, 'Stripe is never asked');
+    assert.equal(await env.DB.prepare("SELECT COUNT(*) AS n FROM founder_places WHERE user_id = 'bob'").first('n'), 0, 'no founder place is held');
+  }
+  assert.equal((await plan('ann')).id, 'pro');
+  for (const k of ['PRICE_PRO_MONTHLY', 'PRICE_PRO_YEARLY', 'PRICE_FOUNDER_YEARLY']) delete env[k];
+  assert.ok((await buy('bob', 'pass')).url, 'the pass needs no Pro price');
+  await event('checkout.session.completed', pay());
+  assert.equal((await plan('bob')).id, 'pass');
+  env.PRO_PLANS = 'on';
+  assert.equal((await plansOnSale(env)).pro, false, 'the switch alone is not enough without the prices');
+});
+
+test('every page, email and invoice we write takes the seller from one place', async () => {
+  const s = shop(); const { S, buy, pay, event, last } = s; await member(s, 'cat');
+  await buy('cat', 'pass');
+  assert.ok(last().form.get('invoice_creation[invoice_data][footer]').includes(SELLER.line));
+  await event('checkout.session.completed', pay());
+  const mail = S.mails.at(-1);
+  assert.ok(mail.text.includes(SELLER.line) && mail.html.includes(SELLER.name));
+  assert.match(mail.text, /doesn’t renew/);
+  assert.match(mail.text, /lose your 14-day right to cancel once it starts/);
+  assert.match(mail.text, /complaint/);
+  const { text, html } = withSeller({ text: 'Hello', html: '<p>Hello</p>' });
+  assert.ok(text.includes(SELLER.address) && html.includes(SELLER.address));
+  assert.equal(withSeller({ text, html }).text, text, 'added once');
+});
+
 test('switching the new plans off restores the old checkout and keeps what was bought', async () => {
   const s = shop(); await s.buy('a', 'pass'); await s.event('checkout.session.completed', s.pay());
   const old = (env, plan) => handleCheckout(new Request(`${ORIGIN}/checkout?plan=${plan}&tool=x`), env);
   for (const p of ['tool', 'fullaccess', 'lifetime', 'sitepack']) assert.match((await old(s.env, p)).headers.get('Location'), /\/account\?plans=1$/);
   s.env.NEW_PLANS = undefined;
-  assert.equal((await s.buy('b', 'pass')).status, 503); assert.deepEqual(await plansOnSale(s.env), { on: false, founderLeft: 0 });
+  assert.equal((await s.buy('b', 'pass')).status, 503); assert.deepEqual(await plansOnSale(s.env), { on: false, pro: false, founderLeft: 0 });
   assert.equal((await s.plan('a')).id, 'pass');
   s.env.NEW_PLANS = 'on'; s.env.PRICE_PASS_7DAY = ''; assert.equal((await s.buy('b', 'pass')).status, 503, 'a missing price turns them off');
 });

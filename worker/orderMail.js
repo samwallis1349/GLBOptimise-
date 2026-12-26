@@ -3,6 +3,7 @@
  * Sent with Resend, using RESEND_API_KEY, or the sign-in key (AUTH_RESEND_API_KEY) from its own verified domain.
  */
 import { CONTACT_EMAIL } from '../src/shared/config/app.js';
+import { withSeller } from '../src/shared/config/seller.js';
 import { consentLine } from './consent.js';
 
 const RESEND_API = 'https://api.resend.com/emails';
@@ -23,10 +24,11 @@ export function mailSender(env) {
 export async function sendMail(env, { id, to, subject, text, html }) {
   const sender = mailSender(env);
   if (!sender) throw new Error('Email is not set up');
+  const body = withSeller({ text, html });
   const res = await (env.fetch ?? fetch)(RESEND_API, {
     method: 'POST',
     headers: { Authorization: `Bearer ${sender.key}`, 'Content-Type': 'application/json', 'Idempotency-Key': id },
-    body: JSON.stringify({ from: sender.from, reply_to: CONTACT_EMAIL, to: [to], subject, text, ...(html ? { html } : {}) }),
+    body: JSON.stringify({ from: sender.from, reply_to: CONTACT_EMAIL, to: [to], subject, text: body.text, ...(body.html ? { html: body.html } : {}) }),
   });
   if (res.ok) return true;
   if (res.status === 400 || res.status === 422) return false;

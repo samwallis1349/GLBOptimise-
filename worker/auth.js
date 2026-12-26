@@ -18,6 +18,7 @@
  * Settings: SITE_URL, GOOGLE_CLIENT_ID, AUTH_TURNSTILE_SITE_KEY, AUTH_MAIL_FROM (public); GOOGLE_CLIENT_SECRET,
  * AUTH_TURNSTILE_SECRET_KEY, AUTH_RESEND_API_KEY, AUTH_SECRET (secret); DB (D1).
  */
+import { withSeller } from '../src/shared/config/seller.js';
 import { planOf } from './accountPlans.js';
 import { parseEmail } from './authEmail.js';
 
@@ -321,7 +322,7 @@ async function resend(env, { to, subject, text, html }) {
   const res = await (env.fetch ?? fetch)('https://api.resend.com/emails', {
     method: 'POST',
     headers: { Authorization: `Bearer ${env.AUTH_RESEND_API_KEY}`, 'Content-Type': 'application/json' },
-    body: JSON.stringify({ from: env.AUTH_MAIL_FROM, to: [to], subject, text, html }),
+    body: JSON.stringify({ from: env.AUTH_MAIL_FROM, to: [to], subject, ...withSeller({ text, html }) }),
   });
   if (!res.ok) throw new Error(`Resend answered ${res.status}`);
 }

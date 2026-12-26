@@ -36,6 +36,7 @@
  * my keys" form; not used now (the key is on Stripe's receipt), kept for later.
  */
 
+import { SELLER, withSeller } from '../src/shared/config/seller.js';
 import { bump } from './api/stats.js';
 import { newPlansOn, planEvent } from './accountPlans.js';
 import { EXTENSIONS } from '../src/shared/config/extensions.js';
@@ -409,7 +410,7 @@ async function emailKey(env, to, key, record, session) {
   const res = await (env.fetch ?? fetch)(RESEND_API, {
     method: 'POST',
     headers: { Authorization: `Bearer ${sender.key}`, 'Content-Type': 'application/json' },
-    body: JSON.stringify({ from: sender.from, to: [to], subject: 'Your Asset Bench licence key', text, html }),
+    body: JSON.stringify({ from: sender.from, to: [to], subject: 'Your Asset Bench licence key', ...withSeller({ text, html }) }),
   });
   // Resend being down is worth Stripe's retry; an address it refuses is not (the key is on the receipt and /thanks too)
   if (res.status === 429 || res.status >= 500) throw new Error(`Key email failed (${res.status})`);
@@ -494,9 +495,9 @@ export async function handleCheckout(request, env, toolIds = null, { consent = n
     // The key goes on the buyer's receipt: made now, printed on every invoice of this customer.
     const ref = crypto.randomUUID();
     const key = await keyForRef(env, ref);
-    const footer = plan.isDesktop
+    const footer = `${plan.isDesktop
       ? `Your Windows Desktop Edition (${tool}) licence key: ${key} - download your installer at assetbench.co.uk/desktop and paste this key into the app to activate (up to 2 Windows PCs, works offline). Keep this receipt.`
-      : `Your ${plan.name}${plan.id === 'tool' ? ' (unlimited)' : plan.downloads ? ` (${plan.downloads} downloads)` : ''} licence key: ${key} - paste it into any Asset Bench tool's licence box or at assetbench.co.uk/pricing. Keep this receipt: it is your proof of purchase and holds your key.`;
+      : `Your ${plan.name}${plan.id === 'tool' ? ' (unlimited)' : plan.downloads ? ` (${plan.downloads} downloads)` : ''} licence key: ${key} - paste it into any Asset Bench tool's licence box or at assetbench.co.uk/pricing. Keep this receipt: it is your proof of purchase and holds your key.`} ${SELLER.line}.`;
     const fields = { 0: { name: 'Licence key', value: key } };
     const customer = await stripe(env, 'POST', '/customers', {
       description: `Asset Bench ${plan.name}`,

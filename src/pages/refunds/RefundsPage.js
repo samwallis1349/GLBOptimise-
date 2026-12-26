@@ -1,9 +1,28 @@
 import { APP_NAME, CONTACT_EMAIL } from '../../shared/config/app.js';
-import { FREE_ALLOWANCES } from '../../shared/config/pricing.js';
+import { FREE_ALLOWANCES, PRO_ON_SALE } from '../../shared/config/pricing.js';
 import { SELLER } from '../../shared/config/seller.js';
 
 const UPDATED = '26 December 2026';
 const mail = `<a href="mailto:${CONTACT_EMAIL}">${CONTACT_EMAIL}</a>`;
+
+/** Launch 2: shown once Pro is on sale. */
+const proRefunds = () => `
+      <h2 id="pro">Pro: your first payment</h2>
+      <p>
+        If you change your mind within 14 days of first paying for Pro, we’ll refund that payment in full, even if you’ve used
+        it. This covers monthly, yearly and founder Pro. You don’t have to give a reason.
+      </p>
+      <p>
+        Sign in, open <a href="/account">Account</a> and choose “End Pro and get a refund”. Or email ${mail} from your account’s
+        address and say you want to cancel and be refunded. The money goes back to the card you paid with, within 14 days of
+        you asking. Pro stops when we refund it, and nothing more is taken. A founder place that is refunded can’t be bought again.
+      </p>
+
+      <h2 id="renewals">Pro renewals</h2>
+      <ul>
+        <li><strong>Monthly:</strong> cancel at any time to stop the next payment. We don’t refund a month that has already renewed.</li>
+        <li><strong>Yearly:</strong> each time a year renews, you have 14 days to cancel it, in the same way as above. We’ll refund the renewal, less a share for the days you had Pro. We’ll email you when it renews to remind you.</li>
+      </ul>`;
 
 export function render(container) {
   container.innerHTML = '';
@@ -20,30 +39,14 @@ export function render(container) {
     <div class="panel info-page">
       <h2>Refunds at a glance</h2>
       <ul>
-        <li><strong>First Pro payment:</strong> full refund if you ask within 14 days.</li>
-        <li><strong>Yearly Pro renewal:</strong> 14 days to change your mind, less the days used.</li>
+        ${PRO_ON_SALE ? '<li><strong>First Pro payment:</strong> full refund if you ask within 14 days.</li><li><strong>Yearly Pro renewal:</strong> 14 days to change your mind, less the days used.</li>' : ''}
         <li><strong>7-day pass, downloads and licence keys:</strong> no change-of-mind refund once they’ve started or been delivered, if you asked for them straight away.</li>
         <li><strong>Merchandise:</strong> 14 days to cancel after it arrives.</li>
         <li><strong>Anything faulty or not as described:</strong> we’ll put it right, whatever you bought.</li>
       </ul>
       <p>You can try the tools with your ${FREE_ALLOWANCES.exportsPerMonth} free exports a month before you buy.</p>
 
-      <h2 id="pro">Pro: your first payment</h2>
-      <p>
-        If you change your mind within 14 days of first paying for Pro, we’ll refund that payment in full, even if you’ve used
-        it. This covers monthly, yearly and founder Pro. You don’t have to give a reason.
-      </p>
-      <p>
-        Sign in, open <a href="/account">Account</a> and choose “End Pro and get a refund”. Or email ${mail} from your account’s
-        address and say you want to cancel and be refunded. The money goes back to the card you paid with, within 14 days of
-        you asking. Pro stops when we refund it, and nothing more is taken. A founder place that is refunded can’t be bought again.
-      </p>
-
-      <h2 id="renewals">Pro renewals</h2>
-      <ul>
-        <li><strong>Monthly:</strong> cancel at any time to stop the next payment. We don’t refund a month that has already renewed.</li>
-        <li><strong>Yearly:</strong> each time a year renews, you have 14 days to cancel it, in the same way as above. We’ll refund the renewal, less a share for the days you had Pro. We’ll email you when it renews to remind you.</li>
-      </ul>
+      ${PRO_ON_SALE ? proRefunds() : ''}
 
       <h2 id="pass">7-day pass</h2>
       <p>
@@ -66,7 +69,6 @@ export function render(container) {
         box to have them straight away, and you lose the right to cancel once they’ve been delivered or started.
       </p>
       <p>If a premium pipeline run fails, you choose: use it again, or have your money back.</p>
-      <p>If you subscribed to the Cloud API or Full Access, you can have a full refund of your first payment if you email us within 14 days of paying it.</p>
 
       <h2 id="merchandise">Merchandise</h2>
       <p>
@@ -100,7 +102,7 @@ export function render(container) {
       <h2>How refunds are paid</h2>
       <p>
         Refunds go back to the card or account you paid with. When we refund a payment in full, what it paid for stops: the
-        pass, Pro, licence key or download link.
+        pass${PRO_ON_SALE ? ', Pro' : ''}, licence key or download link.
       </p>
 
       <h2>Contact</h2>

@@ -1,4 +1,5 @@
-import { APP_NAME, CONTACT_EMAIL, OPERATOR_NAME } from '../../shared/config/app.js';
+import { APP_NAME, CONTACT_EMAIL } from '../../shared/config/app.js';
+import { SELLER } from '../../shared/config/seller.js';
 import { MY_ORDERS_URL } from '../../shared/config/billing.js';
 
 export function render(container) {
@@ -31,7 +32,7 @@ export function render(container) {
 
       <h2>Business details</h2>
       <ul>
-        <li><strong>Operator:</strong> ${OPERATOR_NAME}</li>
+        <li><strong>Run by:</strong> ${SELLER.name}, ${SELLER.address}</li>
         <li><strong>Country:</strong> United Kingdom</li>
         <li><strong>Email:</strong> ${address}</li>
         <li><strong>Website:</strong> www.assetbench.co.uk</li>

@@ -9,7 +9,7 @@ import { BenchHero } from './bench-hero/BenchHero.js';
 import { ColossusHero } from './wizard-hero/ColossusHero.js';
 import { DONATE_URL } from '../../shared/config/billing.js';
 import { AdvertCard } from '../../shared/components/AdvertCard.js';
-import { FREE_ALLOWANCES, SALE } from '../../shared/config/pricing.js';
+import { FREE_ALLOWANCES, SALE, PRO_ON_SALE } from '../../shared/config/pricing.js';
 import { AdSenseAd } from '../../shared/components/AdSenseAd.js';
 import { VaultStrip } from './VaultStrip.js';
 import { FisheyeToolLens } from './FisheyeToolLens.js';
@@ -331,7 +331,7 @@ function IsoAssetsBlock() {
   return section;
 }
 
-/** The three plans, straight after the tools, linking to the full pricing page. */
+/** The plans, straight after the tools, linking to the full pricing page. */
 function PricingStrip() {
   const strip = document.createElement('section');
   strip.className = 'pricing-strip container';
@@ -340,8 +340,8 @@ function PricingStrip() {
   strip.dataset.layoutName = 'Pricing Strip';
   strip.innerHTML = `
     <a class="pricing-strip__item" href="/pricing"><span>Free</span><b>£0</b><small>${FREE_ALLOWANCES.exportsPerMonth} exports a month, every tool</small></a>
-    <a class="pricing-strip__item" href="/pricing"><span>7-day pass</span><b>${SALE.pass} once</b><small>unlimited exports and batch, doesn’t renew</small></a>
-    <a class="pricing-strip__item pricing-strip__item--featured" href="/pricing"><span>Pro</span><b>${SALE.month} a month</b><small>or ${SALE.year} a year. Unlimited, renews until you cancel</small></a>
+    <a class="pricing-strip__item${PRO_ON_SALE ? '' : ' pricing-strip__item--featured'}" href="/pricing"><span>7-day pass</span><b>${SALE.pass} once</b><small>unlimited exports and batch, doesn’t renew</small></a>
+    ${PRO_ON_SALE ? `<a class="pricing-strip__item pricing-strip__item--featured" href="/pricing"><span>Pro</span><b>${SALE.month} a month</b><small>or ${SALE.year} a year. Unlimited, renews until you cancel</small></a>` : ''}
   `;
   return strip;
 }

@@ -3,7 +3,7 @@
  * reminders before renewals, the notice when a year renews, and the end of a subscription. Each goes out once
  * (plan_emails). Wording: legal-drafts; the solicitor checks it before launch.
  */
-import { APP_NAME } from '../src/shared/config/app.js';
+import { APP_NAME, CONTACT_EMAIL } from '../src/shared/config/app.js';
 import { planOffer, REMIND_DAYS } from '../src/shared/config/buyWords.js';
 import { FREE_ALLOWANCES } from '../src/shared/config/pricing.js';
 import { SELLER } from '../src/shared/config/seller.js';
@@ -43,7 +43,13 @@ export async function mailPass(env, session, until) {
   await once(env, `pass:${session.id}`, await emailOf(env, session.metadata.user_id), 'Your 7-day pass has started', [
     `Thanks for your order. You paid ${pounds(Number(session.amount_total) || 0)} once. Your pass gives you unlimited exports and batch until ${withTime(until)} (UK time). It doesn’t renew.`,
     consentLine(session),
-    'If something doesn’t work, reply to this email.',
+    'What you’ve bought:',
+    [
+      'Unlimited exports and batch in the Asset Bench website tools, on any device you sign in on.',
+      'It works in current versions of Chrome, Edge, Firefox and Safari. Large models need a computer with enough memory.',
+      'Browser extensions, the Cloud API, Windows editions, Pro AI images, premium pipeline runs and the Shop are separate.',
+    ],
+    `If something doesn’t work or you have a complaint, reply to this email or write to ${CONTACT_EMAIL}. We’ll repair or replace what’s faulty, and if we can’t, you can have some or all of your money back.`,
   ].filter(Boolean));
 }
 
