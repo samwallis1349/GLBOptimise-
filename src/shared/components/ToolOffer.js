@@ -1,15 +1,14 @@
 import { TOOL_DEVICE_LIMIT, TOOL_PRICE_LABEL, toolProduct } from '../config/toolProducts.js';
 import { refundNoticeShortHtml } from './RefundNotice.js';
 import { LicenseActivationForm } from './LicenseActivationForm.js';
-import { FREE_USES_PER_TOOL, FULL_ACCESS_CHECKOUT_URL, FULL_ACCESS_PRICE_LABEL, PRICE_LABEL, SITE_PACK_DOWNLOADS_LIMIT, isUnlocked, payMethodsHtml } from '../config/billing.js';
+import { FREE_USES_PER_TOOL, CHECKOUT_URL, PRICE_LABEL, SITE_PACK_DOWNLOADS_LIMIT, isUnlocked, payMethodsHtml } from '../config/billing.js';
 import { freeUsesLeft, usesLeft, onUsesChange } from '../../services/UsesService.js';
 import { hasSitePackLicense, sitePackDownloadsInfo } from '../../services/LicenseService.js';
 import { TOOLS } from '../config/tools.js';
 
 /**
  * Slim bar under a tool: how many downloads are left (Basic free downloads or an existing legacy Site Pack; counts
- * down live as files are saved) and the offer to unlock this tool unlimited for £4.99 once, subscribe to Full Access
- * (£7.99/month), or get Lifetime (£39.99 once). Renders nothing when the visitor already unlocked this tool.
+ * down live as files are saved) and the offer to unlock this tool unlimited for £4.99 once, or get Lifetime (£39.99 once). Renders nothing when the visitor already unlocked this tool.
  */
 export function ToolOffer(tool) {
   if (tool.free || isUnlocked(tool.id)) return null;
@@ -20,15 +19,15 @@ export function ToolOffer(tool) {
     const toolFree = freeUsesLeft(tool.id);
     const sitePack = sitePackDownloadsInfo();
     if (sitePack?.active) {
-      return `<b>${left}</b> download${left === 1 ? '' : 's'} left (${sitePack.left} of ${sitePack.limit} on your Site Pack across all tools). ${product ? `Unlock ${tool.name} unlimited for ${TOOL_PRICE_LABEL} once, ` : ''}go monthly with <a href="${FULL_ACCESS_CHECKOUT_URL}" target="_blank" rel="noopener">Full Access (${FULL_ACCESS_PRICE_LABEL})</a>, or get <a href="/pricing">Lifetime (${PRICE_LABEL})</a>.`;
+      return `<b>${left}</b> download${left === 1 ? '' : 's'} left (${sitePack.left} of ${sitePack.limit} on your Site Pack across all tools). ${product ? `Unlock ${tool.name} unlimited for ${TOOL_PRICE_LABEL} once, or ` : ''}get <a href="/pricing">Lifetime (${PRICE_LABEL})</a>.`;
     }
     if (sitePack?.exhausted && left <= 0) {
-      return `You've used all ${sitePack.limit} downloads on your Site Pack. ${product ? `Unlock ${tool.name} unlimited for ${TOOL_PRICE_LABEL} once, ` : ''}subscribe to <a href="${FULL_ACCESS_CHECKOUT_URL}" target="_blank" rel="noopener">Full Access (${FULL_ACCESS_PRICE_LABEL})</a>, or get <a href="/pricing">Lifetime (${PRICE_LABEL})</a>.`;
+      return `You've used all ${sitePack.limit} downloads on your Site Pack. ${product ? `Unlock ${tool.name} unlimited for ${TOOL_PRICE_LABEL} once, or ` : ''}get <a href="/pricing">Lifetime (${PRICE_LABEL})</a>.`;
     }
     if (toolFree > 0) {
-      return `<b>${toolFree} free download${toolFree === 1 ? '' : 's'}</b> left on ${tool.name} (${FREE_USES_PER_TOOL} free downloads per tool). Then ${product ? `unlock ${tool.name} unlimited for ${TOOL_PRICE_LABEL} once, ` : ''}<a href="${FULL_ACCESS_CHECKOUT_URL}" target="_blank" rel="noopener">Full Access (${FULL_ACCESS_PRICE_LABEL})</a>, or <a href="/pricing">Lifetime (${PRICE_LABEL})</a>.`;
+      return `<b>${toolFree} free download${toolFree === 1 ? '' : 's'}</b> left on ${tool.name} (${FREE_USES_PER_TOOL} free downloads per tool). Then ${product ? `unlock ${tool.name} unlimited for ${TOOL_PRICE_LABEL} once, or ` : 'get '}<a href="/pricing">Lifetime (${PRICE_LABEL})</a>.`;
     }
-    return `You've used your ${FREE_USES_PER_TOOL} free download${FREE_USES_PER_TOOL === 1 ? '' : 's'} on ${tool.name} (tools stay fully usable — unlock to download). ${product ? `Unlock ${tool.name} unlimited (${TOOL_PRICE_LABEL} once), ` : ''}<a href="${FULL_ACCESS_CHECKOUT_URL}" target="_blank" rel="noopener">Full Access (${FULL_ACCESS_PRICE_LABEL})</a>, or <a href="/pricing">Lifetime (${PRICE_LABEL})</a>.`;
+    return `You've used your ${FREE_USES_PER_TOOL} free download${FREE_USES_PER_TOOL === 1 ? '' : 's'} on ${tool.name} (tools stay fully usable — unlock to download). ${product ? `Unlock ${tool.name} unlimited (${TOOL_PRICE_LABEL} once) or get ` : 'Get '}<a href="/pricing">Lifetime (${PRICE_LABEL})</a>.`;
   };
   const bar = document.createElement('aside');
   bar.className = `tool-offer${product ? '' : ' tool-offer--uses'}`;
@@ -41,7 +40,7 @@ export function ToolOffer(tool) {
     </span>
     <div class="tool-offer__actions">
       ${product ? `<a class="btn btn--primary tool-offer__buy" href="${product.checkoutUrl}" target="_blank" rel="noopener">Unlock tool · ${TOOL_PRICE_LABEL}</a>` : `<a class="btn btn--primary tool-offer__buy" href="/pricing">See plans</a>`}
-      <a class="btn btn--secondary tool-offer__buy" href="${FULL_ACCESS_CHECKOUT_URL}" target="_blank" rel="noopener">Full Access · ${FULL_ACCESS_PRICE_LABEL}</a>
+      <a class="btn btn--secondary tool-offer__buy" href="${CHECKOUT_URL}" target="_blank" rel="noopener">Lifetime · ${PRICE_LABEL}</a>
       <button type="button" class="btn btn--secondary tool-offer__key-toggle">Enter key</button>
       ${payMethodsHtml('pay-methods pay-methods--bar')}
     </div>

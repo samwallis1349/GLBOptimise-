@@ -131,8 +131,7 @@ export function BatchModal({
               <div className="flex items-start gap-2.5 text-sm text-[var(--ab-warn-ink)]">
                 <Lock className="w-4 h-4 mt-0.5 shrink-0" />
                 <span>
-                  Batch folder processing is included with <strong>Full Access</strong> or{' '}
-                  <strong>Lifetime</strong>. Unlock below to run multi-file exports.
+                  Batch folder processing is included with <strong>Lifetime</strong>. Unlock below to run multi-file exports.
                 </span>
               </div>
               <button
@@ -140,7 +139,7 @@ export function BatchModal({
                 onClick={onRequestUpgrade}
                 className="px-4 py-2 min-h-[44px] rounded-lg bg-[var(--ab-accent)] hover:bg-[var(--ab-accent-hover)] text-[var(--ab-accent-ink)] text-xs font-semibold whitespace-nowrap shrink-0 transition-colors"
               >
-                Unlock Full Access
+                See prices
               </button>
             </div>
           )}

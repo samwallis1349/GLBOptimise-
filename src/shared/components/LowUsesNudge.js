@@ -1,4 +1,4 @@
-import { FULL_ACCESS_CHECKOUT_URL, FULL_ACCESS_PRICE_LABEL, PRICE_LABEL, isUnlocked } from '../config/billing.js';
+import { CHECKOUT_URL, PRICE_LABEL, isUnlocked } from '../config/billing.js';
 import { TOOL_PRICE_LABEL, toolProduct } from '../config/toolProducts.js';
 import { TOOLS } from '../config/tools.js';
 import { onUsesChange, usesLeft } from '../../services/UsesService.js';
@@ -42,10 +42,10 @@ export function showLowUsesNudge(tool) {
     <button type="button" class="uses-nudge__x" aria-label="Close">×</button>
     <p class="uses-nudge__eyebrow"><b>${left}</b> download${left === 1 ? '' : 's'} left</p>
     <p class="uses-nudge__title">${product ? `Unlock ${esc(tool.name)} unlimited for ${TOOL_PRICE_LABEL}` : `Keep ${esc(tool.name)} going`}</p>
-    <p class="uses-nudge__text">${product ? 'Pay once, unlimited forever. Or unlock' : 'Unlock'} every tool with Full Access (${FULL_ACCESS_PRICE_LABEL}) or Lifetime (${PRICE_LABEL}).</p>
+    <p class="uses-nudge__text">${product ? 'Pay once, unlimited forever. Or unlock' : 'Unlock'} every tool with Lifetime (${PRICE_LABEL}).</p>
     <div class="uses-nudge__actions">
       ${product ? `<a class="btn btn--primary uses-nudge__btn" href="${esc(product.checkoutUrl)}" target="_blank" rel="noopener">Unlock tool · ${TOOL_PRICE_LABEL}</a>` : ''}
-      <a class="btn ${product ? 'btn--secondary' : 'btn--primary'} uses-nudge__btn" href="${esc(FULL_ACCESS_CHECKOUT_URL)}" target="_blank" rel="noopener">Full Access · ${FULL_ACCESS_PRICE_LABEL}</a>
+      <a class="btn ${product ? 'btn--secondary' : 'btn--primary'} uses-nudge__btn" href="${esc(CHECKOUT_URL)}" target="_blank" rel="noopener">Lifetime · ${PRICE_LABEL}</a>
       <button type="button" class="uses-nudge__later">Not now</button>
     </div>`;
   card.querySelector('.uses-nudge__x').addEventListener('click', close);

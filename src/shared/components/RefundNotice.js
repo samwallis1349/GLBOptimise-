@@ -1,18 +1,15 @@
 /**
- * Shown next to every buy button. UK law lets buyers cancel digital content
- * within 14 days unless, before buying, they agree to immediate delivery and
- * acknowledge losing that right — so this has to be visible pre-checkout,
- * not only on /refunds.
+ * Shown next to every licence buy button. The checkout doesn't ask buyers to give up their 14 days, so they keep them
+ * (UK Consumer Contracts Regulations 2013, reg 37). Must match pages/refunds/RefundsPage.js.
  */
 export function refundNoticeHtml() {
   return `<p class="refund-notice">
-    Your licence key is delivered straight away. By buying, you ask for immediate
-    delivery and accept that you lose the 14-day right to cancel once it's delivered.
-    All sales are final — see the <a href="/refunds">refund policy</a>.
+    Your licence key is delivered straight away. If you change your mind, email us within
+    14 days of buying for a full refund. See the <a href="/refunds">refund policy</a>.
   </p>`;
 }
 
 /** One-line version for slim offer bars. */
 export function refundNoticeShortHtml() {
-  return `Delivered instantly, so the 14-day right to cancel ends on delivery and sales are final (<a href="/refunds">refund policy</a>).`;
+  return `Delivered instantly, with 14 days to change your mind (<a href="/refunds">refund policy</a>).`;
 }

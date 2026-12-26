@@ -13,8 +13,7 @@ const PRODUCTS = [
 /** worker/api/plans.js */
 const PLANS = [
   { name: 'Basic', price: CANONICAL_PLANS.basic.label, ops: `${FREE_ALLOWANCES.toolDownloads} free downloads/tool · ${FREE_ALLOWANCES.sandboxDownloads} API sandbox · ${FREE_ALLOWANCES.cloudApiOpsFree} API ops/mo`, note: 'No card needed.' },
-  { name: 'Full Access', price: '£7.99/mo', ops: 'Unlimited downloads · 1,000 API ops/mo · 50 Pro AI/mo', note: 'Every website tool & extension. Cancel any time.', featured: true },
-  { name: 'Lifetime', price: '£39.99 once', ops: 'Unlimited downloads · 1,000 API ops/mo · 50 Pro AI/mo', note: 'Pay once. Every current & future tool forever.' },
+  { name: 'Lifetime', price: '£39.99 once', ops: 'Unlimited downloads · 1,000 API ops/mo · 50 Pro AI/mo', note: 'Pay once. Every current & future tool forever.', featured: true },
 ];
 
 function seen(key) {

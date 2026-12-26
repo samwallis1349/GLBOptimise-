@@ -59,7 +59,8 @@ export function render(container) {
         ${ALL_TOOLS_FREE ? 'At the moment, every tool is temporarily unlocked for everyone; this may end at any time, after which the free download and licence rules apply.' : ''}
       </p>
       <p>
-        <strong>Full Access</strong> is a monthly subscription (${FULL_ACCESS_PRICE_LABEL}) that renews monthly until you cancel.
+        New monthly plans aren't available right now. If you already have
+        <strong>Full Access</strong> (${FULL_ACCESS_PRICE_LABEL}), it renews monthly until you cancel.
         While active, its licence key unlocks every ${APP_NAME} browser tool on up to ${LICENSE_MACHINE_LIMIT} machines,
         every browser extension, and the Cloud API (1,000 operations per month). If your subscription is cancelled or ends,
         your key stops unlocking tools at the end of the paid period.
@@ -88,9 +89,8 @@ export function render(container) {
       <p>
         Payments are processed by Stripe, which handles checkout, payment
         and receipts. ${APP_NAME} never sees or stores your card
-        details. Licences are delivered instantly, so all sales are final
-        except where the law requires otherwise — see the
-        <a href="/refunds">refund policy</a>. Questions about an order can be
+        details. The <a href="/refunds">refund policy</a> explains when you can
+        cancel and get your money back. Questions about an order can be
         sent through the <a href="/contact">contact page</a>.
       </p>
 
@@ -111,7 +111,8 @@ export function render(container) {
           or mirror your executable binaries on our servers.
         </li>
         <li>
-          <strong>One-off £5.00 admin fee:</strong> Submitting a game carries a
+          <strong>One-off £5.00 admin fee:</strong> Paid submissions are paused at the
+          moment. When they're open, submitting a game carries a
           one-off <strong>£5.00 GBP admin fee</strong> collected via Stripe Checkout.
           This fee covers manual safety review, link verification, and showcase
           administration. ${APP_NAME} takes <strong>0% revenue share</strong> and

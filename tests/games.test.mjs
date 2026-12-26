@@ -40,7 +40,7 @@ test('AES-256-GCM build URL encryption round-trips cleanly and blocks SSRF/short
 });
 
 test('public games catalog, safe /dl/ redirect gateway, £5 submit, and admin approval flow', async () => {
-  const env = { TRIALS: memoryKv(), API_ADMIN_KEY: 'admin-secret' };
+  const env = { TRIALS: memoryKv(), API_ADMIN_KEY: 'admin-secret', GAME_SUBMISSIONS: 'on' };
 
   // 1. Seeded catalog lists all 12 real LIVE open-source games and NEVER exposes build URLs
   const catRes = await worker.fetch(new Request('https://www.assetbench.co.uk/api/games'), env);
@@ -100,4 +100,11 @@ test('public games catalog, safe /dl/ redirect gateway, £5 submit, and admin ap
 
   const catAfter = await (await worker.fetch(new Request('https://www.assetbench.co.uk/api/games'), env)).json();
   assert.equal(catAfter.count, 13);
+});
+
+test('paid submissions are paused unless GAME_SUBMISSIONS is on', async () => {
+  const env = { TRIALS: memoryKv(), STRIPE_SECRET_KEY: 'sk_test_x', fetch: () => assert.fail('Stripe must not be called') };
+  const res = await worker.fetch(new Request('https://www.assetbench.co.uk/api/games/submit', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ email: 'dev@example.com', studioName: 'Studio', gameTitle: 'Game' }) }), env, {});
+  assert.equal(res.status, 503);
+  assert.match((await res.json()).error, /paused/);
 });

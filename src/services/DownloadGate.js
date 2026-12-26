@@ -1,5 +1,5 @@
 import { TOOLS } from '../shared/config/tools.js';
-import { FULL_ACCESS_CHECKOUT_URL, FULL_ACCESS_PRICE_LABEL, PRICE_LABEL, isUnlocked } from '../shared/config/billing.js';
+import { CHECKOUT_URL, PRICE_LABEL, isUnlocked } from '../shared/config/billing.js';
 import { TOOL_PRICE_LABEL } from '../shared/config/toolProducts.js';
 import { freeUsesLeft, freeUsesLeftTotal, initUses, spendUse, usesLeft, usesSyncBlocked, onUsesChange } from './UsesService.js';
 import { hasSitePackLicense } from './LicenseService.js';
@@ -117,7 +117,7 @@ function showSavedToast(tool, packKind = null) {
       : `Free downloads used on ${tool.name} · ${TOOL_PRICE_LABEL} unlocks ${tool.name} unlimited, or Lifetime for ${PRICE_LABEL}`);
   toast.innerHTML = `
     <span class="uses-toast__text"><strong>Saved!</strong> ${status}.</span>
-    <a class="uses-toast__cta" href="${FULL_ACCESS_CHECKOUT_URL}" target="_blank" rel="noopener">Full Access (${tools} tools + API), ${FULL_ACCESS_PRICE_LABEL} →</a>
+    <a class="uses-toast__cta" href="${CHECKOUT_URL}" target="_blank" rel="noopener">Lifetime (${tools} tools + API), ${PRICE_LABEL} →</a>
     <button type="button" class="uses-toast__close" aria-label="Close">×</button>`;
   const hide = () => { toast?.remove(); toast = null; clearTimeout(toastTimer); };
   toast.querySelector('.uses-toast__close').addEventListener('click', hide);

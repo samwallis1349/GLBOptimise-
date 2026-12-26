@@ -3,7 +3,7 @@ import { sitePackDownloadsLeft, spendSitePackDownload } from './LicenseService.j
 /**
  * Free downloads across the site (3 free downloads per tool, no site-wide cap). Tools always open and fully
  * function; once a visitor has used their 3 free downloads on a tool, clicking download opens the pricing popup
- * (£4.99 once to unlock that tool unlimited, £7.99/month Full Access, or £39.99 Lifetime).
+ * (£4.99 once to unlock that tool unlimited, or £39.99 Lifetime).
  *
  * Counts live in this browser (localStorage), an HttpOnly cookie backup, and against the visitor's network on the
  * Worker (/api/uses, hashed IP), and each tool's count is always the higher of them. On live production origins,

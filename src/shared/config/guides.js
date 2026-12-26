@@ -56,7 +56,7 @@ export const GUIDES = [
         heading: 'Compare side by side and export GLB, LOD0–LOD2 & audit reports',
         paragraphs: [
           'Once the pipeline completes, orbit the synced Before/After 3D comparison (in Textured or Wireframe mode) and check every Pass/Over row in the metrics table — file size, triangles, textures, VRAM, draw calls, animations, UV bounds and skin weights.',
-          'Download the finished optimised GLB, grab a ready-to-import LOD0–LOD2 ZIP pack, or export the HTML + JSON quality report for your studio pipeline. With Full Access or Lifetime, you can also batch-optimise an entire folder of models in one go.',
+          'Download the finished optimised GLB, grab a ready-to-import LOD0–LOD2 ZIP pack, or export the HTML + JSON quality report for your studio pipeline. With Lifetime, you can also batch-optimise an entire folder of models in one go.',
         ],
       },
     ],

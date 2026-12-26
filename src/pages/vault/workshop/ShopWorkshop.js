@@ -830,7 +830,7 @@ export function mountShopWorkshop(slot, opts = {}) {
       drawerBody.innerHTML = `
         <div class="sws__drawer-acts">
           <button type="button" class="sws__cta sws__cta--primary" data-sws-send-sit>🪑 Send BenchBot to Sit</button>
-          <a class="sws__cta" href="/pricing">✦ Full Access · £7.99/mo →</a>
+          <a class="sws__cta" href="/pricing">✦ Unlock every tool →</a>
         </div>
       `;
       drawerBody.querySelector('[data-sws-send-sit]')?.addEventListener('click', () => {

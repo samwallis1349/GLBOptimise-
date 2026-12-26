@@ -94,12 +94,12 @@ export const ADVANCED_ENDPOINTS = [
 ];
 
 /**
- * Plans for display: every plan except retired ones.
+ * Plans for display: every plan except retired ones and, since 26 Dec 2026, monthly ones (not on sale; worker/stripe.js).
  * Checkout links go to the site's own /checkout, which hands over to Stripe (worker/stripe.js; 16 Nov 2026).
  */
-const CHECKOUT_PLAN = { fullaccess: 'fullaccess', allaccess: 'allaccess', all: 'team' };
+const CHECKOUT_PLAN = { allaccess: 'allaccess' };
 export function publicPlans(env = {}) {
-  return Object.values(PLANS).filter((p) => !p.legacy).map(({ id, name, price, quota, period, engines, maxUploadMB, batchMaxMB, summary, bestValue }) => ({
+  return Object.values(PLANS).filter((p) => !p.legacy && p.price.interval !== 'month').map(({ id, name, price, quota, period, engines, maxUploadMB, batchMaxMB, summary, bestValue }) => ({
     id, name, price, quota, period, engines, maxUploadMB, batchMaxMB, summary, bestValue: Boolean(bestValue),
     checkoutUrl: CHECKOUT_PLAN[id] ? `${env.SITE_URL || 'https://www.assetbench.co.uk'}/checkout?plan=${CHECKOUT_PLAN[id]}` : null,
   }));

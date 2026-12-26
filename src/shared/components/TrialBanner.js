@@ -1,4 +1,4 @@
-import { ALL_TOOLS_FREE, FREE_USES_PER_TOOL, FULL_ACCESS_PRICE_LABEL, PRICE_LABEL } from '../config/billing.js';
+import { ALL_TOOLS_FREE, FREE_USES_PER_TOOL, PRICE_LABEL } from '../config/billing.js';
 import { TOOL_PRICE_LABEL, toolProduct } from '../config/toolProducts.js';
 import { TOOLS } from '../config/tools.js';
 import { hasStoredLicense } from '../../services/LicenseService.js';
@@ -20,7 +20,7 @@ export function TrialBanner() {
   const bar = document.createElement('div');
   bar.className = 'trial-banner';
   bar.innerHTML = `
-    <span>Start free on Basic — ${FREE_USES_PER_TOOL} free downloads per tool, no card needed. Then ${TOOLS.some((t) => toolProduct(t.id)) ? `unlock an Individual tool for ${TOOL_PRICE_LABEL}, ` : ''}<a href="/pricing">Full Access ${FULL_ACCESS_PRICE_LABEL}</a>, or <a href="/pricing">Lifetime ${PRICE_LABEL}</a>.</span>
+    <span>Start free on Basic — ${FREE_USES_PER_TOOL} free downloads per tool, no card needed. Then ${TOOLS.some((t) => toolProduct(t.id)) ? `unlock an Individual tool for ${TOOL_PRICE_LABEL}, or ` : ''}get <a href="/pricing">Lifetime ${PRICE_LABEL}</a>.</span>
     <button type="button" class="trial-banner__close" aria-label="Dismiss">&times;</button>
   `;
 

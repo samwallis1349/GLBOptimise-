@@ -2,7 +2,7 @@ import '../../styles/tool-tokens.css';
 import './toolLayout.css';
 import { CATEGORIES } from '../config/tools.js';
 import { FREE_ALLOWANCES } from '../config/pricing.js';
-import { FULL_ACCESS_CHECKOUT_URL, isUnlocked } from '../config/billing.js';
+import { isUnlocked } from '../config/billing.js';
 import { TOOL_PRICE_LABEL, toolProduct } from '../config/toolProducts.js';
 import { onUsesChange, usesLeft } from '../../services/UsesService.js';
 
@@ -10,7 +10,7 @@ const esc = (v) => String(v ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').
 
 /**
  * The shared tool page (16 Dec 2026 design; Texture Resizer is the pilot). Top to bottom:
- *   header bar (breadcrumb, All tools, Full Access) · hero (trust chips, H1, one line, free-downloads meter)
+ *   header bar (breadcrumb, All tools, pricing) · hero (trust chips, H1, one line, free-downloads meter)
  *   · the tool itself (`toolArea`: the tool's mount() draws its "1 · Add files" and "2 · Choose output" cards there)
  *   · tips · What next? · How it works + Questions · More from this tool · unlock panel.
  * The site header and footer stay as they are, around it. routes.js mountToolV2() fills the slots with the shared
@@ -34,7 +34,7 @@ export function ToolLayout(tool, { trust = [], tips = [] } = {}) {
       </ol>
       <div class="tl-bar__links">
         <a class="tl-link" href="/tools">All tools</a>
-        <a class="tl-link tl-link--accent" href="${FULL_ACCESS_CHECKOUT_URL}" target="_blank" rel="noopener">Full Access £7.99/mo</a>
+        <a class="tl-link tl-link--accent" href="/pricing">Unlock every tool</a>
       </div>
     </nav>
 

@@ -1,6 +1,6 @@
 import { APP_NAME, APP_TAGLINE, CONTACT_EMAIL, OPERATOR_NAME } from '../../shared/config/app.js';
 import { CATEGORIES, TOOLS } from '../../shared/config/tools.js';
-import { ALL_TOOLS_FREE, FREE_USES, FULL_ACCESS_PRICE_LABEL, PRICE_LABEL, LICENSE_MACHINE_LIMIT, DONATE_URL } from '../../shared/config/billing.js';
+import { ALL_TOOLS_FREE, FREE_USES, PRICE_LABEL, LICENSE_MACHINE_LIMIT, DONATE_URL } from '../../shared/config/billing.js';
 import { TOOL_PRICE_LABEL } from '../../shared/config/toolProducts.js';
 
 const LIVE_STATUSES = new Set(['available', 'beta']);
@@ -79,8 +79,8 @@ export function render(container) {
         <p>
           Try ${APP_NAME} before you pay: on Basic (free), every tool stays open and fully usable with ${FREE_USES} free
           downloads per tool, no card and no time limit. After
-          that, unlock an Individual tool unlimited forever for ${TOOL_PRICE_LABEL} once, subscribe to Full Access
-          (${FULL_ACCESS_PRICE_LABEL}, cancel any time), or pay once for Lifetime (${PRICE_LABEL}) — both unlocking
+          that, unlock an Individual tool unlimited forever for ${TOOL_PRICE_LABEL} once, or pay
+          once for Lifetime (${PRICE_LABEL}), which unlocks
           every current and future browser tool on up to ${LICENSE_MACHINE_LIMIT}
           machines, every browser extension, and the <a href="/docs/">Cloud API</a> (1,000 operations/month using the same licence key), with no account needed.
           ${ALL_TOOLS_FREE ? 'At the moment, every tool is temporarily unlocked for everyone.' : ''}

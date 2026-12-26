@@ -7,7 +7,7 @@ import { initCursorSpotlight } from '../../shared/effects/CursorSpotlight.js';
 import { iconSvg } from '../../shared/utils/icons.js';
 import { BenchHero } from './bench-hero/BenchHero.js';
 import { ColossusHero } from './wizard-hero/ColossusHero.js';
-import { DONATE_URL, FREE_USES, FULL_ACCESS_PRICE_LABEL, PRICE_LABEL } from '../../shared/config/billing.js';
+import { DONATE_URL, FREE_USES, PRICE_LABEL } from '../../shared/config/billing.js';
 import { AdvertCard } from '../../shared/components/AdvertCard.js';
 import { TOOL_PRICE_LABEL } from '../../shared/config/toolProducts.js';
 import { AdSenseAd } from '../../shared/components/AdSenseAd.js';
@@ -331,7 +331,7 @@ function IsoAssetsBlock() {
   return section;
 }
 
-/** The four plans, straight after the tools, linking to the full pricing page. */
+/** The plans, straight after the tools, linking to the full pricing page. */
 function PricingStrip() {
   const strip = document.createElement('section');
   strip.className = 'pricing-strip container';
@@ -341,8 +341,7 @@ function PricingStrip() {
   strip.innerHTML = `
     <a class="pricing-strip__item" href="/pricing"><span>Basic</span><b>£0</b><small>${FREE_USES} free downloads per tool, no card</small></a>
     <a class="pricing-strip__item" href="/pricing"><span>Individual tool</span><b>${TOOL_PRICE_LABEL}</b><small>one tool, unlimited forever</small></a>
-    <a class="pricing-strip__item pricing-strip__item--featured" href="/pricing"><span>Full Access</span><b>${FULL_ACCESS_PRICE_LABEL}</b><small>every tool + API, cancel any time</small></a>
-    <a class="pricing-strip__item" href="/pricing"><span>Lifetime</span><b>${PRICE_LABEL}</b><small>every tool forever + API</small></a>
+    <a class="pricing-strip__item pricing-strip__item--featured" href="/pricing"><span>Lifetime</span><b>${PRICE_LABEL}</b><small>every tool forever + API</small></a>
   `;
   return strip;
 }

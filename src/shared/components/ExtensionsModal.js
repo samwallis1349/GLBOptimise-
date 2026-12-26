@@ -188,7 +188,7 @@ export function openExtensionsModal() {
       <button type="button" role="tab" class="ext-modal__mode" data-mode="manual">Manual download</button>
       <button type="button" role="tab" class="ext-modal__mode" data-mode="store">Chrome Web Store</button>
     </div>
-    <p class="ext-modal__intro">Asset Bench tools in your browser toolbar. Free to install, 10 free uses, then ${TOOL_PRICE_LABEL} once per extension for unlimited use. Your files never leave your computer, and a Full Access or Lifetime key unlocks them all.</p>
+    <p class="ext-modal__intro">Asset Bench tools in your browser toolbar. Free to install, 10 free uses, then ${TOOL_PRICE_LABEL} once per extension for unlimited use. Your files never leave your computer, and a Lifetime key unlocks them all.</p>
     <ul class="ext-modal__list"></ul>
     <section class="ext-modal__manual" hidden>
       <div class="ext-modal__manual-head">

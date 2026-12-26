@@ -1,4 +1,4 @@
-import { CHECKOUT_URL, FULL_ACCESS_CHECKOUT_URL, FULL_ACCESS_PRICE_LABEL, PRICE_LABEL, isUnlocked } from '../config/billing.js';
+import { CHECKOUT_URL, PRICE_LABEL, isUnlocked } from '../config/billing.js';
 import { TOOL_PRICE_LABEL } from '../config/toolProducts.js';
 import { listedTools } from '../config/tools.js';
 import { isWidgetWindowMode } from './ToolWidget.js';
@@ -51,7 +51,7 @@ function claimFloatingPromo() {
 }
 
 /**
- * Compact bottom-left pop-up nudging visitors toward Full Access (£7.99/month) and Lifetime (£39.99 once).
+ * Compact bottom-left pop-up nudging visitors toward Lifetime (£39.99 once).
  * Respects existing licences, checkout/pricing routes, open modals, and a 24-hour dismiss cooldown.
  */
 export function initAllToolsPopup() {
@@ -91,15 +91,15 @@ export function initAllToolsPopup() {
         <div class="ab-alltools-pop__head">
           <img class="ab-alltools-pop__logo" src="/branding/asset-bench-logo.png" alt="" width="34" height="34" />
           <div>
-            <span class="ab-alltools-pop__eyebrow">✦ FULL ACCESS · RECOMMENDED</span>
+            <span class="ab-alltools-pop__eyebrow">✦ LIFETIME · PAY ONCE</span>
             <h3 class="ab-alltools-pop__title">Unlock all ${toolCount} tools</h3>
           </div>
         </div>
         <p class="ab-alltools-pop__desc">
-          Get unlimited downloads across every tool + 1,000 Cloud API calls/mo for <strong>${FULL_ACCESS_PRICE_LABEL}</strong> (cancel any time), pay <a href="${CHECKOUT_URL}" style="color:#fbbf24;font-weight:700;text-decoration:underline">${PRICE_LABEL} for Lifetime</a>, or unlock any single tool for <strong>${TOOL_PRICE_LABEL}</strong>.
+          Get unlimited downloads across every tool + 1,000 Cloud API calls/mo for <strong>${PRICE_LABEL}</strong>, or unlock any single tool for <strong>${TOOL_PRICE_LABEL}</strong>.
         </p>
         <div class="ab-alltools-pop__actions">
-          <a class="ab-alltools-pop__cta" href="${FULL_ACCESS_CHECKOUT_URL}">Get Full Access · ${FULL_ACCESS_PRICE_LABEL} →</a>
+          <a class="ab-alltools-pop__cta" href="${CHECKOUT_URL}">Get Lifetime · ${PRICE_LABEL} →</a>
           <a class="ab-alltools-pop__more" href="/pricing">All plans</a>
         </div>
         <p class="ab-alltools-pop__trust">🔒 Secure Stripe checkout · Card, Apple Pay &amp; Google Pay</p>

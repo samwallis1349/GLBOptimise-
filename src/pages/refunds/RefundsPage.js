@@ -1,7 +1,6 @@
 import { APP_NAME, CONTACT_EMAIL, OPERATOR_NAME } from '../../shared/config/app.js';
-import { FREE_USES } from '../../shared/config/billing.js';
 
-const UPDATED = '15 December 2026';
+const UPDATED = '26 December 2026';
 
 export function render(container) {
   container.innerHTML = '';
@@ -16,63 +15,41 @@ export function render(container) {
       </div>
     </div>
     <div class="panel info-page">
-      <h2>All sales are final</h2>
+      <h2>Licence keys</h2>
       <p>
-        ${APP_NAME} licences are digital products, delivered instantly and
-        usable straight away. Because every tool gives you
-        ${FREE_USES} free downloads before you buy, we don't offer refunds if you change
-        your mind, no longer need the tools, or bought without trying them
-        first. This applies to Individual tool licences, Full Access monthly
-        payments, Lifetime licences, and earlier All Access, Site Pack and Team
-        payments. You can cancel Full Access (or an existing Team subscription) at
-        any time to stop future payments; access continues until the end of the
-        billing period you've paid for, and part-months aren't refunded.
+        If you change your mind, email us within 14 days of buying a licence key
+        and we'll refund you in full, even if you've used it. The key stops
+        working once it's refunded.
+      </p>
+      <p>
+        New monthly plans aren't available right now. If you already have a
+        Full Access or Team subscription, <a href="/contact">contact us</a> to
+        cancel it at any time. No more payments are taken, and your key works
+        until the end of the period you've paid for.
       </p>
 
       <h2>Shop downloads</h2>
       <p>
-        The same applies to digital items bought in the ${APP_NAME} Shop, including
-        3D model and character packs, AI image packs, animation packs and other
-        downloads. They are delivered as a download link straight after payment,
-        so they can't be returned or refunded once the download has been made
-        available, unless they are faulty or not as described (see below).
-        Physical merchandise is different: you can cancel within 14 days of
-        receiving it by emailing us, then return it unused within a further
-        14 days for a refund of the item price and standard delivery.
+        You normally have 14 days to cancel an online purchase. In the Shop
+        basket, you tick a box to have your download straight away and accept
+        that you lose this right once it's ready. If you weren't asked to tick
+        that box, you can still cancel within 14 days of buying.
+      </p>
+      <p>
+        You can cancel physical merchandise within 14 days of receiving it by
+        emailing us. Return it unused within a further 14 days for a refund of
+        the item price and standard delivery.
       </p>
 
       <h2 id="game-admin-fee">Indie Game Showcase admin fee (£5.00)</h2>
       <p>
-        Submitting a game to the <a href="/games">${APP_NAME} Indie Games Showcase</a>
-        requires a one-off <strong>£5.00 GBP admin fee</strong>. Because this fee
-        covers manual safety review, link verification, and showcase administration
-        that begins straight after submission, it is non-refundable once review
-        has started or if a listing is rejected or removed for breaking our
-        <a href="/terms#game-hosting">Indie Games hosting terms</a> (such as
-        malware, copyright infringement, or prohibited links). If you were charged
-        twice in error, or a technical fault on our side prevented your submission
-        from being reviewed, contact us and we will put it right or refund the
-        £5.00 fee.
+        Paid game submissions to the <a href="/games">${APP_NAME} Indie Games
+        Showcase</a> are paused at the moment, so nobody is being charged this
+        fee. If you've already paid it and have a question or want to ask for a
+        refund, email us.
       </p>
 
-      <h2>Try before you buy</h2>
-      <p>
-        Please use each tool's free downloads to check that the tools work with your
-        files, browser and devices before purchasing.
-      </p>
-
-      <h2>Your right to cancel</h2>
-      <p>
-        UK consumer law normally gives you 14 days to cancel an online
-        purchase. For digital content, that right ends once delivery starts
-        if you agreed to immediate delivery. When you buy, you ask for your
-        licence key or download to be delivered straight away and accept
-        that you lose the right to cancel once it has been delivered. In the
-        Shop basket you confirm this by ticking a box before you go to
-        payment.
-      </p>
-
-      <h2>When we will help</h2>
+      <h2>If something is wrong</h2>
       <p>
         Nothing in this policy affects your statutory rights. If your licence
         key doesn't work, a tool or download you paid for is faulty, won't

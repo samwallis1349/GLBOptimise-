@@ -33,7 +33,6 @@ export function GamesWidget() {
           <button type="button" class="hgw__btn" data-hgw-prev aria-label="Previous game">◀</button>
           <button type="button" class="hgw__btn" data-hgw-next aria-label="Next game">▶</button>
           <a class="hgw__btn" href="/games">Browse All →</a>
-          <a class="hgw__btn hgw__btn--primary" href="/games/submit">+ Submit (£5 Admin Fee)</a>
         </div>
       </div>
 
@@ -43,7 +42,7 @@ export function GamesWidget() {
           <div class="hgw__moods" data-hgw-moods role="tablist" aria-label="Filter showcase games"></div>
           <div class="hgw__tiles" data-hgw-tiles></div>
           <div class="hgw__deck-foot">
-            <span>Zero player accounts · Verified external builds · £5 one-off dev admin fee</span>
+            <span>Zero player accounts · Verified external builds</span>
             <a href="/games" style="color:var(--hgw-accent);font-weight:700;text-decoration:none">Open Full Arcade →</a>
           </div>
         </div>

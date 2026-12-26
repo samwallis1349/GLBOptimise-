@@ -2,9 +2,6 @@ import {
   PAYPAL_ON,
   CHECKOUT_URL,
   DISCOUNT_CODE,
-  FULL_ACCESS_CHECKOUT_URL,
-  FULL_ACCESS_PRICE_HTML,
-  FULL_ACCESS_PRICE_LABEL,
   FULL_ACCESS_PRODUCT_ID,
   LICENSE_MACHINE_LIMIT,
   PRICE_LABEL,
@@ -202,41 +199,13 @@ function singleToolCard() {
   return card;
 }
 
-/** Full Access: monthly subscription, recommended tier. */
-function fullAccessCard() {
-  const toolCount = TOOLS.filter((t) => t.status !== 'paused').length;
-  const card = PlanCard({
-    title: 'Full Access',
-    badge: 'API',
-    lede: 'Unlock every browser tool, extension and the Cloud API while subscribed',
-    head: 'Every tool + 1,000 API ops/month',
-    lines: [`= all ${toolCount} browser tools, unlimited`, '= cancel any time'],
-    price: FULL_ACCESS_PRICE_HTML,
-    cta: 'Get Full Access',
-    ctaHref: FULL_ACCESS_CHECKOUT_URL,
-    renews: `${FULL_ACCESS_PRICE_LABEL}, renews monthly until you cancel.`,
-    features: [
-      `Every current and future browser tool (${toolCount} today)`,
-      '1,000 Cloud API operations/month, same key',
-      `${PRO_AI_CREDITS.fullaccess} Pro AI generations/month (ColouringStudio & VectorForge)`,
-      'Every browser extension unlocked, same key',
-      `One key on up to ${LICENSE_MACHINE_LIMIT} machines`,
-      'Cancel any time from Your keys and orders',
-    ],
-    tone: 'amber',
-  });
-  const title = card.querySelector('.plan-card__title');
-  title.insertAdjacentHTML('beforeend', '<span class="plan-card__badge plan-card__badge--star">★ Recommended</span>');
-  return card;
-}
-
 /** Lifetime: one-off payment, replaces All Access. */
 function lifetimeCard() {
   const toolCount = TOOLS.filter((t) => t.status !== 'paused').length;
   return PlanCard({
     title: 'Lifetime',
     badge: 'Pay once',
-    lede: 'Everything in Full Access, paid once with no monthly bill ever again',
+    lede: 'Every tool, extension and the Cloud API, paid once',
     head: 'Every tool forever + 1,000 API ops/mo',
     lines: [`= all ${toolCount} current & future browser tools`, '= one key for tools, extensions and API'],
     price: PRICE_HTML,
@@ -256,13 +225,13 @@ function lifetimeCard() {
 }
 
 const FAQ = [
-  ['Full Access vs Lifetime — what is the difference?', `Both unlock every browser tool, every browser extension, and 1,000 Cloud API operations a month on up to ${LICENSE_MACHINE_LIMIT} machines. Full Access is ${FULL_ACCESS_PRICE_LABEL} while your subscription is active and can be cancelled any time from <a href="${MY_ORDERS_URL}">Your keys and orders</a>. Lifetime is ${PRICE_LABEL} — pay once and keep access for good, including tools added later.`],
+  ['Can I pay monthly?', `New monthly plans aren't available right now. An Individual tool (${TOOL_PRICE_LABEL}) and Lifetime (${PRICE_LABEL}) are one-time payments.`],
   ['What happens to my files?', 'Core browser tools run on your own device and never upload your files. Optional AI features (ColouringStudio AI, VectorForge AI, Pack PBR AI, Icon Generator AI) and the Cloud API send only the file or prompt you submit over HTTPS to produce your result.'],
-  ['How do Pro AI credits work?', `Full Access and Lifetime include ${PRO_AI_CREDITS.fullaccess} Pro AI generations per month (Individual Tool keys for ColouringStudio or VectorForge include ${PRO_AI_CREDITS.tool}/month). Credits reset on the 1st of each month, and free Workers AI modes remain available alongside them.`],
-  ['How do the free downloads work?', `With Basic (free), every tool stays open and fully usable so you can test your files freely. You get ${FREE_ALLOWANCES.toolDownloads} free downloads on every browser tool, with no card and no time limit (several files saved together count once). Browser extensions have their own separate ${FREE_ALLOWANCES.extensionUses}-use free allowance, and the Cloud API Sandbox includes ${FREE_ALLOWANCES.sandboxDownloads} free sandbox downloads. After that, unlock any tool unlimited for ${TOOL_PRICE_LABEL} once, subscribe to Full Access (${FULL_ACCESS_PRICE_LABEL}), or get Lifetime (${PRICE_LABEL}). Thumbnail Maker, Merch Studio, RetopoLab and 3D Model Viewer stay free for everyone.`],
-  ['Individual tool, Full Access or Lifetime?', `An Individual tool licence is ${TOOL_PRICE_LABEL} once for unlimited downloads on that tool forever (up to ${TOOL_DEVICE_LIMIT} devices). Full Access (${FULL_ACCESS_PRICE_LABEL}) unlocks every tool, extension and the Cloud API while subscribed. Lifetime (${PRICE_LABEL}) gives you the same full suite for a single one-off payment.`],
-  ['Do the browser extensions need a separate payment?', `No. Both Full Access and Lifetime unlock every Asset Bench extension with the same key, and extensions don't use up any of your key's machines. Without them, each extension gives 10 free uses, then ${TOOL_PRICE_LABEL} once unlocks everything in that extension.`],
-  ['How do I cancel Full Access?', `Full Access renews monthly until you cancel. You can cancel or update your card any time from <a href="${MY_ORDERS_URL}">Your keys and orders</a>. Your key stays active until the end of the billing period you've paid for.`],
+  ['How do Pro AI credits work?', `Lifetime includes ${PRO_AI_CREDITS.allaccess} Pro AI generations per month (Individual Tool keys for ColouringStudio or VectorForge include ${PRO_AI_CREDITS.tool}/month). Credits reset on the 1st of each month, and free Workers AI modes remain available alongside them.`],
+  ['How do the free downloads work?', `With Basic (free), every tool stays open and fully usable so you can test your files freely. You get ${FREE_ALLOWANCES.toolDownloads} free downloads on every browser tool, with no card and no time limit (several files saved together count once). Browser extensions have their own separate ${FREE_ALLOWANCES.extensionUses}-use free allowance, and the Cloud API Sandbox includes ${FREE_ALLOWANCES.sandboxDownloads} free sandbox downloads. After that, unlock any tool unlimited for ${TOOL_PRICE_LABEL} once, or get Lifetime (${PRICE_LABEL}). Thumbnail Maker, Merch Studio, RetopoLab and 3D Model Viewer stay free for everyone.`],
+  ['Individual tool or Lifetime?', `An Individual tool licence is ${TOOL_PRICE_LABEL} once for unlimited downloads on that tool forever (up to ${TOOL_DEVICE_LIMIT} devices). Lifetime (${PRICE_LABEL}) unlocks every tool, extension and the Cloud API for a single one-off payment.`],
+  ['Do the browser extensions need a separate payment?', `No. Lifetime unlocks every Asset Bench extension with the same key, and extensions don't use up any of your key's machines. Without it, each extension gives 10 free uses, then ${TOOL_PRICE_LABEL} once unlocks everything in that extension.`],
+  ['I already pay monthly. What happens to my plan?', `Nothing changes. Your key keeps working and your plan renews until you cancel. To cancel, <a href="/contact">contact us</a>; your key stays active until the end of the period you've paid for.`],
   ['I bought All Access earlier — does my key still work?', 'Yes. Existing All Access keys automatically keep full Lifetime access to every current and future tool, browser extensions, and 1,000 Cloud API operations a month.'],
   ['I lost my key.', `It's printed on the receipt Stripe emailed you when you bought (search your inbox for Asset Bench). More help: <a href="${MY_ORDERS_URL}">Your keys and orders</a>.`],
 ];
@@ -274,8 +243,12 @@ function buyPanel(onChange) {
 
   const grid = document.createElement('div');
   grid.className = 'plan-grid';
-  grid.append(...[basicCard(), singleToolCard(), fullAccessCard(), lifetimeCard()].filter(Boolean));
+  grid.append(...[basicCard(), singleToolCard(), lifetimeCard()].filter(Boolean));
   grid.style.setProperty('--plans', grid.children.length);
+
+  const paused = document.createElement('p');
+  paused.className = 'plan-note';
+  paused.textContent = 'New monthly plans aren\'t available right now. Existing plans and keys keep working.';
 
   const extra = document.createElement('div');
   extra.className = 'panel pricing-card pricing-extra';
@@ -295,7 +268,7 @@ function buyPanel(onChange) {
         <span class="pricing-discount__status" role="status" aria-live="polite"></span>
       </div>
     </div>
-    <p class="pricing-cancel">✓ Individual tool and Lifetime are one-time payments. Full Access renews monthly until you cancel.</p>
+    <p class="pricing-cancel">✓ Individual tool and Lifetime are one-time payments. New monthly plans aren't available right now.</p>
     <p class="pricing-manage-row">Lost your key, or managing a subscription? <a class="pricing-manage" href="${MY_ORDERS_URL}">Your keys and orders →</a></p>
     ${refundNoticeHtml()}
     <p class="text-secondary" style="margin-top: var(--space-5);">
@@ -321,7 +294,7 @@ function buyPanel(onChange) {
 
   const note = document.createElement('p');
   note.className = 'plan-note';
-  note.innerHTML = `Note: core browser tools run on your own device without uploading your files; optional AI features and the Cloud API send only the file or prompt you submit. Individual tool and Lifetime are one-time payments. Full Access renews monthly until you cancel from <a href="${MY_ORDERS_URL}">Your keys and orders</a>. Checkout is handled by Stripe: pay by card, Apple Pay, Google Pay or Link${PAYPAL_ON ? ', or PayPal' : ''}.`;
+  note.innerHTML = `Note: core browser tools run on your own device without uploading your files; optional AI features and the Cloud API send only the file or prompt you submit. Individual tool and Lifetime are one-time payments. New monthly plans aren't available right now. Checkout is handled by Stripe: pay by card, Apple Pay, Google Pay or Link${PAYPAL_ON ? ', or PayPal' : ''}.`;
 
   // 💳 "Payments by Stripe" (16 Nov 2026, user: "boast stripe a bit").
   const trust = document.createElement('section');
@@ -337,7 +310,7 @@ function buyPanel(onChange) {
       <li>Pay in pounds; Stripe converts other cards automatically</li>
     </ul></div>`;
 
-  wrap.append(grid, trust, note, extra, faq);
+  wrap.append(grid, paused, trust, note, extra, faq);
   return wrap;
 }
 
@@ -356,7 +329,7 @@ export async function render(container) {
     <div class="pricing-page__header">
       <h1 class="pricing-page__title">${license ? `You have ${planName}` : 'Start free, or unlock everything'}</h1>
       <p class="pricing-page__sub">
-        ${!license ? `Start on Basic with ${FREE_USES} free downloads on every tool, no card needed. Then unlock an Individual tool forever for ${TOOL_PRICE_LABEL}, go monthly with Full Access (${FULL_ACCESS_PRICE_LABEL}), or pay once for Lifetime (${PRICE_LABEL}).` : (license.plan === FULL_ACCESS_PRODUCT_ID ? 'Every tool, extension and the Cloud API are unlocked while your subscription is active.' : 'One payment. Every tool, for good.')}
+        ${!license ? `Start on Basic with ${FREE_USES} free downloads on every tool, no card needed. Then unlock an Individual tool forever for ${TOOL_PRICE_LABEL}, or pay once for Lifetime (${PRICE_LABEL}).` : (license.plan === FULL_ACCESS_PRODUCT_ID ? 'Every tool, extension and the Cloud API are unlocked while your subscription is active.' : 'One payment. Every tool, for good.')}
       </p>
     </div>
   `;
@@ -364,7 +337,7 @@ export async function render(container) {
   // 💳 Back from /checkout without paying, or it couldn't start (worker/stripe.js handleCheckout).
   const why = new URLSearchParams(location.search).get('checkout');
   if (why) {
-    const say = { 'pick-a-tool': `Pick the tool you want, then press Unlock tool · ${TOOL_PRICE_LABEL}.`, 'unknown-plan': 'That checkout link is out of date. Pick a plan below.' }[why] ?? 'The checkout couldn\'t open just now. Please try again in a minute, or contact us.';
+    const say = { 'pick-a-tool': `Pick the tool you want, then press Unlock tool · ${TOOL_PRICE_LABEL}.`, 'monthly-paused': 'New monthly plans aren\'t available right now. You can unlock one tool or get Lifetime, both paid once.', 'unknown-plan': 'That checkout link is out of date. Pick a plan below.' }[why] ?? 'The checkout couldn\'t open just now. Please try again in a minute, or contact us.';
     section.insertAdjacentHTML('beforeend', `<p class="plan-note" role="status" style="border:1px solid var(--color-danger,#ff6b6b);border-radius:10px;padding:10px 14px">${say}</p>`);
   }
 

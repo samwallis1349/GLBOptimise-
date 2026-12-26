@@ -1450,7 +1450,7 @@ export default function App() {
                   <div className="space-y-2.5 text-[11px] text-[var(--ab-ink-2)] leading-relaxed">
                 <p>
                   {!isUnlimited
-                    ? `Downloading uses 1 of your 3 free downloads (${freeRemaining} left). Unlimited with this tool for £4.99, or every tool with Full Access.`
+                    ? `Downloading uses 1 of your 3 free downloads (${freeRemaining} left). Unlimited with this tool for £4.99, or every tool with Lifetime.`
                     : 'Unlimited downloads active on your Asset Bench licence.'}
                 </p>
 
@@ -1463,7 +1463,7 @@ export default function App() {
                   <span className="underline underline-offset-2">Batch-optimise a whole folder</span>
                   <ArrowRight className="w-3.5 h-3.5" />
                   <span className="text-[var(--ab-ink-muted)] font-normal no-underline">
-                    {fullAccess ? 'Unlocked' : 'Full Access'}
+                    {fullAccess ? 'Unlocked' : 'Lifetime'}
                   </span>
                 </button>
                   </div>

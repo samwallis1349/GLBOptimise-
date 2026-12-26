@@ -50,7 +50,7 @@ export function ToolNextSteps(tool) {
     ${ON_API.has(tool.id) ? `
       <a class="tool-next__api" href="/docs/">
         <b>Doing this for a whole folder?</b>
-        <span>The Cloud API does it from your own code: 100 free operations a month, 1,000 with Full Access or Lifetime.</span>
+        <span>The Cloud API does it from your own code: 100 free operations a month, 1,000 with Lifetime.</span>
       </a>` : ''}
   `;
   return section;

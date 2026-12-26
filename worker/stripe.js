@@ -437,6 +437,8 @@ export async function handleCheckout(request, env, toolIds = null) {
   const planId = resolvePlanId(url.searchParams.get('plan'));
   const plan = planId ? STRIPE_PLANS[planId] : null;
   if (!plan) return back('unknown-plan');
+  // 26 Dec 2026: no new monthly sign-ups. Keys and renewals that already exist carry on as before.
+  if (plan.mode === 'subscription') return back('monthly-paused');
   const needsTool = plan.id === 'tool' || plan.id === 'desktop';
   const tool = needsTool ? url.searchParams.get('tool') : null;
   if (needsTool && (!tool || (toolIds && !toolIds.has(tool)))) return back('pick-a-tool');

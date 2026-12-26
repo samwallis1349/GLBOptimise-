@@ -5,7 +5,7 @@ const DEFAULT_BANNER = {
   name: 'api-launch',
   badge: 'NEW · ASSETBENCH API',
   title: 'Make Every 3D Model Game-Ready From Your Own Code',
-  text: 'One call checks a GLB against phones, Quest and the web. One more makes it game-ready: fewer polygons, WebP or KTX2 textures and LODs. App icons and store screenshots too. 100 free operations a month, or 1,000/month with Full Access & Lifetime.',
+  text: 'One call checks a GLB against phones, Quest and the web. One more makes it game-ready: fewer polygons, WebP or KTX2 textures and LODs. App icons and store screenshots too. 100 free operations a month, or 1,000/month with Lifetime.',
   mediaType: 'image',
   mediaUrl: '/images/api-promo.webp',
   linkUrl: '/docs/',
