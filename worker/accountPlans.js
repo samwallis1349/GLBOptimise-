@@ -65,7 +65,8 @@ async function subscriptionsOf(env, userId, now) {
 }
 
 /**
- * { id: 'free' | 'pass' | 'pro' | 'licence', name, unlimited, tools: [ids], until, renews, term, paymentProblem }.
+ * { id: 'free' | 'pass' | 'pro' | 'licence', name, unlimited, tools: [ids], until, renews, term, pence, paymentProblem,
+ * keepUntil }. pence is what Pro costs at each renewal; keepUntil is when a failed payment ends it.
  * Claimed licence keys count for the account too, so they work on any device it signs in on.
  */
 export async function planOf(env, userId, now = Date.now()) {
@@ -76,10 +77,10 @@ export async function planOf(env, userId, now = Date.now()) {
   ]);
   const licences = (await Promise.all(claims.results.map((c) => env.TRIALS.get(`lic:${c.key_hash}`, 'json')))).filter((r) => r?.status === 'active');
   const tools = [...new Set(licences.filter((r) => r.plan === 'tool' && r.tool).map((r) => r.tool))];
-  const base = { tools, until: null, renews: false, term: null, paymentProblem: false };
+  const base = { tools, until: null, renews: false, term: null, pence: null, paymentProblem: false, keepUntil: null };
   const passUntil = passEnd(passes.results);
   const sub = subs.filter((s) => subscriptionWorks(s, now)).sort((a, b) => b.period_end - a.period_end)[0];
-  if (sub) return { ...base, id: 'pro', name: sub.term === 'founder' ? 'Pro (founder)' : 'Pro', unlimited: true, term: sub.term, until: sub.ends_at ?? sub.period_end, renews: !sub.ends_at, paymentProblem: sub.status === 'past_due' };
+  if (sub) return { ...base, id: 'pro', name: sub.term === 'founder' ? 'Pro (founder)' : 'Pro', unlimited: true, term: sub.term, until: sub.ends_at ?? sub.period_end, renews: !sub.ends_at, pence: sub.amount ?? null, paymentProblem: sub.status === 'past_due', keepUntil: sub.status === 'past_due' ? (sub.past_due_since ?? 0) + GRACE_MS : null };
   const full = licences.find((r) => ['allaccess', 'fullaccess', 'team'].includes(r.plan));
   if (full) return { ...base, id: 'licence', name: STRIPE_PLANS[full.plan].name, unlimited: true };
   if (passUntil > now) return { ...base, id: 'pass', name: '7-day pass', unlimited: true, until: passUntil };

@@ -1,20 +1,25 @@
 /**
  * The signed-in visitor's account (sign-in itself is worker/auth.js).
- *   GET  /api/account           plan, licences, shop orders made with the account's email
+ *   GET  /api/account           plan, exports left, refund offer
+ *   GET  /api/account/licences | purchases | activity | marketing   the page's other sections (accountSections.js)
+ *   GET  /api/account/data      a copy of everything held about the account
+ *   POST /api/account/reveal    { licence }: that claimed key in full
+ *   POST /api/account/marketing { on }
+ *   POST /api/account/signout-everywhere   ends every session of the account, this one too
  *   GET  /api/account/plans     what's on sale (no sign-in needed)
  *   POST /api/account/checkout  { plan: 'pass' | 'pro-month' | 'pro-year', consent? }: { url } of a Stripe checkout
  *   POST /api/account/refund    { confirm: 'REFUND' }: ends Pro and refunds it, within 14 days of starting or of a year renewing
  *   POST /api/account/confirm   { session }: back from Stripe, perhaps before its event
  *   POST /api/account/claim     { key }: ties a licence key to this account. Each key belongs to one account; it keeps
  *                               working in the browsers that already use it either way
- *   POST /api/account/billing   { licence? }: Stripe's billing portal for this account, or for a claimed key's subscription
+ *   POST /api/account/billing   { licence?, to?: 'cancel' | 'card' }: Stripe's billing portal for this account, or for a claimed key's subscription
  *   POST /api/account/delete    { confirm: 'DELETE' }
  */
 import { allowed, clearSessionCookies, currentSession, fromOurSite, reply, settings, withCookies } from './auth.js';
 import { cancelAndRefund, confirmCheckout, forgetPlans, planOf, plansOnSale, refundOffer, renewingSubscription, startCheckout } from './accountPlans.js';
 import { allowance, forgetExports } from './exports.js';
 import { STRIPE_PLANS, sha256, stripe } from './stripe.js';
-import { shopOrdersForEmail } from './shopOrders.js';
+import { accountData, activity, marketing, purchases, revealKey, setMarketing } from './accountSections.js';
 
 async function licencesOf(env, userId) {
   const { results } = await env.DB.prepare('SELECT key_hash, key_last4 FROM licence_claims WHERE user_id = ?1 ORDER BY claimed_at').bind(userId).all();
@@ -36,6 +41,14 @@ export async function handleAccountDeletion(env, cfg, user) {
   ]);
 }
 
+const SECTIONS = {
+  'GET /api/account/licences': { read: async (env, user) => ({ licences: await licencesOf(env, user.id) }) },
+  'GET /api/account/activity': { read: activity },
+  'GET /api/account/purchases': { limit: 'purchases', read: async (env, user) => ({ purchases: await purchases(env, user) }) },
+  'GET /api/account/marketing': { read: async (env, user) => ({ on: await marketing(env, user) }) },
+  'GET /api/account/data': { limit: 'my-data', read: async (env, user) => ({ data: await accountData(env, user, await licencesOf(env, user.id)) }) },
+};
+
 export async function handleAccount(request, env) {
   const cfg = settings(request, env);
   const route = `${request.method} ${new URL(request.url).pathname}`;
@@ -47,12 +60,34 @@ export async function handleAccount(request, env) {
   const body = request.method === 'POST' ? await request.json().catch(() => ({})) : {};
 
   if (route === 'GET /api/account') {
-    const [plan, licences, orders, customer, exportsLeft, refund] = await Promise.all([
-      planOf(env, user.id), licencesOf(env, user.id), shopOrdersForEmail(env, user.email),
+    const [plan, customer, exportsLeft, refund] = await Promise.all([
+      planOf(env, user.id),
       env.DB.prepare('SELECT 1 AS yes FROM billing_customers WHERE user_id = ?1').bind(user.id).first(),
       allowance(env, cfg, user), refundOffer(env, user.id),
     ]);
-    return withCookies(reply({ ok: true, email: user.email, name: user.name, plan, exports: exportsLeft, billing: Boolean(customer), refund: refund && { kind: refund.kind, until: refund.until, pence: refund.pence }, licences, orders }), session.renew);
+    return withCookies(reply({ ok: true, email: user.email, name: user.name, plan, exports: exportsLeft, billing: Boolean(customer), refund: refund && { kind: refund.kind, until: refund.until, pence: refund.pence } }), session.renew);
+  }
+  const part = SECTIONS[route];
+  if (part) {
+    if (part.limit && !await allowed(env, cfg, part.limit, user.id, 120, 3600_000)) return reply({ ok: false, error: 'Please wait a while and try again.' }, 429);
+    try { return reply({ ok: true, ...await part.read(env, user) }); } catch (e) {
+      console.error(`${route} failed:`, e.message);
+      return reply({ ok: false, error: 'This part can’t be loaded right now.' }, 502);
+    }
+  }
+  if (route === 'POST /api/account/reveal') {
+    if (!await allowed(env, cfg, 'reveal', user.id, 30, 3600_000)) return reply({ ok: false, error: 'Too many tries. Please wait an hour and try again.' }, 429);
+    const r = await revealKey(env, user, String(body?.licence ?? ''));
+    return r.key ? reply({ ok: true, key: r.key }) : reply({ ok: false, error: r.error }, r.status);
+  }
+  if (route === 'POST /api/account/marketing') {
+    if (typeof body?.on !== 'boolean') return reply({ ok: false, error: 'Please choose yes or no.' }, 400);
+    await setMarketing(env, user, body.on);
+    return reply({ ok: true, on: body.on });
+  }
+  if (route === 'POST /api/account/signout-everywhere') {
+    await env.DB.prepare('DELETE FROM sessions WHERE user_id = ?1').bind(user.id).run();
+    return withCookies(reply({ ok: true }), clearSessionCookies(cfg));
   }
   if (route === 'POST /api/account/checkout') {
     if (!await allowed(env, cfg, 'checkout', user.id, 20, 3600_000)) return reply({ ok: false, error: 'Too many tries. Please wait an hour and try again.' }, 429);
@@ -91,7 +126,12 @@ export async function handleAccount(request, env) {
     if (!own && !rec?.subscription) return reply({ ok: false, error: 'There’s no subscription on that licence.' }, 404);
     try {
       const sub = own ? null : await stripe(env, 'GET', `/subscriptions/${encodeURIComponent(rec.subscription)}`);
-      const portal = await stripe(env, 'POST', '/billing_portal/sessions', { customer: own ?? (typeof sub.customer === 'string' ? sub.customer : sub.customer.id), return_url: `${cfg.origin}/account` });
+      const ask = { customer: own ?? (typeof sub.customer === 'string' ? sub.customer : sub.customer.id), return_url: `${cfg.origin}/account/billing` };
+      const flow = body?.to === 'card' ? { type: 'payment_method_update' }
+        : body?.to === 'cancel' ? { type: 'subscription_cancel', subscription_cancel: { subscription: own ? (await renewingSubscription(env, user.id))?.id ?? '' : rec.subscription } } : null;
+      const open = (extra) => stripe(env, 'POST', '/billing_portal/sessions', { ...ask, ...extra });
+      // straight to the right step; if Stripe won't (say it's already cancelled), its ordinary billing page
+      const portal = flow ? await open({ flow_data: flow }).catch(() => open({})) : await open({});
       return reply({ ok: true, url: portal.url });
     } catch (e) {
       console.error('billing portal failed:', e.message);
@@ -103,6 +143,7 @@ export async function handleAccount(request, env) {
     const pro = await renewingSubscription(env, user.id);
     if (pro && !pro.ends_at) return reply({ ok: false, error: 'You have Pro. Cancel it with Manage billing first, so you aren’t charged again.' }, 409);
     if (!await forgetPlans(env, user.id)) return reply({ ok: false, error: 'You’ve just bought Pro. Cancel it with Manage billing first.' }, 409);
+    await setMarketing(env, user, false);
     await handleAccountDeletion(env, cfg, user);
     return withCookies(reply({ ok: true }), clearSessionCookies(cfg));
   }

@@ -17,7 +17,7 @@ function site(over = {}) {
     DB: testD1(), AUTH_SECRET: 'x'.repeat(48), SITE_URL: ORIGIN, NEW_PLANS: 'on', STRIPE_SECRET_KEY: 'sk_test_x',
     PRICE_PASS_7DAY: 'a', PRICE_PRO_MONTHLY: 'b', PRICE_PRO_YEARLY: 'c', PRICE_FOUNDER_YEARLY: 'd',
     AUTH_TURNSTILE_SITE_KEY: 'sk', AUTH_TURNSTILE_SECRET_KEY: 'ts', AUTH_RESEND_API_KEY: 'rk', AUTH_MAIL_FROM: 'Asset Bench <login@mail.assetbench.co.uk>',
-    TRIALS: { get: async (k, t) => { const v = kv.get(k) ?? null; return v && t === 'json' ? JSON.parse(v) : v; }, put: async (k, v) => { kv.set(k, v); } },
+    TRIALS: { get: async (k, t) => { const v = kv.get(k) ?? null; return v && t === 'json' ? JSON.parse(v) : v; }, put: async (k, v) => { kv.set(k, v); }, delete: async (k) => { kv.delete(k); } },
     fetch: async (url, init) => { if (String(url).includes('siteverify')) return Response.json({ success: true, hostname: 'www.assetbench.co.uk' }); mails.push(JSON.parse(init.body)); return Response.json({ id: '1' }); },
     ...over,
   };

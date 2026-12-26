@@ -565,7 +565,7 @@ export function renderNoindexPage(indexHtml, title) {
 }
 
 /** App routes that aren't in the sitemap but must still load on a direct visit. */
-const UNLISTED_ROUTES = ['/wizard-compare', '/thanks', '/vault/thanks', '/basket/thanks', '/keys', '/account', '/buy', '/illustration']; // /illustration: off-topic portfolio, noindexed (21 Nov 2026)
+const UNLISTED_ROUTES = ['/wizard-compare', '/thanks', '/vault/thanks', '/basket/thanks', '/keys', '/account', '/account/purchases', '/account/exports', '/account/licence-keys', '/account/billing', '/account/settings', '/buy', '/illustration']; // /illustration: off-topic portfolio, noindexed (21 Nov 2026)
 
 export function renderSitemap({ lastmod = lastModified } = {}) {
   const url = (path, changefreq, priority, tool) => {
@@ -732,6 +732,7 @@ export function seoPages() {
         const paused = TOOLS.find((t) => t.route === path && t.status === 'paused');
         await writeFile(file, paused ? renderNoindexPage(indexHtml, `${paused.name} - temporarily unavailable | ${SITE_NAME}`) : renderPage(indexHtml, path, preRendered));
       }
+      await mkdir(join(outDir, 'account'), { recursive: true });
       for (const path of UNLISTED_ROUTES) {
         await writeFile(join(outDir, `${path.slice(1)}.html`), renderNoindexPage(indexHtml, `${SITE_NAME}`));
       }

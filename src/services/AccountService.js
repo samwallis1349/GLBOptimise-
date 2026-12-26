@@ -65,6 +65,15 @@ export async function signOut() {
 }
 
 export const getAccount = () => call('/api/account');
+/** One section of the account page: 'licences', 'purchases', 'activity', 'marketing' or 'data'. */
+export const getAccountPart = (part) => call(`/api/account/${part}`);
+export const revealKey = (licence) => call('/api/account/reveal', { licence });
+export const setMarketing = (on) => call('/api/account/marketing', { on });
+export async function signOutEverywhere() {
+  await call('/api/account/signout-everywhere', {});
+  setUser(null);
+  channel?.postMessage({ type: 'signed-out' });
+}
 export const plansOnSale = () => call('/api/account/plans');
 /** expectFounder: the button said the founder price, so never send them to the full one without saying so. */
 export async function buyPlan(plan, { expectFounder = false, consent = false } = {}) {
@@ -81,7 +90,8 @@ export async function confirmPlan(session) {
 /** Ends Pro now and refunds what the account page offered. */
 export const refundPro = () => call('/api/account/refund', { confirm: 'REFUND' });
 export const claimKey = (key) => call('/api/account/claim', { key });
-export const billingLink = (licence) => call('/api/account/billing', licence ? { licence } : {});
+/** Stripe's billing page. `to`: 'cancel' or 'card' opens it at that step. */
+export const billingLink = (licence, to) => call('/api/account/billing', { ...(licence ? { licence } : {}), ...(to ? { to } : {}) });
 export async function deleteAccount() {
   await call('/api/account/delete', { confirm: 'DELETE' });
   setUser(null);

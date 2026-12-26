@@ -27,7 +27,7 @@ function markDismissed() {
 }
 
 function shouldHideForRoute() {
-  return HIDDEN_PATHS.has(location.pathname);
+  return HIDDEN_PATHS.has(location.pathname) || location.pathname.startsWith('/account/');
 }
 
 function hasBlockingOverlay() {

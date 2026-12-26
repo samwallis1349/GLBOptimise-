@@ -439,6 +439,12 @@ export async function markShopRefund(env, charge) {
   return true;
 }
 
+/** What a paid basket held, by name, refunded or not. Empty when it isn't on file any more. */
+export async function basketOrderNames(env, session) {
+  const order = await savedOrder(env, session);
+  return order ? [...(order.paidItems || []), ...(order.freeItems || [])].map(label) : [];
+}
+
 /** For "Your keys and orders": { names, path } of a paid basket with something to download, or null. */
 export async function basketOrderLink(env, session) {
   if (session?.metadata?.source !== 'shop_basket' || await isRefunded(env, session.id, session)) return null;

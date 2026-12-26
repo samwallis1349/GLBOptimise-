@@ -25,7 +25,7 @@ function site(over = {}) {
     DB: testD1(), AUTH_SECRET: 'x'.repeat(48), SITE_URL: ORIGIN,
     GOOGLE_CLIENT_ID: 'cid', GOOGLE_CLIENT_SECRET: 'csecret',
     AUTH_TURNSTILE_SITE_KEY: 'sk', AUTH_TURNSTILE_SECRET_KEY: 'ts', AUTH_RESEND_API_KEY: 'rk', AUTH_MAIL_FROM: 'Asset Bench <login@mail.assetbench.co.uk>',
-    TRIALS: { get: async (k, t) => { const v = kv.get(k) ?? null; return v && t === 'json' ? JSON.parse(v) : v; }, put: async (k, v) => { kv.set(k, v); } },
+    TRIALS: { get: async (k, t) => { const v = kv.get(k) ?? null; return v && t === 'json' ? JSON.parse(v) : v; }, put: async (k, v) => { kv.set(k, v); }, delete: async (k) => { kv.delete(k); } },
     fetch: async (url, init) => {
       const u = String(url);
       if (u.includes('siteverify')) return Response.json(world.turnstile);
@@ -258,8 +258,9 @@ test('account: a key belongs to one account, orders match the email, deleting le
   assert.equal((await act(mine, '/api/account/claim', { key: KEY.replace('A', 'B') })).status, 404);
   assert.equal((await act(mine, '/api/account/delete', { confirm: 'DELETE' }, 'https://evil.com')).status, 403);
   assert.equal((await act(theirs, '/api/account/billing', { licence: hash })).status, 404);
-  const a = await (await act(mine, '/api/account')).json();
-  assert.deepEqual(a.orders.map((o) => o.orderId), ['AB-1']);
+  const a = await (await act(mine, '/api/account/licences')).json();
+  const bought = (await (await act(mine, '/api/account/purchases')).json()).purchases;
+  assert.equal(bought.length, 1); assert.match(bought[0].url, /order=AB-1&/);
   assert.equal(a.licences[0].last4, KEY.slice(-4)); assert.ok(!JSON.stringify(a).includes(KEY));
   assert.equal((await act(mine, '/api/account/delete', { confirm: 'yes' })).status, 400);
   assert.equal((await act(mine, '/api/account/delete', { confirm: 'DELETE' })).status, 200);

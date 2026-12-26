@@ -380,6 +380,10 @@ export const routes = [
     handler: page('/account', () => import('../pages/account/AccountPage.js')),
   },
   {
+    path: '/account/:section',
+    handler: page('/account', () => import('../pages/account/AccountPage.js')),
+  },
+  {
     path: '/keys',
     handler: page('/keys', () => import('../pages/keys/KeysPage.js')),
   },
