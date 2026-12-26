@@ -39,6 +39,7 @@ import { checkoutRoute, handleCheckoutResult, handleStripeWebhook, handleLicense
 import { cleanUpAuth, handleAuth } from './auth.js';
 import { handleAccount } from './account.js';
 import { newPlansOn, syncSubscription } from './accountPlans.js';
+import { sellerDetails } from './seller.js';
 import { sendReminders } from './planMail.js';
 import { cleanUpEnquiries, cleanUpUnusedAccounts } from './retention.js';
 import { cleanUpExports, handleExports } from './exports.js';
@@ -1223,6 +1224,7 @@ async function route(request, env, ctx) {
   // does next. Compare it with Impact's click count to see how many are lost (services/TripoLinks.js).
   // 💳 Stripe (16 Nov 2026, replaces Lemon Squeezy): /checkout sends the buyer to Stripe; keys are ours (stripe.js).
   if (pathname === '/checkout') return checkoutRoute(request, env, TOOL_IDS);
+  if (pathname === '/api/seller') return sellerDetails(env);
   if (pathname === '/api/checkout/result') return handleCheckoutResult(request, env);
   if (pathname === '/api/stripe/webhook') {
     return handleStripeWebhook(request, env, {

@@ -3,7 +3,7 @@
  * Sent with Resend, using RESEND_API_KEY, or the sign-in key (AUTH_RESEND_API_KEY) from its own verified domain.
  */
 import { CONTACT_EMAIL } from '../src/shared/config/app.js';
-import { withSeller } from '../src/shared/config/seller.js';
+import { withSeller } from './seller.js';
 import { consentLine } from './consent.js';
 
 const RESEND_API = 'https://api.resend.com/emails';
@@ -21,10 +21,10 @@ export function mailSender(env) {
  * True when sent, false when that address was refused (asking again won't help). Throws when it could work later:
  * email isn't set up, the key is wrong, or Resend is busy or down. `id` stops a retry from sending the same email twice.
  */
-export async function sendMail(env, { id, to, subject, text, html }) {
+export async function sendMail(env, { id, to, subject, text, html, purchase = false }) {
   const sender = mailSender(env);
   if (!sender) throw new Error('Email is not set up');
-  const body = withSeller({ text, html });
+  const body = withSeller({ text, html }, purchase ? env : {});
   const res = await (env.fetch ?? fetch)(RESEND_API, {
     method: 'POST',
     headers: { Authorization: `Bearer ${sender.key}`, 'Content-Type': 'application/json', 'Idempotency-Key': id },
@@ -49,6 +49,7 @@ export function sendOrderEmail(env, { session, to, names, path, note = '' }) {
   const help = "Keep this email: the link opens your order again later. If something is missing or doesn't work, reply to it.";
   return sendMail(env, {
     id: `order-${session.id}`,
+    purchase: true,
     to,
     subject: 'Your Asset Bench order',
     text: `Thanks for your order. You paid ${total}.\n\n${names.map((n) => `- ${n}`).join('\n')}\n\nOpen your order:\n${link}\n\n${note ? `${note}\n\n` : ''}${agreed ? `${agreed}\n\n` : ''}${help}`,

@@ -30,9 +30,10 @@ export function render(container) {
         locate your order quickly.
       </p>
 
-      <h2>Business details</h2>
+      <h2 id="seller">Business details</h2>
       <ul>
-        <li><strong>Run by:</strong> ${SELLER.name}, ${SELLER.address}</li>
+        <li><strong>Run by:</strong> ${SELLER.name}</li>
+        <li><strong>Address:</strong> <span data-seller role="status"><button type="button" class="btn btn--secondary" style="min-height:44px">Show business address</button></span></li>
         <li><strong>Country:</strong> United Kingdom</li>
         <li><strong>Email:</strong> ${address}</li>
         <li><strong>Website:</strong> www.assetbench.co.uk</li>
@@ -66,6 +67,17 @@ export function render(container) {
       </p>
     </div>
   `;
+
+  // asked for, not printed: the address stays out of the page's code and search results (worker/seller.js)
+  const seller = section.querySelector('[data-seller]');
+  const button = seller.querySelector('button');
+  button.addEventListener('click', async () => {
+    button.disabled = true;
+    const r = await fetch('/api/seller').then((x) => x.json()).catch(() => null);
+    if (r?.address) { seller.textContent = r.address; return; }
+    button.disabled = false;
+    button.textContent = 'Couldn’t load it. Try again';
+  });
 
   container.appendChild(section);
 }

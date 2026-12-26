@@ -104,7 +104,7 @@ export function render(container) {
         order email address and a short description of the problem. If you have
         simply misplaced your licence key or need a copy of your invoice, you can
         recover it immediately on the <a href="/keys">Your keys and orders</a>
-        page without waiting for support. ${SELLER.line}.
+        page without waiting for support. ${SELLER.line}. Our <a href="/contact#seller">business address</a> is on the contact page.
       </p>
     </div>
   `;

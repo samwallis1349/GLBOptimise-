@@ -13,7 +13,7 @@
  * src/shared/config/pricing.js). Plans already bought keep working either way. Price IDs: PRICE_PASS_7DAY, and for Pro
  * PRICE_PRO_MONTHLY, PRICE_PRO_YEARLY, PRICE_FOUNDER_YEARLY.
  */
-import { SELLER } from '../src/shared/config/seller.js';
+import { sellerAddress, sellerLine } from './seller.js';
 import { consentMeta, NEEDS_TICK } from './consent.js';
 import { alertOwner, mailSender } from './orderMail.js';
 import { COOLING_DAYS, mailEnded, mailPass, mailRenewed, mailStarted } from './planMail.js';
@@ -137,7 +137,7 @@ export async function startCheckout(env, user, planId, { origin, cancelPath = '/
   if (!plan) return fail(400, 'Choose a plan.');
   if (!newPlansOn(env) || (plan.mode === 'subscription' && !proOn(env))) return fail(503, 'Plans aren’t on sale at the moment.');
   if (planId === 'pass' && !consent) return fail(400, NEEDS_TICK);
-  if (!mailSender(env)) return fail(503, 'Plans aren’t on sale at the moment.'); // the law asks for emails after each sale and before renewals
+  if (!mailSender(env) || !sellerAddress(env)) return fail(503, 'Plans aren’t on sale at the moment.'); // the law asks for emails after each sale and before renewals, and for our address
   if (await renewingSubscription(env, user.id)) return fail(409, 'You already have Pro. Use Manage billing to change it.');
 
   let row = await env.DB.prepare('SELECT * FROM billing_customers WHERE user_id = ?1').bind(user.id).first();
@@ -164,7 +164,7 @@ export async function startCheckout(env, user, planId, { origin, cancelPath = '/
       cancel_url: `${origin}${cancelPath}`,
       expires_at: Math.floor(now / 1000) + CHECKOUT_MIN * 60,
       metadata,
-      ...(plan.mode === 'payment' ? { invoice_creation: { enabled: true, invoice_data: { footer: `${SELLER.line}.` } }, payment_intent_data: { metadata } } : { subscription_data: { metadata } }),
+      ...(plan.mode === 'payment' ? { invoice_creation: { enabled: true, invoice_data: { footer: `${sellerLine(env)}.` } }, payment_intent_data: { metadata } } : { subscription_data: { metadata } }),
     });
     await env.DB.prepare('UPDATE billing_customers SET open_session = ?2 WHERE user_id = ?1').bind(user.id, session.id).run();
     if (place && !await env.DB.prepare('UPDATE founder_places SET session_id = ?2 WHERE place = ?1 AND user_id = ?3 RETURNING place').bind(place, session.id, user.id).first()) {

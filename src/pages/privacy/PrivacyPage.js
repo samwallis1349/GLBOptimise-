@@ -125,7 +125,7 @@ function advertisingSection() {
 }
 
 function contactSection() {
-  const who = `${SELLER.line}, and is responsible for the information described here (the “data controller”).`;
+  const who = `${SELLER.line}, and is responsible for the information described here (the “data controller”). Our <a href="/contact#seller">business address</a> is on the contact page.`;
   const how = CONTACT_EMAIL
     ? `For any privacy question or request, email <a href="mailto:${CONTACT_EMAIL}">${CONTACT_EMAIL}</a>, or see our <a href="/contact">Contact page</a>.`
     : 'We have not yet published an email address for privacy requests. It will be listed here and on our <a href="/contact">Contact page</a> as soon as it is available.';

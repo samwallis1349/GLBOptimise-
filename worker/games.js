@@ -12,7 +12,7 @@
 
 const SITE_ORIGIN = 'https://www.assetbench.co.uk';
 const STRIPE_API = 'https://api.stripe.com/v1';
-import { withSeller } from '../src/shared/config/seller.js';
+import { withSeller } from './seller.js';
 
 const RESEND_API = 'https://api.resend.com/emails';
 const STORE_KEY = 'games:store:v1';

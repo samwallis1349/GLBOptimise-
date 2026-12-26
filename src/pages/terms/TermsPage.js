@@ -54,7 +54,7 @@ export function render(container) {
     </div>
     <div class="panel info-page">
       <p>
-        These terms cover your use of the ${APP_NAME} website and tools. ${SELLER.line} ("we", "us"). Email: ${mail}.
+        These terms cover your use of the ${APP_NAME} website and tools. ${SELLER.line} ("we", "us"). Email: ${mail}. Our <a href="/contact#seller">business address</a> is on the contact page.
         By using the site you agree to these terms. Nothing in them takes away your legal rights as a consumer.
       </p>
 

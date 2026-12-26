@@ -12,7 +12,7 @@ Names only. Never write a secret in this file.
 Settings: `NEW_PLANS` = `on`, `PRO_PLANS` not set, `PRO_ON_SALE` = `false` in `src/shared/config/pricing.js`.
 
 The owner first:
-- [ ] Full business address, with postcode, in `src/shared/config/seller.js`. `npm run deploy` refuses without it. Also put it in Stripe's public details, which Stripe's own receipts use
+- [ ] Business address: `npx wrangler secret put SELLER_ADDRESS --name glboptimise` (a private setting, never in Git; no pass is sold and `npm run deploy` refuses without it). Put the same one in Stripe's public details, which Stripe's own receipts use
 - [ ] Publish the Google app (it's in Testing until then)
 - [ ] Revoke the exposed OpenAI key, then `npx wrangler secret put OPENAI_API_KEY`
 - [ ] Accept Cloudflare's data processing terms in its dashboard, if they aren't already

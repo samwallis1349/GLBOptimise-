@@ -18,7 +18,7 @@
  * Settings: SITE_URL, GOOGLE_CLIENT_ID, AUTH_TURNSTILE_SITE_KEY, AUTH_MAIL_FROM (public); GOOGLE_CLIENT_SECRET,
  * AUTH_TURNSTILE_SECRET_KEY, AUTH_RESEND_API_KEY, AUTH_SECRET (secret); DB (D1).
  */
-import { withSeller } from '../src/shared/config/seller.js';
+import { withSeller } from './seller.js';
 import { planOf } from './accountPlans.js';
 import { parseEmail } from './authEmail.js';
 

@@ -6,7 +6,7 @@
 import { APP_NAME, CONTACT_EMAIL } from '../src/shared/config/app.js';
 import { planOffer, REMIND_DAYS } from '../src/shared/config/buyWords.js';
 import { FREE_ALLOWANCES } from '../src/shared/config/pricing.js';
-import { SELLER } from '../src/shared/config/seller.js';
+import { sellerLine } from './seller.js';
 import { consentLine, longDate } from './consent.js';
 import { alertOwner, sendMail } from './orderMail.js';
 
@@ -23,7 +23,7 @@ async function once(env, id, to, subject, lines, key = id) {
   if (!to) return false;
   const claimed = await env.DB.prepare('INSERT INTO plan_emails (id, sent_at) VALUES (?1, ?2) ON CONFLICT DO NOTHING RETURNING id').bind(id, Date.now()).first();
   if (!claimed) return false;
-  const foot = `${SELLER.line}. Terms: ${SITE}/terms. Refunds: ${SITE}/refunds`;
+  const foot = `${sellerLine(env)}. Terms: ${SITE}/terms. Refunds: ${SITE}/refunds`;
   const html = `<div style="font-family:Segoe UI,Arial,sans-serif;max-width:520px;margin:auto;color:#15132b"><h2 style="margin:0 0 12px">${esc(subject)}</h2>${lines.map((l) => (Array.isArray(l) ? `<ul>${l.map((x) => `<li>${esc(x)}</li>`).join('')}</ul>` : `<p>${esc(l)}</p>`)).join('')}<p style="color:#6b6790;font-size:13px">${esc(foot)}</p></div>`;
   const text = `${lines.map((l) => (Array.isArray(l) ? l.map((x) => `- ${x}`).join('\n') : l)).join('\n\n')}\n\n${foot}`;
   try {

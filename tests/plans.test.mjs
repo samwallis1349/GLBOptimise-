@@ -5,7 +5,8 @@ import { checkoutRoute, handleCheckout, handleStripeWebhook, hmac } from '../wor
 import { reminderDue, sendReminders } from '../worker/planMail.js';
 import { cleanUpUnusedAccounts, cleanUpEnquiries } from '../worker/retention.js';
 import { CONSENT } from '../src/shared/config/buyWords.js';
-import { SELLER, withSeller } from '../src/shared/config/seller.js';
+import { SELLER } from '../src/shared/config/seller.js';
+import { sellerDetails, sellerLine, withSeller } from '../worker/seller.js';
 import { testD1 } from './helpers/d1.mjs';
 
 const DAY = 86_400_000;
@@ -18,7 +19,7 @@ function shop(over = {}) {
   const kv = new Map();
   const S = { customers: 0, sessions: new Map(), subs: new Map(), invoices: new Map(), pis: new Map(), down: false, n: 0, mails: [], refunds: new Map(), mailDown: false };
   const env = {
-    DB: testD1(), NEW_PLANS: 'on', PRO_PLANS: 'on', STRIPE_SECRET_KEY: 'sk_test_x', STRIPE_WEBHOOK_SECRET: SECRET,
+    DB: testD1(), NEW_PLANS: 'on', PRO_PLANS: 'on', SELLER_ADDRESS: '1 Test Street, Testville, ZZ1 1ZZ', STRIPE_SECRET_KEY: 'sk_test_x', STRIPE_WEBHOOK_SECRET: SECRET,
     PRICE_PASS_7DAY: 'price_pass', PRICE_PRO_MONTHLY: 'price_month', PRICE_PRO_YEARLY: 'price_year', PRICE_FOUNDER_YEARLY: 'price_founder', AUTH_RESEND_API_KEY: 're_x',
     TRIALS: { get: async (k, t) => { const v = kv.get(k) ?? null; return v && t === 'json' ? JSON.parse(v) : v; }, put: async (k, v) => { kv.set(k, v); } },
     fetch: async (url, init = {}) => {
@@ -254,15 +255,24 @@ test('launch 1: with Pro off only the pass is sold, and nobody who has Pro loses
 test('every page, email and invoice we write takes the seller from one place', async () => {
   const s = shop(); const { S, buy, pay, event, last } = s; await member(s, 'cat');
   await buy('cat', 'pass');
-  assert.ok(last().form.get('invoice_creation[invoice_data][footer]').includes(SELLER.line));
+  assert.ok(last().form.get('invoice_creation[invoice_data][footer]').includes(sellerLine(s.env)));
   await event('checkout.session.completed', pay());
   const mail = S.mails.at(-1);
-  assert.ok(mail.text.includes(SELLER.line) && mail.html.includes(SELLER.name));
+  assert.ok(mail.text.includes('1 Test Street') && mail.html.includes(SELLER.name));
   assert.match(mail.text, /doesn’t renew/);
   assert.match(mail.text, /lose your 14-day right to cancel once it starts/);
   assert.match(mail.text, /complaint/);
   const { text, html } = withSeller({ text: 'Hello', html: '<p>Hello</p>' });
-  assert.ok(text.includes(SELLER.address) && html.includes(SELLER.address));
+  assert.ok(text.includes(SELLER.name) && html.includes(SELLER.name));
+  assert.ok(!/Test Street/.test(text + html), 'other emails give the name only');
+  assert.ok(withSeller({ text: 'Hi' }, s.env).text.includes('1 Test Street'));
+  const shown = sellerDetails(s.env);
+  assert.equal((await shown.json()).address, '1 Test Street, Testville, ZZ1 1ZZ');
+  assert.match(shown.headers.get('X-Robots-Tag'), /noindex/);
+  for (const bad of [undefined, '', 'Testville']) {
+    assert.equal(sellerDetails({ SELLER_ADDRESS: bad }).status, 503);
+    assert.equal((await startCheckout({ ...s.env, SELLER_ADDRESS: bad }, s.user('cat'), 'pass', { origin: ORIGIN, consent: true })).status, 503, 'no sale without an address');
+  }
   assert.equal(withSeller({ text, html }).text, text, 'added once');
 });
 
