@@ -467,6 +467,18 @@ test('equipment modelled far from its own origin is brought back; anything else 
   assert.equal(near.children[0].position.x, 0.3);
 });
 
+test('removing straps leaves no bones behind, and auto-rig finds the same ones again', () => {
+  const kit = wear(backpack(), 'Chest', [0, 0.02, -0.12]);
+  const count = () => { let n = 0; kit.root.traverse((o) => { if (o.isBone) n += 1; }); return n; };
+  const clean = count();
+  const first = kit.system.autoRig().length;
+  assert.ok(first > 0 && count() > clean);
+  kit.system.remove(kit.system.straps[0].id);
+  kit.system.removeAll();
+  assert.equal(count(), clean);
+  assert.equal(kit.system.autoRig().length, first);
+});
+
 // ---------------------------------------------------------------- hanging a bag from the body
 function hung(from = 'shoulders') {
   const kit = wear(backpack(), 'Chest', [0, 0.02, -0.12]);

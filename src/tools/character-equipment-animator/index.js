@@ -1602,6 +1602,8 @@ export function mount(container) {
     }
   }
 
+  const cleanBtn = container.querySelector('#ceaCleanBtn');
+
   /** Hides every overlay to watch the result. Starting to edit anything brings them back. */
   function setCleanView(on) {
     if (viewport.cleanView === on) return;
@@ -1611,7 +1613,7 @@ export function mount(container) {
       if (state.objectSelected) setObjectSelected(false);
     }
     viewport.setCleanView(on);
-    const btn = container.querySelector('#ceaCleanBtn');
+    const btn = cleanBtn;
     btn.classList.toggle('is-active', on);
     btn.setAttribute('aria-pressed', String(on));
     btn.parentElement.classList.toggle('is-clean', on);
@@ -3625,9 +3627,7 @@ export function mount(container) {
       // Default demo to Backpack + Straps physics with Body Collision ON so secondary motion is immediately visible
       state.motion.enabled = true;
       state.motion.mode = 'rigid';
-      state.motion.equipmentPreset = 'backpack-straps';
-      state.motion.preset = 'gravity';
-      state.motion.gravity = 80;
+      state.motion.preset = 'static'; // Secondary Motion moves this bag; the older whole-bag bounce would push it off his back
       syncPhysicsUI();
       setStep(2);
       straps.autoRig();
@@ -3644,7 +3644,7 @@ export function mount(container) {
   // Secondary Motion section
   viewport.scene.add(strapOverlay.group);
   viewport.extraOverlays.push(strapOverlay.group);
-  container.querySelector('#ceaCleanBtn').addEventListener('click', () => setCleanView(!viewport.cleanView));
+  cleanBtn.addEventListener('click', () => setCleanView(!viewport.cleanView));
   strapPanel = createStrapPanel({
     system: straps,
     picker: strapPicker,

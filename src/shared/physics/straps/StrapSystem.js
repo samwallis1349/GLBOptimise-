@@ -245,6 +245,7 @@ export class StrapSystem {
     for (const id of new Set(added.map((s) => s.ownerId))) this.rebuild(id);
     const failed = added.filter((s) => !s.solver);
     if (failed.length) {
+      for (const s of failed) this._strip(s);
       this.straps = this.straps.filter((s) => !failed.includes(s));
       for (const id of new Set(failed.map((s) => s.ownerId))) this.rebuild(id);
     }
@@ -314,7 +315,7 @@ export class StrapSystem {
   }
 
   removeAll() {
-    for (const s of this.straps) s.solver?.relax();
+    for (const s of this.straps) this._strip(s);
     const ids = new Set(this.straps.map((s) => s.ownerId));
     this.straps = [];
     this.selectedId = null;
@@ -374,7 +375,7 @@ export class StrapSystem {
   remove(id) {
     const strap = this.straps.find((s) => s.id === id);
     if (!strap) return;
-    strap.solver?.relax();
+    this._strip(strap);
     this.straps = this.straps.filter((s) => s !== strap);
     // Anything tied to the strap that went falls back to where it was sewn
     for (const s of this.straps) {
@@ -514,6 +515,12 @@ export class StrapSystem {
     const world = here.bones[0].matrixWorld.clone().multiply(here.inverses[0]);
     const lower = _v.copy(ends[0]).applyMatrix4(world).y < _s.copy(ends[1]).applyMatrix4(world).y;
     return { type: a && b ? 'fixed' : 'hanging', flip: a === b ? lower : b, flush };
+  }
+
+  /** Takes the strap's movement off, and with it any bones that were made for it. `strap.bones` stays for looking up ties. */
+  _strip(strap) {
+    strap.solver?.relax();
+    if (strap.source.kind === 'mesh') strap.bones?.[0]?.removeFromParent();
   }
 
   _restore(ownerId) {
