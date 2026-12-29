@@ -1,0 +1,40 @@
+/** GPU and JS memory of a hero: node scripts/cinematic-hero/home-memory.mjs <new|old> <WxH> <dpr>. Counts what WebGL is asked for and gives back. Dev server on 5190. */
+import { chromium } from 'playwright';
+const [, , which = 'new', size = '1440x900', dpr = '1'] = process.argv;
+const [width, height] = size.split('x').map(Number);
+const browser = await chromium.launch({ channel: 'chromium', args: ['--use-angle=d3d11', '--enable-gpu', '--ignore-gpu-blocklist', '--js-flags=--expose-gc'] });
+const page = await browser.newPage({ viewport: { width, height }, deviceScaleFactor: Number(dpr), isMobile: width < 700, hasTouch: width < 700 });
+await page.addInitScript(() => {
+  const G = WebGL2RenderingContext.prototype; const all = (window.__gl = []);
+  const get = HTMLCanvasElement.prototype.getContext;
+  HTMLCanvasElement.prototype.getContext = function f(kind, o) { const c = get.call(this, kind, o); if (c && /webgl/.test(kind) && !all.some((x) => x.c === c)) all.push({ c, canvas: this, aa: o?.antialias !== false, z: o?.depth !== false, m: new Map(), bound: {} }); return c; };
+  const of = (c) => all.find((x) => x.c === c); const wrap = (n, fn) => { const old = G[n]; G[n] = function f(...a) { const s = of(this); if (s) fn(s, a, this); return old.apply(this, a); }; };
+  const bpp = (f) => ({ 0x881a: 8, 0x8058: 4, 0x8c43: 4, 0x88f0: 4, 0x81a6: 4, 0x81a5: 2, 0x8cac: 4, 0x8d48: 1, 0x822f: 4, 0x822d: 2, 0x8229: 1, 0x8814: 16, 0x8c3a: 4 }[f] ?? 4);
+  wrap('bindTexture', (s, [t, x]) => { s.bound[`t${t >= 0x8515 && t <= 0x851a ? 0x8513 : t}`] = x; }); wrap('bindRenderbuffer', (s, [, x]) => { s.bound.r = x; }); wrap('bindBuffer', (s, [t, x]) => { s.bound[`b${t}`] = x; });
+  const add = (s, k, v) => { if (k) s.m.set(k, v); };
+  wrap('texStorage2D', (s, [t, l, f, w, h]) => add(s, s.bound[`t${t}`], w * h * bpp(f) * (l > 1 ? 1.33 : 1) * (t === 0x8513 ? 6 : 1)));
+  wrap('texStorage3D', (s, [t, , f, w, h, d]) => add(s, s.bound[`t${t}`], w * h * d * bpp(f)));
+  wrap('texImage2D', (s, a) => { if (a.length >= 8) { const k = s.bound[`t${a[0]}`]; if (k && a[1] === 0) add(s, k, a[3] * a[4] * bpp(a[2])); } });
+  wrap('renderbufferStorage', (s, [, f, w, h]) => add(s, s.bound.r, w * h * bpp(f))); wrap('renderbufferStorageMultisample', (s, [, n, f, w, h]) => add(s, s.bound.r, w * h * bpp(f) * n));
+  wrap('bufferData', (s, [t, d]) => add(s, s.bound[`b${t}`], typeof d === 'number' ? d : d?.byteLength ?? 0));
+  for (const n of ['deleteTexture', 'deleteRenderbuffer', 'deleteBuffer']) wrap(n, (s, [x]) => s.m.delete(x));
+  window.__mb = () => all.map((s) => { if (s.c.isContextLost()) return 0; const px = s.c.drawingBufferWidth * s.c.drawingBufferHeight; return ([...s.m.values()].reduce((a, b) => a + b, 0) + px * (s.aa ? 4 * 8 + 8 : s.z ? 8 : 4)) / 1048576; });
+});
+// the hero alone, on the site's own styles
+await page.route('**/__hero', (r) => r.fulfill({ contentType: 'text/html', body: `<!doctype html><html><head><meta name="viewport" content="width=device-width, initial-scale=1">${['reset', 'fonts', 'variables', 'global', 'layout', 'components', 'effects', 'schemes', 'forge'].map((n) => `<link rel="stylesheet" href="/src/styles/${n}.css">`).join('')}</head><body class="is-home"><div id="a"></div><div style="height:3000px"></div></body></html>` }));
+page.on('console', (m) => { if (/error|warn/.test(m.type())) console.log(m.text().slice(0, 600)); }); page.on('pageerror', (e) => console.log(e.stack.slice(0, 600)));
+await page.goto('http://localhost:5190/__hero');
+const cdp = await page.context().newCDPSession(page);
+const heap = async () => { await cdp.send('HeapProfiler.collectGarbage'); const { usedSize, backingStorageSize = 0 } = await cdp.send('Runtime.getHeapUsage'); return (usedSize + backingStorageSize) / 1048576; };
+const empty = await heap();
+await page.evaluate(async (w) => { const m = await import(w === 'old' ? '/src/pages/home/bench-hero/BenchHero.js' : '/src/pages/home/cinematic-hero/HomeHero.js'); const h = (m.HomeHero ?? m.BenchHero)({ onAbout() {} }); document.getElementById('a').append(h.element); window.__stop = h.mount(); }, which);
+await page.waitForSelector('.is-live', { timeout: 9000 }); await page.waitForTimeout(2500);
+const sum = async () => (await page.evaluate(() => __mb())).reduce((a, b) => a + b, 0);
+if (process.env.LIST) console.log(await page.evaluate(() => [...__gl[__gl.length - 1].m].map(([k, v]) => [k.constructor.name.slice(5), +(v / 1048576).toFixed(1)]).sort((a, b) => b[1] - a[1]).slice(0, 24).map((x) => x.join(' ')).join(', ')));
+const live = [await sum(), (await heap()) - empty];
+await page.evaluate(() => scrollTo(0, 2500)); await page.waitForTimeout(9500); const away = await sum();
+await page.evaluate(() => scrollTo(0, 0)); await page.waitForTimeout(4000); const back = [await sum(), await page.evaluate(() => !!document.querySelector('.is-live'))];
+await page.evaluate(() => __stop()); await page.waitForTimeout(500); const gone = [await sum(), (await heap()) - empty];
+const f = (n) => n.toFixed(0).padStart(4);
+console.log(`${which} ${size}@${dpr}  GPU ${f(live[0])} MB, JS ${f(live[1])} MB | scrolled away ${f(away)} | back ${f(back[0])} live=${back[1]} | left page GPU ${f(gone[0])}, JS ${f(gone[1])}`);
+await browser.close();

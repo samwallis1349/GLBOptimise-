@@ -20,6 +20,38 @@ const SPECIMENS = [
 
 const number = new Intl.NumberFormat('en-GB');
 
+/** The strip along the foot of the hero: what it costs, and the side doors. Shared with the cinematic hero. */
+export const baseMarkup = (liveCount) => `
+    <div class="bench-hero__base">
+      <div class="container bench-hero__facts">
+        <p><b>${FREE_ALLOWANCES.exportsPerMonth} free exports</b><span>a month from any tool, no card</span></p>
+        <p><b>${SALE.pass} for 7 days</b><span>unlimited exports, doesn’t renew</span></p>
+        ${isUnlocked()
+          ? `<p><b>All ${liveCount} tools</b><span>unlocked on this device</span></p>`
+          : !PRO_ON_SALE ? '<a href="/pricing"><b>See plans</b><span>free, or the 7-day pass <i aria-hidden="true">→</i></span></a>' : `<a href="/pricing"><b>Pro, ${SALE.month} a month</b><span>unlimited, renews until you cancel <i aria-hidden="true">→</i></span></a>`}
+        <nav class="bench-hero__links" aria-label="More from Asset Bench">
+          <button type="button" data-what-is>${iconSvg('info')}What is Asset Bench?</button>
+          <button type="button" data-free-model>${iconSvg('package-open')}Free 3D model</button>
+          <button type="button" data-popout-preview>${iconSvg('popout')}Desktop widgets</button>
+          <button type="button" data-extensions>${EXTENSION_ICON}Browser extensions</button>
+          <a href="${COFFEE_CHECKOUT_URL}" target="_blank" rel="noopener" title="Support Asset Bench with a ${COFFEE_PRICE_LABEL} coffee">${iconSvg('heart')}Buy dev a coffee, ${COFFEE_PRICE_LABEL}</a>
+        </nav>
+      </div>
+    </div>`;
+
+/** The search box and the strip's buttons. */
+export function wireBase(hero, { liveCount, onAbout }) {
+  hero.querySelector('.bench-hero__search').addEventListener('click', () => openCommandPalette());
+  hero.querySelector('[data-what-is]').addEventListener('click', () => onAbout(liveCount));
+  hero.querySelector('[data-popout-preview]').addEventListener('click', () => openPopoutPreviewModal());
+  hero.querySelector('[data-extensions]').addEventListener('click', () => openExtensionsModal());
+  hero.querySelector('[data-free-model]').addEventListener('click', () => {
+    const form = document.getElementById('free-model');
+    form?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    form?.querySelector('input')?.focus({ preventScroll: true });
+  });
+}
+
 /**
  * The top of the home page: what Asset Bench does, shown rather than told. The model on the right is live; the rail
  * under it moves the line between raw wireframe and finished surface.
@@ -68,32 +100,9 @@ export function BenchHero({ onAbout }) {
       </div>
     </div>
 
-    <div class="bench-hero__base">
-      <div class="container bench-hero__facts">
-        <p><b>${FREE_ALLOWANCES.exportsPerMonth} free exports</b><span>a month from any tool, no card</span></p>
-        <p><b>${SALE.pass} for 7 days</b><span>unlimited exports, doesn’t renew</span></p>
-        ${isUnlocked()
-          ? `<p><b>All ${liveCount} tools</b><span>unlocked on this device</span></p>`
-          : !PRO_ON_SALE ? '<a href="/pricing"><b>See plans</b><span>free, or the 7-day pass <i aria-hidden="true">→</i></span></a>' : `<a href="/pricing"><b>Pro, ${SALE.month} a month</b><span>unlimited, renews until you cancel <i aria-hidden="true">→</i></span></a>`}
-        <nav class="bench-hero__links" aria-label="More from Asset Bench">
-          <button type="button" data-what-is>${iconSvg('info')}What is Asset Bench?</button>
-          <button type="button" data-free-model>${iconSvg('package-open')}Free 3D model</button>
-          <button type="button" data-popout-preview>${iconSvg('popout')}Desktop widgets</button>
-          <button type="button" data-extensions>${EXTENSION_ICON}Browser extensions</button>
-          <a href="${COFFEE_CHECKOUT_URL}" target="_blank" rel="noopener" title="Support Asset Bench with a ${COFFEE_PRICE_LABEL} coffee">${iconSvg('heart')}Buy dev a coffee, ${COFFEE_PRICE_LABEL}</a>
-        </nav>
-      </div>
-    </div>`;
+    ${baseMarkup(liveCount)}`;
 
-  hero.querySelector('.bench-hero__search').addEventListener('click', () => openCommandPalette());
-  hero.querySelector('[data-what-is]').addEventListener('click', () => onAbout(liveCount));
-  hero.querySelector('[data-popout-preview]').addEventListener('click', () => openPopoutPreviewModal());
-  hero.querySelector('[data-extensions]').addEventListener('click', () => openExtensionsModal());
-  hero.querySelector('[data-free-model]').addEventListener('click', () => {
-    const form = document.getElementById('free-model');
-    form?.scrollIntoView({ behavior: 'smooth', block: 'center' });
-    form?.querySelector('input')?.focus({ preventScroll: true });
-  });
+  wireBase(hero, { liveCount, onAbout });
 
   const stage = hero.querySelector('[data-el="stage"]');
   const panel = hero.querySelector('[data-el="console"]');

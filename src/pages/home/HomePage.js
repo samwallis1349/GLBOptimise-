@@ -5,7 +5,7 @@ import { WinnerCard } from '../../shared/components/WinnerCard.js';
 import { cachedUsageCounts, cachedUsageRuns, fetchUsageCounts, formatRunCount, rankByUsage } from '../../services/UsageService.js';
 import { initCursorSpotlight } from '../../shared/effects/CursorSpotlight.js';
 import { iconSvg } from '../../shared/utils/icons.js';
-import { BenchHero } from './bench-hero/BenchHero.js';
+import { HomeHero } from './cinematic-hero/HomeHero.js';
 import { ColossusHero } from './wizard-hero/ColossusHero.js';
 import { DONATE_URL } from '../../shared/config/billing.js';
 import { AdvertCard } from '../../shared/components/AdvertCard.js';
@@ -24,7 +24,7 @@ const LIVE_STATUSES = new Set(['available', 'beta']);
 export function render(container) {
   container.innerHTML = '';
 
-  const benchHero = BenchHero({ onAbout: openAboutPopupModal });
+  const homeHero = HomeHero({ onAbout: openAboutPopupModal });
   const heroVisual = ColossusHero();
   const toolLens = FisheyeToolLens();
   const toolChooser = ToolChooser();
@@ -40,7 +40,7 @@ export function render(container) {
   // 22 Dec 2026 redesign: the bench hero, then finding a tool (browser, chooser), the shop, the ranked grids, and the
   // rest. Every module that was here still is; the shop slider and chooser moved out of the grid section to get room.
   container.append(
-    benchHero.element,
+    homeHero.element,
     toolLens.element,
     Band('home-find', toolChooser.element),
     Band('home-shop', ShopSwipeWidget()),
@@ -57,7 +57,7 @@ export function render(container) {
   );
 
   const disposeSpotlight = initCursorSpotlight(container);
-  const disposeBench = benchHero.mount();
+  const disposeHomeHero = homeHero.mount();
   const disposeHero = heroVisual.mount();
   const disposeLens = toolLens.mount();
   const disposeChooser = toolChooser.mount();
@@ -66,7 +66,7 @@ export function render(container) {
   return () => {
     document.body.classList.remove('is-home');
     disposeSpotlight();
-    disposeBench();
+    disposeHomeHero();
     disposeHero();
     disposeLens();
     disposeChooser();

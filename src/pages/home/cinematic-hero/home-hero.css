@@ -1,0 +1,41 @@
+/* The robot on the home page (HomeHero.js). Size, grid, copy, rail and strip all come from bench-hero.css. */
+.cine-home { --cine-floor: var(--sc-bg); background: var(--cine-floor); }
+html:not([data-scheme]) .cine-home { --cine-floor: #10100e; }
+
+.cine-home__stage { animation: none; }
+/* HomeHero.js narrows the view to the robot's own part of the stage: pixels are memory */
+.cine-home__view, .cine-home__view canvas, .cine-home__shade { position: absolute; inset: 0; width: 100%; height: 100%; }
+.cine-home__view { opacity: 0; transition: opacity 800ms ease; }
+.cine-home__view canvas { display: block; touch-action: pan-y; }
+.cine-home__stage.is-live .cine-home__view { opacity: 1; }
+.cine-home__poster { position: absolute; top: 0; left: 50%; height: 100%; width: auto; max-width: none; translate: -50% 0; transition: opacity 500ms ease 250ms; }
+.cine-home__stage.is-live .cine-home__poster { opacity: 0; }
+.cine-home__shade { display: none; pointer-events: none; }
+
+/* rail and its pause button share the rail's row, so the console keeps its height */
+.cine-home__transport { display: flex; align-items: center; gap: 14px; }
+.cine-home__transport .bench-hero__rail { flex: 1; }
+.cine-home__play { flex: none; display: grid; place-items: center; width: 44px; height: 44px; margin-right: -10px; padding: 0; border: 0; background: none; color: var(--sc-text-2); cursor: pointer; }
+.cine-home__play:hover { color: var(--sc-hi); }
+.cine-home__play svg { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+.cine-home .bench-hero__specimens { margin-right: 48px; }
+.cine-home .bench-hero__specimens button { flex: 1 1 0; } /* equal, so each name sits under its stretch of the rail */
+.cine-home .bench-hero__stats { justify-content: flex-start; color: var(--sc-text-2); }
+.cine-home .bench-hero__stats span { margin-right: auto; }
+.cine-home .bench-hero__stats a { color: var(--sc-hi); text-decoration: underline; text-decoration-color: rgba(var(--accent-rgb), 0.45); text-underline-offset: 3px; }
+.cine-home .bench-hero__stats a:hover { text-decoration-color: currentColor; }
+
+/* beside the copy: the stage runs the full width behind it, so a part can fly further than its column */
+@media (min-width: 901px) {
+  .cine-home .cine-home__stage { grid-area: 1 / 1 / 5 / 3; margin: 0 calc(50% - 50vw); }
+  .cine-home .bench-hero__console { position: relative; z-index: 2; }
+  .cine-home__poster { left: 73.5%; }
+  .cine-home__shade { display: block; background: linear-gradient(90deg, var(--cine-floor) 12%, color-mix(in srgb, var(--cine-floor) 78%, transparent) 36%, transparent 54%), linear-gradient(0deg, var(--cine-floor) 6%, transparent 27%); }
+}
+@media (max-width: 900px) {
+  .cine-home .bench-hero__specimens { margin-right: 0; }
+}
+@media (max-width: 620px) {
+  .cine-home .bench-hero__stats { min-height: 44px; }
+  .cine-home .bench-hero__stats span { flex: 1 0 100%; }
+}

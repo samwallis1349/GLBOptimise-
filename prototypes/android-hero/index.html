@@ -1,0 +1,38 @@
+<!doctype html>
+<!-- Standalone review page for the cinematic hero. Dev server only: Vite builds index.html alone, so this never ships. -->
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="robots" content="noindex" />
+    <title>Cinematic hero prototype</title>
+    <link rel="icon" type="image/png" href="/branding/favicon.png" />
+    <link rel="preload" href="/fonts/archivo-latin-wdth-normal.woff2" as="font" type="font/woff2" crossorigin />
+    <link rel="stylesheet" href="/src/styles/reset.css" />
+    <link rel="stylesheet" href="/src/styles/fonts.css" />
+    <link rel="stylesheet" href="/src/styles/variables.css" />
+    <link rel="stylesheet" href="/src/styles/global.css" />
+    <link rel="stylesheet" href="/src/styles/layout.css" />
+    <link rel="stylesheet" href="/src/styles/components.css" />
+    <link rel="stylesheet" href="/src/styles/tools.css" />
+    <link rel="stylesheet" href="/src/styles/bento.css" />
+    <link rel="stylesheet" href="/src/styles/effects.css" />
+    <link rel="stylesheet" href="/src/styles/schemes.css" />
+    <link rel="stylesheet" href="/src/styles/forge.css" />
+    <style>html:root { --header-height: 0px; } body { background: #10100e; }</style>
+  </head>
+  <body class="is-home">
+    <main id="app"></main>
+    <script type="module">
+      import { CinematicHero } from '/prototypes/android-hero/CinematicHero.js';
+      import { FisheyeToolLens } from '/src/pages/home/FisheyeToolLens.js';
+      // the real next section of the home page, so the hand-over can be judged
+      const hero = CinematicHero();
+      const next = FisheyeToolLens();
+      document.getElementById('app').append(hero.element, next.element);
+      window.__stop = hero.mount();
+      next.mount();
+      window.__hero = hero;
+    </script>
+  </body>
+</html>

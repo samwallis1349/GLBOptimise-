@@ -29,6 +29,7 @@
     "linkedom": "^0.18.15",
     "playwright": "^1.65.0",
     "pngjs": "^7.0.0",
+    "three-mesh-bvh": "^0.10.0",
     "vite": "^8.3.0",
     "wrangler": "^4.140.0"
   },
@@ -40,6 +41,7 @@
     "@gltf-transform/functions": "^4.5.0",
     "@jsquash/webp": "^1.5.0",
     "fast-png": "^8.0.0",
+    "gsap": "^3.15.1",
     "imagetracerjs": "^1.2.6",
     "jpeg-js": "^0.4.4",
     "jszip": "^3.10.1",

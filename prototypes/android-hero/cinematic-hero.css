@@ -1,0 +1,151 @@
+/* Cinematic home hero (CinematicHero.js). The section is tall, the stage is sticky: scrolling stays the browser's own. */
+.cine {
+  --cine-bg: #10100e;
+  --cine-gold: #e0a94c;
+  --cine-gold-hi: #f3dcae;
+  --cine-silver: #c9c7c2;
+  --cine-top: var(--header-height, 0px);
+  position: relative;
+  height: 820vh;
+  background: var(--cine-bg);
+  color: #f4f2ee;
+}
+.cine.is-still { height: auto; }
+.cine__stage {
+  position: sticky;
+  top: var(--cine-top);
+  height: calc(100vh - var(--cine-top));
+  height: calc(100svh - var(--cine-top));
+  min-height: 480px;
+  overflow: hidden;
+  isolation: isolate;
+}
+.cine__stage > * { position: absolute; }
+
+.cine__backdrop {
+  inset: 0;
+  z-index: -3;
+  background:
+    radial-gradient(38% 58% at 50% 46%, rgba(224, 169, 76, 0.13), transparent 72%),
+    radial-gradient(70% 34% at 50% 100%, rgba(201, 199, 194, 0.06), transparent 75%);
+}
+.cine__stage picture { inset: 0; }
+.cine__view, .cine__view canvas, .cine__poster { position: absolute; inset: 0; width: 100%; height: 100%; }
+.cine__view { opacity: 0; transition: opacity 900ms ease; }
+.cine__view canvas { display: block; touch-action: pan-y; }
+.is-live .cine__view { opacity: 1; }
+.cine__backdrop { transition: opacity 700ms ease; }
+.is-live .cine__backdrop { opacity: 0; } /* the live scene lights its own wall */
+.cine__poster { object-fit: cover; object-position: 50% 50%; transition: opacity 700ms ease 250ms; }
+.is-live .cine__poster { opacity: 0; }
+
+/* the name stands behind the robot: the canvas above it is transparent */
+.cine__name {
+  z-index: -2;
+  left: 0;
+  right: 0;
+  top: 22%;
+  margin: 0;
+  visibility: hidden;
+  font: 760 10.9vw/0.9 var(--font-heading, sans-serif);
+  font-stretch: 122%;
+  letter-spacing: -0.05em;
+  text-align: center;
+  text-transform: uppercase;
+  white-space: nowrap;
+  background: linear-gradient(180deg, #f3dcae 0%, #c08f42 48%, #3a2c17 100%);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+}
+
+.cine__shade { inset: 0; pointer-events: none; background: linear-gradient(90deg, rgba(16, 16, 14, 0.86) 0%, rgba(16, 16, 14, 0.5) 26%, transparent 46%); }
+
+/* ---------- Copy ---------- */
+.cine__copy { left: clamp(20px, 5vw, 104px); top: 50%; width: min(36vw, 600px); translate: 0 -50%; }
+.cine__title {
+  margin: 0;
+  font: 720 clamp(46px, 5.9vw, 116px)/0.9 var(--font-heading, sans-serif);
+  font-stretch: 120%;
+  letter-spacing: -0.035em;
+  text-transform: uppercase;
+}
+.cine__title span { display: block; width: max-content; }
+.cine__title-hi { background: linear-gradient(96deg, var(--cine-gold-hi), var(--cine-gold) 75%); -webkit-background-clip: text; background-clip: text; color: transparent; }
+.cine__lede { max-width: 25em; margin: clamp(18px, 2vw, 30px) 0 0; color: var(--cine-silver); font: 400 clamp(16px, 1.25vw, 20px)/1.55 var(--font-body, sans-serif); }
+.cine__actions { display: flex; flex-wrap: wrap; gap: 12px; margin-top: clamp(22px, 2.4vw, 36px); }
+.cine__cta {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 52px;
+  padding: 0 26px;
+  background: linear-gradient(100deg, var(--cine-gold), var(--cine-gold-hi));
+  color: #14100a;
+  font: 650 14px/1 var(--font-body, sans-serif);
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  text-decoration: none;
+  white-space: nowrap;
+  clip-path: polygon(0 0, 100% 0, 100% calc(100% - 12px), calc(100% - 12px) 100%, 0 100%);
+  transition: filter 180ms ease;
+}
+.cine__cta:hover { filter: brightness(1.12); }
+.cine__cta:focus-visible { outline: 2px solid #14100a; outline-offset: -5px; }
+.cine__cta--quiet { background: rgba(244, 242, 238, 0.07); color: #f4f2ee; clip-path: none; box-shadow: inset 0 0 0 1px rgba(244, 242, 238, 0.22); }
+.cine__cta--quiet:hover { box-shadow: inset 0 0 0 1px var(--cine-gold); }
+.cine__cta--quiet:focus-visible { outline-color: var(--cine-gold); }
+
+/* ---------- Scroll hint and loading ---------- */
+.cine__hint { right: clamp(20px, 5vw, 104px); bottom: clamp(20px, 4vh, 44px); display: grid; justify-items: center; gap: 12px; margin: 0; color: var(--cine-silver); font: 500 12px/1 var(--font-body, sans-serif); letter-spacing: 0.16em; text-transform: uppercase; pointer-events: none; }
+.cine__hint i { position: relative; width: 1px; height: 38px; overflow: hidden; background: rgba(224, 169, 76, 0.25); }
+.cine__hint i::after { content: ''; position: absolute; inset: 0; background: var(--cine-gold); animation: cine-drop 2.2s cubic-bezier(0.6, 0, 0.3, 1) infinite; }
+@keyframes cine-drop { 0% { transform: translateY(-100%); } 60%, 100% { transform: translateY(100%); } }
+.cine__load { left: 0; right: 0; bottom: 0; height: 2px; opacity: 0; transition: opacity 400ms ease; }
+.cine__load i { display: block; height: 100%; background: var(--cine-gold); transform: scaleX(var(--at, 0)); transform-origin: 0 50%; transition: transform 300ms ease; }
+.is-loading .cine__load { opacity: 1; }
+
+/* ---------- Labels ---------- */
+.cine__labels { inset: 0; pointer-events: none; }
+.cine__leaders { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; }
+.cine__leaders g { visibility: hidden; }
+.cine__leaders path { fill: none; stroke: var(--cine-gold); stroke-width: 1; }
+.cine__leaders circle { fill: var(--cine-gold-hi); }
+.cine__label { position: absolute; isolation: isolate; visibility: hidden; display: grid; gap: 8px; width: max-content; max-width: min(24vw, 340px); }
+.cine__label::before { content: ''; position: absolute; z-index: -1; inset: -70px -90px; background: radial-gradient(closest-side, rgba(16, 16, 14, 0.9), rgba(16, 16, 14, 0.66) 55%, transparent); }
+.cine__label b { font: 660 clamp(24px, 2.5vw, 44px)/1.02 var(--font-heading, sans-serif); font-stretch: 116%; letter-spacing: -0.025em; }
+.cine__label span { color: var(--cine-silver); font: 400 clamp(15px, 1.05vw, 17px)/1.45 var(--font-body, sans-serif); }
+.cine__label.is-left { text-align: right; justify-items: end; }
+.cine__tag { left: 0; top: 0; padding: 6px 10px; background: rgba(16, 16, 14, 0.86); box-shadow: inset 0 0 0 1px rgba(224, 169, 76, 0.45); color: var(--cine-gold-hi); font: 500 13px/1.2 var(--font-body, sans-serif); white-space: nowrap; opacity: 0; transition: opacity 160ms ease; pointer-events: none; }
+.cine__tag.is-on { opacity: 1; }
+
+/* ---------- Last frame ---------- */
+.cine__end { left: 0; right: 0; bottom: clamp(24px, 5vh, 56px); display: flex; align-items: center; justify-content: space-between; gap: 20px; padding: 0 clamp(20px, 5vw, 104px); visibility: hidden; }
+.cine__end p { margin: 0; font: 600 clamp(20px, 1.9vw, 32px)/1.15 var(--font-heading, sans-serif); font-stretch: 114%; letter-spacing: -0.02em; }
+
+/* ---------- Still: reduced motion, data saver, no WebGL ---------- */
+.cine.is-still .cine__stage { position: relative; top: 0; }
+.cine.is-still :is(.cine__hint, .cine__labels, .cine__end, .cine__load, .cine__view) { display: none; }
+
+/* ---------- Phones and other tall screens ---------- */
+@media (max-aspect-ratio: 86/100) {
+  .cine { height: 700vh; }
+  .cine.is-still { height: auto; }
+  .cine__shade { background: linear-gradient(0deg, rgba(16, 16, 14, 0.96) 0%, rgba(16, 16, 14, 0.82) 30%, transparent 56%); }
+  .cine__copy { left: 20px; right: 20px; top: auto; bottom: 74px; width: auto; translate: none; }
+  .cine__title { font-size: clamp(38px, 12vw, 92px); line-height: 0.92; }
+  .cine__title span { display: inline; width: auto; }
+  .cine__title-hi { display: block !important; }
+  .cine__lede { margin-top: 14px; }
+  .cine__actions { gap: 10px; margin-top: 18px; }
+  .cine__cta { flex: 1 1 auto; min-height: 50px; padding: 0 16px; font-size: 13px; letter-spacing: 0.04em; }
+  .cine__hint { left: 0; right: 0; bottom: 14px; gap: 8px; }
+  .cine__hint i { height: 22px; }
+  .cine__label { max-width: 84vw; }
+  .cine__label, .cine__label.is-left { text-align: center; justify-items: center; }
+  .cine__label b { font-size: clamp(27px, 7.6vw, 52px); }
+  .cine__name { top: 13%; font-size: 10.8vw; }
+  .cine__end { flex-direction: column; gap: 14px; text-align: center; }
+  .cine__end .cine__cta { flex: none; }
+}
+@media (prefers-reduced-motion: reduce) { .cine__hint i::after { animation: none; } }
