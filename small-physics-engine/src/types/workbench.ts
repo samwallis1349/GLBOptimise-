@@ -118,6 +118,8 @@ export interface WorkbenchConfig {
   showWireframe: boolean;
   xrayColliders: boolean;
   showColliders: boolean;
+  /** Hides every rig, collider and strap overlay while drawing; their own switches stay as they are. */
+  cleanView: boolean;
   cameraPreset: CameraPreset;
   // 1. Character Factory
   characterAnim: CharacterPreviewAnim;
@@ -166,6 +168,7 @@ export interface WorkbenchConfig {
   arrangerMassScale: number;
   showContactNormals: boolean;
   // 6. Animation Optimiser (Spring Bones)
+  secondaryMode: 'springs' | 'straps';
   secondaryAnim: SecondaryMotionAnim;
   springStiffness: number;
   springDamping: number;
@@ -312,6 +315,7 @@ export interface ViewportCommands {
   clearArrangerStage: () => void;
   stepPhysicsOnce: () => void;
   bakeSpringBones: () => void;
+  openSecondaryMotion: () => Promise<HTMLElement>;
   loadGlbFile: (file: File, targetRole: ImportTargetRole) => Promise<void>;
   playCharacterAnimClip: (index: number) => void;
   remapCharacterBone: (slotId: string, boneName: string) => void;

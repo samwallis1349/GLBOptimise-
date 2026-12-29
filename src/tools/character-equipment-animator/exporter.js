@@ -5,6 +5,7 @@ import { SecondaryMotionSimulator } from './physics.js';
 import { buildCharacterBodyColliders, buildEquipmentProbes } from './collisions.js';
 import { detectBoneChains } from './boneChains.js';
 import { loadModelFromArrayBuffer } from './loaders.js';
+import { StrapRecorder, playsOnce } from '../../shared/physics/straps/recorder.js';
 
 /**
  * Captures every node's local position/quaternion/scale under `root` so bind/rest
@@ -136,7 +137,8 @@ export function bakeClipWithSecondaryMotion(
     (e) => e.clonedEquip?.rig?.bones?.length > 0 && isPhysicsBakeEnabled(e.motionParams),
   );
 
-  if (!activeEntries.length) {
+  const straps = options.straps?.solvers.length ? options.straps : null;
+  if (!activeEntries.length && !straps) {
     return {
       clip: new THREE.AnimationClip(clip.name, duration, originalTracks),
       bakedTrackCount: 0,
@@ -144,7 +146,7 @@ export function bakeClipWithSecondaryMotion(
     };
   }
 
-  const requestedFps = Number(options.fps || activeEntries[0].motionParams?.sampleRate || motionParams?.sampleRate || 30);
+  const requestedFps = Number(options.fps || activeEntries[0]?.motionParams?.sampleRate || motionParams?.sampleRate || 30);
   const fps = Math.max(15, Math.min(60, requestedFps));
   const numSteps = Math.max(10, Math.round(duration * fps));
   const dt = duration / numSteps;
@@ -195,15 +197,30 @@ export function bakeClipWithSecondaryMotion(
     simEntries[i].sim.reset(simEntries[i].clonedEquip.socket, simEntries[i].clonedEquip.rig, makeCollisionCtx(i));
   }
 
-  // Warm-up pass (1 full cycle) so looping animations enter t=0 at steady-state momentum
-  for (let s = 0; s <= numSteps; s++) {
-    const t = Math.min(duration, s * dt);
+  // Warm-up pass so looping animations enter t=0 at steady-state momentum: 1 full cycle, more if straps have to settle
+  const warmUps = straps ? Math.max(2, Math.ceil(2 / duration)) : 1;
+  mixer.setTime(0);
+  exportClone.updateMatrixWorld(true);
+  straps?.reset();
+  for (let s = 0; s <= numSteps * warmUps; s++) {
+    const t = s <= numSteps ? Math.min(duration, s * dt) : ((s - 1) % numSteps + 1) * dt;
     mixer.setTime(t);
     exportClone.updateMatrixWorld(true);
+    if (s > 0) straps?.step(dt);
     for (let i = 0; i < simEntries.length; i++) {
       simEntries[i].sim.step(dt, simEntries[i].clonedEquip.socket, simEntries[i].clonedEquip.rig, simEntries[i].motionParams, makeCollisionCtx(i));
     }
   }
+
+  // A clip that plays once starts from rest instead, with the straps hanging as they would at its first frame
+  const once = playsOnce(clip.name);
+  if (straps && once) {
+    mixer.setTime(0);
+    exportClone.updateMatrixWorld(true);
+    straps.reset();
+    for (let s = 0; s < 90; s++) straps.step(1 / 60);
+  }
+  const recorder = straps ? new StrapRecorder(straps.solvers) : null;
 
   // Record pass
   const times = new Float32Array(numSteps + 1);
@@ -219,13 +236,18 @@ export function bakeClipWithSecondaryMotion(
   for (let s = 0; s <= numSteps; s++) {
     const t = s === numSteps ? duration : s * dt;
     times[s] = t;
-    mixer.setTime(t);
+    // At exactly its end the mixer is back at the start, which would jerk the straps of a clip that doesn't loop
+    mixer.setTime(straps && once && s === numSteps ? duration - 1e-4 : t);
     exportClone.updateMatrixWorld(true);
     if (s > 0) {
       for (let i = 0; i < simEntries.length; i++) {
         simEntries[i].sim.step(dt, simEntries[i].clonedEquip.socket, simEntries[i].clonedEquip.rig, simEntries[i].motionParams, makeCollisionCtx(i));
       }
     }
+
+    if (s > 0) straps?.step(dt);
+    else straps?.sync();
+    recorder?.capture(t);
 
     for (let i = 0; i < perEntryBuffers.length; i++) {
       const { bones, posBuffers, quatBuffers } = perEntryBuffers[i];
@@ -300,14 +322,17 @@ export function bakeClipWithSecondaryMotion(
     }
   }
 
+  const strapTracks = recorder ? recorder.finish({ loop: !once }).tracks : [];
+  const strapNames = new Set(strapTracks.map((tr) => tr.name));
   const mergedTracks = [
-    ...originalTracks.filter((tr) => !equipTrackNames.has(tr.name)),
-    ...bakedTracks,
+    ...originalTracks.filter((tr) => !equipTrackNames.has(tr.name) && !strapNames.has(tr.name)),
+    ...bakedTracks.filter((tr) => !strapNames.has(tr.name)),
+    ...strapTracks,
   ];
 
   return {
     clip: new THREE.AnimationClip(clip.name, duration, mergedTracks),
-    bakedTrackCount: bakedTracks.length,
+    bakedTrackCount: mergedTracks.length - originalTracks.filter((tr) => mergedTracks.includes(tr)).length,
     fps,
   };
 }
@@ -315,7 +340,7 @@ export function bakeClipWithSecondaryMotion(
 /**
  * Clones the character hierarchy cleanly from bind pose without disturbing the live viewport.
  */
-function createCleanBindClone(characterRoot, characterBindSnapshot, equipList) {
+function createCleanBindClone(characterRoot, characterBindSnapshot, equipList, straps = null) {
   const liveSnapshot = snapshotNodeTransforms(characterRoot);
 
   if (characterBindSnapshot) {
@@ -335,10 +360,21 @@ function createCleanBindClone(characterRoot, characterBindSnapshot, equipList) {
       }
     }
   }
+  for (const h of straps?.hangers ?? []) h.relax();
+  for (const s of straps?.straps ?? []) s.solver?.relax();
   characterRoot.updateMatrixWorld(true);
 
   const exportClone = SkeletonUtils.clone(characterRoot);
   exportClone.updateMatrixWorld(true);
+
+  // The straps' bones, anchors and colliders on the copy
+  const copyOf = new Map();
+  const pairUp = (a, b) => {
+    copyOf.set(a, b);
+    a.children.forEach((c, i) => pairUp(c, b.children[i]));
+  };
+  if (straps) pairUp(characterRoot, exportClone);
+  const clonedStraps = straps?.moving ? straps.fork(copyOf) : null;
 
   restoreNodeTransforms(liveSnapshot);
   characterRoot.updateMatrixWorld(true);
@@ -364,7 +400,7 @@ function createCleanBindClone(characterRoot, characterBindSnapshot, equipList) {
     })
     .filter(Boolean);
 
-  return { exportClone, cloneBaseSnapshot, clonedEntries };
+  return { exportClone, cloneBaseSnapshot, clonedEntries, clonedStraps };
 }
 
 /**
@@ -381,21 +417,23 @@ export async function bakeEquipmentClips({
   motionParams,
   activeSlot = '',
   fps = null,
+  straps = null,
   onProgress = null,
 }) {
   if (!characterRoot) throw new Error('No character loaded.');
   const equipList = normalizeEquipmentInputs({ equipmentRig, motionParams, activeSlot, equipmentPieces });
-  if (!equipList.length) throw new Error('No equipment rig loaded to bake.');
+  if (!equipList.length && !straps?.moving) throw new Error('No equipment rig loaded to bake.');
 
   const targetClips = clips.length > 0
     ? clips
     : [new THREE.AnimationClip('Physics_Idle', 2.0, [])];
 
   onProgress?.('Preparing clean bind pose for baking…');
-  const { exportClone, cloneBaseSnapshot, clonedEntries } = createCleanBindClone(
+  const { exportClone, cloneBaseSnapshot, clonedEntries, clonedStraps } = createCleanBindClone(
     characterRoot,
     characterBindSnapshot,
     equipList,
+    straps,
   );
 
   const bakedClipsMap = new Map();
@@ -414,7 +452,7 @@ export async function bakeEquipmentClips({
       motionParams,
       cloneBaseSnapshot,
       activeSlot,
-      { fps: effectiveFps },
+      { fps: effectiveFps, straps: clonedStraps },
     );
 
     bakedClipsMap.set(clip.name, {
@@ -452,16 +490,19 @@ export async function exportCombinedAnimatedGlb({
   prebakedClips = null,
   motionParams,
   activeSlot = '',
+  fps = null,
+  straps = null,
   onProgress = null,
 }) {
   if (!characterRoot) throw new Error('No character loaded.');
 
   onProgress?.('Preparing bind pose…');
   const equipList = normalizeEquipmentInputs({ equipmentRig, motionParams, activeSlot, equipmentPieces });
-  const { exportClone, cloneBaseSnapshot, clonedEntries } = createCleanBindClone(
+  const { exportClone, cloneBaseSnapshot, clonedEntries, clonedStraps } = createCleanBindClone(
     characterRoot,
     characterBindSnapshot,
     equipList,
+    straps,
   );
 
   const bakedClips = [];
@@ -488,6 +529,7 @@ export async function exportCombinedAnimatedGlb({
       motionParams,
       cloneBaseSnapshot,
       activeSlot,
+      { fps, straps: clonedStraps },
     );
     bakedClips.push(bakedClip);
     totalBakedTracks += bakedTrackCount;

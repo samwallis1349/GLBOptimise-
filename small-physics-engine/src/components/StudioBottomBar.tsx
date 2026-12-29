@@ -179,7 +179,8 @@ export function StudioBottomBar({
       { id: 'wind', label: 'Wind Gust' },
     ];
     cards = [
-      ...anims.map((a) => ({
+      // Wind belongs to the spring bones
+      ...anims.filter((a) => a.id !== 'wind' || config.secondaryMode === 'springs').map((a) => ({
         id: a.id,
         label: a.label,
         thumbKey: `spr-${a.id}`,

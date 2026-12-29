@@ -122,6 +122,8 @@ export class EquipmentViewport {
     this.gizmoProxy.name = 'AB_Gizmo_Proxy';
     this.gizmoProxy.userData.isViewportHelper = true;
     this.scene.add(this.gizmoProxy);
+    this.cleanView = false;
+    this.extraOverlays = []; // overlays added by the page, hidden in clean view too
 
     this._draggingGizmo = false;
     this.transformControls.addEventListener('dragging-changed', (e) => {
@@ -623,6 +625,8 @@ export class EquipmentViewport {
     if (e.button !== 0) return;
     this._pointerDownPos = { x: e.clientX, y: e.clientY };
 
+    if (this.strapPicking || this.cleanView) return;
+
     // Direct drag on equipment object when Object-Only Move mode is active (and not grabbing a TransformControls axis)
     if (this.objectSelected && this.gizmoMode === 'move' && !this._draggingGizmo && !this.addPointMode && this.socketGroup) {
       if (this.transformControls.axis) return;
@@ -696,10 +700,17 @@ export class EquipmentViewport {
     if (e.button !== 0 || this._draggingGizmo) return;
     if (e.target !== this.renderer.domElement) return;
     const dist = Math.hypot(e.clientX - this._pointerDownPos.x, e.clientY - this._pointerDownPos.y);
-    if (dist > 6) return; // Was an orbit drag, not a click
+    if (dist > 6 || this.cleanView) return; // Was an orbit drag, not a click
 
     this._updatePointer(e);
     this._raycaster.setFromCamera(this._pointer, this.camera);
+
+    // Secondary Motion: picking a strap, or selecting one by its bones. This runs once for the canvas and once for the window
+    if (this._strapEvent === e) return;
+    if (this.callbacks.onStrapClick?.(this._raycaster)) {
+      this._strapEvent = e;
+      return;
+    }
 
     // 1. Check if user clicked an existing rig point marker to select it (only in rig mode)
     if (this.gizmoMode === 'rig' && this.showRigOverlay && this.pointMeshes.size > 0 && !this.addPointMode) {
@@ -773,6 +784,25 @@ export class EquipmentViewport {
     this.frameTarget(this.equipmentContainer, -2.55, 0.18, 2.2);
   }
 
+  /** Clean view: rig points, gizmos, skeletons, straps' bones and collision shapes are left out of the picture. Their own settings stay as they are. */
+  setCleanView(on) {
+    this.cleanView = Boolean(on);
+    this.transformControls.enabled = !this.cleanView;
+    this.renderer.domElement.style.cursor = 'grab';
+  }
+
+  _draw() {
+    const hidden = [];
+    if (this.cleanView) {
+      for (const o of [this.rigOverlayGroup, this.attachmentMarkerGroup, this.skelHelper, this.transformHelper, this.selectionBoxHelper, this.hoverMarker, this.collisionOverlay?.group, ...this.extraOverlays]) {
+        if (o?.visible) hidden.push(o);
+      }
+    }
+    for (const o of hidden) o.visible = false;
+    this.renderer.render(this.scene, this.camera);
+    for (const o of hidden) o.visible = true;
+  }
+
   captureScreenshotPng() {
     // Composite radial studio backdrop + WebGL canvas onto a clean PNG
     const src = this.renderer.domElement;
@@ -789,7 +819,7 @@ export class EquipmentViewport {
     grad.addColorStop(1, '#12151f');
     ctx.fillStyle = grad;
     ctx.fillRect(0, 0, out.width, out.height);
-    this.renderer.render(this.scene, this.camera);
+    this._draw();
     ctx.drawImage(src, 0, 0);
     return out.toDataURL('image/png');
   }
@@ -878,6 +908,8 @@ export class EquipmentViewport {
     // Let controller update AnimationMixer + secondary-motion physics
     this.callbacks.onFrame?.(dt, this);
 
+    this.callbacks.onAfterFrame?.(this.camera);
+
     // Keep 3D gizmo glued to the selected rig point as the character moves
     this._syncGizmoProxyPosition();
 
@@ -887,7 +919,7 @@ export class EquipmentViewport {
     }
 
     this.controls.update();
-    this.renderer.render(this.scene, this.camera);
+    this._draw();
     this._drawAxisCube();
   }
 

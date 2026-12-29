@@ -284,6 +284,27 @@ export function inspectCharacter(scene, animations = []) {
   };
 }
 
+/** Where the sample pack sits on the sample BenchBot: it was fitted to him (scripts/build-sample-backpack-demo.mjs). */
+export function samplePackFit(characterHeight) {
+  const k = characterHeight / 1.9;
+  return { posX: 0, posY: Number((0.115 * k).toFixed(3)), posZ: Number((-0.235 * k).toFixed(3)), rotX: 0, rotY: 0, rotZ: 0, scale: Number(k.toFixed(3)) };
+}
+
+/** Some downloaded models sit metres to the side of their own origin and would land far from the character. */
+export function bringStrayHome(scene) {
+  scene.updateMatrixWorld(true);
+  const box = new THREE.Box3().setFromObject(scene);
+  if (box.isEmpty()) return false;
+  const size = box.getSize(new THREE.Vector3());
+  const off = box.getCenter(new THREE.Vector3()).setY(0);
+  if (off.length() < 3 * Math.max(size.x, size.y, size.z)) return false;
+  const origin = scene.worldToLocal(new THREE.Vector3());
+  const move = scene.worldToLocal(off).sub(origin);
+  for (const child of scene.children) child.position.sub(move);
+  scene.updateMatrixWorld(true);
+  return true;
+}
+
 export function inspectEquipment(scene) {
   scene.updateMatrixWorld(true);
   const stats = countSceneStats(scene);

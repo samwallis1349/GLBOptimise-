@@ -52,7 +52,7 @@ function computeCharacterMeshBounds(characterRoot) {
     // Skip equipment meshes & viewport overlays
     let cur = obj;
     while (cur && cur !== characterRoot) {
-      if (/^AB_Equipment_(Socket|Rig)/i.test(cur.name || '') || cur.userData?.isViewportHelper) {
+      if (/^AB_Equipment_(Socket|Rig)/i.test(cur.name || '') || cur.userData?.isViewportHelper || cur.userData?.isHelper) {
         return;
       }
       cur = cur.parent;
@@ -123,6 +123,9 @@ export function buildCharacterBodyColliders(characterRoot) {
     b[key] = findBone(bones, patterns);
   }
 
+  // The limits below are for people-sized characters in metres; one modelled in centimetres needs them scaled up
+  const k = H > 4 || H < 0.6 ? H / 1.75 : 1;
+
   const capsules = [];
   const addCapsule = (id, label, boneA, boneB, radius, skipSlots = [], offsetA = null, offsetB = null) => {
     if (!boneA) return;
@@ -133,16 +136,16 @@ export function buildCharacterBodyColliders(characterRoot) {
       boneB: boneB || null,
       offsetA: offsetA ? offsetA.clone() : new THREE.Vector3(),
       offsetB: offsetB ? offsetB.clone() : new THREE.Vector3(),
-      radius: Math.max(0.025, radius),
+      radius: Math.max(0.025 * k, radius),
       skipSlots,
     });
   };
 
   // Estimate torso radius conservatively from character depth/height so backpacks sit snug without clipping
   const torsoRadius = THREE.MathUtils.clamp(Math.min(H * 0.11, size.z * 0.34, size.x * 0.24), H * 0.065, H * 0.14);
-  const armRadius = THREE.MathUtils.clamp(H * 0.044, 0.028, 0.095);
-  const legRadius = THREE.MathUtils.clamp(H * 0.058, 0.035, 0.125);
-  const headRadius = THREE.MathUtils.clamp(H * 0.088, 0.055, 0.19);
+  const armRadius = THREE.MathUtils.clamp(H * 0.044, 0.028 * k, 0.095 * k);
+  const legRadius = THREE.MathUtils.clamp(H * 0.058, 0.035 * k, 0.125 * k);
+  const headRadius = THREE.MathUtils.clamp(H * 0.088, 0.055 * k, 0.19 * k);
 
   // Torso (Hips -> Chest/Neck)
   const torsoBottom = b.hips || b.spine;

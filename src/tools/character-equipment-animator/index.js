@@ -11,6 +11,8 @@ import {
   getBoneWorldScale,
   inspectCharacter,
   inspectEquipment,
+  bringStrayHome,
+  samplePackFit,
   loadModelFromFile,
   loadModelFromUrl,
 } from './loaders.js';
@@ -39,10 +41,16 @@ import {
   verifyExportedGlb,
 } from './exporter.js';
 import { EquipmentViewport } from './viewport.js';
+import strapsCssUrl from '../../shared/physics/straps/straps.css?url';
+import { StrapSystem } from '../../shared/physics/straps/StrapSystem.js';
+import { StrapOverlay } from '../../shared/physics/straps/overlay.js';
+import { StrapPicker } from '../../shared/physics/straps/picker.js';
+import { createStrapPanel } from '../../shared/physics/straps/panel.js';
+import { LOOSE_BONES } from '../../shared/physics/straps/rig.js';
 
-const SAMPLE_CHARACTER_URL = '/vault/models/opt/benchbot.glb?v=20261211';
+const SAMPLE_CHARACTER_URL = '/tools/character-equipment-animator/sample-benchbot.glb';
 const SAMPLE_CHARACTER_NAME = 'AssetBench-Robot.glb';
-const SAMPLE_EQUIPMENT_URL = '/tools/character-equipment-animator/sample-backpack.glb';
+const SAMPLE_EQUIPMENT_URL = '/tools/character-equipment-animator/sample-soviet-pack.glb';
 const SAMPLE_EQUIPMENT_NAME = 'Backpack.glb';
 
 function injectStylesheet(href) {
@@ -120,11 +128,12 @@ const ICONS = {
   scale: `<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><polyline points="15 3 21 3 21 9"/><polyline points="9 21 3 21 3 15"/><line x1="21" y1="3" x2="14" y2="10"/><line x1="3" y1="21" x2="10" y2="14"/></svg>`,
   rigNode: `<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><circle cx="12" cy="12" r="3"/><circle cx="19" cy="5" r="2"/><circle cx="5" cy="19" r="2"/><line x1="14.2" y1="9.8" x2="17.5" y2="6.5"/><line x1="9.8" y1="14.2" x2="6.5" y2="17.5"/></svg>`,
   selectObj: `<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 4l7.2 16 2.6-6.2L20 11.2 4 4z"/></svg>`,
+  eye: `<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></svg>`,
   hand: `<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M18 11V6a2 2 0 0 0-4 0v4"/><path d="M14 10V4a2 2 0 0 0-4 0v6"/><path d="M10 10.5V6a2 2 0 0 0-4 0v8"/><path d="M18 8a2 2 0 1 1 4 0v6a8 8 0 0 1-8 8h-2c-2.8 0-4.5-.8-5.9-2.2L3.3 16a2 2 0 0 1 2.8-2.8L8 15"/></svg>`,
 };
 
 export function mount(container) {
-  const stylesheets = [studioWorkbenchCssUrl, cssUrl].map(injectStylesheet);
+  const stylesheets = [studioWorkbenchCssUrl, strapsCssUrl, cssUrl].map(injectStylesheet);
 
   const state = {
     disposed: false,
@@ -297,6 +306,7 @@ export function mount(container) {
             <div class="cea-poster-copy">
               <p class="ab-wb__drop-title">Load a character &amp; equipment to start rigging</p>
               <p class="ab-wb__drop-sub">Drop your own GLBs on the left, or load our rigged BenchBot &amp; Backpack demo in one click.</p>
+              <p class="sm-credit">Backpack: <a href="https://sketchfab.com/3d-models/old-soviet-backpack-bb89dfa7ec13478e85645497dfeafdcd" target="_blank" rel="noopener nofollow">Old Soviet Backpack</a> by TwilightFox, <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener nofollow">CC BY 4.0</a>, modified</p>
             </div>
             <button type="button" class="ab-wb__btn ab-wb__btn--amber ab-wb__btn--lg cea-btn-amber" id="ceaLoadDemoBtn">▶ Load Demo Robot &amp; Backpack</button>
           </div>
@@ -314,6 +324,8 @@ export function mount(container) {
             <button type="button" class="ab-wb__vbtn cea-tbar-btn is-active" data-gizmo="rig" title="Drag amber rig points on mesh (G)">${ICONS.rigNode} Rig Pts</button>
             <span class="ab-wb__vsep cea-tbar-sep" aria-hidden="true"></span>
             <button type="button" class="ab-wb__vbtn cea-tbar-btn cea-tbar-btn--hand" id="ceaHandMenuBtn" title="Snap equipment into character's hand in chosen orientation">${ICONS.hand} Place in Hand ▾</button>
+            <span class="ab-wb__vsep cea-tbar-sep" aria-hidden="true"></span>
+            <button type="button" class="ab-wb__vbtn cea-tbar-btn" id="ceaCleanBtn" aria-pressed="false" title="Hide every rig overlay and just watch the animation (H)">${ICONS.eye} Clean view</button>
           </div>
 
           <div class="cea-hand-popover" id="ceaHandPopover" hidden>
@@ -526,6 +538,9 @@ export function mount(container) {
                   <span class="cea-contact-badge" id="ceaContactBadge">Clear</span>
                 </div>
               </div>
+
+              <!-- Straps, belts and harnesses with their own bones -->
+              <div id="ceaStrapsHost"></div>
 
               <!-- Live Preview Movement Actions -->
               <div class="cea-phys-box">
@@ -899,6 +914,42 @@ export function mount(container) {
 
   let pieceIdSeq = 1;
 
+  // Secondary Motion: extra bones for straps, on top of the equipment rig and its own physics
+  const straps = new StrapSystem();
+  straps.atRest = (fn) => {
+    if (!state.characterRoot || !state.characterBindSnapshot) return fn();
+    const live = snapshotNodeTransforms(state.characterRoot);
+    restoreNodeTransforms(state.characterBindSnapshot);
+    for (const rig of new Set([state.equipmentRig, ...state.pieces.map((p) => p.equipmentRig)])) {
+      rig?.bones.forEach((b, i) => {
+        b.position.copy(rig.restTransforms[i].position);
+        b.quaternion.copy(rig.restTransforms[i].quaternion);
+      });
+    }
+    state.characterRoot.updateMatrixWorld(true);
+    try {
+      return fn();
+    } finally {
+      restoreNodeTransforms(live);
+      state.characterRoot.updateMatrixWorld(true);
+    }
+  };
+  const strapOverlay = new StrapOverlay(straps);
+  const strapPicker = new StrapPicker(straps, strapOverlay);
+  let strapPanel = null;
+
+  /** Baked clips point at bones that no longer exist once a strap's rig changes. */
+  function dropStaleBakes(kind) {
+    if (kind === 'straps' && state.bakedClips.size) {
+      const baked = [...state.bakedClips.values()];
+      state.bakedClips.clear();
+      state.bakeDirty = false;
+      if (state.previewBaked) setPreviewBaked(false, { silent: true });
+      for (const { clip } of baked) state.mixer?.uncacheClip(clip);
+    } else markBakeDirty();
+    refreshBakeUI();
+  }
+
   function makeEquipmentPieceRecord(partial = {}) {
     const seq = pieceIdSeq++;
     const isPrimary = state.pieces.length === 0;
@@ -1075,6 +1126,7 @@ export function mount(container) {
     const cur = state.pieces[state.activePieceIndex];
     state.equipProbes = cur ? cur.equipProbes : (state.equipmentRig ? buildEquipmentProbes(state.equipmentRig) : []);
     viewport.rebuildCollisionOverlay(state.bodyColliders, state.equipProbes);
+    straps.setBody(state.bodyColliders ?? {}, state.characterRoot, state.characterInfo?.slotBones);
   }
 
   function setShowCollisions(show) {
@@ -1129,6 +1181,8 @@ export function mount(container) {
         }
       }
 
+      if (!draggingObj && !state.previewBaked && !state.motion.paused) straps.step(effDt);
+
       const contacts = state.simulator.lastContacts || [];
       if (state.showCollisions) {
         vp?.updateCollisionOverlay(state.bodyColliders, state.equipmentRig, state.equipProbes, contacts, state.selectedSlot);
@@ -1146,6 +1200,8 @@ export function mount(container) {
         el.contactBadge.classList.toggle('is-hit', contacts.length > 0 && !state.previewBaked);
       }
     },
+    onAfterFrame: (camera) => strapOverlay.update(camera),
+    onStrapClick: (raycaster) => strapPicker.click(raycaster),
     onObjectSelectionChanged(selected) {
       setObjectSelected(selected, 'move');
     },
@@ -1172,6 +1228,7 @@ export function mount(container) {
     },
     onEquipmentGizmoEnd() {
       state.simulator.reset(state.socketGroup, state.equipmentRig, getCollisionContext());
+      straps.moved(state.pieces[state.activePieceIndex]?.id);
       scheduleCombinedThumbRefresh();
     },
     onRigPointAdded(localPos) {
@@ -1530,6 +1587,7 @@ export function mount(container) {
       return;
     }
     const next = !!selected;
+    if (next) setCleanView(false);
     state.objectSelected = next;
     if (next) {
       if (state.addPointMode) setAddPointMode(false);
@@ -1544,7 +1602,31 @@ export function mount(container) {
     }
   }
 
+  /** Hides every overlay to watch the result. Starting to edit anything brings them back. */
+  function setCleanView(on) {
+    if (viewport.cleanView === on) return;
+    if (on) {
+      strapPicker.cancel();
+      if (state.addPointMode) setAddPointMode(false);
+      if (state.objectSelected) setObjectSelected(false);
+    }
+    viewport.setCleanView(on);
+    const btn = container.querySelector('#ceaCleanBtn');
+    btn.classList.toggle('is-active', on);
+    btn.setAttribute('aria-pressed', String(on));
+    btn.parentElement.classList.toggle('is-clean', on);
+    if (on) el.vpHint.innerHTML = `${ICONS.mouse} <span>Clean view: drag to look around</span>`;
+    else syncObjectSelectionUI();
+  }
+
+  function showRigMarkers(on) {
+    el.optRig.checked = on;
+    el.optMarker.checked = on;
+    viewport.setVisibilityOptions({ showRigOverlay: on, showAttachmentMarker: on });
+  }
+
   function setGizmoMode(mode) {
+    setCleanView(false);
     const valid = ['rig', 'move', 'rotate', 'scale'].includes(mode) ? mode : 'rig';
     state.gizmoMode = valid;
     state.objectSelected = valid !== 'rig' && !!state.socketGroup;
@@ -1556,6 +1638,7 @@ export function mount(container) {
   }
 
   function setAddPointMode(enabled) {
+    if (enabled) setCleanView(false);
     state.addPointMode = !!enabled;
     el.addPointBtn.classList.toggle('is-active', state.addPointMode);
     el.addPointBtn.textContent = state.addPointMode ? '✓ Placing Rig Points (Done)' : '+ Add Rig Point';
@@ -1822,7 +1905,7 @@ export function mount(container) {
     const totalTracks = [...state.bakedClips.values()].reduce((acc, b) => acc + (b.bakedTrackCount || 0), 0);
     const fps = [...state.bakedClips.values()][0]?.fps || state.motion.sampleRate || 30;
 
-    el.bakeBtn.disabled = state.baking || !state.characterRoot || !state.equipmentRig;
+    el.bakeBtn.disabled = state.baking || !state.characterRoot || (!state.equipmentRig && !straps.moving);
     el.bakeBtn.textContent = state.baking ? 'Baking…' : (hasBaked && state.bakeDirty ? 'Re-Bake Physics' : 'Bake Physics');
     el.previewBakedBtn.disabled = !hasBaked || state.baking;
     el.clearBakeBtn.disabled = !hasBaked || state.baking;
@@ -1985,6 +2068,7 @@ export function mount(container) {
     state.socketGroup.scale.setScalar(s);
     state.socketGroup.updateMatrixWorld(true);
     state.simulator.reset(state.socketGroup, state.equipmentRig, getCollisionContext());
+    straps.moved(state.pieces[state.activePieceIndex]?.id);
     scheduleCombinedThumbRefresh();
   }
 
@@ -2039,6 +2123,14 @@ export function mount(container) {
       pieceId: curPiece?.id || 'primary',
     });
     commitActivePiece();
+    straps.setOwner({
+      id: curPiece?.id || 'primary',
+      container: state.equipmentRig.container,
+      carrier: state.equipmentRig.bones[0],
+      prefix: curPiece?.bonePrefix ?? '',
+      equipment: true,
+    });
+    strapPanel?.refresh();
     viewport.rebuildCollisionOverlay(state.bodyColliders, state.equipProbes);
     state.simulator.reset(state.socketGroup, state.equipmentRig, getCollisionContext());
     markBakeDirty();
@@ -2051,6 +2143,7 @@ export function mount(container) {
     if (!state.equipmentSource) return;
 
     // Dispose old rig cleanly
+    straps.detach(state.pieces[state.activePieceIndex]?.id);
     if (state.equipmentRig?.container) {
       state.equipmentRig.container.parent?.remove(state.equipmentRig.container);
       disposeObject3D(state.equipmentRig.container);
@@ -2161,6 +2254,8 @@ export function mount(container) {
       if (!state.pieces.length) {
         state.simulator.reset(state.socketGroup, state.equipmentRig, getCollisionContext());
       }
+      state.characterRoot?.updateMatrixWorld(true);
+      straps.reset();
     }
 
     el.clipsStrip.querySelectorAll('.cea-clip-card').forEach((c, i) => {
@@ -2224,6 +2319,7 @@ export function mount(container) {
       state.mixer.stopAllAction();
       state.mixer = null;
     }
+    straps.removeOwner('character');
     if (state.characterRoot) {
       disposeObject3D(state.characterRoot);
     }
@@ -2254,6 +2350,11 @@ export function mount(container) {
     viewport.setCharacter(root);
     viewport.frameTarget(root, -1.16, 0.13, 1.44);
     rebuildCollisions();
+    // Straps can also be part of the character itself
+    let hips = null;
+    root.traverse((o) => { if (!hips && o.isBone) hips = o; });
+    straps.setOwner({ id: 'character', container: root, carrier: hips ?? root, prefix: 'Body_' });
+    strapPanel?.refresh();
 
     // Character card thumbnail
     state.characterThumb = thumbRenderer.renderObject(root, {
@@ -2318,6 +2419,8 @@ export function mount(container) {
       state.mixer.stopAllAction();
       state.mixer = null;
     }
+    straps.removeOwner('character');
+    straps.setBody();
     if (state.characterRoot) {
       viewport.setCharacter(null);
       disposeObject3D(state.characterRoot);
@@ -2373,6 +2476,7 @@ export function mount(container) {
     }
 
     const eqScene = loaded.scene;
+    bringStrayHome(eqScene);
     eqScene.updateMatrixWorld(true);
 
     // Center equipment cleanly around origin so attachment offsets feel intuitive
@@ -2431,6 +2535,7 @@ export function mount(container) {
 
     const disposePiece = (p) => {
       if (!p) return;
+      straps.removeOwner(p.id);
       if (p.socketGroup) p.socketGroup.parent?.remove(p.socketGroup);
       if (p.equipmentRig?.container) disposeObject3D(p.equipmentRig.container);
       if (p.equipmentSource) disposeObject3D(p.equipmentSource);
@@ -2507,6 +2612,7 @@ export function mount(container) {
       showToast(`Loading equipment ${file.name}…`);
       const loaded = await loadModelFromFile(file);
       if (state.disposed) return;
+      showRigMarkers(true);
       setEquipment(loaded, file.name, { autoGenerate: true, addNew });
       showToast(`${addNew ? 'Added' : 'Loaded'} ${file.name} (${state.equipmentInfo.hasExistingSkeleton ? 'existing skeleton preserved' : 'ready to rig'})`);
     } catch (err) {
@@ -3068,6 +3174,7 @@ export function mount(container) {
     if (!state.pieces.length) {
       state.simulator.reset(state.socketGroup, state.equipmentRig, getCollisionContext());
     }
+    straps.reset();
     syncPhysicsUI();
     showToast('Simulation reset to rest pose');
   });
@@ -3137,7 +3244,7 @@ export function mount(container) {
   }
 
   el.bakeBtn?.addEventListener('click', async () => {
-    if (!state.characterRoot || !state.equipmentRig || state.baking) return;
+    if (!state.characterRoot || (!state.equipmentRig && !straps.moving) || state.baking) return;
     if (state.equipmentSource && state.rigDirty) {
       generateRig(false);
     }
@@ -3162,6 +3269,7 @@ export function mount(container) {
         motionParams: state.motion,
         activeSlot: state.selectedSlot,
         fps,
+        straps,
         onProgress: (msg) => {
           el.bakeStatus.textContent = msg.slice(0, 22);
         },
@@ -3312,6 +3420,9 @@ export function mount(container) {
       state.activeAction.play();
       state.activeAction.paused = !state.playing;
       state.simulator.reset(state.socketGroup, state.equipmentRig);
+      state.mixer?.update(0);
+      state.characterRoot?.updateMatrixWorld(true);
+      if (!state.previewBaked) straps.reset();
     }
   });
 
@@ -3366,6 +3477,8 @@ export function mount(container) {
         prebakedClips: usePrebaked,
         motionParams: state.motion,
         activeSlot: state.selectedSlot,
+        fps: Number(el.fpsSelect?.value) || 30,
+        straps,
         onProgress: (msg) => {
           el.exportStatus.innerHTML = `<span class="cea-export-status__icon is-busy">…</span><span>${escapeHtml(msg)}</span>`;
         },
@@ -3444,8 +3557,10 @@ export function mount(container) {
     const inInput = tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT';
     if (e.key === 'Escape') {
       if (!el.aboutModal.hidden) el.aboutModal.hidden = true;
+      else if (strapPicker.cancel()) return;
       else if (state.addPointMode) setAddPointMode(false);
       else if (state.objectSelected) setObjectSelected(false);
+      else if (viewport.cleanView) setCleanView(false);
       else if (!el.handPopover.hidden) {
         el.handPopover.hidden = true;
         el.handMenuBtn.classList.remove('is-active');
@@ -3462,6 +3577,7 @@ export function mount(container) {
     else if (k === 'e' && state.socketGroup) setGizmoMode('rotate');
     else if (k === 'r' && state.socketGroup) setGizmoMode('scale');
     else if (k === 'g') setGizmoMode('rig');
+    else if (k === 'h') setCleanView(!viewport.cleanView);
   };
   window.addEventListener('keydown', onKeyDown);
 
@@ -3500,15 +3616,23 @@ export function mount(container) {
       if (state.disposed) return;
       if (posterOverlay) { posterOverlay.hidden = true; posterOverlay.style.display = 'none'; }
       setCharacter(charLoaded, SAMPLE_CHARACTER_NAME);
+      state.rigMode = 'rigid'; // the bag keeps its shape; its straps get bones of their own below
+      if (el.rigModeSelect) el.rigModeSelect.value = 'rigid';
       setEquipment(equipLoaded, SAMPLE_EQUIPMENT_NAME, { autoGenerate: true });
+      state.attachmentTransform = samplePackFit(state.characterInfo.height);
+      syncTransformInputsFromState();
+      applyAttachmentTransform();
       // Default demo to Backpack + Straps physics with Body Collision ON so secondary motion is immediately visible
       state.motion.enabled = true;
-      state.motion.mode = 'flexible';
+      state.motion.mode = 'rigid';
       state.motion.equipmentPreset = 'backpack-straps';
       state.motion.preset = 'gravity';
       state.motion.gravity = 80;
       syncPhysicsUI();
       setStep(2);
+      straps.autoRig();
+      showRigMarkers(false); // the straps are the thing to look at here
+      viewport.frameTarget(state.characterRoot, 2.35, 0.1, 1.3);
     } catch (err) {
       console.warn('[EquipmentAnimator] Could not load default samples:', err);
       loadDemoBtn.disabled = false;
@@ -3517,8 +3641,37 @@ export function mount(container) {
     }
   });
 
+  // Secondary Motion section
+  viewport.scene.add(strapOverlay.group);
+  viewport.extraOverlays.push(strapOverlay.group);
+  container.querySelector('#ceaCleanBtn').addEventListener('click', () => setCleanView(!viewport.cleanView));
+  strapPanel = createStrapPanel({
+    system: straps,
+    picker: strapPicker,
+    overlay: strapOverlay,
+    // Every chain in a piece of equipment may be a strap; on the character only bones named like one
+    looksLoose: (b) => straps.ownerOf(b)?.equipment || LOOSE_BONES.test(b.name),
+    onEdit: dropStaleBakes,
+    onExportSettings(settings) {
+      const base = (state.equipmentFilename || state.characterFilename || 'straps').replace(/\.[^.]+$/, '');
+      downloadBlob(new Blob([JSON.stringify(settings, null, 2)], { type: 'application/json' }), `${base}-secondary-motion.json`);
+    },
+  });
+  strapPanel.root.addEventListener('pickmode', (e) => {
+    viewport.strapPicking = Boolean(e.detail);
+    if (e.detail) {
+      setCleanView(false);
+      if (state.addPointMode) setAddPointMode(false);
+      if (state.objectSelected) setObjectSelected(false);
+    }
+    viewport.renderer.domElement.style.cursor = e.detail ? 'crosshair' : 'grab';
+  });
+  container.querySelector('#ceaStrapsHost').replaceWith(strapPanel.root);
+
   // Expose lightweight debug/test hook for Playwright verification
   container.__ceaDebug = {
+    straps,
+    viewport,
     getState: () => ({
       activeStep: state.activeStep,
       inspectorTab: state.inspectorTab,
@@ -3605,6 +3758,7 @@ export function mount(container) {
       if (state.equipmentSource) disposeObject3D(state.equipmentSource);
       if (state.equipmentRig?.container) disposeObject3D(state.equipmentRig.container);
     }
+    strapOverlay.dispose();
     viewport.dispose();
     thumbRenderer.dispose();
     stylesheets.forEach((link) => link.remove());

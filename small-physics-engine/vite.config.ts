@@ -7,6 +7,8 @@ export default defineConfig({
   base: './',
   plugins: [react(), tailwindcss()],
   resolve: {
+    // Secondary Motion is shared with the site's own code: one copy of three for both
+    dedupe: ['three'],
     alias: {
       '@': path.resolve(__dirname, '.'),
     },

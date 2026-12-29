@@ -51,7 +51,8 @@ export function ViewportCanvas({
       shakeArrangerTable: () => engine.shakeArrangerTable(),
       clearArrangerStage: () => engine.clearArrangerStage(),
       stepPhysicsOnce: () => engine.stepPhysicsOnce(),
-      bakeSpringBones: () => void engine.bakeSpringBones(),
+      bakeSpringBones: () => engine.bakeSecondary(),
+      openSecondaryMotion: () => engine.openSecondaryMotion(),
       loadGlbFile: (file, targetRole?: ImportTargetRole) => {
         userLoaded = true;
         return engine.loadGlbFile(file, targetRole);
@@ -73,7 +74,7 @@ export function ViewportCanvas({
 
     // Load our BenchBot robot as the initial model on startup
     (async () => {
-      const urls = ['/vault/models/opt/benchbot.glb', '/vault/models/benchbot.glb'];
+      const urls = ['/tools/character-equipment-animator/sample-benchbot.glb', '/vault/models/opt/benchbot.glb?v=20261229', '/vault/models/benchbot.glb'];
       for (const url of urls) {
         try {
           const res = await fetch(url);

@@ -80,3 +80,14 @@ input[type="range"].ab-slider::-moz-range-thumb {
 .ab-scroll::-webkit-scrollbar-thumb:hover {
   background: rgba(255, 255, 255, 0.24);
 }
+
+/* Secondary Motion (shared panel) in this tool's colours */
+.sm-workbench {
+  --sm-bg: #121826;
+  --sm-raise: #161d2c;
+  --sm-line: #242f47;
+  --sm-text: #e2e8f0;
+  --sm-dim: #94a3b8;
+  --sm-gold: #f59e0b;
+  --sm-gold-soft: #fcd34d;
+}

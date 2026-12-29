@@ -41,13 +41,14 @@ const INITIAL_CONFIG: WorkbenchConfig = {
   showWireframe: false,
   xrayColliders: false,
   showColliders: true,
+  cleanView: false,
   cameraPreset: 'hero',
   // 1. Character Factory (AssetBench-Robot + 6-DOF Ragdoll)
   characterAnim: 'idle',
   ragdollActive: false,
   ragdollGravity: 9.81,
   ragdollDamping: 0.22,
-  colliderShape: 'capsule',
+  colliderShape: 'box',
   showBoneColliders: true,
   showHitboxes: true,
   showSkeleton: false,
@@ -89,6 +90,7 @@ const INITIAL_CONFIG: WorkbenchConfig = {
   arrangerMassScale: 1.0,
   showContactNormals: true,
   // 6. Animation Optimiser (Spring Bones)
+  secondaryMode: 'springs',
   secondaryAnim: 'run',
   springStiffness: 7.5,
   springDamping: 2.5,
@@ -335,6 +337,7 @@ export default function App() {
         activeTool: targetTool,
         engineExportFormat: primaryEngine,
         showColliders: true,
+        cleanView: false,
         showBoneColliders: true,
         optimiserAsset: 'custom_glb',
         inspectorAsset: 'custom_glb',
@@ -355,6 +358,7 @@ export default function App() {
               boneOverrides: {},
               colliderInflation: 1.0,
               showColliders: true,
+              cleanView: false,
               showBoneColliders: true,
               ragdollActive: false,
               simPlaying: true,
@@ -539,6 +543,20 @@ export default function App() {
 
           {/* Top Floating Viewport Toolbar (Matches screenshot Select / Rig / Wire / Grid bar) */}
           <div className="absolute top-2 lg:top-3 inset-x-2 lg:inset-x-auto lg:left-1/2 lg:-translate-x-1/2 z-20 flex items-center gap-1 p-1 overflow-x-auto rounded-md bg-[#111622]/95 border border-[#253047] shadow-lg">
+            <button
+              type="button"
+              aria-pressed={config.cleanView}
+              onClick={() => handlePatchConfig({ cleanView: !config.cleanView })}
+              title="Hide every rig, collider and strap overlay and just watch the animation"
+              className={`px-2.5 py-1 text-[11px] font-medium rounded inline-flex items-center gap-1.5 whitespace-nowrap cursor-pointer ${
+                config.cleanView
+                  ? 'bg-amber-500 text-[#0b0e15] font-bold'
+                  : 'text-slate-300 hover:text-white'
+              }`}
+            >
+              <Eye className="w-3 h-3" />
+              Clean view
+            </button>
             {config.activeTool === 'character-factory' && (
               <button
                 type="button"
@@ -552,7 +570,7 @@ export default function App() {
             )}
             <button
               type="button"
-              onClick={() => handlePatchConfig({ showColliders: !config.showColliders })}
+              onClick={() => handlePatchConfig({ showColliders: config.cleanView || !config.showColliders, cleanView: false })}
               className={`px-2.5 py-1 text-[11px] font-medium rounded inline-flex items-center gap-1.5 whitespace-nowrap cursor-pointer ${
                 config.showColliders
                   ? 'bg-amber-500/20 text-amber-300 border border-amber-500/50'
@@ -564,7 +582,7 @@ export default function App() {
             </button>
             <button
               type="button"
-              onClick={() => handlePatchConfig({ xrayColliders: !config.xrayColliders })}
+              onClick={() => handlePatchConfig({ xrayColliders: config.cleanView || !config.xrayColliders, cleanView: false })}
               className={`px-2.5 py-1 text-[11px] font-medium rounded inline-flex items-center gap-1.5 whitespace-nowrap cursor-pointer ${
                 config.xrayColliders
                   ? 'bg-amber-500/20 text-amber-300 border border-amber-500/50'
@@ -579,7 +597,7 @@ export default function App() {
               config.activeTool === 'animation-optimiser') && (
               <button
                 type="button"
-                onClick={() => handlePatchConfig({ showSkeleton: !config.showSkeleton })}
+                onClick={() => handlePatchConfig({ showSkeleton: config.cleanView || !config.showSkeleton, cleanView: false })}
                 className={`px-2.5 py-1 text-[11px] font-medium rounded whitespace-nowrap cursor-pointer ${
                   config.showSkeleton
                     ? 'bg-amber-500/20 text-amber-300 border border-amber-500/50'

@@ -1864,3 +1864,6 @@
     flex-wrap: wrap;
   }
 }
+
+/* Clean view: only its own button stays in the bar */
+.ab-wb.cea-page .cea-vp-transform-bar.is-clean > :not(#ceaCleanBtn) { display: none; }

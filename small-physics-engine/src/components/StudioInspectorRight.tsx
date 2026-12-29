@@ -12,6 +12,8 @@ import {
 } from '../types/workbench';
 import { MATERIAL_DENSITIES } from '../physics/geometrySolvers';
 
+import { SecondaryMotionPanel } from './SecondaryMotionPanel';
+
 interface StudioInspectorRightProps {
   config: WorkbenchConfig;
   telemetry: LiveTelemetry;
@@ -820,6 +822,36 @@ export function StudioInspectorRight({
 
       {/* 6. ANIMATION OPTIMISER (SPRING BONES) */}
       {config.activeTool === 'animation-optimiser' && (
+        <div className="grid grid-cols-2 gap-1 p-1 rounded-md bg-[#0f131d] border border-[#1e2638]" role="group" aria-label="Kind of secondary motion">
+          {(
+            [
+              ['springs', 'Spring bones'],
+              ['straps', 'Secondary Motion'],
+            ] as const
+          ).map(([id, label]) => (
+            <button
+              key={id}
+              type="button"
+              aria-pressed={config.secondaryMode === id}
+              onClick={() =>
+                onPatchConfig({
+                  secondaryMode: id,
+                  ...(id === 'straps' && config.secondaryAnim === 'wind' ? { secondaryAnim: 'run' as const } : {}),
+                })
+              }
+              className={`py-1.5 px-1 rounded text-[11px] font-semibold cursor-pointer ${
+                config.secondaryMode === id ? 'bg-amber-500/20 text-amber-300' : 'text-slate-400 hover:text-white'
+              }`}
+            >
+              {label}
+            </button>
+          ))}
+        </div>
+      )}
+      {config.activeTool === 'animation-optimiser' && config.secondaryMode === 'straps' && (
+        <SecondaryMotionPanel commandsRef={commandsRef} />
+      )}
+      {config.activeTool === 'animation-optimiser' && config.secondaryMode === 'springs' && (
         <>
           <div>
             <h2 className="text-xs font-semibold text-amber-400 mb-2.5">

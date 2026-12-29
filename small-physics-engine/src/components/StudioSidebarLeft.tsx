@@ -585,7 +585,9 @@ export function StudioSidebarLeft({
             </button>
             <div className="pt-1 text-[11px] font-mono-tabular space-y-1 text-slate-300">
               <div className="flex justify-between">
-                <span className="text-slate-400">Spring Bones</span>
+                <span className="text-slate-400">
+                  {config.secondaryMode === 'straps' ? 'Strap Bones' : 'Spring Bones'}
+                </span>
                 <span>{telemetry.springBake.chainBones} Active</span>
               </div>
               <div className="flex justify-between">

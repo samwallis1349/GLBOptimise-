@@ -6,6 +6,7 @@ import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
 import { DRACOLoader } from 'three/addons/loaders/DRACOLoader.js';
 import { KTX2Loader } from 'three/addons/loaders/KTX2Loader.js';
 import * as SkeletonUtils from 'three/addons/utils/SkeletonUtils.js';
+import type { SecondaryMotionStage } from './SecondaryMotionStage';
 import {
   ENGINE_FILE_TAG,
   cloneWithMap,
@@ -243,6 +244,9 @@ export class PhysicsWorkbenchEngine {
   private pendingDeathRagdollHandoff = false;
   private autoDeathRagdollActive = false;
   private ragdollElapsed = 0;
+  /** Straps on the character and its equipment; loaded when Secondary Motion is first opened. */
+  private straps: SecondaryMotionStage | null = null;
+  private strapsLoading: Promise<SecondaryMotionStage> | null = null;
   private cachedFloorMeshesRoot: THREE.Object3D | null = null;
   private cachedFloorMeshes: THREE.Mesh[] = [];
 
@@ -1698,6 +1702,67 @@ export class PhysicsWorkbenchEngine {
     this.renderer.setSize(w, h);
   };
 
+  private get strapMode() {
+    return this.config.activeTool === 'animation-optimiser' && this.config.secondaryMode === 'straps';
+  }
+
+  /** Loads Secondary Motion and returns its panel. */
+  public async openSecondaryMotion(): Promise<HTMLElement> {
+    this.strapsLoading ??= import('./SecondaryMotionStage').then(({ SecondaryMotionStage: Stage }) => {
+      const stage = new Stage({
+        scene: this.scene,
+        setCursor: (cursor: string) => {
+          this.renderer.domElement.style.cursor = cursor;
+        },
+        playClip: (index: number) => this.playCharacterAnimClip(index),
+        replay: () => this.playCharacterAnimClip(this.telemetry.activeCharacterAnimIndex),
+        forgetClips: (clips: THREE.AnimationClip[]) => clips.forEach((c) => this.customCharMixer?.uncacheClip(c)),
+        onModelChanged: () => {
+          this.cachedFloorMeshesRoot = null;
+        },
+      });
+      this.straps = stage;
+      this.handCharacterToStraps();
+      stage.setActive(this.strapMode);
+      return stage;
+    });
+    this.strapsLoading.catch(() => {
+      this.strapsLoading = null;
+    });
+    return (await this.strapsLoading).root;
+  }
+
+  private handCharacterToStraps() {
+    if (!this.straps) return;
+    if (!this.customCharacterModel) {
+      this.straps.setCharacter(null);
+      return;
+    }
+    const rest = new Map(
+      this.customAllBones.map((bone) => [
+        bone,
+        {
+          position: (this.customAllBonesRestLocalPos.get(bone) ?? bone.position).clone(),
+          quaternion: (this.customAllBonesRestLocalQuat.get(bone) ?? bone.quaternion).clone(),
+          scale: bone.scale.clone(),
+        },
+      ])
+    );
+    this.straps.setCharacter({
+      model: this.customCharacterModel,
+      clips: this.customCharClips,
+      rest,
+      name: (this.customCharacterName ?? 'character').replace(/\.[^.]+$/, ''),
+    });
+    this.straps.showClip(this.telemetry.activeCharacterAnimIndex);
+  }
+
+  /** The Bake button of step 6, for whichever kind of motion is open. */
+  public bakeSecondary() {
+    if (this.strapMode) void this.straps?.bake();
+    else this.bakeSpringBones();
+  }
+
   private handlePointerDown = (e: PointerEvent) => {
     this.pointerDownPos.set(e.clientX, e.clientY);
   };
@@ -1705,12 +1770,20 @@ export class PhysicsWorkbenchEngine {
   private handlePointerUp = (e: PointerEvent) => {
     const moved = Math.hypot(e.clientX - this.pointerDownPos.x, e.clientY - this.pointerDownPos.y);
     if (moved > 6) return;
+    if (this.clean && this.config.activeTool !== 'asset-arranger') return; // nothing hidden can be clicked
 
     const rect = this.renderer.domElement.getBoundingClientRect();
     const mouse = new THREE.Vector2(
       ((e.clientX - rect.left) / rect.width) * 2 - 1,
       -((e.clientY - rect.top) / rect.height) * 2 + 1
     );
+
+    if (this.strapMode) {
+      this.raycaster.setFromCamera(mouse, this.camera);
+      this.raycaster.layers.set(0);
+      this.straps?.click(this.raycaster);
+      return;
+    }
 
     if (this.config.activeTool === 'character-factory') {
       this.raycaster.setFromCamera(mouse, this.camera);
@@ -1756,6 +1829,40 @@ export class PhysicsWorkbenchEngine {
     }
   };
 
+  /** Overlays come back while a strap is being picked: the clicks need something to aim at. */
+  private get clean() {
+    return this.config.cleanView && !(this.strapMode && this.straps?.picker.mode);
+  }
+
+  private draw() {
+    const hidden: THREE.Object3D[] = [];
+    if (this.clean) {
+      const overlays: (THREE.Object3D | null | undefined)[] = [
+        this.straps?.overlay.group,
+        this.vanguardSkeletonGroup,
+        this.customSkeletonHelper,
+        this.ragdollDebugGroup,
+        this.contactDebugGroup,
+        this.impactMarkerGroup,
+        this.springDebugLines,
+        this.springBodySpheresGroup,
+        this.weaponAsm?.colliderMesh,
+        this.shieldAsm?.colliderMesh,
+        ...this.vanguard.colliderMeshes.values(),
+        ...this.vanguard.hitboxMeshes.values(),
+        ...this.customColliderMeshes.values(),
+        ...this.customHitboxMeshes.values(),
+        ...this.customModelColMeshes,
+        ...this.customModelHitMeshes,
+        ...this.arrangerWorld.bodies.map((b) => b.colliderWireframe),
+      ];
+      for (const o of overlays) if (o?.visible) hidden.push(o);
+    }
+    for (const o of hidden) o.visible = false;
+    this.renderer.render(this.scene, this.camera);
+    for (const o of hidden) o.visible = true;
+  }
+
   public updateConfig(next: WorkbenchConfig) {
     const prevTool = this.config.activeTool;
     const prevPreset = this.config.arrangerPreset;
@@ -1771,6 +1878,8 @@ export class PhysicsWorkbenchEngine {
       .sort()
       .join('|');
     this.config = { ...next };
+    this.straps?.setActive(this.strapMode);
+    this.springGroup.visible = next.activeTool === 'animation-optimiser' && !this.strapMode;
 
     this.floorGrid.visible = next.showGrid;
     this.syncEquipmentMeshes();
@@ -2189,7 +2298,7 @@ export class PhysicsWorkbenchEngine {
     this.sweepRibbonMesh.visible = tool === 'equipment-animator' && this.config.showSweepTrail;
     if (tool !== 'equipment-animator') this.impactMarkerGroup.visible = false;
 
-    this.springGroup.visible = tool === 'animation-optimiser';
+    this.springGroup.visible = tool === 'animation-optimiser' && !this.strapMode;
     this.ragdollDebugGroup.visible = false;
 
     const usesPropStage =
@@ -2702,7 +2811,7 @@ export class PhysicsWorkbenchEngine {
     } else if (this.config.activeTool === 'equipment-animator') {
       this.updateEquipmentAnimator(stepDt, true);
     } else if (this.config.activeTool === 'animation-optimiser') {
-      this.updateAnimationOptimiser(stepDt);
+      this.stepSecondary(stepDt);
     }
     this.publishTelemetry();
   }
@@ -2868,6 +2977,7 @@ export class PhysicsWorkbenchEngine {
   }
 
   public clearCustomCharacter() {
+    this.straps?.setCharacter(null);
     if (this.customCharMixer) {
       this.customCharMixer.stopAllAction();
       this.customCharMixer = null;
@@ -2943,7 +3053,7 @@ export class PhysicsWorkbenchEngine {
   public playCharacterAnimClip(index: number) {
     if (!this.customCharMixer || this.customCharClips.length === 0) return;
     const clamped = Math.max(0, Math.min(index, this.customCharClips.length - 1));
-    const clip = this.customCharClips[clamped];
+    const clip = this.straps?.clipFor(this.customCharClips[clamped]) ?? this.customCharClips[clamped];
     const isDeathClip = /death|die|dead|fall|knock|ragdoll/i.test(clip.name);
     const nextAction = this.customCharMixer.clipAction(clip);
     if (this.customCharAction && this.customCharAction !== nextAction) {
@@ -2962,6 +3072,7 @@ export class PhysicsWorkbenchEngine {
     nextAction.fadeIn(0.18).play();
     this.customCharAction = nextAction;
     this.telemetry.activeCharacterAnimIndex = clamped;
+    this.straps?.showClip(clamped);
     this.publishTelemetry();
   }
 
@@ -3505,6 +3616,7 @@ export class PhysicsWorkbenchEngine {
     this.refitMeshToRig();
     this.syncEquipmentMeshes();
     this.applyWireframeMode();
+    this.handCharacterToStraps();
     this.rebuildActiveToolStage(true);
     this.captureCharacterThumbnail();
   }
@@ -3695,9 +3807,11 @@ export class PhysicsWorkbenchEngine {
       });
     } else {
       sourceName = this.customCharacterName ?? 'assetbench-robot';
+      const straps = this.strapMode && this.customCharacterModel ? this.straps : null;
+      const strapClips = await straps?.exportClips();
       const model = this.addCharacterToExport(scene, tool);
-      animations = this.customCharacterModel ? this.customCharClips : [];
-      if (tool === 'animation-optimiser') {
+      animations = strapClips ?? (this.customCharacterModel ? this.customCharClips : []);
+      if (tool === 'animation-optimiser' && !this.strapMode) {
         const bake = this.bakeSpringBones();
         for (const node of bake.nodes) {
           scene.add(node);
@@ -4505,6 +4619,13 @@ export class PhysicsWorkbenchEngine {
     this.trainingDummy.pivot.setRotationFromAxisAngle(this.dummyRecoilAxis, -this.dummyRecoilAngle);
   }
 
+  private stepSecondary(dt: number) {
+    this.updateAnimationOptimiser(dt);
+    if (!this.strapMode || !this.straps) return;
+    this.straps.step(dt);
+    this.telemetry.springBake = this.straps.telemetry;
+  }
+
   private updateAnimationOptimiser(dt: number) {
     this.animTime += dt;
     const t = this.animTime;
@@ -4780,7 +4901,7 @@ export class PhysicsWorkbenchEngine {
       } else if (tool === 'equipment-animator') {
         this.updateEquipmentAnimator(simDt);
       } else if (tool === 'animation-optimiser') {
-        this.updateAnimationOptimiser(simDt);
+        this.stepSecondary(simDt);
       } else if (tool === 'asset-arranger') {
         this.arrangerWorld.step(simDt, this.config.showColliders, this.config.xrayColliders);
         this.syncArrangerContacts();
@@ -4798,7 +4919,8 @@ export class PhysicsWorkbenchEngine {
       this.publishTelemetry();
     }
 
-    this.renderer.render(this.scene, this.camera);
+    if (this.strapMode) this.straps?.frame(this.camera);
+    this.draw();
 
     if (this.isSoftwareGl) {
       this.afterDraw(this.tick);
@@ -4818,6 +4940,7 @@ export class PhysicsWorkbenchEngine {
     this.renderer.domElement.removeEventListener('webglcontextlost', this.handleContextLost);
     this.renderer.domElement.removeEventListener('webglcontextrestored', this.handleContextRestored);
     this.controls.dispose();
+    this.straps?.dispose();
     this.palette.dispose();
     this.renderer.dispose();
     if (this.renderer.domElement.parentNode === this.container) {
