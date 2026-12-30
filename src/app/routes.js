@@ -232,6 +232,18 @@ export const routes = [
     handler: page('/desktop', () => import('../pages/desktop/DesktopPage.js')),
   },
   {
+    path: '/free-assets', // not /assets: that folder holds the built JS and CSS
+    handler: page('/free-assets', () => import('../pages/assets/AssetsPage.js')),
+  },
+  {
+    path: '/free-assets/:slug',
+    handler: async (params, container) => {
+      const mod = await import('../pages/assets/LibraryPage.js'); // brings the page's title and description
+      applyHead(`/free-assets/${params.slug}`);
+      return mod.render(container, params);
+    },
+  },
+  {
     path: '/guides',
     handler: page('/guides', () => import('../pages/guides/GuidesPage.js')),
   },

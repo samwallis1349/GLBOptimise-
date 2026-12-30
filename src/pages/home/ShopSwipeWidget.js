@@ -181,7 +181,7 @@ function buildShopItems() {
       isFree,
       poster,
       contain: true,
-      aiGenerated: true,
+      aiGenerated: !a.credit, // CC0 models by other people carry a credit
       href: `/shop/${encodeURIComponent(a.id)}`,
       actionHref: isFree && a.model ? a.model : (buy || `/shop/${encodeURIComponent(a.id)}`),
       actionLabel: isFree && a.model ? 'Download GLB' : `Buy · ${priceLabel}`,

@@ -65,6 +65,25 @@ function modelSplitterApp() {
   };
 }
 
+// 30 Dec 2026: draft Assets files (library-drafts/vault/..., library-drafts/python-scripts/...) answer at their future addresses in `npm run dev`
+// only. They are outside public/, so no build or deploy can include them.
+function libraryDrafts() {
+  const types = { glb: 'model/gltf-binary', py: 'text/plain; charset=utf-8', txt: 'text/plain; charset=utf-8', zip: 'application/zip' };
+  return {
+    name: 'asset-bench-library-drafts',
+    apply: 'serve',
+    configureServer(server) {
+      server.middlewares.use((req, res, next) => {
+        const m = /^\/((?:free-files|python-scripts)\/(?:[\w-]+\/)?[\w-]+\.(glb|py|txt|zip))(?:\?|$)/.exec(req.url ?? '');
+        const file = m && `library-drafts/${m[1].replace('free-files/', 'free/')}`;
+        if (!file || !existsSync(file)) return next();
+        res.setHeader('Content-Type', types[m[2]]);
+        res.end(readFileSync(file));
+      });
+    },
+  };
+}
+
 // Asset Bench is a single-page app with client-side routing, so every
 // unknown path must fall through to index.html (handled automatically by
 // Vite's dev server and by most static hosts in "SPA fallback" mode).
@@ -81,7 +100,7 @@ export default defineConfig({
   // adsense adds the AdSense verification tag and ads.txt (see src/shared/config/ads.js).
   // keepOldAssets keeps earlier builds' chunks online so open tabs survive a deploy.
   // buildVersion writes /version.json so open tabs can show the update notice.
-  plugins: [adsense(), seoPages(), layoutSave(), keepOldAssets(), buildVersion(), lineStudioWorker(), palmBakeApp(), modelSplitterApp()],
+  plugins: [libraryDrafts(), adsense(), seoPages(), layoutSave(), keepOldAssets(), buildVersion(), lineStudioWorker(), palmBakeApp(), modelSplitterApp()],
   build: {
     outDir: 'dist',
     emptyOutDir: true,

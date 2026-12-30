@@ -844,6 +844,8 @@
 }
 @media (max-width: 960px) { .vmp-viewer { max-height: none; } }
 .vmp-viewer__poster { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; }
+/* Once the 3D model is up, the still picture and its button really go (their own display rules beat `hidden`) */
+.vmp-viewer > [hidden] { display: none !important; }
 .vmp-viewer__canvas { position: absolute; inset: 0; width: 100% !important; height: 100% !important; cursor: grab; }
 .vmp-viewer__canvas:active { cursor: grabbing; }
 .vmp-viewer[data-mode="loading"]::after {
@@ -1506,6 +1508,7 @@ a.vmp-paladin-cta:hover { background: #0e6a6f; color: #fff; }
 .vsm__specs div { display: flex; justify-content: space-between; gap: 12px; padding: 10px 14px; background: #0a1120; }
 .vsm__specs dt { color: var(--text-muted, #6b7c94); font-size: 0.85rem; }
 .vsm__specs dd { margin: 0; font-weight: 600; font-size: 0.9rem; text-align: right; }
+.vsm__specs dd a { color: inherit; text-decoration: underline; text-underline-offset: 3px; }
 .vsm__cta { display: flex; align-items: center; justify-content: center; text-decoration: none; }
 .vsm__small { margin: 12px 0 0; font-size: 0.82rem; color: var(--text-secondary, #a5b4c8); }
 .vsm__small a { color: #f87171; }

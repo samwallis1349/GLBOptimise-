@@ -22,6 +22,7 @@ import { bump } from './api/stats.js';
 import { alertOwner, isPastOrder, isRefunded, REFUNDED, sendOrderEmail } from './orderMail.js';
 import { IMAGE_PACK_PREFIX, getImagePack } from '../src/shared/config/imagePacks.js';
 import { getShopProduct } from '../src/shared/config/shopProducts.js';
+import { getLibraryPack } from '../src/shared/config/libraryPacks.js';
 import { ASSETS } from '../src/pages/vault/vaultCatalog.js';
 
 async function recordPackDownload(env, { item, name, category, statMetric }) {
@@ -227,7 +228,7 @@ async function download(request, env, url) {
   const suffix = id.endsWith('-colouring-page') ? 'ColouringPage.zip' : 'GameReady.zip';
   // AI Image Packs & Character Kits download cleanly under their slug, e.g. modular-hero-kit.zip
   const isKit = Boolean(ASSETS.find((a) => a.id === id && a.kind === 'character-kit'));
-  const file = (id.startsWith(IMAGE_PACK_PREFIX) || isKit) ? `${id}.zip` : `${(obj.customMetadata?.name || id).replace(/[^\w.-]+/g, '_')}_${suffix}`;
+  const file = (id.startsWith(IMAGE_PACK_PREFIX) || isKit || getLibraryPack(id)) ? `${id}.zip` : `${(obj.customMetadata?.name || id).replace(/[^\w.-]+/g, '_')}_${suffix}`;
   await recordPackDownload(env, {
     item: `pack:${id}`,
     name: obj.customMetadata?.name || id,
@@ -267,6 +268,27 @@ async function freeDownload(request, env, url) {
       'Content-Length': String(obj.size),
       'Content-Disposition': `attachment; filename="${file}"`,
       'Cache-Control': 'public, max-age=300',
+    },
+  });
+}
+
+/**
+ * GET /free-files/<id>.zip|glb: the free downloads on /free-assets (30 Dec 2026). They're in the PACKS bucket under free/,
+ * because the ZIPs are too many and too big for the site build. Only free/ can be reached here, never the paid packs/.
+ */
+export async function serveFreeFile(request, env, url) {
+  const name = /^\/free-files\/([a-z0-9][a-z0-9-]*\.(?:zip|glb))$/.exec(url.pathname)?.[1];
+  if (!['GET', 'HEAD'].includes(request.method)) return new Response('Method not allowed', { status: 405, headers: { Allow: 'GET, HEAD' } });
+  const obj = name && env.PACKS ? await env.PACKS[request.method === 'HEAD' ? 'head' : 'get'](`free/${name}`) : null;
+  if (!obj) return new Response('Not found', { status: 404, headers: { 'Cache-Control': 'no-store' } });
+  return new Response(request.method === 'HEAD' ? null : obj.body, {
+    headers: {
+      'Content-Type': name.endsWith('.zip') ? 'application/zip' : 'model/gltf-binary',
+      'Content-Length': String(obj.size),
+      'Content-Disposition': `attachment; filename="${name}"`,
+      'Cache-Control': 'public, max-age=86400',
+      'X-Content-Type-Options': 'nosniff',
+      'X-Robots-Tag': 'noindex',
     },
   });
 }

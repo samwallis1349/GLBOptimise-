@@ -31,6 +31,7 @@ import { setVaultModels } from '../src/shared/config/seo.js';
 import { ASSETS, MERCH, PACKS, CATEGORIES as VAULT_CATEGORIES } from '../src/pages/vault/vaultCatalog.js';
 import { SHOP_PRODUCTS } from '../src/shared/config/shopProducts.js';
 import { IMAGE_PACKS } from '../src/shared/config/imagePacks.js';
+import { FREE_PACKS, LIBRARY, LIBRARY_PATHS, PAID_PACKS, packFiles } from '../src/pages/assets/librarySeo.js';
 import { NEWS_CATEGORIES, SEED_NEWS_ARTICLES } from '../src/shared/news/seedNews.js';
 
 // /vault/models/<id> & /shop/<id> 3D product sheets get real metadata (pageSeo reads these).
@@ -247,6 +248,47 @@ function renderVaultModelHtml(model) {
   </article>`;
 }
 
+/** Static HTML for /free-assets and each /free-assets/<id> page. */
+function renderAssetsHtml() {
+  return `<section>
+    <h1>Assets</h1>
+    <p>Free files for your own projects, and sorted packs to buy.</p>
+    <h2>Free 3D models</h2>
+    <ul>${LIBRARY.map((m) => `<li><a href="/free-assets/${m.id}">${esc(m.name)}</a>: ${esc(m.tagline)} By ${esc(m.source.by)}, CC0.</li>`).join('')}</ul>
+    <h2>Free 2D art, effects and sounds</h2>
+    <ul>${FREE_PACKS.map((p) => `<li><a href="/free-assets/${p.id}">${esc(p.name)}</a>: ${packFiles(p)}. By ${esc(p.by)}, CC0.</li>`).join('')}</ul>
+    <h2>Packs to buy</h2>
+    <ul>${PAID_PACKS.map((p) => `<li><a href="/free-assets/${p.id}">${esc(p.name)}</a>: ${esc(p.tagline)} £${p.price}.</li>`).join('')}</ul>
+  </section>`;
+}
+function renderFreePackHtml(p) {
+  return `<article>
+    <h1>${esc(p.name)}</h1>
+    <p>Free download: ${packFiles(p, 5)}.</p>
+    <ul><li>Made by: ${esc(p.by)}</li><li>Source: <a href="${esc(p.url)}">${esc(p.site)}</a></li><li>Licence: <a href="https://creativecommons.org/publicdomain/zero/1.0/">CC0</a>, free for any use</li></ul>
+    <p>Asset Bench didn’t make this pack.</p>
+    <p><a href="/free-files/${p.id}.zip">Download the ZIP</a> · <a href="/free-assets">More free assets</a></p>
+  </article>`;
+}
+function renderPaidPackHtml(p) {
+  return `<article>
+    <h1>${esc(p.name)}</h1>
+    <p>£${p.price}. ${esc(p.tagline)}</p>
+    <p>A ready-to-use collection of CC0 work. Asset Bench didn’t make the originals.</p>
+    <ul>${p.items.map((i) => `<li>${esc(i.name)}, by ${esc(i.by)}</li>`).join('')}</ul>
+    <p><a href="/buy?pack=${p.id}">Buy for £${p.price}</a> · <a href="/free-assets">Free assets</a></p>
+  </article>`;
+}
+function renderLibraryModelHtml(m) {
+  return `<article>
+    <h1>${esc(m.name)}</h1>
+    <p>${esc(m.tagline)}</p>
+    <ul><li>Triangles: ${m.specs.triangles.toLocaleString('en-GB')}</li><li>Textures: ${esc(m.specs.textures)}</li><li>Format: ${esc(m.specs.formats)}</li><li>Size: ${esc(m.specs.size)}</li><li>Made by: ${esc(m.source.by)}</li><li>Source: <a href="${m.source.url}">${esc(m.source.site)}</a></li><li>Licence: <a href="${m.source.licenceUrl}">CC0</a>, free for any use</li></ul>
+    <p>Asset Bench didn’t make this model. We converted the original from ${esc(m.source.format ?? 'FBX')} to GLB, with its textures inside the file.</p>
+    <p><a href="${m.download}">Download the GLB</a> · <a href="/free-assets">More free assets</a></p>
+  </article>`;
+}
+
 /** Rich static HTML for /guides index and /guides/<slug> articles. */
 function renderGuidesHtml(path) {
   if (path === '/guides') {
@@ -399,6 +441,10 @@ export async function preRenderStaticPages() {
   for (const model of ASSETS.filter((a) => a.model)) {
     rendered.set(`/vault/models/${model.id}`, renderVaultModelHtml(model));
   }
+  rendered.set('/free-assets', renderAssetsHtml());
+  for (const m of LIBRARY) rendered.set(`/free-assets/${m.id}`, renderLibraryModelHtml(m));
+  for (const p of FREE_PACKS) rendered.set(`/free-assets/${p.id}`, renderFreePackHtml(p));
+  for (const p of PAID_PACKS) rendered.set(`/free-assets/${p.id}`, renderPaidPackHtml(p));
   rendered.set('/guides', renderGuidesHtml('/guides'));
   for (const guide of GUIDES) {
     rendered.set(`/guides/${guide.slug}`, renderGuidesHtml(`/guides/${guide.slug}`));
@@ -535,6 +581,7 @@ const PAGE_SOURCES = {
   '/vault': ['src/pages/vault'],
   '/pricing': ['src/pages/pricing', 'src/shared/config/billing.js'],
   '/docs/': ['public/docs', 'worker/api/plans.js'],
+  '/free-assets': ['src/pages/assets'],
   '/guides': ['src/pages/guides', 'src/shared/config/guides.js'],
 };
 const sourcesFor = (path, tool) =>
@@ -542,6 +589,8 @@ const sourcesFor = (path, tool) =>
     ? [`src/tools/${tool.id}`, `public/tools/${tool.id}`, `public/thumbnails/${tool.id}.webp`, `public/thumbnails/${tool.id}-wide.webp`, 'src/shared/config/tools.js']
     : path.startsWith('/guides/')
       ? ['src/shared/config/guides.js', 'src/pages/guides']
+      : path.startsWith('/free-assets/')
+        ? ['src/pages/assets/libraryModels.js', 'src/pages/assets/library.json', 'src/pages/assets/paidPacks.json']
       : path.startsWith('/vault/models/')
         ? ['src/pages/vault/ModelPage.js', 'src/pages/vault/vaultCatalog.js']
         : path.startsWith('/shop/')
@@ -595,6 +644,7 @@ export function renderSitemap({ lastmod = lastModified } = {}) {
     ...TOOLS.filter((t) => LIVE.has(t.status)).map((t) => url(t.route, 'monthly', t.id === 'optimise-glb' ? '0.9' : '0.8', t)),
     // Vault model product sheets: a buyable page per character.
     ...ASSETS.filter((a) => a.model).map((a) => url(`/vault/models/${a.id}`, 'monthly', '0.7')),
+    ...LIBRARY_PATHS.map((path) => url(path, 'monthly', '0.6')),
     // Shop product pages including AI image packs (/shop/<slug>) (SEO-06).
     ...shopSitemapSlugs.map((slug) => url(`/shop/${slug}`, 'monthly', '0.7')),
   ];
@@ -711,12 +761,14 @@ export function seoPages() {
         ...newsCategoryPaths,
         ...TOOLS.map((t) => t.route),
         ...modelPaths,
+        ...LIBRARY_PATHS,
         ...shopItemPaths,
       ];
       await mkdir(join(outDir, 'guides'), { recursive: true });
       await mkdir(join(outDir, 'news', 'category'), { recursive: true });
       await mkdir(join(outDir, 'vault', 'models'), { recursive: true });
       await mkdir(join(outDir, 'shop'), { recursive: true });
+      await mkdir(join(outDir, 'free-assets'), { recursive: true });
       await mkdir(join(outDir, 'basket'), { recursive: true });
       for (const path of paths) {
         // /vault/models/brass-knight → vault/models/brass-knight.html; /shop/<slug> → shop/<slug>.html; /guides/<slug> → guides/<slug>.html; /news/category/<slug> → news/category/<slug>.html

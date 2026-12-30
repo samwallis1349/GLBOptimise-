@@ -3,6 +3,7 @@ import { PRICE_LABEL, SITE_PACK_PRICE_LABEL } from '../../shared/config/billing.
 import { CONSENT } from '../../shared/config/buyWords.js';
 import { DESKTOP_PRICE_LABEL } from '../../shared/config/desktopCatalog.js';
 import { TOOL_PRICE_LABEL } from '../../shared/config/toolProducts.js';
+import { getLibraryPack } from '../../shared/config/libraryPacks.js';
 import { getToolById } from '../../shared/config/tools.js';
 import { consentBoxHtml, needsConsent, soldByHtml } from '../../shared/components/consentBox.js';
 import { ASSETS } from '../vault/vaultCatalog.js';
@@ -33,8 +34,9 @@ export async function render(container) {
   document.title = `Check your order | ${APP_NAME}`;
   const params = new URLSearchParams(location.search);
   const pack = params.get('pack');
-  if (pack) await loadLiveListings();
-  const asset = pack ? ASSETS.find((a) => a.id === pack) : null;
+  const library = pack ? getLibraryPack(pack) : null; // a pack from the Assets pages
+  if (pack && !library) await loadLiveListings();
+  const asset = library ? library : pack ? ASSETS.find((a) => a.id === pack) : null;
   const wanted = (params.get('plan') || '').toLowerCase();
   const fromExtension = params.get('from') === 'extension';
   // the server refuses these too once the pass is on sale (worker/stripe.js)

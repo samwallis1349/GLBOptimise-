@@ -451,7 +451,10 @@ html .tc-panel { border: 0; background: none; padding-inline: 0; }
 html .tc-panel-header { padding-inline: 0; border: 0; }
 html .bento-live__free { background: var(--sc-hi); color: var(--sc-bg); border: 0; transform: none; box-shadow: none; }
 html .bento-live :is(.vfv__load, .vfv__play, .vfv__start) { background: var(--sc-btn); color: var(--sc-btn-ink); border: 0; }
-@media (max-width: 1360px) { html .ab-header__search { display: none; } }
+@media (max-width: 1410px) { html .ab-header__search { display: none; } }
+/* Nine menu links (29 Dec 2026: Assets): on small laptops and tablets Theme and Basket show only their icons, so neither falls off the edge */
+@media (min-width: 900px) and (max-width: 1180px) { html :is(.ab-header__basket-label, .ab-scheme__lbl, .ab-scheme__caret) { display: none; } }
+@media (min-width: 900px) and (max-width: 1000px) { html .ab-header__nav { gap: 11px; margin-left: 0; } html .ab-header__nav a { font-size: 14px; } html .ab-header__account-label { display: none; } }
 @media (max-width: 900px) {
   html .tc-grid { grid-template-columns: minmax(0, 1fr); }
   html .tc-cat-btn, html .tc-cat-btn:not(:nth-child(3n + 1)) { min-height: 64px; padding: 14px 0; border-left: 0; }

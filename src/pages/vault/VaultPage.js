@@ -185,7 +185,7 @@ function buildAllCatalogItems(studioLiveMap) {
       priceLabel,
       poster: img(a.id, true, ver),
       is3D: Boolean(a.model),
-      aiGenerated: true,
+      aiGenerated: !a.credit, // CC0 models by other people carry a credit
       modelUrl: a.model || '',
       ver,
       cameras: camerasForAsset(a, true),

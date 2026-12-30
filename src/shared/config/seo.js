@@ -14,6 +14,9 @@ import { NEWS_CATEGORIES, SEED_NEWS_ARTICLES, normalizeNewsCategorySlug } from '
 import { getImagePack, imagePackDescription } from './imagePacks.js';
 import { FREE_ALLOWANCES } from './pricing.js';
 
+/** path -> { name, title, description, image } for each /free-assets/<id> page. Filled by src/pages/assets/librarySeo.js when it loads. */
+export const LIBRARY_SEO = new Map();
+
 /**
  * Vault model listings, for the /vault/models/<id> pages' metadata. Filled by the build
  * (scripts/seo-pages.mjs) before it renders those pages, so the worker bundle never imports them.
@@ -56,6 +59,15 @@ export const STATIC_PAGES = [
       'Download standalone Windows 10 & Windows 11 desktop editions of AssetBench creative tools. £9.99 one-time payment per tool, 100% local offline processing, native file workflows and verified updates.',
     changefreq: 'weekly',
     priority: '0.9',
+  },
+  {
+    path: '/free-assets',
+    name: 'Assets',
+    title: `Free Game Assets: 3D Models, 2D Art, Effects & Sounds (CC0) | ${SITE_NAME}`,
+    description:
+      'Free CC0 game assets to download: GLB 3D models, isometric art, sprites, icons, effects, backgrounds and sounds, each credited to its maker with a link to the original.',
+    changefreq: 'monthly',
+    priority: '0.7',
   },
   {
     path: '/guides',
@@ -234,6 +246,9 @@ export function pageSeo(path) {
       };
     }
   }
+  // The Assets pages (/free-assets/<id>)
+  const library = LIBRARY_SEO.get(path);
+  if (library) return { path, ...library, title: `${library.title} | ${SITE_NAME}`, image: library.image ? `${SITE_URL}${library.image}` : DEFAULT_IMAGE, url: `${SITE_URL}${path}` };
   // Vault / Shop model product sheets (/vault/models/<id> or /shop/<id>): each is its own page with the model's name.
   const model = MODEL_ASSETS().find((a) => (`/vault/models/${a.id}` === path || `/shop/${a.id}` === path) && (a.model || a.kind === 'character-kit'));
   if (model) {

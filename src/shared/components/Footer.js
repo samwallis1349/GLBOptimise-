@@ -4,7 +4,7 @@ import { openPrivacyChoices } from './ConsentBanner.js';
 /** Site-wide links: browsing first, then the trust/legal pages. Plain links, so they work without the router. */
 const FOOTER_GROUPS = [
   { title: 'Make', links: [{ label: 'Tools', href: '/tools' }, { label: 'Desktop', href: '/desktop' }, { label: 'API', href: '/docs/' }] },
-  { title: 'Browse', links: [{ label: 'Shop', href: '/shop' }, { label: 'Games', href: '/games' }, { label: 'Guides', href: '/guides' }, { label: 'News', href: '/news' }] },
+  { title: 'Browse', links: [{ label: 'Shop', href: '/shop' }, { label: 'Assets', href: '/free-assets' }, { label: 'Games', href: '/games' }, { label: 'Guides', href: '/guides' }, { label: 'News', href: '/news' }] },
   { title: 'Asset Bench', links: [{ label: 'About', href: '/about' }, { label: 'Pricing', href: '/pricing' }, { label: 'Your keys', href: '/keys' }, { label: 'Contact', href: '/contact' }] },
   { title: 'Legal', links: [{ label: 'Privacy', href: '/privacy' }, { label: 'Terms', href: '/terms' }, { label: 'Refunds', href: '/refunds' }] },
 ];

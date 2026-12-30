@@ -47,7 +47,7 @@ import { addStep, countStep, readSteps, sumSteps } from './steps.js';
 import { BROWSER_STEPS } from '../src/shared/config/steps.js';
 import { basketOrderLink, deliverBasketOrder, handleBasketApi, markShopRefund } from './basketCheckout.js';
 import { deliverShopOrder, handleShopOrdersApi, shopOrderLink } from './shopOrders.js';
-import { deliverPackOrder, PACK_LINK_ID, packOrderLink } from './packs.js';
+import { deliverPackOrder, PACK_LINK_ID, packOrderLink, serveFreeFile } from './packs.js';
 import { handleApiBillingEvent, isApiProduct } from './api/billing.js';
 import { handleVaultApi, serveVault, serveShop, serveSitemap } from './vault.js';
 import { handleDesktopApi } from './desktop.js';
@@ -1309,6 +1309,7 @@ async function route(request, env, ctx) {
   if (pathname === '/rss.xml' || pathname === '/news/rss.xml') return handleNewsRss(request, env, new URL(request.url));
   if (pathname === '/sitemap.xml') return serveSitemap(request, env);
   if (pathname === '/news' || pathname.startsWith('/news/')) return serveNews(request, env, new URL(request.url));
+  if (pathname.startsWith('/free-files/')) return serveFreeFile(request, env, new URL(request.url));
   if (pathname.startsWith('/vault/')) return serveVault(request, env, new URL(request.url));
   if (pathname.startsWith('/shop/')) return serveShop(request, env, new URL(request.url));
   if (pathname.startsWith('/api/')) return json({ error: 'Not found' }, 404);

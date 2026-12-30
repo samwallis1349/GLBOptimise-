@@ -13,6 +13,7 @@ const NAV_LINKS = [
   { label: 'Desktop', path: '/desktop' },
   { label: 'Games', path: '/games' },
   { label: 'Shop', path: '/shop' },
+  { label: 'Assets', path: '/free-assets' },
   { label: 'Guides', path: '/guides' },
   { label: 'News', path: '/news' },
   { label: 'About', path: '/about' },

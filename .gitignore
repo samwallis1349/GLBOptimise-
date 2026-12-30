@@ -58,3 +58,6 @@ scripts/hero/source/rusted-colossus-*.glb
 /theme-*.jpg
 /check-*.jpg
 /my-task.txt
+
+# Draft Assets files, made by scripts/library/build-drafts.mjs
+/library-drafts/

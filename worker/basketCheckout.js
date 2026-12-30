@@ -15,6 +15,7 @@
 import { ASSETS, MERCH, ANIMATION_PACKS, isModel, isNewsArtPack } from '../src/pages/vault/vaultCatalog.js';
 import { getShopProduct } from '../src/shared/config/shopProducts.js';
 import { getImagePack, imagePackDescription } from '../src/shared/config/imagePacks.js';
+import { getLibraryPack } from '../src/shared/config/libraryPacks.js';
 import { stripe, hmac, shopOrigin } from './stripe.js';
 import { PACK_PENCE } from './packs.js';
 import { alertOwner, isPastOrder, isRefunded, markRefunded, ORDER_TTL_S, REFUNDED, sendOrderEmail } from './orderMail.js';
@@ -77,6 +78,21 @@ async function resolveItem(raw, env, liveListings) {
       description: imagePackDescription(imagePack).slice(0, 220),
       unitPence: Math.round(Number(imagePack.priceGbp) * 100),
       qty: 1, // digital pack: quantity locked to 1
+    };
+  }
+
+  // 1c. Packs from the Assets pages (src/shared/config/libraryPacks.js): a ZIP of CC0 work, by signed R2 link
+  const libraryPack = getLibraryPack(id);
+  if (libraryPack) {
+    return {
+      id: libraryPack.id,
+      kind: 'pack',
+      name: libraryPack.name,
+      category: 'Asset Pack',
+      description: `${libraryPack.tagline} A sorted collection of CC0 work by other makers.`.slice(0, 220),
+      unitPence: Math.round(libraryPack.price * 100),
+      qty: 1,
+      zipOnly: true,
     };
   }
 

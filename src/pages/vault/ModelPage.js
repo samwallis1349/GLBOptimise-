@@ -325,6 +325,17 @@ function tagsSection(a) {
   `;
 }
 
+/** Someone else's CC0 model: credited, never called ours or AI generated. Live listings carry it as a credit line. */
+function sourceOf(a) {
+  if (a.source) return a.source;
+  const m = /^"[^"]+" by (.+) on (Poly Haven) \(CC0\)$/.exec(a.credit ?? '');
+  if (!m) return null;
+  const url = /https:\/\/polyhaven\.com\/a\/\w+/.exec(a.description ?? '')?.[0] ?? 'https://polyhaven.com';
+  return { by: m[1], site: m[2], url, licence: 'CC0', licenceUrl: 'https://creativecommons.org/publicdomain/zero/1.0/', listed: true };
+}
+/** "1.27,1.00,1.83" (width, height, depth) in a live listing, or already written out. */
+const sizeLabel = (v) => { const d = String(v ?? '').split(',').map(Number); return d.length === 3 && d.every(Number.isFinite) ? `${d[0].toFixed(2)} × ${d[2].toFixed(2)} × ${d[1].toFixed(2)} m (W × D × H)` : v; };
+
 // Views published beside the listing are plain files under /vault
 const VIEW_FILES = new Set(ASSETS.flatMap((x) => x.views ?? []));
 
@@ -343,9 +354,10 @@ function renderStatic(container, root, a) {
   const views = (a.views ?? []).filter((id) => VIEW_FILES.has(id));
   const viewName = (id) => ({ front: 'Front', side: 'Side', back: 'Back', 'three-quarter': 'Three-quarter' })[id.slice(a.id.length + 1)] ?? 'View';
   const heroSrc = img(a.id, false, a.live);
+  const src = sourceOf(a);
   document.title = `${a.name} — ${isFree ? 'free 3D model' : `3D model (£${price})`} (GLB) · Asset Bench`;
   root.innerHTML = `
-    <nav class="container vsm-crumbs" aria-label="Breadcrumb"><a href="/shop">← Shop</a> › <a href="/shop?tab=models">3D models</a> › <span>${esc(a.name)}</span></nav>
+    <nav class="container vsm-crumbs" aria-label="Breadcrumb">${src && !src.listed ? '<a href="/free-assets">← Assets</a> › <a href="/free-assets">3D models</a>' : '<a href="/shop">← Shop</a> › <a href="/shop?tab=models">3D models</a>'} › <span>${esc(a.name)}</span></nav>
     ${modelHeroBannerHtml(heroSrc, a.name, `data-zoom="${esc(heroSrc)}"`)}
     <section class="container vsm">
       <div class="vsm__view">
@@ -363,7 +375,7 @@ function renderStatic(container, root, a) {
       <aside class="vsm__info">
         <div class="shp-tag-row">
           <p class="vsm__eyebrow" style="margin:0">${esc(p?.name ?? '3D Models')} · Un-rigged</p>
-          <span class="shp-ai-badge">AI generated</span>
+          <span class="shp-ai-badge">${src ? `${esc(src.licence)} · by ${esc(src.by)}` : 'AI generated'}</span>
         </div>
         <h1 class="vsm__title">${esc(a.name)}</h1>
         <div class="vsm__price${isFree ? ' is-free' : ''}">${isFree ? 'Free' : `£${price} <small>one-off · commercial use</small>`}</div>
@@ -373,19 +385,22 @@ function renderStatic(container, root, a) {
           <div><dt>Textures</dt><dd>${esc(s.textures ?? 'PBR, up to 2048 px (WebP)')}</dd></div>
           <div><dt>Format</dt><dd>${esc(s.formats ?? 'GLB (Meshopt compressed)')}</dd></div>
           <div><dt>Rig</dt><dd>None - a static model</dd></div>
-          <div><dt>Engines</dt><dd>Unity, Unreal 5, Godot 4, Blender, Visual Studio</dd></div>
+          ${src ? `${s.size ? `<div><dt>Size</dt><dd>${esc(sizeLabel(s.size))}</dd></div>` : ''}
+          <div><dt>Made by</dt><dd>${esc(src.by)}</dd></div>
+          <div><dt>Source</dt><dd><a href="${esc(src.url)}" target="_blank" rel="noopener noreferrer">${esc(src.site)}</a></dd></div>
+          <div><dt>Licence</dt><dd><a href="${esc(src.licenceUrl)}" target="_blank" rel="noopener noreferrer">${esc(src.licence)}, free for any use</a></dd></div>` : `<div><dt>Engines</dt><dd>Unity, Unreal 5, Godot 4, Blender, Visual Studio</dd></div>
           <div><dt>Licence</dt><dd>${esc(s.licenceTerms ?? 'Commercial use, royalty-free')}</dd></div>
-          <div><dt>Content</dt><dd>AI generated content · studio cleaned</dd></div>
+          <div><dt>Content</dt><dd>AI generated content · studio cleaned</dd></div>`}
         </dl>
         <div class="vsm__actions">
           ${isFree
-            ? `<a class="vmp-paladin-cta vsm__cta" href="${esc(a.model)}" download="${esc(a.id)}.glb">⬇ Download Free GLB</a>`
+            ? `<a class="vmp-paladin-cta vsm__cta" href="${esc(a.download ?? a.model)}" download="${esc(a.id)}.glb">⬇ Download Free GLB</a>`
             : buy
               ? `<a class="vmp-paladin-cta vsm__cta" href="${esc(buy)}" rel="noopener">£${price} — Buy the model</a>`
               : `<button type="button" class="vmp-paladin-cta vsm__cta" data-add-basket-buy>🛒 Add to basket · £${price}</button>`}
-          ${(isFree || buy) ? `<button type="button" class="vsm__basket-btn" data-add-basket>Add to basket</button>` : ''}
+          ${(isFree || buy) && !(src && !src.listed) ? `<button type="button" class="vsm__basket-btn" data-add-basket>Add to basket</button>` : ''}
         </div>
-        <p class="vsm__small">Game-ready: drops into Unity, Unreal, Godot, Blender, Visual Studio and three.js. Need an FBX? <a href="/convert-files">Convert Files</a> turns the GLB into one.</p>
+        <p class="vsm__small">${src ? `Asset Bench didn’t make this model. ${src.listed ? 'We made this smaller web version of the original.' : `We converted the original from ${esc(src.format ?? 'FBX')} to GLB, with its textures inside the file. It opens in Blender, Godot, Unreal and three.js; Unity needs a glTF importer.`}` : 'Game-ready: drops into Unity, Unreal, Godot, Blender, Visual Studio and three.js.'} Need an FBX? <a href="/convert-files">Convert Files</a> turns the GLB into one.</p>
       </aside>
     </section>
     ${views.length ? `<section class="container vsm-views"><h2>Turnaround</h2><div class="vsm-views__grid">${views.map((id) => `
@@ -403,7 +418,7 @@ function renderStatic(container, root, a) {
     priceLabel: isFree ? 'Free' : `£${price}`,
     priceNum: isFree ? 0 : Number(price),
     image: img(a.id, true, a.live),
-    actionHref: isFree ? a.model : (buy || `/shop/${encodeURIComponent(a.id)}`),
+    actionHref: isFree ? (a.download ?? a.model) : (buy || `/shop/${encodeURIComponent(a.id)}`),
     actionLabel: isFree ? 'Download GLB' : `Buy · £${price}`,
     download: isFree ? `${a.id}.glb` : '',
   };
@@ -459,7 +474,7 @@ function renderStatic(container, root, a) {
 }
 
 export function render(container, params = {}) {
-  const a = find(params.id);
+  const a = params.asset ?? find(params.id); // asset: a model from the Assets pages, not a Shop listing
   container.innerHTML = '';
   const root = document.createElement('div');
   root.className = 'vmp';

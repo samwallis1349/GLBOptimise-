@@ -32,6 +32,8 @@ export const TOP_GRID_SIZE = MOST_USED_GRID_SIZE;
 export const TOP_GRID_EXTRAS = [];
 export const TOP_GRID_TAIL = ['isometric-world-animator'];
 export const TOP_GRID_PINNED = {};
+/** Fixed places in the top grid, whatever the runs (30 Dec 2026, user: "put in top grid with the retarget and the builder"): third, behind those two. */
+export const TOP_GRID_SLOTS = { 'character-equipment-animator': 2 };
 
 /** Explicit position swaps across the 3 tool grids (persists even after live usage counts load). */
 export const GRID_SWAPS = [
@@ -89,12 +91,18 @@ export function buildToolGrids(
     .filter((t) => t && !usedIds.has(t.id));
   for (const t of tailPins) usedIds.add(t.id);
 
+  const slotPins = Object.entries(TOP_GRID_SLOTS)
+    .map(([id, slot]) => ({ tool: tools.find((t) => t.id === id), slot }))
+    .filter(({ tool }) => tool && !usedIds.has(tool.id));
+  for (const { tool } of slotPins) usedIds.add(tool.id);
+
   // Grid 1: Most used tools (timed pins first, then live runs descending, then tail pins last)
   const rankedMostUsed = rankByMetric(
     tools.filter((t) => !usedIds.has(t.id)),
     runs,
     POPULARITY_ORDER,
-  ).slice(0, Math.max(0, mostUsedSize - timedPins.length - tailPins.length));
+  ).slice(0, Math.max(0, mostUsedSize - timedPins.length - tailPins.length - slotPins.length));
+  for (const { tool, slot } of slotPins) rankedMostUsed.splice(slot, 0, tool);
   const mostUsed = [...timedPins, ...rankedMostUsed, ...tailPins];
   for (const t of mostUsed) usedIds.add(t.id);
 

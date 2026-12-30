@@ -12,7 +12,7 @@
     "directory": "./dist",
     "binding": "ASSETS",
     "not_found_handling": "404-page",
-    "run_worker_first": ["/dev/*", "/api/*", "/sitemap.xml", "/banner-media", "/banners-feed.json", "/go/*", "/dl/*", "/games", "/games/*", "/checkout", "/vault/*", "/shop/*", "/news", "/news/*", "/rss.xml"]
+    "run_worker_first": ["/dev/*", "/api/*", "/sitemap.xml", "/banner-media", "/banners-feed.json", "/go/*", "/dl/*", "/games", "/games/*", "/checkout", "/vault/*", "/free-files/*", "/shop/*", "/news", "/news/*", "/rss.xml"]
   },
   // public; the stand-in Google is used until GOOGLE_CLIENT_SECRET is in .dev.vars
   "vars": {
