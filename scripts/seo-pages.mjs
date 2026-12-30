@@ -32,6 +32,7 @@ import { ASSETS, MERCH, PACKS, CATEGORIES as VAULT_CATEGORIES } from '../src/pag
 import { SHOP_PRODUCTS } from '../src/shared/config/shopProducts.js';
 import { IMAGE_PACKS } from '../src/shared/config/imagePacks.js';
 import { FREE_PACKS, LIBRARY, LIBRARY_PATHS, PAID_PACKS, packFiles } from '../src/pages/assets/librarySeo.js';
+import PYTHON from '../src/pages/assets/pythonScripts.json' with { type: 'json' };
 import { NEWS_CATEGORIES, SEED_NEWS_ARTICLES } from '../src/shared/news/seedNews.js';
 
 // /vault/models/<id> & /shop/<id> 3D product sheets get real metadata (pageSeo reads these).
@@ -259,6 +260,8 @@ function renderAssetsHtml() {
     <ul>${FREE_PACKS.map((p) => `<li><a href="/free-assets/${p.id}">${esc(p.name)}</a>: ${packFiles(p)}. By ${esc(p.by)}, CC0.</li>`).join('')}</ul>
     <h2>Packs to buy</h2>
     <ul>${PAID_PACKS.map((p) => `<li><a href="/free-assets/${p.id}">${esc(p.name)}</a>: ${esc(p.tagline)} £${p.price}.</li>`).join('')}</ul>
+    <h2>Python scripts</h2>
+    <p><a href="/free-assets?tab=python">${PYTHON.scripts.length} small open-source scripts</a>, free under their own MIT or GPL-3.0 licences: ${PYTHON.topics.map(([, name]) => esc(name.toLowerCase())).join(', ')}.</p>
   </section>`;
 }
 function renderFreePackHtml(p) {

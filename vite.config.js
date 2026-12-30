@@ -65,16 +65,16 @@ function modelSplitterApp() {
   };
 }
 
-// 30 Dec 2026: draft Assets files (library-drafts/vault/..., library-drafts/python-scripts/...) answer at their future addresses in `npm run dev`
+// 30 Dec 2026: draft Assets files (library-drafts/free/...) answer at their future addresses in `npm run dev`
 // only. They are outside public/, so no build or deploy can include them.
 function libraryDrafts() {
-  const types = { glb: 'model/gltf-binary', py: 'text/plain; charset=utf-8', txt: 'text/plain; charset=utf-8', zip: 'application/zip' };
+  const types = { glb: 'model/gltf-binary', zip: 'application/zip' };
   return {
     name: 'asset-bench-library-drafts',
     apply: 'serve',
     configureServer(server) {
       server.middlewares.use((req, res, next) => {
-        const m = /^\/((?:free-files|python-scripts)\/(?:[\w-]+\/)?[\w-]+\.(glb|py|txt|zip))(?:\?|$)/.exec(req.url ?? '');
+        const m = /^\/(free-files\/(?:[\w-]+\/)?[\w-]+\.(glb|zip))(?:\?|$)/.exec(req.url ?? '');
         const file = m && `library-drafts/${m[1].replace('free-files/', 'free/')}`;
         if (!file || !existsSync(file)) return next();
         res.setHeader('Content-Type', types[m[2]]);

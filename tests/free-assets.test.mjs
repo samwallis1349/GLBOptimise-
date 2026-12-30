@@ -41,9 +41,9 @@ test('every pack on sale credits a maker and links an original for everything in
   }
 });
 
-test('the paid ZIPs and unapproved scripts are not in the site build', () => {
+test('the paid ZIPs are not in the site build', () => {
   for (const p of LIBRARY_PACKS) assert.ok(!pub(`/packs/${p.id}.zip`), p.id);
-  for (const d of ['/python-scripts', '/paid', '/free-files']) assert.ok(!pub(d), d);
+  for (const d of ['/paid', '/free-files']) assert.ok(!pub(d), d);
 });
 
 function shop() {
