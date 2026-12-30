@@ -8,7 +8,7 @@ import { getToolById } from '../../../shared/config/tools.js';
 import { STAGE } from './pipeline.js';
 
 const LIVE_STATUSES = new Set(['available', 'beta']);
-const V = '?v=20261229c';
+const V = '?v=20261229d';
 const MODEL = `/hero/cinematic/benchbot-hero.glb${V}`;
 const RETOPO = `/hero/cinematic/benchbot-retopo.glb${V}`;
 const REST = 6000; // out of sight this long (ms) and the 3D gives its memory back; it returns with the hero

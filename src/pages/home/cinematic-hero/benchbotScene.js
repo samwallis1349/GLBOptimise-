@@ -40,8 +40,7 @@ export async function createBenchBotScene(host, { url, retopoUrl, phone = false,
   let mesh = null;
   root.traverse((o) => { if (o.isSkinnedMesh) mesh = o; });
   if (!mesh) throw new Error('BenchBot has no skinned mesh');
-  // build-benchbot.mjs cut him between limbs: triangles on a border are there once for each side, and _own says which
-  // side of the border a point is on, so the shader can keep a clean curve
+  // build-benchbot.mjs split him into solid parts with flat, capped joins; _limb says which part a point belongs to
   mesh.frustumCulled = false;
 
   const shared = { uFinish: { value: 9 }, uRaw: { value: 9 }, uSeam: { value: 0 }, uHush: { value: 1 }, uGold: { value: GOLD }, uAway: { value: LIMBS.map(() => new THREE.Vector3()) } };
@@ -50,11 +49,11 @@ export async function createBenchBotScene(host, { url, retopoUrl, phone = false,
   material.onBeforeCompile = (shader) => {
     Object.assign(shader.uniforms, shared);
     shader.vertexShader = shader.vertexShader
-      .replace('#include <common>', `#include <common>\nattribute float _limb; attribute float _own; varying float vOwn; uniform vec3 uAway[${LIMBS.length}]; varying float vHigh;`)
-      .replace('#include <skinning_vertex>', '#include <skinning_vertex>\nvOwn = _own;\nvHigh = (modelMatrix * vec4(transformed, 1.0)).y;\ntransformed += inverse(mat3(modelMatrix)) * uAway[int(_limb + 0.5)];');
+      .replace('#include <common>', `#include <common>\nattribute float _limb; uniform vec3 uAway[${LIMBS.length}]; varying float vHigh;`)
+      .replace('#include <skinning_vertex>', '#include <skinning_vertex>\nvHigh = (modelMatrix * vec4(transformed, 1.0)).y;\ntransformed += inverse(mat3(modelMatrix)) * uAway[int(_limb + 0.5)];');
     shader.fragmentShader = shader.fragmentShader
-      .replace('#include <common>', '#include <common>\nvarying float vHigh; varying float vOwn; uniform float uFinish, uRaw, uSeam, uHush; uniform vec3 uGold;')
-      .replace('#include <clipping_planes_fragment>', '#include <clipping_planes_fragment>\nif (vOwn < -0.012 || (vHigh > uFinish && vHigh < uRaw)) discard; float raw = step(uFinish, vHigh);')
+      .replace('#include <common>', '#include <common>\nvarying float vHigh; uniform float uFinish, uRaw, uSeam, uHush; uniform vec3 uGold;')
+      .replace('#include <clipping_planes_fragment>', '#include <clipping_planes_fragment>\nif (vHigh > uFinish && vHigh < uRaw) discard; float raw = step(uFinish, vHigh);')
       .replace('#include <color_fragment>', '#include <color_fragment>\ndiffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.34, 0.325, 0.30), raw);')
       .replace('#include <metalnessmap_fragment>', '#include <metalnessmap_fragment>\nmetalnessFactor *= 1.0 - raw; roughnessFactor = mix(roughnessFactor, 0.78, raw);')
       .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\ntotalEmissiveRadiance *= 1.0 - raw;')
