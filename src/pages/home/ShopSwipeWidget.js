@@ -1,3 +1,4 @@
+import { saleStickerHtml, wasPrice, wasPriceHtml } from '../../shared/components/SaleSticker.js';
 import { listedMapAngle, mapAnglePillHtml } from '../../shared/components/MapAnglePill.js';
 import { SHOP_CATEGORIES, SHOP_PRODUCTS } from '../../shared/config/shopProducts.js';
 import { IMAGE_PACKS, imagePackPriceLabel } from '../../shared/config/imagePacks.js';
@@ -51,6 +52,7 @@ function liveShopItems() {
       name: a.name,
       priceLabel,
       priceNum: isFree ? 0 : priceNum,
+      was: wasPrice(a),
       isFree,
       poster: versionedUrl(`/vault/${a.id}${isMap ? '' : '-sm'}.webp`, a.live || VAULT_ASSET_VERSION),
       contain: false,
@@ -69,15 +71,15 @@ function liveShopItems() {
 
 // The first entry is the first map on the home page; keep it the same as LEAD_MAP_ID in vault/liveListings.js.
 const FEATURED_SEED_MAPS = [
-  { id: 'babylonian-hanging-gardens-ziggurat-30deg-map-pack-3-maps', name: 'Babylonian Hanging Gardens & Ziggurat Map Pack (3 Maps)', price: 4, count: 3 },
-  { id: 'world-citadel-temple-islands-30deg-map-pack-4-maps', name: 'World Citadel & Temple Islands Map Pack (4 Maps)', price: 4, count: 4, angle: 31.4 },
-  { id: 'moroccan-medina-island-base-30deg-map-pack', name: 'Moroccan Medina Island Base Map Pack (1 Map)', price: 3, count: 1, angle: 31.9 },
-  { id: 'gothic-vampire-castle-map-pack-4-maps', name: 'Gothic Vampire Castle & Courtyard Map Pack (4 Maps)', price: 4, count: 4 },
-  { id: 'steampunk-brass-foundry-skydock-map-pack-4-maps', name: 'Steampunk Brass Foundry & Sky-Dock Map Pack (4 Maps)', price: 4, count: 4 },
-  { id: 'elven-canopy-sanctuary-glade-map-pack-4-maps', name: 'Elven Canopy Sanctuary & Glade Map Pack (4 Maps)', price: 4, count: 4 },
-  { id: 'medieval-alpine-timber-town-map-pack-4-maps', name: 'Medieval Alpine Timber Town Map Pack (4 Maps)', price: 4, count: 4 },
-  { id: 'caribbean-pirate-fortress-port-30deg-map-pack', name: 'Caribbean Pirate Fortress Port Map Pack (3 Maps)', price: 4, count: 3 },
-  { id: 'aztec-mayan-temple-city-30deg-map-pack', name: 'Aztec & Mayan Stepped Temple City Map Pack (3 Maps)', price: 4, count: 3 },
+  { id: 'babylonian-hanging-gardens-ziggurat-30deg-map-pack-3-maps', name: 'Babylonian Hanging Gardens & Ziggurat Map Pack (3 Maps)', price: 2.5, was: 4, count: 3 },
+  { id: 'world-citadel-temple-islands-30deg-map-pack-4-maps', name: 'World Citadel & Temple Islands Map Pack (4 Maps)', price: 2.5, was: 4, count: 4, angle: 31.4 },
+  { id: 'moroccan-medina-island-base-30deg-map-pack', name: 'Moroccan Medina Island Base Map Pack (1 Map)', price: 2, was: 3, count: 1, angle: 31.9 },
+  { id: 'gothic-vampire-castle-map-pack-4-maps', name: 'Gothic Vampire Castle & Courtyard Map Pack (4 Maps)', price: 2.5, was: 4, count: 4 },
+  { id: 'steampunk-brass-foundry-skydock-map-pack-4-maps', name: 'Steampunk Brass Foundry & Sky-Dock Map Pack (4 Maps)', price: 2.5, was: 4, count: 4 },
+  { id: 'elven-canopy-sanctuary-glade-map-pack-4-maps', name: 'Elven Canopy Sanctuary & Glade Map Pack (4 Maps)', price: 2.5, was: 4, count: 4 },
+  { id: 'medieval-alpine-timber-town-map-pack-4-maps', name: 'Medieval Alpine Timber Town Map Pack (4 Maps)', price: 2.5, was: 4, count: 4 },
+  { id: 'caribbean-pirate-fortress-port-30deg-map-pack', name: 'Caribbean Pirate Fortress Port Map Pack (3 Maps)', price: 2.5, was: 4, count: 3 },
+  { id: 'aztec-mayan-temple-city-30deg-map-pack', name: 'Aztec & Mayan Stepped Temple City Map Pack (3 Maps)', price: 2.5, was: 4, count: 3 },
 ];
 
 function buildShopItems() {
@@ -89,15 +91,16 @@ function buildShopItems() {
   items.push(...live.filter((it) => it.group === 'maps'));
   for (const m of FEATURED_SEED_MAPS) {
     if (liveMapIds.has(m.id)) continue;
-    const priceLabel = `£${m.price}`;
+    const priceLabel = `£${m.price.toFixed(2).replace(/\.00$/, '')}`;
     items.push({
       id: m.id,
       group: 'maps',
-      badge: `${m.count} maps`,
+      badge: `${m.count} map${m.count === 1 ? '' : 's'}`,
       category: 'Isometric Map',
       name: m.name,
       priceLabel,
       priceNum: m.price,
+      was: m.was,
       isFree: false,
       poster: versionedUrl(`/vault/${m.id}.webp`, VAULT_ASSET_VERSION),
       contain: false,
@@ -375,13 +378,14 @@ export function ShopSwipeWidget() {
           <img src="${esc(item.poster)}" alt="${esc(item.name)}" loading="lazy" decoding="async" width="${item.wideMap ? 480 : 232}" height="${item.wideMap ? 320 : 158}" draggable="false" />
           ${item.badge ? `<span class="shop-widget__badge">${esc(item.badge)}</span>` : ''}
           ${item.aiGenerated ? `<span class="shop-widget__ai-tag">AI generated</span>` : ''}
+          ${saleStickerHtml(item.priceNum, item.was)}
           ${mapAnglePillHtml(item.mapAngle)}
         </span>
         <span class="shop-widget__info">
           <span class="shop-widget__cat">${esc(item.category)}</span>
           <a class="shop-widget__name" href="${esc(item.href)}" draggable="false">${esc(item.name)}</a>
           <span class="shop-widget__foot">
-            <span class="shop-widget__price${item.isFree ? ' is-free' : ''}">${esc(item.priceLabel)}</span>
+            <span class="shop-widget__price${item.isFree ? ' is-free' : ''}">${wasPriceHtml(item.priceNum, item.was)}${esc(item.priceLabel)}</span>
             <span class="shop-widget__acts">
               ${item.isDesktopApp ? '' : `<button type="button" class="shop-widget__cart" data-sw-basket="${esc(item.id)}" aria-label="Add ${esc(item.name)} to basket" title="Add to basket">${BASKET_SVG}</button>`}
               <span class="shop-widget__go" aria-hidden="true">${item.isDesktopApp ? 'Windows →' : 'View →'}</span>

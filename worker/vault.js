@@ -95,6 +95,7 @@ function clean(raw) {
   for (const k of STRINGS) if (raw[k] != null && raw[k] !== '') out[k] = String(raw[k]).replace(/[\r\n]+/g, ' ').slice(0, k === 'description' || k === 'hook' ? 2000 : 200);
   out.angle = Number.isFinite(Number(raw.angle)) ? Number(raw.angle) : 30;
   if (Number.isFinite(Number(raw.price))) out.price = Math.max(0, Math.min(1000, Number(raw.price)));
+  if (out.price > 0 && Number(raw.was) > out.price) out.was = Math.min(1000, Number(raw.was)); // on sale: the price it was sold at straight before
   // 2 Dec 2026 (user: vault artist must accept models with any number of animations): clips kept up to 200 (was 30).
   for (const k of ['clips', 'tags', 'badges', 'formats']) if (Array.isArray(raw[k])) out[k] = raw[k].slice(0, k === 'clips' ? 200 : 30).map((v) => String(v).slice(0, 60));
   if (raw.specs && typeof raw.specs === 'object') {

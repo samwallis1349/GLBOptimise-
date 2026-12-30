@@ -5,15 +5,21 @@
  */
 import { CONSENT } from '../../shared/config/buyWords.js';
 import { soldByHtml } from '../../shared/components/consentBox.js';
-import { MERCH } from './vaultCatalog.js';
+import { ASSETS, MERCH } from './vaultCatalog.js';
 
 const STORAGE_KEY = 'ab_shop_basket_v1';
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
 
+/** A map saved in the basket before its price changed shows the price that will be charged now. */
+function atTodaysPrice(item) {
+  const price = Number(ASSETS.find((a) => a.id === item.id && a.cat === 'maps')?.price);
+  return price > 0 && price !== Number(item.priceNum) ? { ...item, priceNum: price, priceLabel: `£${price.toFixed(2)}` } : item;
+}
+
 export function loadBasket() {
   try {
     const list = JSON.parse(localStorage.getItem(STORAGE_KEY) || '[]');
-    return Array.isArray(list) ? list.filter((x) => x && x.id && x.name) : [];
+    return Array.isArray(list) ? list.filter((x) => x && x.id && x.name).map(atTodaysPrice) : [];
   } catch {
     return [];
   }

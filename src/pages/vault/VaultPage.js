@@ -1,3 +1,4 @@
+import { saleStickerHtml, wasPrice, wasPriceHtml } from '../../shared/components/SaleSticker.js';
 import { listedMapAngle, mapAnglePillHtml } from '../../shared/components/MapAnglePill.js';
 import { ASSETS, MERCH, ANIMATION_PACKS, isModel, isNewsArtPack } from './vaultCatalog.js';
 import { buyLink, PACK_PRICE } from './liveListings.js';
@@ -224,6 +225,7 @@ function buildAllCatalogItems(studioLiveMap) {
       posterHq: img(a.id, false, ver),
       is3D: false,
       isWideMap: true,
+      was: wasPrice(a),
       mapAngle: listedMapAngle(a),
       aiGenerated: true,
       ver,
@@ -394,6 +396,7 @@ function productCardHtml(item) {
           <img class="ab-pcard__poster" src="${esc(item.poster)}" alt="${esc(item.name)}" loading="lazy" decoding="async" width="${item.isWideMap ? 768 : 480}" height="${item.isWideMap ? 512 : 480}" />
         </a>
         ${item.isDesktopApp ? `<span class="ab-pcard__ai ab-pcard__ai--win">Windows 10/11 · Offline</span>` : (item.aiGenerated ? `<span class="ab-pcard__ai" aria-label="AI generated asset">AI generated</span>` : '')}
+        ${saleStickerHtml(item.priceNum, item.was)}
         ${mapAnglePillHtml(item.mapAngle)}
         ${item.is3D ? `<button type="button" class="ab-pcard__3d" data-card-spin aria-label="Spin ${esc(item.name)} in 3D">⟳ 3D</button>` : ''}
       </div>
@@ -402,7 +405,7 @@ function productCardHtml(item) {
         <h3 class="ab-pcard__name"><a href="${esc(item.viewHref)}">${esc(item.name)}</a></h3>
         <p class="ab-pcard__desc">${esc(item.shortDesc)}</p>
         <div class="ab-pcard__foot">
-          <span class="ab-pcard__price${item.priceNum === 0 ? ' is-free' : ''}">${esc(item.priceLabel)}</span>
+          <span class="ab-pcard__price${item.priceNum === 0 ? ' is-free' : ''}">${wasPriceHtml(item.priceNum, item.was)}${esc(item.priceLabel)}</span>
           <div class="ab-pcard__acts">
             ${actsHtml}
           </div>
@@ -755,6 +758,7 @@ export function render(container) {
       <a class="ab-coverflow__main${active.coverFit ? ' is-cover' : ''}${isWide ? ' is-wide' : ''}" href="${esc(active.viewHref)}" aria-label="Open ${esc(active.name)}">
         <div class="ab-shop__rim-top" aria-hidden="true"></div>
         <img src="${esc(activeSrc)}" alt="${esc(active.name)}" loading="eager" decoding="async" width="${isWide ? 1024 : 560}" height="${isWide ? 683 : 560}" />
+        ${saleStickerHtml(active.priceNum, active.was)}
         ${mapAnglePillHtml(active.mapAngle)}
         ${active.is3D ? '<span class="ab-coverflow__badge">3D</span>' : ''}
         ${active.isDesktopApp ? '<span class="ab-coverflow__badge">WINDOWS .EXE</span>' : ''}
@@ -771,7 +775,7 @@ export function render(container) {
       <div class="ab-spotlight__meta">
         <span class="ab-spotlight__cat">${esc(active.category)}</span>
         <span class="ab-spotlight__pill ab-spotlight__pill--gold">${counter}</span>
-        <span class="ab-spotlight__pill">${esc(active.priceLabel)}</span>
+        <span class="ab-spotlight__pill">${wasPriceHtml(active.priceNum, active.was)}${esc(active.priceLabel)}</span>
       </div>
       <h2>${esc(active.name)}</h2>
       <p class="ab-spotlight__desc">${esc(active.longDesc)}</p>

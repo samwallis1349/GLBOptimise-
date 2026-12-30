@@ -1,3 +1,4 @@
+import { saleStickerHtml, wasPrice, wasPriceHtml } from '../../shared/components/SaleSticker.js';
 import { CONSENT } from '../../shared/config/buyWords.js';
 import { consentBoxHtml } from '../../shared/components/consentBox.js';
 import { listedMapAngle, mapAnglePillHtml } from '../../shared/components/MapAnglePill.js';
@@ -179,7 +180,7 @@ function renderMapPage(container, item) {
         <span aria-hidden="true">›</span>
         <span>${esc(item.name)}</span>
       </nav>
-      ${heroBannerHtml(pic, item.name, { wide: true, pill: art ? '' : mapAnglePillHtml(listedMapAngle(item)) })}
+      ${heroBannerHtml(pic, item.name, { wide: true, pill: `${saleStickerHtml(priceNum, wasPrice(item))}${art ? '' : mapAnglePillHtml(listedMapAngle(item))}` })}
       <div class="shp-item__grid">
         <div class="shp-item__media">
           ${isFree ? '' : `<p class="shp-map-note">🔒 Watermarked previews. You get the full high-quality ${gallery.length > 1 ? `PNGs (all ${gallery.length} ${unit}s)` : 'PNG'}, with no watermark, when you buy.</p>`}
@@ -193,7 +194,7 @@ function renderMapPage(container, item) {
             <span class="shp-ai-badge">AI generated</span>
           </div>
           <h1>${esc(item.name)}</h1>
-          <div class="shp-item__price">${esc(priceLabel)}${isFree ? '' : ' <small>one-off · instant download</small>'}</div>
+          <div class="shp-item__price">${wasPriceHtml(priceNum, wasPrice(item))}${esc(priceLabel)}${isFree ? '' : ' <small>one-off · instant download</small>'}</div>
           ${viewDeg ? `<p class="shp-map-angle">📐 Viewing angle: <strong>${esc(viewDeg)}</strong> <small>camera tilt, measured from each map · true isometric is 30°</small></p>` : ''}
           ${item.description || item.tagline ? `<p class="shp-item__desc">${esc(item.description || item.tagline)}</p>` : ''}
           <dl class="shp-item__specs">
