@@ -7,7 +7,7 @@ export function ThumbnailMakerPage() {
   page.innerHTML = `
     <div class="ab-wb tm-workbench" id="tm-workbench">
       ${wbHeader({
-        title: 'THUMBNAIL MAKER',
+        title: '3D THUMBNAIL GENERATOR',
         subtitle: 'ASSETBENCH.CO.UK · STAGE · FRAME · LIGHT · BATCH · EXPORT PNG',
         actionId: 'tm-header-download',
         actionLabel: 'Download PNG',
@@ -24,7 +24,7 @@ export function ThumbnailMakerPage() {
           { num: 4, label: 'Export PNG', attrs: 'data-tm-step="export"' },
           { num: 5, label: 'Batch Studio', attrs: 'data-tm-step="batch"' },
         ],
-        'Thumbnail Maker workflow pipeline'
+        '3D Thumbnail Generator workflow pipeline'
       )}
 
       <div id="tm-notice" class="ab-wb__notice tm-notice" role="status" hidden></div>

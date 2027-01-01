@@ -1,0 +1,51 @@
+/* RigForge tool page: framed in a centred studio card matching all other Asset Bench tools. */
+.rf-frame-wrap {
+  position: relative;
+  margin: 0 0 24px;
+  background: transparent;
+}
+
+.rf-frame {
+  display: block;
+  width: 100%;
+  height: min(86vh, 820px);
+  min-height: 660px;
+  border: 1px solid var(--border);
+  box-shadow: 0 24px 60px rgba(0, 0, 0, 0.55);
+  background: #0e0e10;
+}
+
+/* Pop-out desktop widget keeps edge-to-edge fit */
+body.is-tool-widget .rf-page {
+  width: 100%;
+  padding: 0;
+}
+
+body.is-tool-widget .rf-frame-wrap {
+  max-width: none;
+  margin: 0;
+  padding: 0;
+  height: calc(100vh - 44px);
+  min-height: 440px;
+}
+
+body.is-tool-widget .rf-frame {
+  height: 100%;
+  min-height: 440px;
+  border: 0;
+  box-shadow: none;
+}
+
+@media (max-width: 1023px) {
+  body:not(.is-tool-widget) .rf-frame {
+    height: 1120px;
+    min-height: 920px;
+  }
+}
+
+@media (max-width: 719px) {
+  body:not(.is-tool-widget) .rf-frame {
+    height: 1240px;
+    min-height: 1000px;
+  }
+}

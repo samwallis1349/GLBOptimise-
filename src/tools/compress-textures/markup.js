@@ -8,7 +8,7 @@ export function compressTexturesMarkup() {
   return `
     <div class="ct-page ab-wb" id="ct-workbench">
       ${wbHeader({
-        title: 'COMPRESS TEXTURES',
+        title: 'GLB TEXTURE COMPRESSOR',
         subtitle: 'ASSETBENCH.CO.UK · RESIZE · WEBP · JPEG · KTX2 · EXPORT',
         actionId: 'ct-header-export',
         actionLabel: 'Export GLB',
@@ -23,7 +23,7 @@ export function compressTexturesMarkup() {
         { num: 3, label: 'Format & Quality', attrs: 'data-ct-step="format"' },
         { num: 4, label: 'Compress', attrs: 'data-ct-step="run"' },
         { num: 5, label: 'Export GLB', attrs: 'data-ct-step="export"' },
-      ], 'Compress Textures pipeline')}
+      ], 'GLB Texture Compressor pipeline')}
 
       <div class="ab-wb__notice hidden" id="ct-notice" role="alert">
         ${wbIcon(WB_ICONS.alert)}
@@ -64,7 +64,7 @@ export function compressTexturesMarkup() {
 
             <button class="ab-wb__btn ab-wb__btn--amber ab-wb__btn--block ab-wb__btn--lg ct-cta" id="ct-run" type="button" disabled>
               ${wbIcon(WB_ICONS.image)}
-              <span id="ct-run-label">Compress Textures</span>
+              <span id="ct-run-label">GLB Texture Compressor</span>
             </button>
 
             <div class="ab-wb__progress hidden" id="ct-progress">

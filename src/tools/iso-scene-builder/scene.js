@@ -192,7 +192,7 @@ export function layoutJson(scene, objects) {
   const stored = new Map(scene.items.map((item) => [item.uid, item]));
   const isDefault = camera.yaw === DEFAULT_VIEW.yaw && camera.tilt === DEFAULT_VIEW.tilt;
   return {
-    generator: 'Asset Bench Iso Scene Builder',
+    generator: 'Asset Bench Isometric Map Builder',
     version: 1,
     tile: { width: scene.tile, height: scene.tile / 2, projection: '2:1 dimetric' },
     view: { rotation: round(camera.yaw), tilt: round(camera.tilt), mirrored: camera.mirrored },

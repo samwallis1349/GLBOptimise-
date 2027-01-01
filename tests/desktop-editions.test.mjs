@@ -38,7 +38,7 @@ test('desktop catalog pricing & conservative availability', () => {
   assert.equal(DESKTOP_PRICE_PENCE, 999);
   const iso = DESKTOP_EDITIONS.find((e) => e.toolId === 'iso-scene-builder');
   assert.ok(iso);
-  assert.equal(iso.status, 'available');
+  assert.equal(iso.status, 'withdrawn'); // off sale 1 Jan 2027
   assert.equal(iso.desktopName, 'Isometric World Animator');
   // Unbuilt tools stay coming-soon until actually built
   const unbuilt = DESKTOP_EDITIONS.filter((e) => e.toolId !== 'iso-scene-builder');
@@ -69,16 +69,14 @@ test('desktop Stripe checkout (£9.99 one-time), tool-scoped licence, reinstalla
     },
   };
 
-  // 1. Checkout creates £9.99 (999 pence GBP) one-time payment for Isometric World Animator
+  // 1. The edition is off sale: checkout takes no money. Earlier buyers' licences (below) still work.
   const checkoutRes = await handleCheckout(
     new Request('https://www.assetbench.co.uk/checkout?plan=desktop&tool=iso-scene-builder'),
     env,
     new Set(['iso-scene-builder', 'optimise-glb']),
   );
-  assert.equal(checkoutRes.status, 303);
-  const sessCall = stripeCalls.find((c) => c.url.endsWith('/checkout/sessions'));
-  assert.ok(sessCall.body.includes('unit_amount%5D=999') || sessCall.body.includes('unit_amount]=999'));
-  assert.ok(sessCall.body.includes('mode=payment'));
+  assert.ok(!stripeCalls.some((c) => c.url.endsWith('/checkout/sessions')));
+  assert.match(checkoutRes.headers.get('Location') ?? '', /not-on-sale/);
 
   // 2. Mint tool-scoped desktop licence
   const { key, record } = await licenceForSession(env, {

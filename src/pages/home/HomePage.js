@@ -146,7 +146,7 @@ function mockupStudio() {
   studioEl.className = 'home-mockup-studio';
   studioEl.style.gridColumn = '1 / -1';
   studioEl.innerHTML = `
-    <header class="home-mockup-studio__head"><h2>Mockup Studio</h2><p>Put your art on tees, hoodies, caps, totes, mugs and phone cases. Spin it in 3D and save a PNG. <a class="home-mockup-studio__link" href="/merch-studio">Open Merch Studio tool →</a></p></header>
+    <header class="home-mockup-studio__head"><h2>Mockup Studio</h2><p>Put your art on tees, hoodies, caps, totes, mugs and phone cases. Spin it in 3D and save a PNG. <a class="home-mockup-studio__link" href="/merch-studio">Open Merch Mockup Generator tool →</a></p></header>
     <iframe class="home-mockup-studio__frame" data-src="/tools/mockup-studio/index.html?embed=1" title="Asset Bench Mockup Studio" loading="lazy" allow="fullscreen"></iframe>`;
   // PERF-05: Defer loading the embedded Mockup Studio iframe until the user scrolls close to it.
   const frame = studioEl.querySelector('iframe[data-src]');

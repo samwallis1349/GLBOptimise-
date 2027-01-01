@@ -33,7 +33,8 @@ export const TOP_GRID_EXTRAS = [];
 export const TOP_GRID_TAIL = ['isometric-world-animator'];
 export const TOP_GRID_PINNED = {};
 /** Fixed places in the top grid, whatever the runs (30 Dec 2026, user: "put in top grid with the retarget and the builder"): third, behind those two. */
-export const TOP_GRID_SLOTS = { 'character-equipment-animator': 2 };
+/** 1 Jan 2027 (user: "put in top grid in Gold box as new tool"): RigForge fourth. */
+export const TOP_GRID_SLOTS = { 'character-equipment-animator': 2, rigforge: 3 };
 
 /** Explicit position swaps across the 3 tool grids (persists even after live usage counts load). */
 export const GRID_SWAPS = [

@@ -72,7 +72,7 @@ test('nothing reaches Meshy until Stripe says the job is paid', async () => {
   assert.equal((await s.api('/checkout', { body: { ...order, consent: false }, cookie: me })).status, 400);
   assert.equal((await s.api('/checkout', { body: order, cookie: me, origin: 'https://evil.example' })).status, 403);
   const { body } = await s.api('/checkout', { body: order, cookie: me });
-  assert.equal([...s.sessions.values()][0].amount_subtotal, 300);
+  assert.equal([...s.sessions.values()][0].amount_subtotal, 200);
   const job = await s.run(body.id, me, 3);
   assert.equal(job.tier, 'none');
   assert.deepEqual(s.calls, []);
@@ -91,7 +91,7 @@ test('starter is made once, then an upgrade adds the other five clips and FBX', 
   assert.equal((await s.api(`/${body.id}/file/rigged.fbx`, { cookie: me })).status, 404); // FBX is Game Ready
   assert.equal((await handleStatus(s, `/${body.id}/file/rigged.glb`, me)), 200);
   assert.equal((await s.api(`/${body.id}/upgrade`, { body: { consent: true }, cookie: me })).status, 200);
-  assert.equal([...s.sessions.values()][1].amount_subtotal, 900);
+  assert.equal([...s.sessions.values()][1].amount_subtotal, 100);
   s.pay(1);
   job = await s.run(body.id, me);
   assert.equal(job.tier, 'game_ready');

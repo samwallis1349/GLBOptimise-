@@ -36,7 +36,7 @@ test('fix plan: the AI writes the steps; a tool outside the list is dropped; the
   const r1 = await (await worker.fetch(post('/api/ai/fixplan', { tool: 'mobile-ready-checker', target: 'Mobile game prop', problems }), env)).json();
   assert.equal(r1.ai, true);
   assert.deepEqual(r1.steps.map((s) => s.tool), ['reduce-polys', 'compress-textures']);
-  assert.equal(r1.steps[0].toolName, 'Reduce Polys');
+  assert.equal(r1.steps[0].toolName, 'Polygon Reducer');
   const r2 = await (await worker.fetch(post('/api/ai/fixplan', { tool: 'mobile-ready-checker', target: 'Mobile game prop', problems }), env)).json();
   assert.equal(r2.cached, true);
   assert.equal(calls, 1, 'the same check is answered from the cache');

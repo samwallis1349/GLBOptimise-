@@ -17,7 +17,7 @@ export function mount(container) {
   column.className = 'tool-column';
   const frame = document.createElement('iframe');
   frame.className = 'model-convertor-frame';
-  frame.title = 'Convert Files';
+  frame.title = '3D Model Converter';
   frame.setAttribute('allow', 'fullscreen');
   frame.style.cssText = 'display:block;width:100%;height:2100px;color-scheme:dark'; // border, corners and ground from the shared tool card (layout.css)
   // the same export check as every framed tool (26 Dec 2026: without it, saving here needed no sign-in and wasn't counted)

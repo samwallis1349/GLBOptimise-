@@ -499,8 +499,8 @@ export function ActionColouringWidget({ defaultColours = 5 } = {}) {
       if (myRun !== runSeq) return;
       renderSwatches(palette, colourCount);
 
-      setStatus('Converting colouring page…', 'Running through ColouringStudio tool');
-      scanTitle.textContent = 'Running ColouringStudio tool…';
+      setStatus('Converting colouring page…', 'Running through Colouring Page Maker tool');
+      scanTitle.textContent = 'Running Colouring Page Maker tool…';
       scanNote.textContent = 'Converting colour scene into crisp black-on-white colouring lines';
 
       const { pngBlob: colouringPngBlob, svg: colouringSvg } = await colouringToolConvert(canvas, {

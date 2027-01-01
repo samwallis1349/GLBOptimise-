@@ -24,7 +24,7 @@ export function GLBBuilderPage() {
 
   page.innerHTML = `
     ${wbHeader({
-      title: 'ASSET ARRANGER',
+      title: '3D MODEL MERGER',
       subtitle: 'ASSETBENCH.CO.UK · GLB BUILDER · MERGER · ANIMATOR · RAPIER PHYSICS',
       actionId: 'aa-header-export',
       actionLabel: 'Export GLB',

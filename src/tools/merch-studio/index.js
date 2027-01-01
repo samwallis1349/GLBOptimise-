@@ -21,7 +21,7 @@ export function mount(container) {
   container.innerHTML = `
     <section class="tool-column merch-studio-page">
       <iframe class="merch-studio-frame" src="/tools/mockup-studio/index.html?${pass}"
-        title="Asset Bench Merch Studio - put your art on tees, hoodies, mugs and more"
+        title="Asset Bench Merch Mockup Generator - put your art on tees, hoodies, mugs and more"
         allow="fullscreen" loading="eager"></iframe>
     </section>`;
   container.querySelector('.merch-studio-page').prepend(toolStrip('merch-studio')); // 22 Nov: name strip

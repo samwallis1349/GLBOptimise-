@@ -91,7 +91,7 @@ export function runVectorizePipeline(job, onProgress = () => {}) {
     backgroundMode: effectiveSettings.backgroundMode,
     backgroundColor: effectiveSettings.backgroundColor,
     strokeBleed: effectiveSettings.strokeBleed,
-    title: title || 'AssetBench VectorForge Artwork',
+    title: title || 'AssetBench Image to SVG Converter Artwork',
   });
 
   const validation = validateSvg(svg);

@@ -14,7 +14,7 @@ export function OptimiseGLBPage() {
 
   page.innerHTML = `
     ${wbHeader({
-      title: 'OPTIMISE GLB',
+      title: 'GLB COMPRESSOR',
       subtitle: 'ASSETBENCH.CO.UK · DECIMATE · KTX2 · ATLAS · LODS · EXPORT',
       actionId: 'og-header-export',
       actionLabel: 'Export GLB',
@@ -30,7 +30,7 @@ export function OptimiseGLBPage() {
       { num: 4, label: 'Materials', attrs: 'data-og-step="materials"' },
       { num: 5, label: 'Performance', attrs: 'data-og-step="performance"' },
       { num: 6, label: 'Export GLB', attrs: 'data-og-step="output"' },
-    ], 'Optimise GLB pipeline')}
+    ], 'GLB Compressor pipeline')}
 
     <div class="ab-wb__body">
       <!-- ======================== LEFT RAIL ======================== -->
@@ -67,7 +67,7 @@ export function OptimiseGLBPage() {
 
           <button class="ab-wb__btn ab-wb__btn--amber ab-wb__btn--block ab-wb__btn--lg" id="optimise-btn" type="button" disabled>
             ${wbIcon(WB_ICONS.layers)}
-            <span id="optimise-btn-label">Optimise GLB</span>
+            <span id="optimise-btn-label">GLB Compressor</span>
           </button>
 
           <div class="ab-wb__progress hidden" id="progress-panel">
@@ -141,7 +141,7 @@ export function OptimiseGLBPage() {
             <div class="preview-stage" id="optimised-preview-stage">
               <div class="preview-empty" id="optimised-preview-empty">
                 ${wbIcon(WB_ICONS.sparkles)}
-                <span>Click Optimise GLB to preview</span>
+                <span>Click GLB Compressor to preview</span>
               </div>
             </div>
             <div class="stat-list og-vp-stats" id="optimised-stats"></div>

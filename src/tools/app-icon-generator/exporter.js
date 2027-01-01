@@ -561,7 +561,7 @@ export async function exportMultiIconSet({
     'manifest.json',
     JSON.stringify(
       {
-        generator: 'AssetBench Icon Generator',
+        generator: 'AssetBench App Icon Generator',
         bundle: `${n}-in-1`,
         pixelSize: px,
         format: fmt.ext,

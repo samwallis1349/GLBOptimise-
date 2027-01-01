@@ -149,7 +149,7 @@ const FAQ = [
   ['What counts as an export?', `Saving a file from a tool. Files saved together count as one, and saving the same file again straight away doesn’t count twice. An export that fails isn’t counted. ${listOf(FREE_TOOLS)} have no limit and never use your exports.`],
   ['When do my free exports start again?', 'On the 1st of every month. Unused ones don’t carry over.'],
   ['Do I need an account?', 'Not to open a tool, load your files or see the result. You sign in when you save, with Google or a link sent to your email. There’s no password.'],
-  ['What is batch?', 'Saving several files in one go in Asset Pipeline, Texture Resizer, KTX2 Texture Encoder and AI Game-Ready Optimiser. On Free you can still save them one at a time.'],
+  ['What is batch?', 'Saving several files in one go in Batch 3D Optimiser, Texture Resizer, PNG to KTX2 Converter and AI Model Optimiser. On Free you can still save them one at a time.'],
   ['Does the 7-day pass renew?', 'No. You pay once and it ends after 7 days. Buying another one adds 7 days.'],
   ...(PRO_ON_SALE ? [['How do I cancel Pro?', 'Open <a href="/account">your account</a> and choose Manage billing. Pro then works until the end of the time you’ve paid for, and you aren’t charged again.']] : []),
   ['Which browsers does it work in?', 'Current versions of Chrome, Edge, Firefox and Safari, on a computer or phone. Large models need a computer. Try your own file free before you buy.'],

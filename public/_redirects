@@ -29,3 +29,6 @@
 /news/indie-dev/ /news/category/game-dev 301
 /news/browser-threejs /news/category/web-games 301
 /news/browser-threejs/ /news/category/web-games 301
+# 1 Jan 2027: Isometric World Animator removed.
+/isometric-world-animator /tools 301
+/isometric-world-animator/ /tools 301

@@ -39,6 +39,7 @@ test('all gated framed tools include run-beacon.js without data-runs-only', () =
     'model-to-iso-sprites',
     'motion-forge',
     'palm-bake',
+    'rigforge',
     'small-physics-engine',
     'texture-rewrapper',
     'xcassets-generator',

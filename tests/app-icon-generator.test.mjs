@@ -143,9 +143,9 @@ test('multi-platform export manifests preserve Xcode, Android, Game UI, and Web 
 import { getToolById } from '../src/shared/config/tools.js';
 import { runAlphaCutoutPixels } from '../src/shared/studio/alphaCutout.js';
 
-test('tool is named Icon Generator and Alpha Cutout strips solid backgrounds', () => {
+test('tool is named App Icon Generator and Alpha Cutout strips solid backgrounds', () => {
   const tool = getToolById('app-icon-generator');
-  assert.equal(tool?.name, 'Icon Generator');
+  assert.equal(tool?.name, 'App Icon Generator');
 
   // Create a 16x16 image: solid dark navy background with a bright crimson 6x6 center square
   const W = 16;

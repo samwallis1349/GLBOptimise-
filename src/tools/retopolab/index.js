@@ -11,7 +11,7 @@ export function mount(container) {
   container.innerHTML = `
     <section class="tool-column retopolab-page">
       <iframe class="retopolab-frame" src="/tools/retopolab/index.html?embed=1"
-        title="Asset Bench RetopoLab - automatic quad retopology in your browser"
+        title="Asset Bench Auto Retopology - automatic quad retopology in your browser"
         allow="fullscreen" loading="eager"></iframe>
     </section>`;
   container.querySelector('.retopolab-page').prepend(toolStrip('retopolab'));

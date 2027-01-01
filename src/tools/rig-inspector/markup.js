@@ -4,7 +4,7 @@ export function rigInspectorMarkup() {
   return `
     <div class="ri-page ab-wb" id="ri-workbench">
       ${wbHeader({
-        title: 'RIG INSPECTOR',
+        title: '3D RIG CHECKER',
         subtitle: 'ASSETBENCH.CO.UK · SKELETON · JOINTS · WEIGHTS · VALIDATION',
         actionId: 'ri-header-open',
         actionLabel: 'Load GLB',
@@ -20,7 +20,7 @@ export function rigInspectorMarkup() {
           { num: 4, label: 'Weight Checks', attrs: 'data-wb-step="checks"' },
           { num: 5, label: 'Export Report', attrs: 'data-wb-step="export"' },
         ],
-        'Rig Inspector pipeline'
+        '3D Rig Checker pipeline'
       )}
 
       <div class="ab-wb__notice hidden" id="ri-notice" role="alert">
@@ -83,7 +83,7 @@ export function rigInspectorMarkup() {
         <!-- ======================== CENTER 3D VIEWPORT ======================== -->
         <main class="ab-wb__stage ri-stage-panel"
               data-layout-editable data-layout-lock-children
-              data-layout-id="ri-stage-panel" data-layout-name="Rig Inspector Viewport">
+              data-layout-id="ri-stage-panel" data-layout-name="3D Rig Checker Viewport">
           <div class="ab-wb__drop ri-dropzone" id="ri-dropzone" tabindex="0" role="button" aria-label="Upload a rigged 3D model">
             ${wbIcon(WB_ICONS.upload)}
             <p class="ab-wb__drop-title">Drag &amp; drop your rigged 3D model</p>

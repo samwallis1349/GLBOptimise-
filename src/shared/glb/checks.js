@@ -12,16 +12,16 @@
 const MB = 1024 * 1024;
 
 const FIX = {
-  optimise: { tool: 'optimise-glb', label: 'Optimise GLB' },
-  reduce: { tool: 'reduce-polys', label: 'Reduce Polys' },
+  optimise: { tool: 'optimise-glb', label: 'GLB Compressor' },
+  reduce: { tool: 'reduce-polys', label: 'Polygon Reducer' },
   lods: { tool: 'generate-lods', label: 'Generate LODs' },
-  compress: { tool: 'compress-textures', label: 'Compress Textures' },
+  compress: { tool: 'compress-textures', label: 'GLB Texture Compressor' },
   resize: { tool: 'texture-resizer', label: 'Texture Resizer' },
   pack: { tool: 'pack-pbr', label: 'Pack PBR' },
-  animOpt: { tool: 'animation-optimiser', label: 'Animation Optimiser' },
-  strip: { tool: 'strip-animations', label: 'Strip Animations' },
-  rig: { tool: 'rig-inspector', label: 'Rig Inspector' },
-  convert: { tool: 'convert-files', label: 'Convert Files' },
+  animOpt: { tool: 'animation-optimiser', label: 'Animation Compressor' },
+  strip: { tool: 'strip-animations', label: 'Remove Animations' },
+  rig: { tool: 'rig-inspector', label: '3D Rig Checker' },
+  convert: { tool: 'convert-files', label: '3D Model Converter' },
 };
 
 const plural = (n, word, many = `${word}s`) => `${n.toLocaleString('en-GB')} ${n === 1 ? word : many}`;

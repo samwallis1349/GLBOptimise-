@@ -114,7 +114,7 @@ async function openFiles(fileList) {
     if (token !== state.loadToken) return;
 
     const notes = [];
-    if (assets.length > 1) notes.push(`${assets.length} models were dropped — showing ${asset.name}. Inspect GLB opens one asset at a time (Asset Report handles batches).`);
+    if (assets.length > 1) notes.push(`${assets.length} models were dropped — showing ${asset.name}. GLB Inspector opens one asset at a time (3D Model Audit Report handles batches).`);
     if (analysis.file.missingResources.length) notes.push(`Missing files: ${analysis.file.missingResources.join(', ')}. Textures that reference them will be blank.`);
     if (notes.length) showNotice(notes.join(' '));
 

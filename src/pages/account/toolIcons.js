@@ -26,7 +26,7 @@ const BY_TOOL = {
   'fbx-retarget-animation': 'run', 'motion-forge': 'run', 'palm-bake': 'run', 'character-workshop': 'run',
   'character-equipment-animator': 'shield', 'glb-builder': 'blocks', 'model-splitter': 'blocks', 'small-physics-engine': 'blocks', 'isometric-world-animator': 'blocks', 'iso-scene-builder': 'blocks', 'model-to-iso-sprites': 'blocks',
   'texture-resizer': 'texture', 'compress-textures': 'texture', 'ktx2-texture-encoder': 'texture',
-  'inspect-glb': 'inspect', 'asset-report': 'inspect', 'asset-compare': 'inspect', 'rig-inspector': 'bones',
+  'inspect-glb': 'inspect', 'asset-report': 'inspect', 'asset-compare': 'inspect', 'rig-inspector': 'bones', rigforge: 'bones',
   '3d-model-viewer': 'view', 'thumbnail-maker': 'picture', 'alpha-cutout': 'picture', 'image-to-vector': 'draw', 'line-studio': 'draw',
   'app-icon-generator': 'phone', 'xcassets-generator': 'phone', 'mobile-ready-checker': 'phone',
   'strip-animations': 'play', 'animation-optimiser': 'play', 'animation-inspector': 'play', 'convert-files': 'convert', 'merch-studio': 'shirt',

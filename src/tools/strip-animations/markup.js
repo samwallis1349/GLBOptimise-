@@ -7,7 +7,7 @@ export function stripAnimationsMarkup() {
   return `
     <div class="sa-page ab-wb" id="sa-workbench">
       ${wbHeader({
-        title: 'STRIP ANIMATIONS',
+        title: 'REMOVE ANIMATIONS',
         subtitle: 'ASSETBENCH.CO.UK · INSPECT · PREVIEW · STRIP · EXPORT',
         actionId: 'sa-header-export',
         actionLabel: 'Export GLB',
@@ -22,7 +22,7 @@ export function stripAnimationsMarkup() {
         { num: 3, label: 'Mark Remove', attrs: 'data-wb-step="mark"' },
         { num: 4, label: 'Strip & Verify', attrs: 'data-wb-step="run"' },
         { num: 5, label: 'Export GLB', attrs: 'data-wb-step="export"' },
-      ], 'Strip Animations pipeline')}
+      ], 'Remove Animations pipeline')}
 
       <div class="ab-wb__notice hidden" id="sa-notice" role="alert">
         ${wbIcon(WB_ICONS.alert)}
@@ -112,7 +112,7 @@ export function stripAnimationsMarkup() {
         <!-- ======================== CENTER 3D VIEWPORT ======================== -->
         <main class="ab-wb__stage sa-stage-panel"
               data-layout-editable data-layout-lock-children
-              data-layout-id="sa-stage-panel" data-layout-name="Strip Animations Viewport">
+              data-layout-id="sa-stage-panel" data-layout-name="Remove Animations Viewport">
           <div class="ab-wb__drop sa-dropzone" id="sa-dropzone" tabindex="0" role="button" aria-label="Upload a 3D model">
             ${wbIcon(WB_ICONS.upload)}
             <p class="ab-wb__drop-title">Drag &amp; drop your animated 3D model</p>

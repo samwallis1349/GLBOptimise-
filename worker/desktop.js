@@ -93,7 +93,7 @@ export async function handleDesktopApi(request, env, url) {
     const items = await Promise.all(
       DESKTOP_EDITIONS.map(async (ed) => {
         const rel = await getRelease(env, ed.toolId);
-        if (rel?.r2Key) {
+        if (rel?.r2Key && ed.status !== 'withdrawn') {
           return {
             ...ed,
             status: 'available',

@@ -45,7 +45,7 @@ const worst = (list) => (list.includes('fail') ? 'fail' : list.includes('warn') 
 /** Full per-asset report (the `<asset>_report.json` file). */
 export function assetReport(r, settings) {
   return {
-    generator: 'AssetBench Asset Pipeline',
+    generator: 'AssetBench Batch 3D Optimiser',
     generatedAt: new Date().toISOString(),
     summary: assetSummary(r),
     engine: settings.engine,
@@ -73,7 +73,7 @@ const stripBounds = (f) => (f ? { ...f, meshNames: undefined } : null);
 
 export function manifest(results, settings) {
   return {
-    generator: 'AssetBench Asset Pipeline',
+    generator: 'AssetBench Batch 3D Optimiser',
     generatedAt: new Date().toISOString(),
     engine: settings.engine,
     mode: settings.mode,
@@ -123,9 +123,9 @@ ${r.stages?.length ? `<ol>${r.stages.map((st) => `<li><b>${h(st.label)}</b>: ${h
 ${checks.length || warns.length ? `<ul>${[...warns, ...checks].join('')}</ul>` : ''}</section>`;
     })
     .join('\n');
-  return `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Asset Pipeline report</title>
+  return `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Batch 3D Optimiser report</title>
 <style>body{margin:0;padding:24px;background:#0b0b0b;color:#e9e6df;font:14px/1.5 system-ui,sans-serif}h1{margin:0 0 4px}h2{font-size:16px;margin:0 0 8px}section{border:1px solid #2a2a2a;border-radius:10px;padding:14px;margin:14px 0;background:#131313}table{border-collapse:collapse;width:100%;max-width:720px}td,th{border-bottom:1px solid #2a2a2a;padding:4px 8px;text-align:left;font-variant-numeric:tabular-nums}.tag{font-size:11px;padding:2px 8px;border-radius:99px;background:#2a2a2a}.done,.pass{color:#5fce8f}.review,.warn{color:#ffb547}.failed,.fail,.error{color:#ff6b5e}small{color:#8a8a8a}</style></head><body>
-<h1>Asset Pipeline report</h1><small>${h(new Date().toISOString())} · engine preset ${h(settings.engine)} · ${h(settings.mode)} mode</small>
+<h1>Batch 3D Optimiser report</h1><small>${h(new Date().toISOString())} · engine preset ${h(settings.engine)} · ${h(settings.mode)} mode</small>
 <p>${rows.length} asset(s): ${rows.filter((r) => r.status === 'done').length} done, ${rows.filter((r) => r.status === 'review').length} for review, ${rows.filter((r) => r.status === 'failed').length} failed. Total ${mb(total('sourceBytes'))} → ${mb(total('outputBytes'))}; ${n(total('trianglesBefore'))} → ${n(total('trianglesAfter'))} triangles.</p>
 ${body}
 <p><small>GPU memory values are estimates. LOD files do not switch automatically; your engine or runtime decides when each level shows.</small></p></body></html>`;

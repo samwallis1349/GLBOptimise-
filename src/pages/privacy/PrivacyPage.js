@@ -61,9 +61,9 @@ const STORAGE = [
   ['assetbench:layout-editor:v1, assetbench_backroom_pulse_v1', L, 'Used only by the site’s own page editor and private statistics page.', CLEAR],
   ['ab-chunk-reload, ab_floating_promo_shown, ab_promo_modal_shown, assetbench.promoBot.nudged, assetbench_api_launch_v3, assetbench_popout_launch_v1, assetbench_tc_last_group, assetbench_trial_banner_dismissed, assetbench_visits_v1', S, 'Messages already shown on this visit, the tool group you last chose, and that a page was reloaded to fetch an update.', TAB],
   ['ab_games_admin_key, assetbench_backroom_stats_key, assetbench_owner_unlocked', S, 'Used only by the site’s owner.', TAB],
-  ['asset-bench', 'IndexedDB', 'Models passed from one tool to another (for example from Optimise GLB to Compress Textures), so you don’t have to choose the file again.', `Removed the next time you open ${APP_NAME} once it is ${sessionHours} hours old`],
-  ['assetbench-iso-scene', 'IndexedDB', 'Pieces you save in Iso Scene Builder, on your device only.', 'Until you delete them or clear it'],
-  ['assetbench-thumbnails-…', 'IndexedDB', 'Images made during a Thumbnail Maker batch, held while you download them.', 'Deleted when the batch is closed'],
+  ['asset-bench', 'IndexedDB', 'Models passed from one tool to another (for example from GLB Compressor to GLB Texture Compressor), so you don’t have to choose the file again.', `Removed the next time you open ${APP_NAME} once it is ${sessionHours} hours old`],
+  ['assetbench-iso-scene', 'IndexedDB', 'Pieces you save in Isometric Map Builder, on your device only.', 'Until you delete them or clear it'],
+  ['assetbench-thumbnails-…', 'IndexedDB', 'Images made during a 3D Thumbnail Generator batch, held while you download them.', 'Deleted when the batch is closed'],
 ];
 
 /** Cookies set by our own server code (worker/auth.js, games.js, index.js). */
@@ -195,7 +195,7 @@ export function render(container) {
         handles it under its own policy.
       </p>
       <p>
-        <strong>Character Factory:</strong> your description or picture goes to our server and to Meshy, which makes the model.
+        <strong>AI 3D Character Generator:</strong> your description or picture goes to our server and to Meshy, which makes the model.
         We keep what you asked for and the finished files with your account until you delete them or your account. Anything
         started but not paid for is deleted after about two days.
       </p>
@@ -347,7 +347,7 @@ export function render(container) {
 
       <h3>Code libraries and fonts</h3>
       <p>
-        Some tools, including Convert Files, Model Splitter, Mobile Ready Checker, KTX2 Texture Encoder and Line
+        Some tools, including 3D Model Converter, Model Splitter, Mobile Poly Budget Checker, PNG to KTX2 Converter and Line
         Studio, load code libraries from the jsDelivr CDN when you open them. Some of these also load fonts from
         Google Fonts. Your browser connects to those services directly, so they receive your IP address and browser
         details in order to send the files. Your own files are not sent to them. Read
@@ -417,7 +417,7 @@ export function render(container) {
         <li><strong>Stripe:</strong> takes payment for one-time licences, subscriptions, Shop orders and packs, and issues receipts (${ext('https://stripe.com/privacy', 'privacy policy')}).</li>
         <li><strong>OpenAI:</strong> processes image and prompt inputs only when you explicitly run an OpenAI-powered AI feature (such as Pro AI colouring or Robot Lair Sunburst) (${ext('https://openai.com/policies/privacy-policy', 'privacy policy')}).</li>
         <li><strong>Anthropic:</strong> processes image and prompt inputs only when you explicitly run a Claude-powered AI feature (${ext('https://www.anthropic.com/legal/privacy', 'privacy policy')}).</li>
-        <li><strong>Meshy:</strong> remakes, rigs and animates a model only when you press “Send to Meshy” in the AI Game-Ready Optimiser, or pay to make something in the Character Factory (${ext('https://www.meshy.ai/privacy-policy', 'privacy policy')}).</li>
+        <li><strong>Meshy:</strong> remakes, rigs and animates a model only when you press “Send to Meshy” in the AI Model Optimiser, or pay to make something in the AI 3D Character Generator (${ext('https://www.meshy.ai/privacy-policy', 'privacy policy')}).</li>
         <li><strong>Resend:</strong> delivers sign-in links, and emails about orders, licence keys and plans (${ext('https://resend.com/legal/privacy-policy', 'privacy policy')}).</li>
         <li><strong>PayPal:</strong> processes optional donations (${ext('https://www.paypal.com/uk/legalhub/privacy-full', 'privacy statement')}).</li>
         <li><strong>jsDelivr</strong> and <strong>Google Fonts</strong>: deliver code libraries and fonts used by some tools.</li>

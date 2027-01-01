@@ -252,7 +252,7 @@ export function buildRigChecks(analysis) {
   if (analysis.animationCount > 0) {
     items.push({
       level: 'ok',
-      text: `${analysis.animationCount} animation clip${analysis.animationCount === 1 ? '' : 's'} reference this rig (not played back here — see Animation Inspector)`,
+      text: `${analysis.animationCount} animation clip${analysis.animationCount === 1 ? '' : 's'} reference this rig (not played back here — see GLB & FBX Animation Viewer)`,
     });
   }
 

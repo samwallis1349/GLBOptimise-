@@ -219,7 +219,7 @@ function pctWords(p) {
 /** Markdown summary for pasting into a PR, ticket or chat. */
 export function toMarkdown(result, A, B) {
   const lines = [
-    `## Asset Compare: ${A.file.name} → ${B.file.name}`,
+    `## Compare 3D Models: ${A.file.name} → ${B.file.name}`,
     '',
     `**${result.verdict.headline}.** ${result.verdict.text}`,
     '',

@@ -65,7 +65,7 @@ export function mount(container) {
       { num: 3, label: 'Depth & Layers', attrs: 'data-isb-step="depth"' },
       { num: 4, label: 'Export Scene', attrs: 'data-isb-step="export"' },
     ],
-    'Iso Scene Builder workflow'
+    'Isometric Map Builder workflow'
   )}
 
   <div class="ab-wb__body isb-workspace">

@@ -45,7 +45,7 @@ export function buildSvg({
   backgroundMode = 'transparent',
   backgroundColor = '#10100E',
   strokeBleed = 0.35,
-  title = 'AssetBench VectorForge Artwork',
+  title = 'AssetBench Image to SVG Converter Artwork',
   onlyLayerId = null,
 }) {
   const w = Math.max(1, Math.round(width));

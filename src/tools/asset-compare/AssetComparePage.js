@@ -27,7 +27,7 @@ export function AssetComparePage() {
 
   page.innerHTML = `
     ${wbHeader({
-      title: 'ASSET COMPARE',
+      title: 'COMPARE 3D MODELS',
       subtitle: 'ASSETBENCH.CO.UK · SIDE-BY-SIDE · SLIDER · DIFF · BUDGETS · EXPORT',
       actionId: 'ac-header-load',
       actionLabel: 'Load A & B',
@@ -44,7 +44,7 @@ export function AssetComparePage() {
         { num: 5, label: 'Item Details', attrs: 'data-ac-step="details"' },
         { num: 6, label: 'Export Diff', attrs: 'data-ac-step="export"' },
       ],
-      'Asset Compare workflow pipeline'
+      'Compare 3D Models workflow pipeline'
     )}
 
     <div class="ac-status" id="ac-status" role="status" hidden></div>

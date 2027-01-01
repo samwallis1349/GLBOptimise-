@@ -337,7 +337,7 @@ export function renderPrint(items, summary, target) {
   return `
     <header class="ar-print-cover">
       <p class="ar-eyebrow">Asset Bench · Library report</p>
-      <h1>Asset <span>Report</span></h1>
+      <h1>3D Model <span>Audit Report</span></h1>
       <p>${date} · ${summary.total} assets · target: ${esc(targetLabel(target))}</p>
     </header>
     <section>${renderSummary(summary, target)}</section>

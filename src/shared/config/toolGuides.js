@@ -5,6 +5,26 @@
  * match. Keep answers true to what the tool actually does.
  */
 export const TOOL_GUIDES = {
+  rigforge: {
+    heading: 'How to rig a humanoid game character in your browser',
+    intro: [
+      'RigForge adds a skeleton and skin weights to a humanoid character in T-pose or A-pose. It places the joints from the mesh, or reuses the ones in the file, and you drag any that need correcting.',
+      'Weights are measured through the inside of the mesh, so they do not jump between legs or between fingers. Loading, rigging and export all happen in your browser: your model is not uploaded.',
+    ],
+    steps: [
+      'Drop an FBX, GLB, GLTF or OBJ file with its textures, or load a sample mannequin.',
+      'Confirm T-pose or A-pose, then drag the joint markers: Front view for height and width, Side view for depth.',
+      'Pick a rig preset: Unreal Engine 5 naming, Unity Humanoid, Mixamo compatible or Mobile.',
+      'Generate the skeleton and skin, test it with the built-in or an imported animation, and paint any weights that need fixing.',
+      'Export a GLB. For FBX, also download the script and run it with Blender.',
+    ],
+    faqs: [
+      { q: 'Is my model uploaded anywhere?', a: 'No. Loading, rigging and export all happen in your browser.' },
+      { q: 'How do I get an FBX?', a: 'Export the GLB with the FBX script, then run the script with Blender.' },
+      { q: 'Will stock Unreal or Mixamo animations work directly?', a: 'Not as they are. Bone axes are world-aligned, so retarget them in your engine.' },
+    ],
+  },
+
   'small-physics-engine': {
     heading: 'How to test ragdolls, colliders, and rigid-body physics on a 3D model',
     intro: [
@@ -80,18 +100,18 @@ export const TOOL_GUIDES = {
   'image-to-vector': {
     heading: 'How to convert an image into an editable SVG vector',
     intro: [
-      'VectorForge turns PNG, JPG and WebP illustrations, characters, and logos into clean, colour-layered SVG vectors right in your browser. It clusters colours perceptually in OKLab space, merges subtle shading bands while protecting outlines and highlights, removes tiny speckles, and fits smooth Cubic Bézier curves with preserved interior holes.',
+      'Image to SVG Converter turns PNG, JPG and WebP illustrations, characters, and logos into clean, colour-layered SVG vectors right in your browser. It clusters colours perceptually in OKLab space, merges subtle shading bands while protecting outlines and highlights, removes tiny speckles, and fits smooth Cubic Bézier curves with preserved interior holes.',
       'Every colour group becomes a real editable SVG layer that you can recolour, hide, rename, merge, split, or export individually as SVG, transparent PNG, high-resolution PNG, vector PDF, or a ZIP of separated colour layers. Nothing is uploaded to a server.',
     ],
     steps: [
-      'Drop a PNG, JPG, or WebP image onto VectorForge (or try one of the built-in samples).',
+      'Drop a PNG, JPG, or WebP image onto Image to SVG Converter (or try one of the built-in samples).',
       'Pick a style preset such as Clean Illustration or Logo Simplification, and set your colour count (2–64).',
       'Click Convert to Vector and drag the before-and-after comparison slider to inspect the result.',
       'Recolour, hide, merge, or split individual colour layers on the right, then export SVG, PNG, PDF, or a separated layers ZIP.',
     ],
     faqs: [
       {
-        q: 'Does VectorForge embed a PNG inside the SVG?',
+        q: 'Does Image to SVG Converter embed a PNG inside the SVG?',
         a: 'No. Every export is validated before download to guarantee genuine editable <path> vector geometry with zero embedded raster <image> elements.',
       },
       {
@@ -100,7 +120,7 @@ export const TOOL_GUIDES = {
       },
       {
         q: 'Can I edit the SVG in Illustrator, Inkscape, or Figma?',
-        a: 'Yes. VectorForge groups shapes by colour inside clean <g> layers with fill-rule="evenodd" so holes, outlines, and colour groups open cleanly in any vector editor.',
+        a: 'Yes. Image to SVG Converter groups shapes by colour inside clean <g> layers with fill-rule="evenodd" so holes, outlines, and colour groups open cleanly in any vector editor.',
       },
       {
         q: 'Is my artwork uploaded anywhere?',
@@ -112,7 +132,7 @@ export const TOOL_GUIDES = {
   'optimise-glb': {
     heading: 'How to compress a GLB file',
     intro: [
-      'Optimise GLB shrinks a GLB or glTF model so it downloads and loads faster on the web, in game engines and in AR. It welds duplicate vertices, removes unused data, quantises vertex attributes, compresses geometry with Draco or Meshopt and can downscale and re-encode textures, all in one pass.',
+      'GLB Compressor shrinks a GLB or glTF model so it downloads and loads faster on the web, in game engines and in AR. It welds duplicate vertices, removes unused data, quantises vertex attributes, compresses geometry with Draco or Meshopt and can downscale and re-encode textures, all in one pass.',
       'Everything runs in your browser. Your model is never uploaded, so it works on unreleased and client work, and you can compare the result side by side with the original before you download it.',
     ],
     steps: [
@@ -144,7 +164,7 @@ export const TOOL_GUIDES = {
   'reduce-polys': {
     heading: 'How to reduce the polygon count of a 3D model',
     intro: [
-      'Reduce Polys lowers the triangle count of a GLB or glTF model while keeping its shape, so it renders faster in games, on mobile, in WebGL and in VR. It uses mesh simplification that can protect material boundaries, UV seams and normals, so textures stay where they belong.',
+      'Polygon Reducer lowers the triangle count of a GLB or glTF model while keeping its shape, so it renders faster in games, on mobile, in WebGL and in VR. It uses mesh simplification that can protect material boundaries, UV seams and normals, so textures stay where they belong.',
       'Choose a Light, Medium or Heavy preset or set your own target, then check the simplified mesh and its wireframe before downloading. It all runs in your browser, with nothing uploaded.',
     ],
     steps: [
@@ -168,7 +188,7 @@ export const TOOL_GUIDES = {
       },
       {
         q: 'What is the difference between reducing polys and generating LODs?',
-        a: 'Reduce Polys makes one lighter version of your model. Generate LODs makes several versions at different detail levels, so an engine can swap to a simpler one as the object moves further away.',
+        a: 'Polygon Reducer makes one lighter version of your model. Generate LODs makes several versions at different detail levels, so an engine can swap to a simpler one as the object moves further away.',
       },
     ],
   },
@@ -176,7 +196,7 @@ export const TOOL_GUIDES = {
   'compress-textures': {
     heading: 'How to compress the textures in a 3D model',
     intro: [
-      'Compress Textures resizes and re-encodes the textures inside a GLB or glTF model, which is usually the quickest way to make a model much smaller. Set a maximum size from 4K down to 256, and choose WebP, JPEG, PNG, AVIF or GPU-ready KTX2 (Basis ETC1S or UASTC).',
+      'GLB Texture Compressor resizes and re-encodes the textures inside a GLB or glTF model, which is usually the quickest way to make a model much smaller. Set a maximum size from 4K down to 256, and choose WebP, JPEG, PNG, AVIF or GPU-ready KTX2 (Basis ETC1S or UASTC).',
       'The model keeps its geometry and materials; only the images change. It runs in your browser, so nothing is uploaded.',
     ],
     steps: [
@@ -232,7 +252,7 @@ export const TOOL_GUIDES = {
   'convert-files': {
     heading: 'How to convert 3D model files',
     intro: [
-      'Convert Files opens 24 3D model formats, including FBX, OBJ, DAE (Collada), STL, PLY, 3MF, 3DS and USD, and saves to 14, including GLB, glTF, OBJ, FBX, DAE, STL and 3MF. Use it to turn an FBX or OBJ into a GLB for the web, or to get a model into the format your engine or printer needs.',
+      '3D Model Converter opens 24 3D model formats, including FBX, OBJ, DAE (Collada), STL, PLY, 3MF, 3DS and USD, and saves to 14, including GLB, glTF, OBJ, FBX, DAE, STL and 3MF. Use it to turn an FBX or OBJ into a GLB for the web, or to get a model into the format your engine or printer needs.',
       'Conversion runs in your browser, so files are never uploaded. It preserves mesh geometry, UV coordinates and embedded materials so you can move assets cleanly between Blender, Unity, Unreal Engine, Godot, Three.js and 3D slicers.',
     ],
     steps: [
@@ -279,8 +299,8 @@ export const TOOL_GUIDES = {
   'inspect-glb': {
     heading: 'How to inspect and debug a GLB file',
     intro: [
-      'Inspect GLB opens a GLB or glTF model and shows everything inside it: the scene hierarchy, meshes, materials, textures, animations and how many bytes each part takes up. Use it to find out why a model is large, check a texture is using the right format, or debug a file before it goes into your game or website.',
-      'You can also open .zip glTF packages and loose textures, including KTX2. It runs in your browser, so the file is never uploaded, and gives you a fast visual and technical check before running Optimise GLB, Compress Textures or Reduce Polys.',
+      'GLB Inspector opens a GLB or glTF model and shows everything inside it: the scene hierarchy, meshes, materials, textures, animations and how many bytes each part takes up. Use it to find out why a model is large, check a texture is using the right format, or debug a file before it goes into your game or website.',
+      'You can also open .zip glTF packages and loose textures, including KTX2. It runs in your browser, so the file is never uploaded, and gives you a fast visual and technical check before running GLB Compressor, GLB Texture Compressor or Polygon Reducer.',
     ],
     steps: [
       'Drop a .glb, .gltf or .zip file onto the page.',
@@ -326,7 +346,7 @@ export const TOOL_GUIDES = {
       },
       {
         q: 'Can I resize textures that are inside a GLB?',
-        a: 'Texture Resizer works on image files. To resize the textures inside a GLB or glTF model, use Compress Textures instead.',
+        a: 'Texture Resizer works on image files. To resize the textures inside a GLB or glTF model, use GLB Texture Compressor instead.',
       },
       {
         q: 'Does it keep transparency on PNG and WebP icons?',
@@ -338,8 +358,8 @@ export const TOOL_GUIDES = {
   'glb-builder': {
     heading: 'How to combine GLB models into one scene',
     intro: [
-      'GLB Builder, Merger & Animator lets you place several GLB, glTF and FBX models on a ground plane, move, rotate and scale them, and export the arrangement as one merged GLB. Use it to assemble a scene, a level block-out or a product set without opening Blender.',
-      'When to use it: reach for GLB Builder, Merger & Animator when you want to combine modular props, furniture pieces or kitbash parts into a single loadable scene file for Three.js, Unity, Unreal Engine or Godot. It runs in your browser, so your models are never uploaded.',
+      '3D Model Merger lets you place several GLB, glTF and FBX models on a ground plane, move, rotate and scale them, and export the arrangement as one merged GLB. Use it to assemble a scene, a level block-out or a product set without opening Blender.',
+      'When to use it: reach for 3D Model Merger when you want to combine modular props, furniture pieces or kitbash parts into a single loadable scene file for Three.js, Unity, Unreal Engine or Godot. It runs in your browser, so your models are never uploaded.',
     ],
     steps: [
       'Drop the GLB, glTF or FBX models you want to combine.',
@@ -357,7 +377,7 @@ export const TOOL_GUIDES = {
       },
       {
         q: 'Will the merged file be large?',
-        a: 'It is roughly the size of the models added together. Run the result through Optimise GLB or Compress Textures to make it smaller.',
+        a: 'It is roughly the size of the models added together. Run the result through GLB Compressor or GLB Texture Compressor to make it smaller.',
       },
       {
         q: 'Can I adjust scale and rotation of each prop before merging?',
@@ -400,7 +420,7 @@ export const TOOL_GUIDES = {
   'character-workshop': {
     heading: 'How to prepare a 3D character for a Three.js game',
     intro: [
-      'Character Workshop loads a GLB, glTF or FBX character, shows its skeleton and animation clips, checks it for common problems and exports a GLB with the clips you choose. OBJ, STL, PLY and 3MF files load as static meshes; Collada and USDZ support is experimental.',
+      '3D Character Previewer loads a GLB, glTF or FBX character, shows its skeleton and animation clips, checks it for common problems and exports a GLB with the clips you choose. OBJ, STL, PLY and 3MF files load as static meshes; Collada and USDZ support is experimental.',
       'Everything runs in your browser and your original file is never changed. After every export the tool reloads the new GLB and compares it with the original, so you can see that the skeleton, triangles and clips survived.',
     ],
     steps: [
@@ -431,18 +451,18 @@ export const TOOL_GUIDES = {
   'character-factory': {
     heading: 'How to make a rigged, animated game character',
     intro: [
-      'Character Factory turns a picture or a description into a 3D character with AI, rigs it and animates it. The Standard Model tab makes single objects such as props and furniture.',
+      'AI 3D Character Generator turns a picture or a description into a 3D character with AI, rigs it and animates it. The Standard Model tab makes single objects such as props and furniture.',
     ],
     stepTitles: ['Describe it', 'Choose a pack and pay', 'Download it'],
     steps: [
       'Sign in, then add a picture or type a description. A character standing in a T-pose or A-pose with empty hands works best.',
-      'Choose Starter (£3) or Game Ready (£12), tick the box and pay. Making it takes a few minutes; you can close the page and come back.',
+      'Choose Starter (£2) or Game Ready (£3), tick the box and pay. Making it takes a few minutes; you can close the page and come back.',
       'Watch it move, then download the files or everything in one ZIP.',
     ],
     faqs: [
       {
         q: 'What do I get?',
-        a: 'Starter: a rigged character with idle, walk and run, as GLB. Game Ready: eight animations, GLB and FBX, pixel and isometric sprite sheets and GIFs. A Starter character can be upgraded for £9 within 3 days.',
+        a: 'Starter: a rigged character with idle, walk and run, as GLB. Game Ready: eight animations, GLB and FBX, pixel and isometric sprite sheets and GIFs. A Starter character can be upgraded for £1 within 3 days.',
       },
       {
         q: 'What if it fails?',
@@ -457,7 +477,7 @@ export const TOOL_GUIDES = {
   'palm-bake': {
     heading: 'How to attach props to bone sockets and bake a character GLB',
     intro: [
-      'Weapon Bake detects your character’s hand and back bones, lets you pick a built-in starter prop or upload your own GLB, and previews it live while your character’s animations play.',
+      'Weapon Attach & Bake detects your character’s hand and back bones, lets you pick a built-in starter prop or upload your own GLB, and previews it live while your character’s animations play.',
       'Before export it re-parses the baked GLB round-trip to verify the socket node, then gives you a binary GLB or a ZIP bundle with a bake manifest.',
     ],
     steps: [
@@ -507,7 +527,7 @@ export const TOOL_GUIDES = {
   retopolab: {
     heading: 'How to retopologise a 3D model into clean quads',
     intro: [
-      'RetopoLab turns a dense sculpt, scan or triangulated model into a clean quad mesh at the budget your engine needs, from a 500-quad mobile prop to a 20K-quad hero asset.',
+      'Auto Retopology turns a dense sculpt, scan or triangulated model into a clean quad mesh at the budget your engine needs, from a 500-quad mobile prop to a 20K-quad hero asset.',
       'It runs in your browser with WebAssembly, so your model is never uploaded. Compare the result against the original with a split view and a surface deviation heatmap before you export.',
     ],
     steps: [
@@ -517,7 +537,7 @@ export const TOOL_GUIDES = {
       'Export a quad OBJ, a GLB and a JSON report of the before and after.',
     ],
     faqs: [
-      { q: 'Is RetopoLab free?', a: 'Yes. Remeshing and exporting are free and nothing is uploaded: it all runs in your browser.' },
+      { q: 'Is Auto Retopology free?', a: 'Yes. Remeshing and exporting are free and nothing is uploaded: it all runs in your browser.' },
       { q: 'Does it keep my UVs?', a: 'With Keep UVs on, it keeps UV seams intact while it regularises the mesh, and transfers attributes back onto the new surface.' },
       { q: 'Which files work?', a: 'GLB, glTF and OBJ. Export as a true quad OBJ (quads stay quads) or a triangulated GLB for game engines.' },
     ],
@@ -525,7 +545,7 @@ export const TOOL_GUIDES = {
   'merch-studio': {
     heading: 'How to make a t-shirt or merch mockup from your art',
     intro: [
-      'Merch Studio puts your artwork on a heavyweight tee, fleece hoodie, twill cap, canvas tote, ceramic mug, phone case or poster, with real studio photography and live 3D models you can spin.',
+      'Merch Mockup Generator puts your artwork on a heavyweight tee, fleece hoodie, twill cap, canvas tote, ceramic mug, phone case or poster, with real studio photography and live 3D models you can spin.',
       'Change the garment colour, move and scale the print, pick a backdrop and save a PNG of the mockup. It runs in your browser and your artwork is never uploaded.',
     ],
     steps: [
@@ -536,7 +556,7 @@ export const TOOL_GUIDES = {
     ],
     faqs: [
       {
-        q: 'Is Merch Studio free?',
+        q: 'Is Merch Mockup Generator free?',
         a: 'Yes. Making and saving mockups is free, with no sign-up. You can also order the merch itself from the studio.',
       },
       {
@@ -548,11 +568,11 @@ export const TOOL_GUIDES = {
   'iso-scene-builder': {
     heading: 'How to build an isometric scene from PNG sprites',
     intro: [
-      'Iso Scene Builder keeps a bank of your isometric PNG and WebP objects and lets you drag them onto a 2:1 grid to lay out a level, a room or a promo shot. Objects snap to the tiles and sort their depth automatically, so whatever is lower on screen draws in front.',
+      'Isometric Map Builder keeps a bank of your isometric PNG and WebP objects and lets you drag them onto a 2:1 grid to lay out a level, a room or a promo shot. Objects snap to the tiles and sort their depth automatically, so whatever is lower on screen draws in front.',
       'Your bank and the current scene are saved in this browser, and nothing is uploaded. Export the scene as a PNG, as a layout.json for your game, or as a ZIP with both and every object image.',
     ],
     steps: [
-      'Add transparent PNG or WebP objects to your bank. Sprites from Model to Iso Sprites or SpriteSheet Forge work well.',
+      'Add transparent PNG or WebP objects to your bank. Sprites from Model to Iso Sprites or Sprite Sheet Splitter work well.',
       'Pick a tile width and a snap mode: tile centres, tile corners, half tiles or off.',
       'Drag objects onto the grid, or click one to drop it in the middle. Arrow keys nudge, F flips, and [ and ] change the layer.',
       'Check each object\'s ground point, the gold dot that sits on the tile. Detect from pixels finds it for you, or set it by hand.',
@@ -577,7 +597,7 @@ export const TOOL_GUIDES = {
   'alpha-cutout': {
     heading: 'How to split a sprite sheet and remove its background',
     intro: [
-      'SpriteSheet Forge is a browser-local sprite sheet splitter, cutter and background remover. It lifts sprites, icons, badges and effects off solid or noisy backgrounds and slices any sheet into separate transparent PNG frames or a packed JSON atlas.',
+      'Sprite Sheet Splitter is a browser-local sprite sheet splitter, cutter and background remover. It lifts sprites, icons, badges and effects off solid or noisy backgrounds and slices any sheet into separate transparent PNG frames or a packed JSON atlas.',
       'Refine alpha edges with tolerance, softness, spill decontamination and manual erase/keep brushes, preview graphics on photorealistic apparel mockups, and export every frame in one ZIP — nothing is ever uploaded.',
     ],
     steps: [
@@ -658,8 +678,8 @@ export const TOOL_GUIDES = {
   'asset-pipeline': {
     heading: 'How to batch-optimise a folder of 3D models',
     intro: [
-      'Asset Pipeline takes a whole folder of GLB, glTF or FBX models and runs the same optimisations on all of them: polygon reduction, texture resizing, KTX2 or WebP compression, and LOD chains.',
-      'Set budgets once and every model is checked against them. You get one ZIP with the optimised models, LOD variants, a manifest and a per-file report, so you can see exactly what changed. When to use it: use Asset Pipeline whenever you have a pack of props, marketplace models or AI-generated assets that all need the same triangle cap, texture resolution and validation before importing into Unity, Unreal, Godot or Three.js. Everything runs locally in your browser.',
+      'Batch 3D Optimiser takes a whole folder of GLB, glTF or FBX models and runs the same optimisations on all of them: polygon reduction, texture resizing, KTX2 or WebP compression, and LOD chains.',
+      'Set budgets once and every model is checked against them. You get one ZIP with the optimised models, LOD variants, a manifest and a per-file report, so you can see exactly what changed. When to use it: use Batch 3D Optimiser whenever you have a pack of props, marketplace models or AI-generated assets that all need the same triangle cap, texture resolution and validation before importing into Unity, Unreal, Godot or Three.js. Everything runs locally in your browser.',
     ],
     steps: [
       'Drop in a folder of GLB or glTF models (FBX is converted in the browser).',
@@ -686,8 +706,8 @@ export const TOOL_GUIDES = {
   'ktx2-texture-encoder': {
     heading: 'How to convert textures to KTX2',
     intro: [
-      'KTX2 Texture Encoder converts PNG, JPEG and WebP images — or the textures inside a GLB — into KTX2, the GPU-compressed format behind Basis Universal. KTX2 textures stay compressed in VRAM, so they use a fraction of the memory of PNG and load faster on phones, standalone VR and the web.',
-      'Choose ETC1S for the smallest files or UASTC when you need higher quality. Mipmaps are generated for you, batches come out as one ZIP, and the encoding runs entirely in your browser. When to use it: use KTX2 Texture Encoder whenever mobile Safari, Android phones or Meta Quest headsets run low on GPU texture memory from standard PNG or JPEG maps.',
+      'PNG to KTX2 Converter converts PNG, JPEG and WebP images — or the textures inside a GLB — into KTX2, the GPU-compressed format behind Basis Universal. KTX2 textures stay compressed in VRAM, so they use a fraction of the memory of PNG and load faster on phones, standalone VR and the web.',
+      'Choose ETC1S for the smallest files or UASTC when you need higher quality. Mipmaps are generated for you, batches come out as one ZIP, and the encoding runs entirely in your browser. When to use it: use PNG to KTX2 Converter whenever mobile Safari, Android phones or Meta Quest headsets run low on GPU texture memory from standard PNG or JPEG maps.',
     ],
     steps: [
       'Drop in PNG, JPEG or WebP files, or a GLB whose textures you want converted.',
@@ -714,8 +734,8 @@ export const TOOL_GUIDES = {
   'strip-animations': {
     heading: 'How to remove animations from a GLB or FBX',
     intro: [
-      'Strip Animations lists every animation clip inside a GLB or glTF model, so you can see what you actually have — including empty or duplicate clips that quietly add file size — and remove the ones you don’t need.',
-      'Tick the clips to keep, download a smaller model with just those animations, and nothing is uploaded in the process. FBX files are converted to GLB in your browser first. When to use it: use Strip Animations when a character pack or marketplace download carries dozens of unused takes, test clips or static poses that inflate your web or mobile build.',
+      'Remove Animations lists every animation clip inside a GLB or glTF model, so you can see what you actually have — including empty or duplicate clips that quietly add file size — and remove the ones you don’t need.',
+      'Tick the clips to keep, download a smaller model with just those animations, and nothing is uploaded in the process. FBX files are converted to GLB in your browser first. When to use it: use Remove Animations when a character pack or marketplace download carries dozens of unused takes, test clips or static poses that inflate your web or mobile build.',
     ],
     steps: [
       'Drop a GLB or glTF file onto the page (FBX is converted in the browser).',
@@ -734,7 +754,7 @@ export const TOOL_GUIDES = {
       },
       {
         q: 'Can I keep some clips and remove only the ones I do not need?',
-        a: 'Yes. Tick each clip you want to keep in the list and Strip Animations writes a clean GLB containing only those selected clips.',
+        a: 'Yes. Tick each clip you want to keep in the list and Remove Animations writes a clean GLB containing only those selected clips.',
       },
     ],
   },
@@ -742,8 +762,8 @@ export const TOOL_GUIDES = {
   'animation-optimiser': {
     heading: 'How to shrink animation data in a GLB',
     intro: [
-      'Animation Optimiser reduces the size of the animation data in a GLB or glTF by removing redundant keyframes. Exporters often bake a keyframe at every frame; this tool keeps the motion but drops the keys the curves don’t need.',
-      'A lossless mode removes only mathematically redundant keys, and stronger presets trade a tiny amount of precision for a much smaller file. You can compare before and after and see how much each clip saves. When to use it: use Animation Optimiser on multi-clip characters or baked 60 fps Mixamo and Blender exports where animation buffers add megabytes to your GLB. Runs locally in your browser.',
+      'Animation Compressor reduces the size of the animation data in a GLB or glTF by removing redundant keyframes. Exporters often bake a keyframe at every frame; this tool keeps the motion but drops the keys the curves don’t need.',
+      'A lossless mode removes only mathematically redundant keys, and stronger presets trade a tiny amount of precision for a much smaller file. You can compare before and after and see how much each clip saves. When to use it: use Animation Compressor on multi-clip characters or baked 60 fps Mixamo and Blender exports where animation buffers add megabytes to your GLB. Runs locally in your browser.',
     ],
     steps: [
       'Drop a GLB or glTF file onto the page (FBX is converted in the browser).',
@@ -843,7 +863,7 @@ export const TOOL_GUIDES = {
       },
       {
         q: 'Can I get OBJ files out?',
-        a: 'The split output is GLB or glTF. Run the parts through Convert Files if you need another format.',
+        a: 'The split output is GLB or glTF. Run the parts through 3D Model Converter if you need another format.',
       },
       {
         q: 'What is the difference between splitting by loose parts, by material and by object?',
@@ -859,8 +879,8 @@ export const TOOL_GUIDES = {
   'mobile-ready-checker': {
     heading: 'How to check if a GLB is ready for mobile and VR',
     intro: [
-      'Mobile Ready Checker scores a GLB or FBX model against budgets for mobile games, standalone VR headsets and web 3D viewers: triangle count, texture memory and draw calls.',
-      'Instead of just a pass or fail, each problem links to the Asset Bench tool that fixes it — so a heavy-texture warning links to Compress Textures, and too many triangles links to Reduce Polys. When to use it: run Mobile Ready Checker as your first check on any freshly exported, purchased or AI-generated 3D model so you know immediately what to fix before shipping to iOS, Android, Meta Quest or WebGL. The check runs locally in your browser.',
+      'Mobile Poly Budget Checker scores a GLB or FBX model against budgets for mobile games, standalone VR headsets and web 3D viewers: triangle count, texture memory and draw calls.',
+      'Instead of just a pass or fail, each problem links to the Asset Bench tool that fixes it — so a heavy-texture warning links to GLB Texture Compressor, and too many triangles links to Polygon Reducer. When to use it: run Mobile Poly Budget Checker as your first check on any freshly exported, purchased or AI-generated 3D model so you know immediately what to fix before shipping to iOS, Android, Meta Quest or WebGL. The check runs locally in your browser.',
     ],
     steps: [
       'Drop a GLB or glTF model onto the page (FBX is converted in the browser).',
@@ -887,9 +907,9 @@ export const TOOL_GUIDES = {
   'asset-compare': {
     heading: 'How to compare two 3D models side by side',
     intro: [
-      'Asset Compare shows two GLB or FBX models side by side — or overlaid with a slider — and diffs them stat by stat: triangles, materials, textures, animations and file size.',
+      'Compare 3D Models shows two GLB or FBX models side by side — or overlaid with a slider — and diffs them stat by stat: triangles, materials, textures, animations and file size.',
       'The classic use is checking an optimised model against its original before shipping, but it is just as useful for spotting what changed between two versions of an asset. Runs in your browser with nothing uploaded.',
-      'When to use it: open Asset Compare right after running Reduce Polys, Compress Textures, Optimise GLB or Generate LODs so you can verify that silhouettes, normal-map shading and texture detail held up before replacing the original file in your project.',
+      'When to use it: open Compare 3D Models right after running Polygon Reducer, GLB Texture Compressor, GLB Compressor or Generate LODs so you can verify that silhouettes, normal-map shading and texture detail held up before replacing the original file in your project.',
     ],
     steps: [
       'Drop in the first model, then the second.',
@@ -920,9 +940,9 @@ export const TOOL_GUIDES = {
   'asset-report': {
     heading: 'How to audit a library of 3D models',
     intro: [
-      'Asset Report audits a whole folder of GLB and glTF models at once: for every asset it checks platform budgets and common problems, scores it, and captures a thumbnail.',
+      '3D Model Audit Report audits a whole folder of GLB and glTF models at once: for every asset it checks platform budgets and common problems, scores it, and captures a thumbnail.',
       'The results export as CSV or JSON for spreadsheets and pipelines, or print as a PDF to share. FBX files are converted in your browser. Nothing is uploaded.',
-      'When to use it: use Asset Report before a milestone build, store submission or client handover when you need a single spreadsheet or PDF showing which models in a folder exceed triangle, draw-call or texture-memory budgets and which ones are already safe to ship.',
+      'When to use it: use 3D Model Audit Report before a milestone build, store submission or client handover when you need a single spreadsheet or PDF showing which models in a folder exceed triangle, draw-call or texture-memory budgets and which ones are already safe to ship.',
     ],
     steps: [
       'Drop in a folder of GLB or glTF models.',
@@ -940,7 +960,7 @@ export const TOOL_GUIDES = {
         a: 'Yes. Export CSV or JSON for a spreadsheet, or print the page as a PDF to share.',
       },
       {
-        q: 'Does Asset Report modify my original files?',
+        q: 'Does 3D Model Audit Report modify my original files?',
         a: 'No. It is strictly read-only — it inspects each model in memory, records its stats and thumbnail, and leaves every file on disk untouched.',
       },
       {
@@ -953,9 +973,9 @@ export const TOOL_GUIDES = {
   'rig-inspector': {
     heading: 'How to check a character rig in the browser',
     intro: [
-      'Rig Inspector opens a GLB or glTF character and shows its bone hierarchy, joint weights and skinning, so you can spot rig problems before an engine does.',
+      '3D Rig Checker opens a GLB or glTF character and shows its bone hierarchy, joint weights and skinning, so you can spot rig problems before an engine does.',
       'It flags unweighted vertices, mis-normalised weights and duplicate joint names — the three most common causes of a character rendering oddly or animating wrongly. FBX is converted in your browser.',
-      'When to use it: run Rig Inspector on any freshly auto-rigged, outsourced or marketplace character before setting up animation retargeting in Unity Humanoid, Unreal Engine or Godot. Catching duplicate bone names or zero-weight vertices up front prevents hours of debugging deformed limbs in-engine.',
+      'When to use it: run 3D Rig Checker on any freshly auto-rigged, outsourced or marketplace character before setting up animation retargeting in Unity Humanoid, Unreal Engine or Godot. Catching duplicate bone names or zero-weight vertices up front prevents hours of debugging deformed limbs in-engine.',
     ],
     steps: [
       'Drop a GLB or glTF character onto the page (FBX is converted in the browser).',
@@ -986,9 +1006,9 @@ export const TOOL_GUIDES = {
   'animation-inspector': {
     heading: 'How to preview animation clips in a GLB',
     intro: [
-      'Animation Inspector plays and scrubs every animation clip in a GLB or glTF model, so you can see what an asset actually contains before importing it into an engine.',
+      'GLB & FBX Animation Viewer plays and scrubs every animation clip in a GLB or glTF model, so you can see what an asset actually contains before importing it into an engine.',
       'For each clip you can view the curves on any node and check whether the clip loops cleanly — with flags for empty tracks and other common animation issues. FBX is converted in your browser.',
-      'When to use it: open Animation Inspector when you receive an animated character or mechanical prop and want to verify clip names, durations, loop continuity and per-bone curves without launching Unity, Unreal or Blender.',
+      'When to use it: open GLB & FBX Animation Viewer when you receive an animated character or mechanical prop and want to verify clip names, durations, loop continuity and per-bone curves without launching Unity, Unreal or Blender.',
     ],
     steps: [
       'Drop a GLB or glTF file onto the page (FBX is converted in the browser).',
@@ -1011,7 +1031,7 @@ export const TOOL_GUIDES = {
       },
       {
         q: 'What should I do if I find unused or bloated clips?',
-        a: 'Use Strip Animations to delete unwanted clips, or Animation Optimiser to remove redundant keyframes from clips you want to keep.',
+        a: 'Use Remove Animations to delete unwanted clips, or Animation Compressor to remove redundant keyframes from clips you want to keep.',
       },
     ],
   },
@@ -1019,9 +1039,9 @@ export const TOOL_GUIDES = {
   'thumbnail-maker': {
     heading: 'How to render thumbnails for 3D models',
     intro: [
-      'Thumbnail Maker renders preview images for a batch of GLB, glTF and FBX models: one PNG per model, a sprite sheet, or a printable asset catalogue, all from the same camera settings so a set looks consistent.',
+      '3D Thumbnail Generator renders preview images for a batch of GLB, glTF and FBX models: one PNG per model, a sprite sheet, or a printable asset catalogue, all from the same camera settings so a set looks consistent.',
       'Choose the camera angle, background and size once, and every render matches. It is free, runs in your browser, and no model is uploaded.',
-      'When to use it: use Thumbnail Maker whenever you need uniform inventory icons for a game UI, store-page preview grids for an asset pack, or a visual contact sheet of a 3D library so teammates can browse models without opening each GLB individually.',
+      'When to use it: use 3D Thumbnail Generator whenever you need uniform inventory icons for a game UI, store-page preview grids for an asset pack, or a visual contact sheet of a 3D library so teammates can browse models without opening each GLB individually.',
     ],
     steps: [
       'Drop in one model or a whole batch.',
@@ -1033,7 +1053,7 @@ export const TOOL_GUIDES = {
     faqs: [
       {
         q: 'Is it really free?',
-        a: 'Yes — Thumbnail Maker has no download limit and no unlock, unlike most tools on the site.',
+        a: 'Yes — 3D Thumbnail Generator has no download limit and no unlock, unlike most tools on the site.',
       },
       {
         q: 'What can the sprite sheet be used for?',
@@ -1045,7 +1065,7 @@ export const TOOL_GUIDES = {
       },
       {
         q: 'Will every model in a batch use the same camera angle and lighting?',
-        a: 'Yes. Once you set the framing, angle, lighting and output resolution, Thumbnail Maker applies those exact settings across every model in the batch.',
+        a: 'Yes. Once you set the framing, angle, lighting and output resolution, 3D Thumbnail Generator applies those exact settings across every model in the batch.',
       },
     ],
   },
@@ -1108,7 +1128,7 @@ export const TOOL_GUIDES = {
   'ai-game-ready-optimiser': {
     heading: 'How to automatically make any 3D model game-ready in one click',
     intro: [
-      'AI Game-Ready Optimiser analyses your 3D model’s file-size breakdown (textures, geometry, animations and draw calls), explains what makes it heavy, and runs a goal-seeking optimisation loop locally in your browser until it fits your chosen platform budget.',
+      'AI Model Optimiser analyses your 3D model’s file-size breakdown (textures, geometry, animations and draw calls), explains what makes it heavy, and runs a goal-seeking optimisation loop locally in your browser until it fits your chosen platform budget.',
       'After every pass, the built-in 6-angle visual quality check compares silhouette and surface fidelity against the original and automatically rolls back any step that drops below your quality threshold — keeping rigs, skin weights, UVs and animations intact.',
     ],
     steps: [

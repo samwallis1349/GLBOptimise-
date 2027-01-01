@@ -17,7 +17,7 @@ const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '
 export function DesktopEditionBar(tool) {
   if (!tool || tool.status === 'paused') return null;
   const ed = getDesktopEdition(tool.id);
-  if (!ed) return null;
+  if (!ed || ed.status === 'withdrawn') return null;
 
   const ready = ed.status === 'available';
   const buyHref = desktopCheckoutUrl(tool.id, tool.route);

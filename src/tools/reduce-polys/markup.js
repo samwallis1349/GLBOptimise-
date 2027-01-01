@@ -7,7 +7,7 @@ export function reducePolysMarkup() {
   return `
     <div class="rp-page ab-wb" id="rp-workbench">
       ${wbHeader({
-        title: 'REDUCE POLYS',
+        title: 'POLYGON REDUCER',
         subtitle: 'ASSETBENCH.CO.UK · DECIMATE · SIMPLIFY · COMPARE · EXPORT',
         actionId: 'rp-header-export',
         actionLabel: 'Export GLB',
@@ -22,7 +22,7 @@ export function reducePolysMarkup() {
         { num: 3, label: 'Simplify Mesh', attrs: 'data-wb-step="run"' },
         { num: 4, label: 'Compare 3D', attrs: 'data-wb-step="compare"' },
         { num: 5, label: 'Export GLB', attrs: 'data-wb-step="export"' },
-      ], 'Reduce Polys pipeline')}
+      ], 'Polygon Reducer pipeline')}
 
       <div class="ab-wb__notice hidden" id="rp-notice" role="alert">
         ${wbIcon(WB_ICONS.alert)}
@@ -63,7 +63,7 @@ export function reducePolysMarkup() {
 
             <button class="ab-wb__btn ab-wb__btn--amber ab-wb__btn--block ab-wb__btn--lg rp-cta" id="rp-run" type="button" disabled>
               ${wbIcon(WB_ICONS.layers)}
-              <span id="rp-run-label">Reduce Polys</span>
+              <span id="rp-run-label">Polygon Reducer</span>
             </button>
 
             <div class="ab-wb__progress hidden" id="rp-progress">
@@ -119,7 +119,7 @@ export function reducePolysMarkup() {
         <!-- ======================== CENTER 3D VIEWPORT ======================== -->
         <main class="ab-wb__stage rp-stage-panel"
               data-layout-editable data-layout-lock-children
-              data-layout-id="rp-stage-panel" data-layout-name="Reduce Polys Viewport">
+              data-layout-id="rp-stage-panel" data-layout-name="Polygon Reducer Viewport">
           <div class="ab-wb__drop rp-dropzone" id="rp-dropzone" tabindex="0" role="button" aria-label="Upload a 3D model">
             ${wbIcon(WB_ICONS.upload)}
             <p class="ab-wb__drop-title">Drag &amp; drop your 3D model</p>

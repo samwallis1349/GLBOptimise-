@@ -13,6 +13,7 @@
     "dev:founders:full": "wrangler d1 execute DB --local -c wrangler.local.jsonc --command \"UPDATE founder_places SET user_id = 'local-' || place, subscription_id = 'local' WHERE user_id IS NULL\"",
     "preview": "vite preview",
     "reindex": "node scripts/reindex.mjs",
+    "build:rigforge": "vite build -c rigforge/vite.config.mjs",
     "build:iso-retarget": "node scripts/build-iso-retarget.mjs",
     "deploy": "node scripts/check-seller.mjs && npm run build:extensions:site && vite build && wrangler deploy",
     "build:extensions:site": "node extensions/model-optimiser/build-site-downloads.mjs",

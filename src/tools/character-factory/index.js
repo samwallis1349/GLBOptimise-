@@ -8,7 +8,7 @@ export function mount(container) {
   container.innerHTML = `
     <section class="tool-column character-factory-page">
       <iframe class="character-factory-frame" src="${CHARACTER_FACTORY_URL}"
-        title="Asset Bench Character Factory: AI game characters, rigged and animated"
+        title="Asset Bench AI 3D Character Generator: AI game characters, rigged and animated"
         sandbox="allow-scripts allow-same-origin allow-downloads allow-forms allow-modals allow-popups allow-popups-to-escape-sandbox" allow="fullscreen; clipboard-read"></iframe>
     </section>`;
   if (!document.body.classList.contains('is-tool-widget')) container.querySelector('.character-factory-page').prepend(toolStrip('character-factory'));

@@ -50,7 +50,7 @@ async function add(request, env) {
   if (!TYPES.has(image.type)) return json({ error: 'image must be PNG or WebP' }, 400);
   if (image.size > MAX_BYTES) return json({ error: 'image is over 20 MB' }, 413);
   const list = (await readIndex(env)).filter((d) => d.id !== id);
-  if (list.length >= MAX_DESIGNS) return json({ error: `Merch Studio holds ${MAX_DESIGNS} designs; remove one first` }, 409);
+  if (list.length >= MAX_DESIGNS) return json({ error: `Merch Mockup Generator holds ${MAX_DESIGNS} designs; remove one first` }, 409);
   await env.TRIALS.put(FILE + id, await image.arrayBuffer(), { metadata: { type: image.type } });
   const design = { id, name, dimensions: text(meta.dimensions, 40), collection: text(meta.collection, 40) || 'Vault Artist', at: Date.now(), type: image.type };
   await env.TRIALS.put(INDEX, JSON.stringify([design, ...list]));

@@ -40,6 +40,7 @@ import { sellerLine, withSeller } from './seller.js';
 import { bump } from './api/stats.js';
 import { newPlansOn, planEvent } from './accountPlans.js';
 import { EXTENSIONS } from '../src/shared/config/extensions.js';
+import { getDesktopEdition } from '../src/shared/config/desktopCatalog.js';
 import { claimEvent, failEvent, finishEvent } from './stripeEvents.js';
 import { alertOwner, isPastOrder, mailSender, sendMail } from './orderMail.js';
 import { consentLine, consentMeta, NEEDS_TICK, saveConsent } from './consent.js';
@@ -481,6 +482,7 @@ export async function handleCheckout(request, env, toolIds = null, { consent = n
   const needsTool = plan.id === 'tool' || plan.id === 'desktop';
   const tool = needsTool ? url.searchParams.get('tool') : null;
   if (needsTool && (!tool || (toolIds && !toolIds.has(tool)))) return back('pick-a-tool');
+  if (plan.id === 'desktop' && getDesktopEdition(tool)?.status === 'withdrawn') return back('not-on-sale');
   try {
     const lineItem = await lineItemFor(env, plan, tool);
     const from = url.searchParams.get('from');

@@ -61,3 +61,8 @@ scripts/hero/source/rusted-colossus-*.glb
 
 # Draft Assets files, made by scripts/library/build-drafts.mjs
 /library-drafts/
+
+# private: never in the public repository
+my-task.txt
+vault-inbox/
+vault-prints/

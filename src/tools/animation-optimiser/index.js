@@ -717,7 +717,7 @@ function downloadReport() {
   const report = {
     filename: state.file?.name ?? null,
     generatedAt: new Date().toISOString(),
-    generatedBy: 'Asset Bench — Animation Optimiser',
+    generatedBy: 'Asset Bench — Animation Compressor',
     settings: {
       preset: state.preset,
       presetLabel: PRESETS[state.preset]?.label ?? state.preset,

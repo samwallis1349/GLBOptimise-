@@ -82,7 +82,7 @@ export function mount(container) {
   container.innerHTML = `
     <div class="wb-page ab-wb" id="wb-workbench">
       ${wbHeader({
-        title: 'WEAPON BAKER',
+        title: 'WEAPON ATTACH & BAKE',
         subtitle: 'ASSETBENCH.CO.UK · SOCKETS · GRIP TRANSFORM · RAPIER PHYSICS · GLB EXPORT',
         actionId: 'wbHeaderExportBtn',
         actionLabel: 'Bake &amp; Export GLB',

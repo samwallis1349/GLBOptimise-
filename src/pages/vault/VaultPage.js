@@ -353,8 +353,8 @@ function buildAllCatalogItems(studioLiveMap) {
       category: 'Merch',
       categoryLabel: m.kind || 'Merch',
       name: m.name,
-      shortDesc: `${m.kind || 'Merchandise'} — customise colour, scale and garment in 3D Merch Studio.`,
-      longDesc: `Preview ${m.name} on heavyweight tees, hoodies, mugs, caps and posters inside Asset Bench Merch Studio.`,
+      shortDesc: `${m.kind || 'Merchandise'} — customise colour, scale and garment in 3D Merch Mockup Generator.`,
+      longDesc: `Preview ${m.name} on heavyweight tees, hoodies, mugs, caps and posters inside Asset Bench Merch Mockup Generator.`,
       priceNum,
       priceLabel,
       poster,
@@ -443,7 +443,7 @@ function shopExtras() {
       </div>
     </section>
 
-    <!-- 6. Feature Banners: Local Windows Downloads, Robot Lair & Merch Studio -->
+    <!-- 6. Feature Banners: Local Windows Downloads, Robot Lair & Merch Mockup Generator -->
     <section class="ab-banners" aria-label="Desktop downloads and interactive studios">
       <div class="container ab-banners__grid ab-banners__grid--3">
         <a class="ab-fbanner ab-fbanner--desktop" href="/desktop">
@@ -452,9 +452,9 @@ function shopExtras() {
             <img src="${versionedUrl('/thumbnails/iso-scene-builder.webp')}" alt="" loading="lazy" decoding="async" width="600" height="400" />
           </div>
           <div class="ab-fbanner__content">
-            <p class="ab-fbanner__eyebrow">Local Windows Download · £9.99 One-Time</p>
+            <p class="ab-fbanner__eyebrow">Windows Editions</p>
             <h2>AssetBench Desktop — Windows Editions</h2>
-            <p>Install Isometric World Animator directly on Windows 10 &amp; 11 (90.6 MB). 100% local offline processing, native project saving, no monthly subscription.</p>
+            <p>Offline Windows editions are on the way. Already bought one? Download it again with your licence key.</p>
           </div>
           <span class="ab-btn ab-btn--primary ab-fbanner__cta">Browse Windows Apps →</span>
         </a>
@@ -479,10 +479,10 @@ function shopExtras() {
           </div>
           <div class="ab-fbanner__content">
             <p class="ab-fbanner__eyebrow">3D Customiser &amp; Print Studio</p>
-            <h2>Merch Studio — put art on tees, mugs and hoodies</h2>
+            <h2>Merch Mockup Generator — put art on tees, mugs and hoodies</h2>
             <p>Turn Asset Bench artwork or your own image into heavyweight tees, hoodies, caps, totes, mugs and posters in real-time 3D.</p>
           </div>
-          <span class="ab-btn ab-btn--gold-outline ab-fbanner__cta">Browse Merch Studio →</span>
+          <span class="ab-btn ab-btn--gold-outline ab-fbanner__cta">Browse Merch Mockup Generator →</span>
         </a>
       </div>
     </section>

@@ -206,7 +206,7 @@ async function resolveItem(raw, env, liveListings) {
       unitPence: merchPricePence(merch),
       qty,
       nextHref: `/merch-studio?name=${encodeURIComponent(merch.name)}`,
-      nextLabel: 'Customise in Merch Studio →',
+      nextLabel: 'Customise in Merch Mockup Generator →',
     };
   }
 

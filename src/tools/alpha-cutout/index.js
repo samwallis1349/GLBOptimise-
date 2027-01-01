@@ -4,7 +4,7 @@ export function mount(container) {
   const page = document.createElement('section');
   page.className = 'alpha-cutout-page';
   page.innerHTML =
-    '<iframe class="alpha-cutout-frame" src="/tools/alpha-cutout/index.html" title="Asset Bench SpriteSheet Forge — sprite sheet splitter and background remover" sandbox="allow-scripts allow-same-origin allow-downloads allow-forms allow-popups allow-top-navigation-by-user-activation" loading="eager"></iframe>';
+    '<iframe class="alpha-cutout-frame" src="/tools/alpha-cutout/index.html" title="Asset Bench Sprite Sheet Splitter — sprite sheet splitter and background remover" sandbox="allow-scripts allow-same-origin allow-downloads allow-forms allow-popups allow-top-navigation-by-user-activation" loading="eager"></iframe>';
   container.replaceChildren(page);
 
   const onMessage = (event) => {

@@ -9,7 +9,7 @@ export function AssetReportPage() {
 
   page.innerHTML = `
     ${wbHeader({
-      title: 'ASSET REPORT',
+      title: '3D MODEL AUDIT REPORT',
       subtitle: 'ASSETBENCH.CO.UK · BATCH AUDIT · HEALTH SCORES · BUDGETS · CSV / JSON / PDF',
       actionId: 'ar-header-export',
       actionLabel: 'Export Report',
@@ -27,7 +27,7 @@ export function AssetReportPage() {
         { num: 5, label: 'Asset Detail', attrs: 'data-ar-step="detail"' },
         { num: 6, label: 'Export Report', attrs: 'data-ar-step="export"' },
       ],
-      'Asset Report workflow pipeline'
+      '3D Model Audit Report workflow pipeline'
     )}
 
     <div class="ab-wb__notice ar-notice ar-no-print" id="ar-notice" role="status" hidden></div>

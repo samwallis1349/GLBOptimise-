@@ -97,7 +97,7 @@ export const PROJECTS = [
     span: 'regular',
     year: '2026',
     format: 'Game-Ready Isometric Sprites',
-    role: 'Game Art, Prop Design & Asset Pipeline',
+    role: 'Game Art, Prop Design & Batch 3D Optimiser',
     overview:
       'A modular suite of fantasy game assets tailored for isometric and 2.5D game engines. Includes ancient brine-encrusted chests, brass dive lanterns, luminous alchemy vials, and celestial maritime maps.',
     artDirection:

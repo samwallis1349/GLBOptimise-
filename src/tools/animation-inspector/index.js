@@ -615,7 +615,7 @@ function downloadReport() {
   const report = {
     filename: state.file?.name || null,
     generatedAt: new Date().toISOString(),
-    generatedBy: 'Asset Bench — Animation Inspector',
+    generatedBy: 'Asset Bench — GLB & FBX Animation Viewer',
     summary: {
       clipCount: analysis.clipCount,
       totalTracks: analysis.totalTracks,

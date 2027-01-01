@@ -14,7 +14,7 @@ export const RECOMMENDATION_RULES = {
       const dims = matches.map((t) => `${t.width} × ${t.height}`).join(', ');
       return `${matches.length} texture${matches.length === 1 ? ' is' : 's are'} ${dims}. Large textures may be increasing this model's file size.`;
     },
-    action: 'Compress Textures →',
+    action: 'GLB Texture Compressor →',
     route: '/compress-textures',
   },
 
@@ -28,7 +28,7 @@ export const RECOMMENDATION_RULES = {
     description(analysis) {
       return `This model contains ${analysis.geometry.triangleCount.toLocaleString()} triangles. Reducing geometry may improve realtime performance.`;
     },
-    action: 'Reduce Polys →',
+    action: 'Polygon Reducer →',
     route: '/reduce-polys',
   },
 };

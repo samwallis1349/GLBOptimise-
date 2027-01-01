@@ -31,7 +31,7 @@ export function render(container) {
       <p>
         Need a deeper breakdown of target triangle budgets, KTX2 VRAM savings and batch automation? Read our full
         <a href="/guides/ai-models-game-ready">Making AI-generated (Tripo/Meshy) models game-ready</a> guide or run a
-        whole folder of exports together in <a href="/asset-pipeline">Asset Pipeline</a>.
+        whole folder of exports together in <a href="/asset-pipeline">Batch 3D Optimiser</a>.
       </p>
     </div>
   `;

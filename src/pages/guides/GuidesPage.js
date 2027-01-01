@@ -159,8 +159,8 @@ function renderIndex() {
       <div>
         <h1 class="tool-page__title">3D &amp; Game Asset Guides</h1>
         <p class="tool-page__description">
-          Practical, factual guides covering our newest and most popular tools — quad retopology in RetopoLab, merging &amp;
-          animating GLBs, ColouringStudio, VectorForge, PBR texture swapping, animation retargeting, shrinking GLBs, and
+          Practical, factual guides covering our newest and most popular tools — quad retopology in Auto Retopology, merging &amp;
+          animating GLBs, Colouring Page Maker, Image to SVG Converter, PBR texture swapping, animation retargeting, shrinking GLBs, and
           isometric sprite workflows.
         </p>
       </div>

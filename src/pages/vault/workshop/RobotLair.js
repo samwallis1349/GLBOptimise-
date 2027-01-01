@@ -76,7 +76,7 @@ const ARM_SPAN = ARM_META.span || 340;
 const TICK = 50; // ms
 const SPEED = 105; // room px per second along the floor
 const PREVIEW_MS = 12000;
-const COLOURING_MS = 16000; // a typical ColouringStudio round trip; progress holds at 75% until the page is back
+const COLOURING_MS = 16000; // a typical Colouring Page Maker round trip; progress holds at 75% until the page is back
 const SCROLL_POP_MS = 650; // scroll pops up above the easel
 const SCROLL_CAST_MS = 950; // scroll is cast in an arc from easel -> conveyor start
 const BELT_RIDE_MS = 2200; // animated conveyor belt carries the scroll to the robot arm
@@ -496,8 +496,8 @@ export function mountRobotLair(host, { onOrder = () => {} } = {}) {
       </div>
       <div class="sws-lair__free-body">
       <div class="sws-lair__engine" role="group" aria-label="Which AI makes the page" hidden>
-        <button type="button" class="sws-lair__eng" data-engine="free" aria-pressed="true" title="ColouringStudio's free AI">Free AI</button>
-        <button type="button" class="sws-lair__eng is-pro" data-engine="pro" aria-pressed="false" title="ColouringStudio's Pro AI (OpenAI) - free here in the lair">★ Pro AI · free</button>
+        <button type="button" class="sws-lair__eng" data-engine="free" aria-pressed="true" title="Colouring Page Maker's free AI">Free AI</button>
+        <button type="button" class="sws-lair__eng is-pro" data-engine="pro" aria-pressed="false" title="Colouring Page Maker's Pro AI (OpenAI) - free here in the lair">★ Pro AI · free</button>
         <button type="button" class="sws-lair__eng is-claude" data-engine="claude" aria-pressed="false" title="Claude looks at your picture and draws the colouring page as SVG line art - free here in the lair">✳ Claude</button>
         <a class="sws-lair__eng-link" href="/pricing" hidden>Get a licence →</a>
       </div>
@@ -506,14 +506,14 @@ export function mountRobotLair(host, { onOrder = () => {} } = {}) {
         <img class="sws-lair__drop-thumb" alt="" hidden>
         <span class="sws-lair__drop-txt">Drop an image or 3D model for a <em>free</em> 5-colour action scene + colouring page (.zip)</span>
       </label>
-      <div class="sws-lair__modes" role="group" aria-label="5-Colour Action + ColouringStudio">
-        <button type="button" class="sws-lair__pipe-btn is-astra sws-lair__gold-btn sws-lair__fg-plaque" data-free-action aria-pressed="true" title="5-Colour Action Studio: Astra plans a 5-colour graphic-novel action scene, GPT Image 2.6 Sunburst draws it, locked to exact 5 colours + ColouringStudio ZIP">
+      <div class="sws-lair__modes" role="group" aria-label="5-Colour Action + Colouring Page Maker">
+        <button type="button" class="sws-lair__pipe-btn is-astra sws-lair__gold-btn sws-lair__fg-plaque" data-free-action aria-pressed="true" title="5-Colour Action Studio: Astra plans a 5-colour graphic-novel action scene, GPT Image 2.6 Sunburst draws it, locked to exact 5 colours + Colouring Page Maker ZIP">
           <i class="sws-lair__fg-bolt is-tl" aria-hidden="true"></i>
           <i class="sws-lair__fg-bolt is-tr" aria-hidden="true"></i>
           <i class="sws-lair__fg-bolt is-bl" aria-hidden="true"></i>
           <i class="sws-lair__fg-bolt is-br" aria-hidden="true"></i>
           <svg class="sws-lair__fg-star" viewBox="0 0 24 24" aria-hidden="true"><polygon points="12,2 14.9,8.6 22,9.3 16.6,14 18.2,21 12,17.3 5.8,21 7.4,14 2,9.3 9.1,8.6" fill="url(#fgStarGrad)" stroke="#78350f" stroke-width="1.3"/><defs><linearGradient id="fgStarGrad" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="#fffbeb"/><stop offset="50%" stop-color="#f59e0b"/><stop offset="100%" stop-color="#b45309"/></linearGradient></defs></svg>
-          <span class="sws-lair__fg-plaque-txt">5-Colour Action +<br>ColouringStudio</span>
+          <span class="sws-lair__fg-plaque-txt">5-Colour Action +<br>Colouring Page Maker</span>
           <svg class="sws-lair__fg-star" viewBox="0 0 24 24" aria-hidden="true"><polygon points="12,2 14.9,8.6 22,9.3 16.6,14 18.2,21 12,17.3 5.8,21 7.4,14 2,9.3 9.1,8.6" fill="url(#fgStarGrad)" stroke="#78350f" stroke-width="1.3"/></svg>
         </button>
       </div>
@@ -578,7 +578,7 @@ export function mountRobotLair(host, { onOrder = () => {} } = {}) {
     panel.classList.toggle('is-collapsed', collapsed);
     btn.setAttribute('aria-expanded', String(!collapsed));
     btn.textContent = id === 'free' ? (collapsed ? '+' : '✕') : (collapsed ? '▸' : '▾');
-    const label = id === 'studio' ? 'ColouringStudio' : 'Free Gift';
+    const label = id === 'studio' ? 'Colouring Page Maker' : 'Free Gift';
     btn.title = collapsed ? `Expand ${label}` : `Collapse ${label}`;
     btn.setAttribute('aria-label', btn.title);
     lairCollapsed[id] = collapsed;
@@ -797,7 +797,7 @@ export function mountRobotLair(host, { onOrder = () => {} } = {}) {
     fd.append('image', img, 'artwork.jpg');
     // user, 5 Dec 2026: Astra plans the page, GPT Image 2.6 Sunburst draws it; the Worker falls back to the free AI
     fd.append('engine', 'astra');
-    fd.append('look', 'colour8'); // 🎨 a full-colour 8-colour action scene, traced by ColouringStudio below
+    fd.append('look', 'colour8'); // 🎨 a full-colour 8-colour action scene, traced by Colouring Page Maker below
     const lk = licenceKey();
     if (lk) fd.append('license_key', lk);
     pipeStep('in', 'done');
@@ -936,9 +936,9 @@ export function mountRobotLair(host, { onOrder = () => {} } = {}) {
     srcImg.setAttribute('href', srcUrl);
     colourImg.removeAttribute('href');
     freeEl.classList.add('is-busy');
-    say(provider === 'claude' ? 'The lair agent is taking it to Claude to draw…' : pro ? 'The lair agent is taking it to ColouringStudio ★ Pro…' : 'The lair agent is taking it to ColouringStudio…');
+    say(provider === 'claude' ? 'The lair agent is taking it to Claude to draw…' : pro ? 'The lair agent is taking it to Colouring Page Maker ★ Pro…' : 'The lair agent is taking it to Colouring Page Maker…');
     begin({ kind: 'colouring', name: '5-Colour Action Pack', image: srcUrl, ms: COLOURING_MS, phase: 'sending' });
-    logPush('🤖 Agent → ColouringStudio', '#a855f7');
+    logPush('🤖 Agent → Colouring Page Maker', '#a855f7');
     const mine = job;
     try {
       // one trip to ColouringStudio; Pro goes to OpenAI (free in the lair, paid from the site's balance)
@@ -962,7 +962,7 @@ export function mountRobotLair(host, { onOrder = () => {} } = {}) {
         }
         const res = await fetch('/api/ai/colouring-page', { method: 'POST', body: fd });
         const data = await res.json().catch(() => ({}));
-        if (!res.ok || !data.ok || !data.image) throw new Error(data.error || `ColouringStudio could not make it (${res.status})`);
+        if (!res.ok || !data.ok || !data.image) throw new Error(data.error || `Colouring Page Maker could not make it (${res.status})`);
         return data;
       };
       let data;
@@ -998,16 +998,16 @@ export function mountRobotLair(host, { onOrder = () => {} } = {}) {
       easelUrl = URL.createObjectURL(colourCopyBlob);
       job.easelImage = easelUrl;
 
-      say('Running colour scene through our ColouringStudio tool…');
-      logPush('🖍 → ColouringStudio tool', '#a855f7');
+      say('Running colour scene through our Colouring Page Maker tool…');
+      logPush('🖍 → Colouring Page Maker tool', '#a855f7');
       const { pngBlob: colouringPngBlob, svg: colouringSvg, via: colouringVia } = await colouringToolConvert(canvas, {
         title: 'AssetBench 5-Colour Action Colouring Page',
         style: 'scene',
         licenseKey: key || licenceKey(),
       });
       if (job !== mine) return;
-      if (!colouringPngBlob) throw new Error('ColouringStudio could not render the colouring page');
-      logPush(colouringVia === 'colouring-tool' ? '✓ ColouringStudio tool done' : '✓ ColouringStudio outlines done', '#34d399');
+      if (!colouringPngBlob) throw new Error('Colouring Page Maker could not render the colouring page');
+      logPush(colouringVia === 'colouring-tool' ? '✓ Colouring Page Maker tool done' : '✓ Colouring Page Maker outlines done', '#34d399');
 
       say('Packaging ZIP (colour copy + colouring page)…');
       const zipBlob = await buildActionPackZip({ colourBlob: colourCopyBlob, colouringPngBlob, colouringSvg, colourCount: 5 });
@@ -1040,7 +1040,7 @@ export function mountRobotLair(host, { onOrder = () => {} } = {}) {
       say('Scroll cast to conveyor belt — arm shelving…');
     } catch (err) {
       if (job !== mine) return;
-      logPush('✗ ColouringStudio: try again', '#ff4d4d');
+      logPush('✗ Colouring Page Maker: try again', '#ff4d4d');
       say(String(err.message || err).slice(0, 80), true);
       job = null;
       parcel.setAttribute('visibility', 'hidden');

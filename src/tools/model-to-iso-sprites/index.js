@@ -12,7 +12,7 @@ import { toolStrip } from '../../shared/components/ToolIdentity.js';
 export function mount(container) {
   const page = document.createElement('section');
   page.className = 'tool-column model-to-iso-sprites-page'; // 22 Nov: content column + name strip
-  page.innerHTML = '<iframe class="model-to-iso-sprites-frame" src="/tools/model-to-iso-sprites/index.html" title="Model → Isometric Sprites" sandbox="allow-scripts allow-same-origin allow-downloads" loading="eager"></iframe>';
+  page.innerHTML = '<iframe class="model-to-iso-sprites-frame" src="/tools/model-to-iso-sprites/index.html" title="3D to Isometric Sprites" sandbox="allow-scripts allow-same-origin allow-downloads" loading="eager"></iframe>';
   const frame = page.querySelector('iframe');
   page.prepend(toolStrip('model-to-iso-sprites'));
 

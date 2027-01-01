@@ -90,7 +90,7 @@ export const STATIC_PAGES = [
   {
     path: '/tripo-to-game-ready',
     name: 'Make Tripo Models Game-Ready',
-    title: `Make Tripo AI Models Game-Ready — Reduce Polys & Textures | ${SITE_NAME}`,
+    title: `Make Tripo AI Models Game-Ready — Polygon Reducer & Textures | ${SITE_NAME}`,
     description:
       'Take a Tripo AI model from text or image prompt to game-ready: check it against phone, VR and web budgets, cut triangles, compress textures to KTX2 and add LODs, all in your browser.',
     changefreq: 'monthly',
@@ -117,7 +117,7 @@ export const STATIC_PAGES = [
     path: '/shop',
     name: 'Shop',
     title: `Shop — 30° Isometric Game Maps, 3D Models & Sprite Packs | ${SITE_NAME}`,
-    description: 'Shop Asset Bench: 30° true isometric edgeless game map packs (ready to animate, dark doorways, lights off), rigged 3D character kits for Unity/Unreal/Godot, free colouring pages & Merch Studio.',
+    description: 'Shop Asset Bench: 30° true isometric edgeless game map packs (ready to animate, dark doorways, lights off), rigged 3D character kits for Unity/Unreal/Godot, free colouring pages & Merch Mockup Generator.',
     changefreq: 'daily',
     priority: '0.9',
   },

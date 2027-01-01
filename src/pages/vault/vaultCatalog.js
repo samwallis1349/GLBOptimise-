@@ -431,7 +431,7 @@ export const ASSETS = [
     tagline: 'Our signature Neon Bot studio robot — 33.7k tris, 47 bones, 25 animations including Samba Dance.',
     badges: ['Game-Ready', '33.7k Tris', 'Free Showcase'],
     hook: 'AssetBench’s own rigged & animated Neon Bot studio robot — 33,730 triangles, 1 draw call, 47 humanoid bones, and 25 ready-to-play clips (Samba Dance, Idle, Walk, Run, Tactical Move, Jump, Combat, Victory & Poses).',
-    description: 'BenchBot is AssetBench’s official rigged and animated 3D mascot, game-ready at 33,730 triangles (6.17 MB universal GLB with crisp 1024 px PBR maps) and 25 embedded animation clips on a 47-bone humanoid skeleton. Drop straight into Three.js, Unity, Unreal Engine, Godot, or Model → Isometric Sprites.',
+    description: 'BenchBot is AssetBench’s official rigged and animated 3D mascot, game-ready at 33,730 triangles (6.17 MB universal GLB with crisp 1024 px PBR maps) and 25 embedded animation clips on a 47-bone humanoid skeleton. Drop straight into Three.js, Unity, Unreal Engine, Godot, or 3D to Isometric Sprites.',
     clips: ['Samba Dance', 'Idle', 'Walk', 'Run', 'Tactical Walk', 'Tactical Run', 'Jump', '360 Power Spin Jump', 'Melee Attack', 'Hit Reaction', 'Special Ability', 'Air Squat', 'Fast Stair Climb', 'Rope Hang Idle', 'Rope Swing Land', 'Rope Backflip', 'Open Door', 'Agree', 'Head Shake', 'Victory', 'Death', 'Pose Rest', 'Pose Fist', 'Pose PenGrip', 'Pose Point'],
     tags: ['benchbot', 'neon-bot', 'robot', 'mascot', 'character', 'rigged', 'animated', 'samba-dance', 'sci-fi', 'game-ready', 'glb'],
     specs: { triangles: 33730, bones: 47, height: '1.90 m tall', textures: '1024 px PBR (PNG Normal/MR + JPEG Albedo)', formats: 'GLB (Universal Game-Ready · 6.17 MB)' },

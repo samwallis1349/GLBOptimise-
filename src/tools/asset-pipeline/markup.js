@@ -5,7 +5,7 @@ export function pageMarkup() {
   return `
   <div class="ap-page ab-wb" id="ap-workbench">
     ${wbHeader({
-      title: 'ASSET PIPELINE',
+      title: 'BATCH 3D OPTIMISER',
       subtitle: 'ASSETBENCH.CO.UK · BATCH GLB · SIMPLIFY · KTX2 · LODS · ZIP',
       actionId: 'ap-header-export',
       actionLabel: 'Download ZIP',
@@ -22,7 +22,7 @@ export function pageMarkup() {
         { num: 4, label: 'Preview & Run', attrs: 'role="tab" data-tab="preview" aria-selected="false"' },
         { num: 5, label: 'Export ZIP', attrs: 'data-ap-step="export"' },
       ],
-      'Asset Pipeline workflow',
+      'Batch 3D Optimiser workflow',
       'ap-tabs'
     )}
 

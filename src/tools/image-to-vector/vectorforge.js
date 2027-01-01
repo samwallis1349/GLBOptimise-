@@ -95,7 +95,7 @@ export function mountVectorForge(container) {
     <input id="vf-file-input" type="file" accept=".png,.jpg,.jpeg,.webp,.svg,image/png,image/jpeg,image/webp,image/svg+xml" hidden />
 
     ${wbHeader({
-      title: 'VECTORFORGE',
+      title: 'IMAGE TO SVG CONVERTER',
       subtitle: 'ASSETBENCH.CO.UK · OKLAB QUANTIZE · BÉZIER TRACE · LAYERS · EXPORT',
       actionId: 'vf-header-export',
       actionLabel: 'Export SVG',
@@ -112,7 +112,7 @@ export function mountVectorForge(container) {
         { num: 4, label: 'Compare Split', attrs: 'data-wb-step="compare"' },
         { num: 5, label: 'Export Vector', attrs: 'data-wb-step="export"' },
       ],
-      'VectorForge pipeline',
+      'Image to SVG Converter pipeline',
     )}
 
     <!-- SLIM PROGRESS BAR -->

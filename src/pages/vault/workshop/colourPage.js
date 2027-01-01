@@ -334,7 +334,7 @@ export async function colouringToolConvert(canvas, { title = 'Colouring page', s
 
   // Primary path: run the finished colour scene through our ColouringStudio tool (/api/ai/colouring-page)
   try {
-    onProgress?.({ stage: 'tool', percent: 25, message: 'Sending colour scene to ColouringStudio tool…' });
+    onProgress?.({ stage: 'tool', percent: 25, message: 'Sending colour scene to Colouring Page Maker tool…' });
     const sc = Math.min(1, 1024 / Math.max(canvas.width, canvas.height));
     const aw = Math.max(512, Math.min(1024, Math.round((canvas.width * sc) / 16) * 16));
     const ah = Math.max(512, Math.min(1024, Math.round((canvas.height * sc) / 16) * 16));
@@ -387,15 +387,15 @@ export function colouringStudio(canvas, { title = 'Colouring page', outW = canva
     const rgba = majority(wg.getImageData(0, 0, ww, wh).data, ww, wh, 2);
     const worker = new Worker('/tools/line-studio/colouring-worker.js');
     const done = (fn, v) => { worker.terminate(); fn(v); };
-    const timer = setTimeout(() => done(reject, new Error('ColouringStudio took too long')), 120000);
+    const timer = setTimeout(() => done(reject, new Error('Colouring Page Maker took too long')), 120000);
     worker.onmessage = (ev) => {
       const m = ev.data || {};
       if (m.type === 'progress') { onProgress?.(m); return; }
       clearTimeout(timer);
       if (m.type === 'done' && m.svg) done(resolve, m.svg);
-      else done(reject, new Error(m.message || 'ColouringStudio could not trace it'));
+      else done(reject, new Error(m.message || 'Colouring Page Maker could not trace it'));
     };
-    worker.onerror = (e) => { clearTimeout(timer); done(reject, new Error(e.message || 'ColouringStudio could not start')); };
+    worker.onerror = (e) => { clearTimeout(timer); done(reject, new Error(e.message || 'Colouring Page Maker could not start')); };
     worker.postMessage({
       jobId: 1, rgba: rgba.buffer, workWidth: ww, workHeight: wh, outputWidth: outW, outputHeight: outH, title,
       settings: { edgeAccuracy: 50, lineWeight: 1.1, backgroundMode: 'keep', exportBgColor: '#ffffff' },

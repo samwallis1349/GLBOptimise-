@@ -10,7 +10,7 @@ export function animationOptimiserMarkup() {
   return `
     <div class="ao-page ab-wb" id="ao-workbench">
       ${wbHeader({
-        title: 'ANIMATION OPTIMISER',
+        title: 'ANIMATION COMPRESSOR',
         subtitle: 'ASSETBENCH.CO.UK · PRUNE · RESAMPLE · A/B COMPARE · EXPORT',
         actionId: 'ao-header-export',
         actionLabel: 'Export GLB',
@@ -25,7 +25,7 @@ export function animationOptimiserMarkup() {
         { num: 3, label: 'Optimise Keys', attrs: 'data-wb-step="run"' },
         { num: 4, label: 'A/B Compare', attrs: 'data-wb-step="compare"' },
         { num: 5, label: 'Export GLB', attrs: 'data-wb-step="export"' },
-      ], 'Animation Optimiser pipeline')}
+      ], 'Animation Compressor pipeline')}
 
       <div class="ab-wb__notice hidden" id="ao-notice" role="alert">
         ${wbIcon(WB_ICONS.alert)}
@@ -116,7 +116,7 @@ export function animationOptimiserMarkup() {
         <!-- ======================== CENTER 3D VIEWPORT ======================== -->
         <main class="ab-wb__stage ao-stage-panel"
               data-layout-editable data-layout-lock-children
-              data-layout-id="ao-stage-panel" data-layout-name="Animation Optimiser Viewport">
+              data-layout-id="ao-stage-panel" data-layout-name="Animation Compressor Viewport">
           <div class="ab-wb__drop ao-dropzone" id="ao-dropzone" tabindex="0" role="button" aria-label="Upload an animated 3D model">
             ${wbIcon(WB_ICONS.upload)}
             <p class="ab-wb__drop-title">Drag &amp; drop your animated 3D model</p>

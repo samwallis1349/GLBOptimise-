@@ -14,12 +14,12 @@ export function mount(container) {
 
   container.innerHTML = `
     <section class="agro-page">
-      <h1 class="visually-hidden">AI Game-Ready Optimiser</h1>
+      <h1 class="visually-hidden">AI Model Optimiser</h1>
       <div class="agro-frame-wrap">
         <iframe
           class="agro-frame"
           src="${src}"
-          title="Asset Bench AI Game-Ready Optimiser — one-click 3D model optimisation for Web, Mobile, VR, Desktop & AR"
+          title="Asset Bench AI Model Optimiser — one-click 3D model optimisation for Web, Mobile, VR, Desktop & AR"
           sandbox="allow-scripts allow-same-origin allow-downloads allow-forms allow-popups allow-popups-to-escape-sandbox"
           allow="fullscreen"
           loading="eager"

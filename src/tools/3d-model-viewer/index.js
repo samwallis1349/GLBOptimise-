@@ -201,7 +201,7 @@ export function mount(container) {
           </div>
           <div class="mv-links">
             <a class="ab-wb__btn ab-wb__btn--block" href="/inspect-glb">Deep GLB Inspector →</a>
-            <a class="ab-wb__btn ab-wb__btn--block" href="/reduce-polys">Reduce Polys &amp; LODs →</a>
+            <a class="ab-wb__btn ab-wb__btn--block" href="/reduce-polys">Polygon Reducer &amp; LODs →</a>
             <a class="ab-wb__btn ab-wb__btn--block" href="/thumbnail-maker">Render Studio Thumbnail →</a>
           </div>
         </div>

@@ -9,7 +9,7 @@ import './ktx2-texture-encoder.css';
 export function mount(container) {
   const page = document.createElement('section');
   page.className = 'tool-column ktx2-encoder-page'; // 22 Nov: the content column, as a card like every tool
-  page.innerHTML = '<iframe class="ktx2-encoder-frame" src="/tools/ktx2-texture-encoder/index.html" title="KTX2 Texture Encoder" sandbox="allow-scripts allow-same-origin allow-downloads allow-top-navigation-by-user-activation" allow="clipboard-write" loading="eager"></iframe>';
+  page.innerHTML = '<iframe class="ktx2-encoder-frame" src="/tools/ktx2-texture-encoder/index.html" title="PNG to KTX2 Converter" sandbox="allow-scripts allow-same-origin allow-downloads allow-top-navigation-by-user-activation" allow="clipboard-write" loading="eager"></iframe>';
   const frame = page.querySelector('iframe');
 
   const onMessage = (event) => {

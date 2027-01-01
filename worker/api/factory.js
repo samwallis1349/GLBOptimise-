@@ -119,7 +119,7 @@ export async function onFactoryPaid(env, session) {
     found = true;
     if (Number(session.amount_subtotal ?? session.amount_total) >= order.pence) markPaid(j, order, session);
   });
-  if (!job) throw new Error('Character Factory job is busy or gone'); // Stripe retries
+  if (!job) throw new Error('AI 3D Character Generator job is busy or gone'); // Stripe retries
   if (!found) return;
   if (session.livemode && env.TRIALS) {
     const sale = { productId: 'factory', source: 'stripe', cents: Number(session.amount_total), currency: String(session.currency || 'gbp').toUpperCase(), createdAt: new Date().toISOString() };
@@ -128,7 +128,7 @@ export async function onFactoryPaid(env, session) {
   const to = session.customer_details?.email;
   const mailed = `factory:mailed:${session.id}`;
   if (!to || !env.TRIALS || (await env.TRIALS.get(mailed))) return;
-  if (!await sendOrderEmail(env, { session, to, names: [`Character Factory: ${job.name}`], path: '/character-factory', note: 'Sign in to open it. If a step fails you can run it again or have your money back from the tool, or reply to this email.' })) console.error('factory email refused:', session.id);
+  if (!await sendOrderEmail(env, { session, to, names: [`AI 3D Character Generator: ${job.name}`], path: '/character-factory', note: 'Sign in to open it. If a step fails you can run it again or have your money back from the tool, or reply to this email.' })) console.error('factory email refused:', session.id);
   await env.TRIALS.put(mailed, '1', { expirationTtl: 30 * 86400 });
 }
 
@@ -257,8 +257,8 @@ export async function advanceFactoryJobs(env) {
 function paidPage(request) {
   const cancelled = new URL(request.url).searchParams.has('cancelled');
   const title = cancelled ? 'Payment cancelled' : 'Paid: thank you';
-  const text = cancelled ? 'Nothing was charged. You can close this tab.' : 'Go back to the Character Factory tab: it starts by itself. You can close this tab.';
-  return new Response(`<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${title} · Asset Bench</title><style>body{font-family:system-ui,sans-serif;background:#0b0b09;color:#f5f2eb;display:grid;place-items:center;min-height:100vh;margin:0;text-align:center;padding:24px}a{color:#ffc53d}</style></head><body><main><h1>${title}</h1><p>${text}</p><p><a href="/character-factory">Open the Character Factory</a></p></main></body></html>`,
+  const text = cancelled ? 'Nothing was charged. You can close this tab.' : 'Go back to the AI 3D Character Generator tab: it starts by itself. You can close this tab.';
+  return new Response(`<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${title} · Asset Bench</title><style>body{font-family:system-ui,sans-serif;background:#0b0b09;color:#f5f2eb;display:grid;place-items:center;min-height:100vh;margin:0;text-align:center;padding:24px}a{color:#ffc53d}</style></head><body><main><h1>${title}</h1><p>${text}</p><p><a href="/character-factory">Open the AI 3D Character Generator</a></p></main></body></html>`,
     { headers: { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-store', 'X-Robots-Tag': 'noindex' } });
 }
 
@@ -309,7 +309,7 @@ export async function handleFactory(request, env) {
     try {
       if (image) await env.PACKS.put(fileKey(job.id, 'input'), image);
       const pack = kind === 'model' ? FACTORY_MODEL : FACTORY_PACKS[tier];
-      url = await newCheckout(request, env, job, tier, pack.pence, `Asset Bench Character Factory: ${pack.name}`, user);
+      url = await newCheckout(request, env, job, tier, pack.pence, `Asset Bench AI 3D Character Generator: ${pack.name}`, user);
     } catch (e) {
       console.error('factory checkout failed:', e.message);
       return reply({ ok: false, message: 'The payment page didn’t open. You haven’t been charged.' }, 502);
@@ -348,7 +348,7 @@ export async function handleFactory(request, env) {
     if (busy) return reply({ ok: false, message: busy }, 429);
     let url;
     const done = await withJob(env, id, async (job) => {
-      url = await newCheckout(request, env, job, 'game_ready', FACTORY_PACKS.game_ready.upgradePence, 'Asset Bench Character Factory: upgrade to Game Ready', user);
+      url = await newCheckout(request, env, job, 'game_ready', FACTORY_PACKS.game_ready.upgradePence, 'Asset Bench AI 3D Character Generator: upgrade to Game Ready', user);
     }).catch((e) => { console.error('factory upgrade failed:', e.message); return null; });
     return done ? reply({ ok: true, url }) : reply({ ok: false, message: 'The payment page didn’t open. You haven’t been charged.' }, 502);
   }

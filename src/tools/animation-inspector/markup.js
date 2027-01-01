@@ -4,7 +4,7 @@ export function animationInspectorMarkup() {
   return `
     <div class="ai-page ab-wb" id="ai-workbench">
       ${wbHeader({
-        title: 'ANIMATION INSPECTOR',
+        title: 'GLB & FBX ANIMATION VIEWER',
         subtitle: 'ASSETBENCH.CO.UK · CLIPS · PLAYBACK · CURVES · LOOP CHECKS',
         actionId: 'ai-header-open',
         actionLabel: 'Load GLB',
@@ -20,7 +20,7 @@ export function animationInspectorMarkup() {
           { num: 4, label: 'Curve Editor', attrs: 'data-wb-step="curves"' },
           { num: 5, label: 'Export Report', attrs: 'data-wb-step="export"' },
         ],
-        'Animation Inspector pipeline'
+        'GLB & FBX Animation Viewer pipeline'
       )}
 
       <div class="ab-wb__notice hidden" id="ai-notice" role="alert">
@@ -85,7 +85,7 @@ export function animationInspectorMarkup() {
         <!-- ======================== CENTER 3D VIEWPORT ======================== -->
         <main class="ab-wb__stage ai-stage-panel"
               data-layout-editable data-layout-lock-children
-              data-layout-id="ai-stage-panel" data-layout-name="Animation Inspector Viewport">
+              data-layout-id="ai-stage-panel" data-layout-name="GLB & FBX Animation Viewer Viewport">
           <div class="ab-wb__drop ai-dropzone" id="ai-dropzone" tabindex="0" role="button" aria-label="Upload an animated 3D model">
             ${wbIcon(WB_ICONS.upload)}
             <p class="ab-wb__drop-title">Drag &amp; drop your animated 3D model</p>

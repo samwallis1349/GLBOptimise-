@@ -451,7 +451,7 @@ async function saveImage() {
   panel(imgB, w + 12, 'B', slots.b);
   g.fillStyle = '#6f6c65';
   g.font = '400 13px Inter, system-ui, sans-serif';
-  g.fillText('Asset Bench · Asset Compare', canvas.width - 190, canvas.height - 12);
+  g.fillText('Asset Bench · Compare 3D Models', canvas.width - 190, canvas.height - 12);
   canvas.toBlob((blob) => {
     if (!blob) return showStatus('Couldn’t create the image.', 'error');
     downloadBlob(blob, `compare_${baseName(slots.a.asset.name)}_vs_${baseName(slots.b.asset.name)}.png`);

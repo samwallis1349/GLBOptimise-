@@ -55,7 +55,7 @@ export async function documentToFbx(doc, { creator = 'Asset Bench (assetbench.co
     const image = converted || texture.getImage();
     if (converted) notes.add('WebP textures were converted to PNG, which FBX apps can read.');
     if (!image || !/image\/(png|jpeg)/.test(mime)) {
-      notes.add(`${mime || 'Unknown'} textures can't go in an FBX, so they were left out. Convert them to PNG or JPEG first (Compress Textures can).`);
+      notes.add(`${mime || 'Unknown'} textures can't go in an FBX, so they were left out. Convert them to PNG or JPEG first (GLB Texture Compressor can).`);
       textureIndex.set(texture, null);
       return null;
     }

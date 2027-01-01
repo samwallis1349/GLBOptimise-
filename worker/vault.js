@@ -314,7 +314,7 @@ async function renderLiveShopSeoHtml(env, request, slug, { title, description, k
     <p><strong>${escHtml(priceLabel)}</strong> — ${escHtml(description)}</p>
     <img src="${escHtml(fullImage)}" alt="${escHtml(title)}" />
     ${specs.length ? `<h2>Specifications</h2><ul>${specs.map(([k, v]) => `<li><strong>${escHtml(k)}:</strong> ${escHtml(v)}</li>`).join('')}</ul>` : ''}
-    ${isMap ? `<p>Turn your own 3D characters into matching 30° isometric &amp; pixel art sprites with <a href="/model-to-iso-sprites">Model &rarr; Isometric Sprites</a>, or animate water &amp; lights in <a href="/isometric-world-animator">Isometric World Animator</a>.</p>` : ''}
+    ${isMap ? `<p>Turn your own 3D characters into matching 30° isometric &amp; pixel art sprites with <a href="/model-to-iso-sprites">Model &rarr; Isometric Sprites</a>.</p>` : ''}
     ${tags.length ? `<p>Tags: ${tags.map(escHtml).join(', ')}</p>` : ''}
     <p><a href="/shop">Browse all 30° Isometric Game Maps on Asset Bench Shop</a></p>
   </main></div>`;

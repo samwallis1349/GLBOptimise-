@@ -363,7 +363,7 @@ export async function pipelineCheckout(request, env) {
             unit_amount: PIPELINE_RUN_PENCE,
             product_data: {
               name: 'Asset Bench Premium Pipeline (one run)',
-              description: 'Meshy remake in T-pose, remesh, auto-rig and animations for one model, in the AI Game-Ready Optimiser.',
+              description: 'Meshy remake in T-pose, remesh, auto-rig and animations for one model, in the AI Model Optimiser.',
             },
           },
         },
@@ -414,7 +414,7 @@ export async function pipelinePaidPage(request) {
   const title = cancelled ? 'Payment cancelled' : 'Paid: thank you';
   const text = cancelled
     ? 'Nothing was charged. You can close this tab and go back to the optimiser.'
-    : 'Go back to the AI Game-Ready Optimiser tab: your premium pipeline run starts by itself. You can close this tab.';
+    : 'Go back to the AI Model Optimiser tab: your premium pipeline run starts by itself. You can close this tab.';
   const html = `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${title} · Asset Bench</title>
 <style>body{font-family:system-ui,-apple-system,sans-serif;background:#FAF8F5;color:#231F2B;display:grid;place-items:center;min-height:100vh;margin:0}main{max-width:460px;background:#fff;border:1px solid #E6E0D6;border-radius:16px;padding:32px;text-align:center}h1{font-size:22px;margin:0 0 10px}p{color:#5C5668;line-height:1.5}button{margin-top:12px;padding:10px 18px;border-radius:10px;border:1px solid #E6E0D6;background:#231F2B;color:#fff;font-weight:600;cursor:pointer}</style></head>
 <body><main><h1>${title}</h1><p>${text}</p><button onclick="window.close()">Close this tab</button></main></body></html>`;

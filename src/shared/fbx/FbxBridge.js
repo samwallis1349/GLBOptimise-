@@ -78,7 +78,7 @@ export function FbxBridge(tool, container) {
     return transfer;
   }
 
-  const fail = (err) => say(`Couldn't convert that model: ${err?.message || err}. Try Convert Files, or export it as GLB from your 3D app.`, 'bad');
+  const fail = (err) => say(`Couldn't convert that model: ${err?.message || err}. Try 3D Model Converter, or export it as GLB from your 3D app.`, 'bad');
 
   // Picker: hold the change event, swap the files, replay it.
   container.addEventListener('change', async (event) => {

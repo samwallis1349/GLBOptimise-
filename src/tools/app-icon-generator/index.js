@@ -191,11 +191,11 @@ export function mount(container) {
   const workbench = document.createElement('section');
   workbench.className = 'aig-wb ab-wb';
   workbench.id = 'aig-workbench';
-  workbench.setAttribute('aria-label', 'Icon Generator Studio');
+  workbench.setAttribute('aria-label', 'App Icon Generator Studio');
 
   workbench.innerHTML = `
     ${wbHeader({
-      title: 'ICON GENERATOR',
+      title: 'APP ICON GENERATOR',
       subtitle: 'ASSETBENCH.CO.UK · ALPHA CUTOUT · AI PROMPT · APPLE SPEC · XCODE & ANDROID',
       actionId: 'aig-header-export',
       actionLabel: 'Export Icon',
@@ -211,7 +211,7 @@ export function mount(container) {
         { num: 4, label: 'Style & FX', attrs: 'data-wb-step="effects" data-tab-id="effects"' },
         { num: 5, label: 'Export Pack', attrs: 'data-wb-step="export"' },
       ],
-      'Icon Generator workflow pipeline',
+      'App Icon Generator workflow pipeline',
     )}
 
     <div class="ab-wb__body">

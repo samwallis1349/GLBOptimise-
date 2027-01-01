@@ -116,7 +116,7 @@ export function mount(container) {
         addFiles([file], { autoOptimise: true });
       })
       .catch((err) => {
-        console.warn('[Optimise GLB demo] Could not load sample:', err);
+        console.warn('[GLB Compressor demo] Could not load sample:', err);
         if (progressPanel) progressPanel.classList.add('hidden');
       });
   }
@@ -309,7 +309,7 @@ function initOptimiseButton() {
       console.error('[AssetBench] optimisation error', err);
     } finally {
       btn.disabled = false;
-      label.textContent = 'Optimise GLB';
+      label.textContent = 'GLB Compressor';
       setTimeout(() => progressPanel.classList.add('hidden'), 1200);
     }
   }

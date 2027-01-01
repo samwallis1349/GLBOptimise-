@@ -297,7 +297,7 @@ export function analysePhysics(analysis) {
       severity: 'warning',
       title: 'No dedicated colliders found',
       detail: `None of the ${visualNodes.length} mesh node${visualNodes.length === 1 ? '' : 's'} have UCX_/COL_/-col collider proxies or glTF physics extensions. Game engines will fall back to expensive trimesh or auto-box colliders.`,
-      action: { tool: 'optimise-glb', label: 'Generate colliders in Optimise GLB' },
+      action: { tool: 'optimise-glb', label: 'Generate colliders in GLB Compressor' },
     });
   } else if (missingColliders.length > 0) {
     issues.push({

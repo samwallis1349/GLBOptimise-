@@ -400,7 +400,7 @@ function renderStatic(container, root, a) {
               : `<button type="button" class="vmp-paladin-cta vsm__cta" data-add-basket-buy>🛒 Add to basket · £${price}</button>`}
           ${(isFree || buy) && !(src && !src.listed) ? `<button type="button" class="vsm__basket-btn" data-add-basket>Add to basket</button>` : ''}
         </div>
-        <p class="vsm__small">${src ? `Asset Bench didn’t make this model. ${src.listed ? 'We made this smaller web version of the original.' : `We converted the original from ${esc(src.format ?? 'FBX')} to GLB, with its textures inside the file. It opens in Blender, Godot, Unreal and three.js; Unity needs a glTF importer.`}` : 'Game-ready: drops into Unity, Unreal, Godot, Blender, Visual Studio and three.js.'} Need an FBX? <a href="/convert-files">Convert Files</a> turns the GLB into one.</p>
+        <p class="vsm__small">${src ? `Asset Bench didn’t make this model. ${src.listed ? 'We made this smaller web version of the original.' : `We converted the original from ${esc(src.format ?? 'FBX')} to GLB, with its textures inside the file. It opens in Blender, Godot, Unreal and three.js; Unity needs a glTF importer.`}` : 'Game-ready: drops into Unity, Unreal, Godot, Blender, Visual Studio and three.js.'} Need an FBX? <a href="/convert-files">3D Model Converter</a> turns the GLB into one.</p>
       </aside>
     </section>
     ${views.length ? `<section class="container vsm-views"><h2>Turnaround</h2><div class="vsm-views__grid">${views.map((id) => `
@@ -583,7 +583,7 @@ export function render(container, params = {}) {
             : buy
               ? 'One-off payment via Stripe — the complete ZIP downloads straight after checkout.'
               : 'One-off payment via Stripe basket checkout — instant ZIP download after payment.'}
-          Need an FBX or extra motions? Try <a href="/convert-files">Convert Files</a> or <a href="/fbx-retarget-animation">FBX Retarget Animation</a>.
+          Need an FBX or extra motions? Try <a href="/convert-files">3D Model Converter</a> or <a href="/fbx-retarget-animation">FBX Retarget Animation</a>.
         </p>
       </aside>
     </section>

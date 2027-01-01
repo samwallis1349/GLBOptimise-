@@ -61,7 +61,7 @@ export function toJson(items, target) {
   const summary = summarise(items, target);
   return JSON.stringify(
     {
-      generator: 'Asset Bench · Asset Report',
+      generator: 'Asset Bench · 3D Model Audit Report',
       generatedAt: new Date().toISOString(),
       target,
       summary: {

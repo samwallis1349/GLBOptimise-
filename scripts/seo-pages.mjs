@@ -27,6 +27,7 @@ import { toolGuideMarkup } from '../src/shared/components/ToolGuide.js';
 import { engineNotesMarkup } from '../src/shared/config/game2d.js';
 import { TRIPO_GUIDE_PATH, tripoStepsMarkup } from '../src/shared/config/tripo.js';
 import { PLANS_LINE } from '../src/shared/config/pricing.js';
+import { FACTORY_PACKS } from '../src/shared/config/factory.js';
 import { setVaultModels } from '../src/shared/config/seo.js';
 import { ASSETS, MERCH, PACKS, CATEGORIES as VAULT_CATEGORIES } from '../src/pages/vault/vaultCatalog.js';
 import { SHOP_PRODUCTS } from '../src/shared/config/shopProducts.js';
@@ -90,8 +91,13 @@ function setToolJsonLd(html, tool, seo) {
     description: seo.description,
     url: seo.url,
     image: seo.image,
-    ...(tool.keywords?.length ? { keywords: tool.keywords.join(', ') } : {}),
-    offers: site.offers,
+    ...(tool.searchTerm ? { alternateName: tool.searchTerm } : {}),
+    ...(tool.keywords?.length ? { keywords: [tool.searchTerm, ...tool.keywords].filter(Boolean).join(', ') } : {}),
+    ...(tool.features?.length ? { featureList: tool.features.map((f) => f.label).join(', ') } : {}),
+    // The Character Factory is sold per character, outside the free plan
+    offers: tool.id === 'character-factory'
+      ? Object.values(FACTORY_PACKS).map((p) => ({ '@type': 'Offer', price: (p.pence / 100).toFixed(2), priceCurrency: 'GBP' }))
+      : site.offers,
     isPartOf: { '@type': 'WebSite', name: SITE_NAME, url: `${SITE_URL}/` },
   };
   // "<" escaped so a description can never close the script tag.
@@ -116,6 +122,12 @@ function faqJsonLd(tool) {
       acceptedAnswer: { '@type': 'Answer', text: f.a },
     })),
   };
+}
+
+/** Where the page sits: Home > Tools > this tool. */
+function crumbJsonLd(tool, seo) {
+  const items = [['Home', `${SITE_URL}/`], ['Tools', `${SITE_URL}/tools`], [tool.name, seo.url]];
+  return { '@context': 'https://schema.org', '@type': 'BreadcrumbList', itemListElement: items.map(([name, item], i) => ({ '@type': 'ListItem', position: i + 1, name, item })) };
 }
 
 /** Static page modules that export `render(container)` without CSS side-effect imports. */
@@ -173,7 +185,7 @@ function renderVaultIndexHtml(liveMaps = []) {
     .join('');
   return `<section>
     <h1>Asset Bench Shop — 30° Isometric Game Map Packs, 3D Models &amp; Sprite Assets</h1>
-    <p>Download strict 30° true isometric edgeless game map packs (ready to animate — dark doorways, lights off for animation), rigged 3D character kits with Mixamo animations for Unity, Unreal Engine 5, Godot 4, Blender and Three.js, free printable colouring pages, and 3D Merch Studio mockups.</p>
+    <p>Download strict 30° true isometric edgeless game map packs (ready to animate — dark doorways, lights off for animation), rigged 3D character kits with Mixamo animations for Unity, Unreal Engine 5, Godot 4, Blender and Three.js, free printable colouring pages, and 3D Merch Mockup Generator mockups.</p>
     ${mapList ? `<h2>30° True Isometric Game Map Packs (${liveMaps.length} Packs)</h2><ul>${mapList}</ul>` : ''}
     <h2>3D Rigged &amp; Static Models</h2>
     <ul>${modelList}</ul>
@@ -181,7 +193,7 @@ function renderVaultIndexHtml(liveMaps = []) {
     <ul>${packList}</ul>
     <h2>Categories</h2>
     <ul>${catList}</ul>
-    <p>Need matching character sprites for your isometric maps? Try <a href="/model-to-iso-sprites">Model &rarr; Isometric Sprites</a> or animate maps with live water &amp; lighting in <a href="/isometric-world-animator">Isometric World Animator</a>. Explore <a href="/tools">all browser tools</a> or read our <a href="/guides">3D &amp; game asset guides</a>.</p>
+    <p>Need matching character sprites for your isometric maps? Try <a href="/model-to-iso-sprites">Model &rarr; Isometric Sprites</a>. Explore <a href="/tools">all browser tools</a> or read our <a href="/guides">3D &amp; game asset guides</a>.</p>
   </section>`;
 }
 
@@ -196,7 +208,7 @@ function renderStaticModelHtml(model) {
     <h2>Specifications</h2>
     <ul><li>Triangles: ${tris}</li><li>Textures: ${esc(s.textures || 'PBR')}</li><li>Format: ${esc(s.formats || 'GLB')}</li><li>Rig: none (static model)</li><li>Licence: ${esc(s.licenceTerms || 'Commercial use, royalty-free')}</li></ul>
     <h2>Using it in your engine</h2>
-    <p>Import the GLB into Unity (with glTFast), Unreal Engine 5 (glTF importer), Godot 4, Blender or three.js. Need FBX? <a href="/convert-files">Convert Files</a> turns the GLB into one in your browser, and <a href="/reduce-polys">Reduce Polys</a> lowers the triangle count further for mobile.</p>
+    <p>Import the GLB into Unity (with glTFast), Unreal Engine 5 (glTF importer), Godot 4, Blender or three.js. Need FBX? <a href="/convert-files">3D Model Converter</a> turns the GLB into one in your browser, and <a href="/reduce-polys">Polygon Reducer</a> lowers the triangle count further for mobile.</p>
     ${model.tags?.length ? `<p>Tags: ${model.tags.map(esc).join(', ')}</p>` : ''}
     <p><a href="/vault">Browse the Asset Bench Vault</a></p>
   </article>`;
@@ -242,7 +254,7 @@ function renderVaultModelHtml(model) {
     </ul>
     <h2>How to use ${esc(model.name)} in Unity, Unreal Engine, Godot &amp; Three.js</h2>
     <p>${importSteps}</p>
-    <p>Before shipping to mobile or standalone VR, you can inspect the skeleton in <a href="/rig-inspector">Rig Inspector</a>, preview or trim animation curves in <a href="/animation-inspector">Animation Inspector</a>, attach custom hand weapons in <a href="/palm-bake">Weapon Bake</a>, or compress textures for phones in <a href="/compress-textures">Compress Textures</a>.</p>
+    <p>Before shipping to mobile or standalone VR, you can inspect the skeleton in <a href="/rig-inspector">3D Rig Checker</a>, preview or trim animation curves in <a href="/animation-inspector">GLB & FBX Animation Viewer</a>, attach custom hand weapons in <a href="/palm-bake">Weapon Attach & Bake</a>, or compress textures for phones in <a href="/compress-textures">GLB Texture Compressor</a>.</p>
     <h2>Licence</h2>
     <p>${esc(specs.licenceTerms || 'Commercial and non-commercial use in unlimited games, apps, films and renders — royalty-free with no attribution required. You may modify the character for your projects, but you may not resell or redistribute the raw asset files on their own.')}</p>
     <p><a href="/vault">Back to Asset Bench Vault</a> · <a href="/tools">Explore 3D optimisation tools</a></p>
@@ -477,6 +489,8 @@ export function renderPage(indexHtml, path, preRendered = null) {
   }
   if (tool) {
     html = setToolJsonLd(html, tool, seo);
+    const crumbs = JSON.stringify(crumbJsonLd(tool, seo), null, 2).replace(/</g, '\\u003c');
+    html = html.replace('</head>', () => `    <script type="application/ld+json">\n${crumbs}\n    </script>\n  </head>`);
     const faq = faqJsonLd(tool);
     if (faq) {
       // "<" escaped so a description can never close the script tag.

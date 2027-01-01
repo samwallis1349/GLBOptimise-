@@ -135,9 +135,9 @@ export function render(container) {
   }
 
   function renderGrid() {
-    const list = activeCat === 'all' ? editions : editions.filter((e) => e.category === activeCat);
+    const list = activeCat === 'all' ? editions.filter((e) => e.status !== 'withdrawn') : editions.filter((e) => e.category === activeCat && e.status !== 'withdrawn');
     grid.innerHTML = list.map(cardHtml).join('');
-    const readyList = editions.filter((e) => e.status === 'available');
+    const readyList = editions.filter((e) => e.status === 'available' || e.status === 'withdrawn'); // buyers still download
     dlSelect.innerHTML = readyList.length
       ? readyList.map((e) => `<option value="${esc(e.toolId)}">${esc(e.desktopName)} — Windows Edition (v${esc(e.version)})</option>`).join('')
       : '<option value="iso-scene-builder">Isometric World Animator — Windows Edition</option>';

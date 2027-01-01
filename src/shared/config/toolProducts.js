@@ -55,6 +55,7 @@ export const TOOL_PRODUCTS = {
   retopolab: { productId: null, checkoutUrl: null }, // free (4 Dec 2026)
   'fbx-retarget-animation': { productId: null, checkoutUrl: null },
   'character-equipment-animator': { productId: null, checkoutUrl: null },
+  rigforge: { productId: null, checkoutUrl: null },
   'small-physics-engine': { productId: null, checkoutUrl: null },
   'ai-game-ready-optimiser': { productId: null, checkoutUrl: null },
 };

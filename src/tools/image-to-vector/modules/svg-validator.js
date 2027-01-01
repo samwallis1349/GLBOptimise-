@@ -41,7 +41,7 @@ export function validateSvg(svgText) {
 
   // 2. Reject embedded raster images
   if (/<image\b/i.test(trimmed) || /data:image\/(png|jpeg|jpg|webp)/i.test(trimmed)) {
-    errors.push('SVG contains an embedded raster image; VectorForge only exports genuine vector paths.');
+    errors.push('SVG contains an embedded raster image; Image to SVG Converter only exports genuine vector paths.');
   }
 
   // 3. Check real <path> geometry

@@ -108,7 +108,7 @@ export function SampleModel(tool, container) {
     const handoff = await takeHandoff();
     if (!handoff) return false;
     feed([handoff.file]);
-    const from = handoff.sourceToolId === 'optimise-glb' ? ' from Optimise GLB' : '';
+    const from = handoff.sourceToolId === 'optimise-glb' ? ' from GLB Compressor' : '';
     text.innerHTML = `<strong>Loaded ${escapeHtml(handoff.file.name)}${from}</strong><span class="sample-model__more">. Drop another to replace it.</span>`;
     return true;
   };

@@ -122,7 +122,7 @@ function renderColouringPage(container, item) {
             <a class="vlt-btn vlt-btn--gold" href="${esc(zipHref)}" download="${esc(item.id)}-pack.zip">⬇ Download Free Pack (.zip)</a>
             <button type="button" class="vlt-btn vlt-btn--ghost" data-add-basket>Add to basket</button>
           </div>
-          <p class="shp-item__hint">Want to turn your own image into a colouring page? Open <a href="/colouring-studio">ColouringStudio →</a></p>
+          <p class="shp-item__hint">Want to turn your own image into a colouring page? Open <a href="/colouring-studio">Colouring Page Maker →</a></p>
         </aside>
       </div>
     </div>
@@ -214,7 +214,7 @@ function renderMapPage(container, item) {
             <img class="shp-map-tool-ad__thumb" src="/thumbnails/model-to-iso-sprites.webp" alt="Model to Isometric Sprites tool" loading="lazy" />
             <div class="shp-map-tool-ad__body">
               <span class="shp-map-tool-ad__kicker">Matching Tool · 30° Iso Sprites</span>
-              <strong>Model → Isometric Sprites</strong>
+              <strong>3D to Isometric Sprites</strong>
               <p>Turn your 3D GLB/FBX characters into matching 30° isometric, pixel art &amp; chibi sprites for this map.</p>
               <span class="shp-map-tool-ad__cta">Open free in browser →</span>
             </div>
@@ -455,14 +455,14 @@ function renderMerchProduct(container, m) {
           </div>
           <h1>${esc(m.name)}</h1>
           <div class="shp-item__price">${esc(priceLabel)}</div>
-          ${m.description ? `<p class="shp-item__desc">${esc(m.description)}</p>` : `<p class="shp-item__desc">Preview this Asset Bench design on tees, hoodies, caps, totes, mugs and posters in the 3D Merch Studio.</p>`}
+          ${m.description ? `<p class="shp-item__desc">${esc(m.description)}</p>` : `<p class="shp-item__desc">Preview this Asset Bench design on tees, hoodies, caps, totes, mugs and posters in the 3D Merch Mockup Generator.</p>`}
           <dl class="shp-item__specs">
             <div><dt>Type</dt><dd>${esc(m.kind || 'Merchandise')}</dd></div>
-            <div><dt>Customiser</dt><dd>3D Merch Studio (colour, scale &amp; garment swap)</dd></div>
+            <div><dt>Customiser</dt><dd>3D Merch Mockup Generator (colour, scale &amp; garment swap)</dd></div>
             ${m.vectorSvg ? `<div><dt>Artwork</dt><dd>Crisp vector SVG master</dd></div>` : ''}
           </dl>
           <div class="shp-item__actions">
-            <a class="vlt-btn vlt-btn--gold" href="${esc(studioHref)}">👕 Open in Merch Studio →</a>
+            <a class="vlt-btn vlt-btn--gold" href="${esc(studioHref)}">👕 Open in Merch Mockup Generator →</a>
             <button type="button" class="vlt-btn vlt-btn--ghost" data-add-basket>Add to basket</button>
           </div>
         </aside>
@@ -850,7 +850,7 @@ function renderCharacterKit(container, item) {
             <button type="button" class="vlt-btn vlt-btn--ghost" data-add-basket>Add to basket</button>
           </div>
           ${payMethodsHtml('sws-paymethods')}
-          <p class="shp-item__hint">Want to add even more moves? Drop any ${esc(unit)}'s FBX into <a href="/fbx-retarget-animation">FBX Retarget Animation →</a> or inspect clips in <a href="/animation-inspector">Animation Inspector →</a></p>
+          <p class="shp-item__hint">Want to add even more moves? Drop any ${esc(unit)}'s FBX into <a href="/fbx-retarget-animation">FBX Retarget Animation →</a> or inspect clips in <a href="/animation-inspector">GLB & FBX Animation Viewer →</a></p>
         </aside>
       </div>
     </div>

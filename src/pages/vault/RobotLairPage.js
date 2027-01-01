@@ -22,7 +22,7 @@ export function render(container) {
         </div>
         <div class="shp-subhero__acts">
           <a class="vlt-btn vlt-btn--gold" href="/shop?tab=studio">Browse Studio Orders →</a>
-          <a class="vlt-btn vlt-btn--ghost" href="/merch-studio">Merch Studio</a>
+          <a class="vlt-btn vlt-btn--ghost" href="/merch-studio">Merch Mockup Generator</a>
         </div>
       </div>
     </section>

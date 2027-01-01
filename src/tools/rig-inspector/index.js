@@ -458,7 +458,7 @@ function downloadReport() {
   const report = {
     filename: state.file?.name || null,
     generatedAt: new Date().toISOString(),
-    generatedBy: 'Asset Bench — Rig Inspector',
+    generatedBy: 'Asset Bench — 3D Rig Checker',
     summary: {
       skinCount: analysis.skinCount,
       totalJoints: analysis.totalJoints,

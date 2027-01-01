@@ -12,7 +12,7 @@ import { toolStrip } from '../../shared/components/ToolIdentity.js';
 export function mount(container) {
   const page = document.createElement('section');
   page.className = 'tool-column character-workshop-page'; // 22 Nov: content column + name strip
-  page.innerHTML = '<iframe class="character-workshop-frame" src="/tools/character-workshop/index.html" title="Character Workshop" sandbox="allow-scripts allow-same-origin allow-downloads" loading="eager"></iframe>';
+  page.innerHTML = '<iframe class="character-workshop-frame" src="/tools/character-workshop/index.html" title="3D Character Previewer" sandbox="allow-scripts allow-same-origin allow-downloads" loading="eager"></iframe>';
   const frame = page.querySelector('iframe');
   page.prepend(toolStrip('character-workshop'));
 

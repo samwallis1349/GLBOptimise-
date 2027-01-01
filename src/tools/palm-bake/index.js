@@ -15,7 +15,7 @@ export function mount(container) {
         <iframe
           class="pb-frame"
           src="/tools/palm-bake/index.html"
-          title="Asset Bench Weapon Bake — attach props to bone sockets and bake a GLB"
+          title="Asset Bench Weapon Attach & Bake — attach props to bone sockets and bake a GLB"
           sandbox="allow-scripts allow-same-origin allow-downloads allow-forms"
           allow="fullscreen"
         ></iframe>

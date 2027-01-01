@@ -52,7 +52,7 @@ const TOOL_META = {
   'asset-report': { group: 'convert', does: 'Audit a folder, export CSV report.', keywords: 'audit report csv folder qa' },
   'mobile-ready-checker': { group: 'convert', does: 'Check if your model runs smoothly on phones & Quest.', keywords: 'mobile phone quest vr performance budget check' },
 
-  'character-factory': { group: 'animate', does: 'AI character from a picture or words, rigged and animated.', badge: 'From £3', keywords: 'character maker rig animate sprites pixel gif ai meshy' },
+  'character-factory': { group: 'animate', does: 'AI character from a picture or words, rigged and animated.', badge: 'From £2', keywords: 'character maker rig animate sprites pixel gif ai meshy' },
   'fbx-retarget-animation': { group: 'animate', does: 'Put Mixamo moves onto any rigged character.', badge: 'Popular', keywords: 'mixamo bvh vrm retarget skeleton rig animate' },
   'character-equipment-animator': { group: 'animate', does: 'Attach and animate weapons, shields & gear.', keywords: 'equip weapon gear shield sword character' },
   'rig-inspector': { group: 'animate', does: 'Check bones, hierarchy and skin weights.', keywords: 'rig bones skeleton weights armature inspect' },
@@ -61,6 +61,7 @@ const TOOL_META = {
   'palm-bake': { group: 'animate', does: 'Bake weapons & props directly onto hand bones.', keywords: 'weapon bake hand bone attach prop' },
 
   'glb-builder': { group: 'scenes', does: 'Merge, arrange and animate models with floor decals.', badge: 'Top pick', keywords: 'merge combine arrange scene decals animate benchbot' },
+  rigforge: { group: 'animate', does: 'Rig a small character: joints, weights, test, export.', badge: 'New', keywords: 'auto rig skeleton skinning weights t-pose a-pose humanoid' },
   'small-physics-engine': { group: 'animate', does: 'Test ragdolls, gravity and game-engine colliders.', badge: 'New', keywords: 'physics collider ragdoll rapier unity unreal godot' },
   'model-splitter': { group: 'scenes', does: 'Split a multi-part model into separate GLBs.', keywords: 'split separate parts meshes extract' },
   'texture-rewrapper': { group: 'scenes', does: 'Swap and rewrap PBR materials.', keywords: 'pbr materials textures swap rewrap' },

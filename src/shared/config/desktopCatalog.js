@@ -35,7 +35,7 @@ export const DESKTOP_EDITIONS = [
     desktopName: 'Isometric World Animator',
     editionTitle: 'Isometric World Animator — Windows Edition',
     category: 'animation',
-    status: 'available',
+    status: 'withdrawn', // 1 Jan 2027 (user): off sale; licence holders can still download and activate
     version: '1.0.0',
     downloadSize: '90.6 MB',
     fileName: 'AssetBench-Isometric-World-Animator-Setup-1.0.0.exe',
