@@ -120,7 +120,7 @@ export async function createMeshyTextTo3D(params: MeshyTextTo3DParams): Promise<
         }
       : {
           mode: 'preview',
-          prompt: `${params.prompt}. Neutral T-pose, symmetrical limbs, full body standing character ready for 3D skeletal rigging, no weapons held in hands.`,
+          prompt: `${params.prompt}. Neutral T-pose or A-pose, symmetrical limbs, full body standing character ready for 3D skeletal rigging, fitted clothing, no weapons, no bags or backpacks, no large gowns or long capes.`,
           art_style: styleMap[params.artStyle || 'Stylised 3D'] || 'sculpture',
           ai_model: 'meshy-6-lite',
           topology: 'quad',

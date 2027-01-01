@@ -116,6 +116,19 @@ export async function createBenchBotScene(host, { url, retopoUrl, phone = false,
   const motes = dust(phone ? 90 : 240);
   scene.add(base.group, motes);
 
+  // the glow on the wall, the rim lights and the dust take the theme's colour; with no theme picked they stay gold
+  function tint() {
+    const html = document.documentElement;
+    const hex = html.dataset.scheme ? getComputedStyle(html).getPropertyValue('--sc-btn').trim() : '';
+    const c = /^#[0-9a-f]{6}$/i.test(hex) ? [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16) / 255) : null;
+    post.uniforms.wall.value.set(...(c ? c.map((v) => v * 0.085) : [0.092, 0.068, 0.038]));
+    rimL.color.set(c ? hex : '#ffa040'); rimR.color.set(c ? hex : '#ffb055');
+    motes.material.uniforms.tint.value.set(...(c ?? [1.0, 0.68, 0.32]));
+  }
+  tint();
+  const themes = new MutationObserver(tint);
+  themes.observe(document.documentElement, { attributes: true, attributeFilter: ['data-scheme'] });
+
   /* ---------- State and camera ---------- */
   const state = { az: 0, el: 0, dist: 5, x: 0, y: 1, z: 0, light: 0.8, rim: 0.8, sweep: 0, plinth: 1, hush: 1, finish: 3, raw: 3, seam: 0, bones: 0, bonesOn: 0, move: 0, box: 0, aperture: 0, lines: 0, unscrew: 0 };
   const limbs = LIMBS.map(() => ({ apart: 0 }));
@@ -186,6 +199,7 @@ export async function createBenchBotScene(host, { url, retopoUrl, phone = false,
   canvas.addEventListener('webglcontextlost', lost);
   function dispose() {
     canvas.removeEventListener('webglcontextlost', lost);
+    themes.disconnect();
     mixer.stopAllAction();
     scene.traverse((o) => { o.geometry?.dispose(); o.material?.dispose?.(); });
     ['map', 'normalMap', 'roughnessMap', 'metalnessMap', 'emissiveMap', 'aoMap'].forEach((n) => material[n]?.dispose());

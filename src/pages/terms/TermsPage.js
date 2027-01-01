@@ -77,6 +77,7 @@ export function render(container) {
         <li>AI features send the picture, text or model details you submit to our server and to the AI company that makes the result.</li>
         <li>The Cloud API sends the files you submit to our server, which returns the result and doesn’t keep them.</li>
         <li>“Send to Meshy” in a tool sends your model, or pictures of it, to Meshy.</li>
+        <li>The Character Factory sends your picture or description to Meshy, and we store the finished files with your account.</li>
         <li>Shop orders and game listings send us the pictures and details you submit, and we store them.</li>
       </ul>
       <p>The <a href="/privacy">privacy page</a> says who receives what and how long it’s kept.</p>
@@ -115,7 +116,7 @@ export function render(container) {
       <p>
         These are sold separately and aren’t part of the pass${PRO_ON_SALE ? ' or Pro' : ''}: browser extensions, the Cloud API
         (${FREE_ALLOWANCES.cloudApiOpsFree} free operations a month), Windows editions, Pro AI images, premium
-        pipeline runs and the Shop.
+        pipeline runs, the Character Factory and the Shop.
       </p>
 
       <h2 id="keys">Existing keys and purchases</h2>

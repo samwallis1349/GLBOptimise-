@@ -18,6 +18,7 @@
 import { allowed, clearSessionCookies, currentSession, fromOurSite, reply, settings, withCookies } from './auth.js';
 import { cancelAndRefund, confirmCheckout, forgetPlans, planOf, plansOnSale, refundOffer, renewingSubscription, startCheckout } from './accountPlans.js';
 import { allowance, forgetExports } from './exports.js';
+import { deleteFactoryJobs } from './api/factory.js';
 import { STRIPE_PLANS, sha256, stripe } from './stripe.js';
 import { accountData, activity, marketing, purchases, revealKey, setMarketing } from './accountSections.js';
 
@@ -32,6 +33,7 @@ async function licencesOf(env, userId) {
 /** Removes the account itself; the caller has made sure no plan is left on it. */
 export async function handleAccountDeletion(env, cfg, user) {
   await forgetExports(env, cfg, user);
+  if (env.PACKS) await deleteFactoryJobs(env, user.id); // their characters and files
   await env.DB.batch([
     env.DB.prepare('DELETE FROM sessions WHERE user_id = ?1').bind(user.id),
     env.DB.prepare('DELETE FROM identities WHERE user_id = ?1').bind(user.id),

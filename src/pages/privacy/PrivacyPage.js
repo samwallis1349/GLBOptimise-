@@ -195,6 +195,11 @@ export function render(container) {
         handles it under its own policy.
       </p>
       <p>
+        <strong>Character Factory:</strong> your description or picture goes to our server and to Meshy, which makes the model.
+        We keep what you asked for and the finished files with your account until you delete them or your account. Anything
+        started but not paid for is deleted after about two days.
+      </p>
+      <p>
         Your browser still talks to servers to load the site itself, to sign in and check exports and licences, and, for some
         tools, to download code libraries and fonts. Those are described below.
       </p>
@@ -412,7 +417,7 @@ export function render(container) {
         <li><strong>Stripe:</strong> takes payment for one-time licences, subscriptions, Shop orders and packs, and issues receipts (${ext('https://stripe.com/privacy', 'privacy policy')}).</li>
         <li><strong>OpenAI:</strong> processes image and prompt inputs only when you explicitly run an OpenAI-powered AI feature (such as Pro AI colouring or Robot Lair Sunburst) (${ext('https://openai.com/policies/privacy-policy', 'privacy policy')}).</li>
         <li><strong>Anthropic:</strong> processes image and prompt inputs only when you explicitly run a Claude-powered AI feature (${ext('https://www.anthropic.com/legal/privacy', 'privacy policy')}).</li>
-        <li><strong>Meshy:</strong> remakes, rigs and animates a model only when you press “Send to Meshy” in the AI Game-Ready Optimiser (${ext('https://www.meshy.ai/privacy-policy', 'privacy policy')}).</li>
+        <li><strong>Meshy:</strong> remakes, rigs and animates a model only when you press “Send to Meshy” in the AI Game-Ready Optimiser, or pay to make something in the Character Factory (${ext('https://www.meshy.ai/privacy-policy', 'privacy policy')}).</li>
         <li><strong>Resend:</strong> delivers sign-in links, and emails about orders, licence keys and plans (${ext('https://resend.com/legal/privacy-policy', 'privacy policy')}).</li>
         <li><strong>PayPal:</strong> processes optional donations (${ext('https://www.paypal.com/uk/legalhub/privacy-full', 'privacy statement')}).</li>
         <li><strong>jsDelivr</strong> and <strong>Google Fonts</strong>: deliver code libraries and fonts used by some tools.</li>

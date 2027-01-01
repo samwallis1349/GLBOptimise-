@@ -52,6 +52,7 @@ const TOOL_META = {
   'asset-report': { group: 'convert', does: 'Audit a folder, export CSV report.', keywords: 'audit report csv folder qa' },
   'mobile-ready-checker': { group: 'convert', does: 'Check if your model runs smoothly on phones & Quest.', keywords: 'mobile phone quest vr performance budget check' },
 
+  'character-factory': { group: 'animate', does: 'AI character from a picture or words, rigged and animated.', badge: 'From £3', keywords: 'character maker rig animate sprites pixel gif ai meshy' },
   'fbx-retarget-animation': { group: 'animate', does: 'Put Mixamo moves onto any rigged character.', badge: 'Popular', keywords: 'mixamo bvh vrm retarget skeleton rig animate' },
   'character-equipment-animator': { group: 'animate', does: 'Attach and animate weapons, shields & gear.', keywords: 'equip weapon gear shield sword character' },
   'rig-inspector': { group: 'animate', does: 'Check bones, hierarchy and skin weights.', keywords: 'rig bones skeleton weights armature inspect' },

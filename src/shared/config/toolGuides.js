@@ -429,29 +429,28 @@ export const TOOL_GUIDES = {
     ],
   },
   'character-factory': {
-    heading: 'How to make a rigged game character for free',
+    heading: 'How to make a rigged, animated game character',
     intro: [
-      'Character Factory makes a simple rigged character in your browser. Words, a picture or the colour swatches set its colours, and six styles change its look. It is one shared body, not an AI model of your picture.',
-      'You can also play with BenchBot, the Asset Bench robot, and download him with his animations.',
+      'Character Factory turns a picture or a description into a 3D character with AI, rigs it and animates it. The Standard Model tab makes single objects such as props and furniture.',
     ],
-    stepTitles: ['Make a character', 'Pick an animation', 'Download it'],
+    stepTitles: ['Describe it', 'Choose a pack and pay', 'Download it'],
     steps: [
-      'Describe a character, add a picture, or press Surprise me. Change any colour afterwards.',
-      'Play the eight animations. Idle, walk and run can be downloaded; the others are a preview.',
-      'Save a rigged GLB, pixel or isometric sprite sheets, a GIF, or everything in one ZIP.',
+      'Sign in, then add a picture or type a description. A character standing in a T-pose or A-pose with empty hands works best.',
+      'Choose Starter (£3) or Game Ready (£12), tick the box and pay. Making it takes a few minutes; you can close the page and come back.',
+      'Watch it move, then download the files or everything in one ZIP.',
     ],
     faqs: [
       {
-        q: 'Is it really free?',
-        a: 'Yes. There is no sign-in and no download limit.',
+        q: 'What do I get?',
+        a: 'Starter: a rigged character with idle, walk and run, as GLB. Game Ready: eight animations, GLB and FBX, pixel and isometric sprite sheets and GIFs. A Starter character can be upgraded for £9 within 3 days.',
+      },
+      {
+        q: 'What if it fails?',
+        a: 'Run the failed step again at no charge, or take your money back from the same screen.',
       },
       {
         q: 'Is my picture uploaded?',
-        a: 'No. Its colours are read in your browser and the picture never leaves your device.',
-      },
-      {
-        q: 'What is in the GLB?',
-        a: 'A character with a real skeleton and three clips named Idle, Walk and Run, ready for Three.js, Godot, Blender or Unity and Unreal through their glTF importers.',
+        a: 'Yes. It goes to our server and to Meshy, which makes the model. See the privacy page.',
       },
     ],
   },

@@ -10,6 +10,7 @@ export const CONSENT = {
   pass: 'Start my pass as soon as I’ve paid. If I cancel within 14 days, I’ll get a refund for any days I haven’t used.',
   download: 'Make my downloads available as soon as I’ve paid. I understand that I lose my 14-day right to cancel once they’re available.',
   key: 'Give me my licence key as soon as I’ve paid. I understand that I lose my 14-day right to cancel once I have it.',
+  factory: 'Start making it as soon as I’ve paid. I understand that I lose my 14-day right to cancel once it has started.',
   run: 'Let me start my run as soon as I’ve paid. I understand that I lose my 14-day right to cancel once the run starts.',
   order: 'Start making my order as soon as I’ve paid. I understand that I lose my 14-day right to cancel once my files are available.',
 };
@@ -19,6 +20,7 @@ export const CONSENT_CONFIRMED = {
   pass: 'you asked us to start your pass straight away. If you cancel within 14 days of buying it, we’ll refund any days you haven’t used',
   download: 'you asked us to make your downloads available straight away, and accepted that you lose your 14-day right to cancel once they’re available',
   key: 'you asked us to give you your licence key straight away, and accepted that you lose your 14-day right to cancel once you have it',
+  factory: 'you asked us to start making it straight away, and accepted that you lose your 14-day right to cancel once it has started',
   run: 'you asked to be able to start your run straight away, and accepted that you lose your 14-day right to cancel once the run starts',
   order: 'you asked us to start making your order straight away, and accepted that you lose your 14-day right to cancel once your files are available',
 };

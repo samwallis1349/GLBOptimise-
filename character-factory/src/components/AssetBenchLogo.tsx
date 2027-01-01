@@ -15,13 +15,13 @@ export const AssetBenchLogo: React.FC<AssetBenchLogoProps> = ({
 }) => {
   const boxCls =
     size === 'sm'
-      ? 'w-8 h-8 rounded-lg'
-      : 'w-10 h-10 rounded-xl';
+      ? 'w-9 h-9 rounded-[10px]'
+      : 'w-11 h-11 rounded-[12px]';
 
   return (
     <div className="flex items-center gap-2.5 shrink-0">
       <div
-        className={`${boxCls} bg-gradient-to-br from-amber-400/25 to-amber-600/10 border border-amber-400/55 flex items-center justify-center overflow-hidden shadow-[0_0_18px_rgba(245,184,52,0.3)] shrink-0`}
+        className={`${boxCls} bg-[#090807] border border-amber-400/45 flex items-center justify-center overflow-hidden shadow-[0_0_20px_rgba(245,176,36,0.34)] shrink-0`}
       >
         {logoUrl ? (
           <img
@@ -31,24 +31,11 @@ export const AssetBenchLogo: React.FC<AssetBenchLogoProps> = ({
             referrerPolicy="no-referrer"
           />
         ) : (
-          <svg
-            viewBox="0 0 32 32"
-            className={size === 'sm' ? 'w-5 h-5' : 'w-6 h-6'}
-            fill="none"
-            aria-hidden="true"
-          >
-            <path
-              d="M16 3L27.5 9.6V22.4L16 29L4.5 22.4V9.6L16 3Z"
-              stroke="#FFD15C"
-              strokeWidth="2.2"
-              fill="rgba(245,184,52,0.18)"
-            />
-            <path
-              d="M16 3V16M16 16L27.5 9.6M16 16L4.5 9.6M16 16V29"
-              stroke="#F5B834"
-              strokeWidth="1.8"
-            />
-          </svg>
+          <img
+            src="/assetbench-logo.svg"
+            alt="AssetBench Logo"
+            className="w-full h-full object-cover"
+          />
         )}
       </div>
       {showWordmark && (

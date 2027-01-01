@@ -37,14 +37,14 @@ export function render(container) {
   // Hero first, so a visitor sees what Asset Bench is before anything else; the Vault strip follows it
   // (14 Nov, user: "un jumble the top of our homepage"). The share bar is hidden on this page (is-home).
   document.body.classList.add('is-home');
-  // 22 Dec 2026 redesign: the bench hero, then finding a tool (browser, chooser), the shop, the ranked grids, and the
+  // 22 Dec 2026 redesign: the bench hero, then finding a tool (browser, chooser), the ranked grids, the shop (under the last tool), and the
   // rest. Every module that was here still is; the shop slider and chooser moved out of the grid section to get room.
   container.append(
     homeHero.element,
     toolLens.element,
     Band('home-find', toolChooser.element),
-    Band('home-shop', ShopSwipeWidget()),
     ToolsBlock(row2News.element),
+    Band('home-shop', ShopSwipeWidget()),
     FreeModelSection(heroVisual.element),
     gamesWidget.element,
     homeNews.element,

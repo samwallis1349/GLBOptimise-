@@ -82,6 +82,9 @@
     <link rel="stylesheet" href="/src/styles/promo-bot.css" />
     <link rel="stylesheet" href="/src/styles/schemes.css" />
     <link rel="stylesheet" href="/src/styles/forge.css" />
+      <style>/* Crawler text in #app stays in the page but is never painted before the app starts */
+      #app > main[data-prerender]{position:absolute;width:1px;height:1px;margin:-1px;padding:0;overflow:hidden;clip:rect(0 0 0 0);clip-path:inset(50%);white-space:nowrap;border:0}
+    </style>
   </head>
   <body>
     <div id="app"></div>

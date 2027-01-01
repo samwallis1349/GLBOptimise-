@@ -251,7 +251,7 @@ export default function FreeApp() {
             )}
 
             <div className="mt-auto space-y-2">
-              <GenerateButton title="Make character" subtitle="Free, made in your browser" onClick={make} disabled={Boolean(busy)} />
+              <GenerateButton subtitle="Make character" onClick={make} disabled={Boolean(busy)} />
               <button type="button" onClick={surprise} disabled={Boolean(busy)} className="flex w-full cursor-pointer items-center justify-center gap-1.5 rounded-full border border-white/12 bg-[#1a1916] py-2 text-[13px] font-medium text-stone-200 hover:border-amber-400/50 disabled:opacity-50"><Dices className="h-4 w-4 text-amber-400" />Surprise me</button>
             </div>
           </section>

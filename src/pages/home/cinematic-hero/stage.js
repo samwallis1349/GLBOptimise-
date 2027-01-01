@@ -64,12 +64,12 @@ export function dust(count) {
   g.setAttribute('position', new THREE.Float32BufferAttribute(new Float32Array(count * 3), 3));
   g.setAttribute('seed', new THREE.BufferAttribute(p, 4));
   const m = new THREE.ShaderMaterial({
-    transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, uniforms: { t: { value: 0 }, h: { value: 900 } },
+    transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, uniforms: { t: { value: 0 }, h: { value: 900 }, tint: { value: new THREE.Vector3(1.0, 0.68, 0.32) } },
     vertexShader: `attribute vec4 seed; uniform float t; uniform float h; varying float a;
       void main(){ vec3 p = seed.xyz; p.y = mod(p.y + 1.2 + t * (0.012 + seed.w * 0.02), 4.4) - 1.2; p.x += sin(t * 0.13 + seed.w * 40.0) * 0.12; p.z += cos(t * 0.1 + seed.w * 70.0) * 0.12;
         vec4 v = modelViewMatrix * vec4(p, 1.0); float d = -v.z; gl_Position = projectionMatrix * v; gl_PointSize = clamp(h * (0.004 + seed.w * 0.006) / d, 1.0, 14.0);
         a = (0.1 + 0.3 * seed.w) * smoothstep(0.25, 1.2, d) * smoothstep(9.0, 4.0, d) * (0.6 + 0.4 * sin(t * 0.7 + seed.w * 90.0)); }`,
-    fragmentShader: 'varying float a; void main(){ float d = length(gl_PointCoord - 0.5) * 2.0; gl_FragColor = vec4(vec3(1.0, 0.68, 0.32) * a * pow(max(0.0, 1.0 - d), 1.6), 0.0); }',
+    fragmentShader: 'uniform vec3 tint; varying float a; void main(){ float d = length(gl_PointCoord - 0.5) * 2.0; gl_FragColor = vec4(tint * a * pow(max(0.0, 1.0 - d), 1.6), 0.0); }',
   });
   const points = new THREE.Points(g, m);
   points.frustumCulled = false;

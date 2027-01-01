@@ -498,46 +498,48 @@ export const CharacterViewport: React.FC<CharacterViewportProps> = ({
   const lightingLabel =
     lighting === 'studio_gold' ? 'Gold' : lighting === 'neutral_day' ? 'Day' : 'Rim';
 
+  const progressPct = Math.max(0, Math.min(100, ((frame - 1) / Math.max(1, totalFrames - 1)) * 100));
+
   return (
     <div
       ref={containerRef}
-      className="relative flex flex-col w-full h-full min-h-[340px] lg:min-h-[400px] rounded-[20px] overflow-hidden border border-amber-300/22 bg-[#11100e]"
+      className="relative flex flex-col w-full h-full min-h-[430px] lg:min-h-[505px] rounded-[22px] overflow-hidden bg-[#100f0d] border border-white/14 shadow-[inset_0_0_50px_rgba(0,0,0,0.72)]"
     >
-      {/* Top viewport HUD bar (non-intrusive corners only, zero backdrop-blur over WebGL) */}
-      <div className="pointer-events-none absolute top-2.5 left-2.5 right-2.5 z-10 flex items-center justify-between gap-2">
+      {/* Top viewport HUD bar (matches mockup: crisp 3D left, icon actions right) */}
+      <div className="pointer-events-none absolute top-3.5 left-3.5 right-3.5 z-10 flex items-center justify-between gap-2">
         <div className="pointer-events-auto flex items-center gap-1.5">
           <button
             type="button"
             onClick={() => resetCamera(!isIsoCamera)}
-            className="flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-[#191815]/90 border border-amber-300/25 text-xs font-medium text-amber-100 hover:border-amber-400/60 transition-colors cursor-pointer whitespace-nowrap"
+            className="flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl bg-[#161512]/80 hover:bg-[#1e1d19] border border-white/10 text-xs font-semibold text-stone-100 hover:border-amber-400/50 transition-colors cursor-pointer whitespace-nowrap"
             title="Switch between 3D Perspective and Isometric Camera Angle"
           >
-            <Box className="w-3.5 h-3.5 text-amber-400" />
+            <Box className="w-4 h-4 text-stone-100" />
             <span>{isIsoCamera ? 'Iso' : '3D'}</span>
           </button>
 
           <button
             type="button"
             onClick={cycleLighting}
-            className="flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-[#191815]/90 border border-white/12 text-xs font-medium text-stone-200 hover:border-amber-400/50 transition-colors cursor-pointer whitespace-nowrap"
-            title="Cycle studio lighting preset"
+            className="w-8 h-8 rounded-xl bg-[#161512]/80 hover:bg-[#1e1d19] border border-white/10 flex items-center justify-center text-stone-300 hover:text-amber-300 hover:border-amber-400/50 transition-colors cursor-pointer"
+            title={`Cycle studio lighting (${lightingLabel})`}
+            aria-label={`Cycle studio lighting (${lightingLabel})`}
           >
-            <Sun className="w-3.5 h-3.5 text-amber-400" />
-            <span>{lightingLabel}</span>
+            <Sun className="w-3.5 h-3.5" />
           </button>
 
           <button
             type="button"
             onClick={() => setShowSkeleton((v) => !v)}
-            className={`flex items-center gap-1.5 px-3 py-1.5 rounded-full border text-xs font-medium transition-colors cursor-pointer whitespace-nowrap ${
+            className={`w-8 h-8 rounded-xl border flex items-center justify-center transition-colors cursor-pointer ${
               showSkeleton
                 ? 'bg-amber-400/20 border-amber-400/70 text-amber-200'
-                : 'bg-[#191815]/90 border-white/12 text-stone-300 hover:border-amber-400/40'
+                : 'bg-[#161512]/80 hover:bg-[#1e1d19] border-white/10 text-stone-300 hover:text-amber-300 hover:border-amber-400/50'
             }`}
-            title="Inspect 18-bone humanoid rig overlay"
+            title="Toggle 18-bone humanoid rig overlay"
+            aria-label="Toggle rig overlay"
           >
-            <Bone className="w-3.5 h-3.5 text-amber-400" />
-            <span>Rig</span>
+            <Bone className="w-3.5 h-3.5" />
           </button>
         </div>
 
@@ -545,7 +547,7 @@ export const CharacterViewport: React.FC<CharacterViewportProps> = ({
           <button
             type="button"
             onClick={() => resetCamera(false)}
-            className="w-8 h-8 rounded-full bg-[#191815]/90 border border-white/15 flex items-center justify-center text-stone-200 hover:border-amber-400/60 hover:text-amber-300 transition-colors cursor-pointer"
+            className="w-8 h-8 rounded-xl bg-[#161512]/85 hover:bg-[#1e1d19] border border-white/14 flex items-center justify-center text-stone-200 hover:border-amber-400/60 hover:text-amber-300 transition-colors cursor-pointer"
             title="Reset camera framing"
             aria-label="Reset camera framing"
           >
@@ -554,7 +556,7 @@ export const CharacterViewport: React.FC<CharacterViewportProps> = ({
           <button
             type="button"
             onClick={toggleFullscreen}
-            className="w-8 h-8 rounded-full bg-[#191815]/90 border border-white/15 flex items-center justify-center text-stone-200 hover:border-amber-400/60 hover:text-amber-300 transition-colors cursor-pointer"
+            className="w-8 h-8 rounded-xl bg-[#161512]/85 hover:bg-[#1e1d19] border border-white/14 flex items-center justify-center text-stone-200 hover:border-amber-400/60 hover:text-amber-300 transition-colors cursor-pointer"
             title="Toggle fullscreen viewport"
             aria-label="Toggle fullscreen viewport"
           >
@@ -582,34 +584,37 @@ export const CharacterViewport: React.FC<CharacterViewportProps> = ({
         </div>
       )}
 
-      {/* Bottom Animation Timeline Scrubber */}
-      <div className="relative z-10 flex items-center gap-2.5 px-3 py-2 bg-[#151412]/95 border-t border-white/8">
+      {/* Seamless Bottom Animation Timeline Scrubber (matching mockup) */}
+      <div className="relative z-10 flex items-center gap-3.5 px-4 py-3 bg-gradient-to-t from-[#0e0d0b] via-[#11100e]/95 to-transparent">
         <button
           type="button"
           onClick={() => setIsPlaying((p) => !p)}
-          className="w-8 h-8 rounded-full bg-[#24221e] border border-amber-300/30 flex items-center justify-center text-amber-300 hover:bg-amber-400 hover:text-[#12100b] transition-colors shrink-0 cursor-pointer"
+          className="w-10 h-10 rounded-full bg-[#1a1917] border border-white/18 flex items-center justify-center text-stone-100 hover:border-amber-400/70 hover:text-amber-300 transition-colors shrink-0 cursor-pointer"
           aria-label={isPlaying ? 'Pause animation' : 'Play animation'}
+          title={`${isPlaying ? 'Pause' : 'Play'} ${activeAnimation}`}
         >
-          {isPlaying ? <Pause className="w-3.5 h-3.5 fill-current" /> : <Play className="w-3.5 h-3.5 fill-current ml-0.5" />}
+          {isPlaying ? <Pause className="w-4 h-4 fill-current" /> : <Play className="w-4 h-4 fill-current ml-0.5" />}
         </button>
 
-        <span className="text-[11px] font-semibold text-amber-200 capitalize shrink-0 min-w-[44px]">
-          {activeAnimation}
-        </span>
-
-        <div className="flex-1 flex flex-col">
+        <div className="flex-1 relative flex items-center">
+          <div className="pointer-events-none absolute left-0 right-0 h-[5px] rounded-full bg-white/14 overflow-hidden">
+            <div
+              className="h-full rounded-full bg-gradient-to-r from-[#f5a623] to-[#ffd55c]"
+              style={{ width: `${progressPct}%` }}
+            />
+          </div>
           <input
             type="range"
             min={1}
             max={totalFrames}
             value={frame}
             onChange={(e) => handleScrub(Number(e.target.value))}
-            className="ab-slider w-full"
+            className="ab-slider relative z-10 w-full !bg-transparent"
             aria-label="Animation timeline scrubber"
           />
         </div>
 
-        <span className="font-mono-tabular text-[11px] text-stone-300 min-w-[46px] text-right shrink-0">
+        <span className="font-mono-tabular text-xs font-medium text-stone-200 min-w-[46px] text-right shrink-0">
           {frame} / {totalFrames}
         </span>
       </div>

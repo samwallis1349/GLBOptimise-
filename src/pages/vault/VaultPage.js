@@ -384,7 +384,10 @@ function productCardHtml(item) {
     item.isWideMap ? 'ab-pcard--wide' : '',
     item.isDesktopApp ? 'ab-pcard--desktop' : '',
   ].filter(Boolean).join(' ');
-  const actsHtml = item.isDesktopApp
+  const actsHtml = item.direct
+    ? `<a class="ab-pcard__add ab-pcard__buy" href="${esc(item.direct.href)}"${item.direct.file ? ' download' : ''}>⬇ ${esc(item.direct.label)}</a>
+       <a class="ab-pcard__view" href="${esc(item.viewHref)}">View</a>`
+    : item.isDesktopApp
     ? `<a class="ab-pcard__add ab-pcard__buy" href="${esc(item.directCheckoutHref)}">⬇ Buy ${esc(item.priceLabel)}</a>
        <a class="ab-pcard__view" href="${esc(item.viewHref)}">Details</a>`
     : `<button type="button" class="ab-pcard__add" data-basket-add="${esc(item.id)}" aria-label="Add ${esc(item.name)} to basket" title="Add to basket">${BASKET_ICON_SVG}<span>Add</span></button>
@@ -404,6 +407,7 @@ function productCardHtml(item) {
         <span class="ab-pcard__cat">${esc(item.categoryLabel)}</span>
         <h3 class="ab-pcard__name"><a href="${esc(item.viewHref)}">${esc(item.name)}</a></h3>
         <p class="ab-pcard__desc">${esc(item.shortDesc)}</p>
+        ${item.sample ? `<audio class="ab-pcard__audio" controls preload="none" src="${esc(item.sample)}" aria-label="${esc(`Listen to ${item.name}`)}"></audio>` : ''}
         <div class="ab-pcard__foot">
           <span class="ab-pcard__price${item.priceNum === 0 ? ' is-free' : ''}">${wasPriceHtml(item.priceNum, item.was)}${esc(item.priceLabel)}</span>
           <div class="ab-pcard__acts">
@@ -415,177 +419,9 @@ function productCardHtml(item) {
   `;
 }
 
-/** Returning Stripe Studio Order tracker banner (untouched /api/shop-orders/status flow). */
-function mountStripeReturnTracker(host) {
-  const sp = new URLSearchParams(window.location.search);
-  const orderId = sp.get('order');
-  const token = sp.get('token');
-  const sessionId = sp.get('session_id') || '';
-  if (!orderId || !token || !host) return () => {};
-
-  let timer = 0;
-  let dead = false;
-  host.hidden = false;
-  host.innerHTML = `<div class="shp-order-banner"><strong>Checking your Studio order <code>${esc(orderId)}</code>…</strong></div>`;
-
-  const poll = async () => {
-    if (dead) return;
-    try {
-      const qs = new URLSearchParams({ orderId, token });
-      if (sessionId) qs.set('session_id', sessionId);
-      const res = await fetch(`/api/shop-orders/status?${qs.toString()}`);
-      const data = await res.json().catch(() => ({}));
-      if (dead) return;
-      if (!res.ok || !data.ok || !data.order) throw new Error(data.error || 'Could not load order status.');
-      const o = data.order;
-      const statusTxt = STATUS_LABELS[o.status] || o.status;
-      host.innerHTML = `
-        <div class="shp-order-banner">
-          <div>
-            <p class="vlt-eyebrow">Studio Order · ${esc(statusTxt)}</p>
-            <strong>${esc(o.productName)}</strong> <code>${esc(o.orderId)}</code>
-            <p>${esc(o.stage || 'In progress…')}</p>
-          </div>
-          <div class="shp-order-banner__acts">
-            ${o.downloadUrl ? `<a class="ab-btn ab-btn--primary" href="${esc(o.downloadUrl)}">⬇ Download Package (.zip)</a>` : ''}
-            <button type="button" class="ab-btn ab-btn--surface" data-order-refresh>↻ Refresh</button>
-          </div>
-        </div>
-      `;
-      host.querySelector('[data-order-refresh]')?.addEventListener('click', poll);
-      if (['queued_for_habitat', 'in_production', 'quality_check', 'awaiting_payment'].includes(o.status)) {
-        timer = setTimeout(poll, 6000);
-      }
-    } catch (err) {
-      if (!dead) host.innerHTML = `<div class="shp-order-banner"><p>${esc(err.message)}</p></div>`;
-    }
-  };
-  poll();
-  return () => {
-    dead = true;
-    clearTimeout(timer);
-  };
-}
-
-export function render(container) {
-  container.innerHTML = '';
-
-  const studioLiveMap = Object.fromEntries(SHOP_PRODUCTS.map((p) => [p.id, Boolean(p.defaultLiveEnabled)]));
-  const urlTab = new URLSearchParams(window.location.search).get('tab');
-  let selectedTab = SHOP_TABS.some((t) => t.id === urlTab) ? urlTab : 'animations';
-  let selectedCamera = null;
-  let sortBy = 'popular';
-  let browserIndex = 0;
-  let disposed = false;
-  let cardViewerCleanups = [];
-
-  const root = document.createElement('div');
-  root.className = 'ab-shop';
-
-  root.innerHTML = `
-    <div class="container" data-order-tracker hidden></div>
-
-    <!-- 1. Hero with Interactive Camera Filter & Framed BenchBot Showcase -->
-    <section class="ab-shop-hero ab-shop__bench-grid">
-      <div class="ab-shop__rim-top" aria-hidden="true"></div>
-      <div class="ab-shop-hero__glow" aria-hidden="true"></div>
-      <div class="container ab-shop-hero__inner">
-        <div>
-          <p class="ab-shop-hero__eyebrow">Asset Bench UK Studio · assetbench.co.uk · Includes AI generated content</p>
-          <h1>Pick your camera. Get assets drawn for it.</h1>
-          <p class="ab-shop-hero__lead">Rigged 3D characters, static GLB props, printable colouring packs, Studio production orders and merch — crafted for real game cameras.</p>
-
-          <div class="ab-shop-cam">
-            <div class="ab-shop-cam__head">
-              <strong>📷 Filter catalogue by camera angle</strong>
-              <button type="button" class="ab-shop-cam__reset" data-cam-reset hidden>↺ Show all angles</button>
-            </div>
-            <div class="ab-shop-cam__pills" role="group" aria-label="Camera perspective filter">
-              ${CAMERA_ANGLES.map((c) => `<button type="button" class="ab-shop-cam__pill" data-cam="${esc(c.id)}" aria-pressed="false">${esc(c.label)}</button>`).join('')}
-            </div>
-            <p class="ab-shop-cam__foot">
-              <span data-cam-hint>Click any camera view to filter matching packs in the grid below.</span>
-              <span class="ab-shop-cam__count" data-cam-count>0 packs</span>
-            </p>
-          </div>
-        </div>
-
-        <div class="ab-shop-hero__stage-wrap">
-          <div class="ab-shop-hero__frame">
-            <div class="ab-shop__rim-top" aria-hidden="true"></div>
-            <img data-hero-still src="${versionedUrl(CAMERA_ANGLES[0].still)}" alt="BenchBot — Asset Bench rigged 3D character" width="600" height="600" decoding="async" fetchpriority="high" />
-            <div class="ab-shop-hero__ticks" aria-hidden="true"><i></i><i></i><i></i><i></i></div>
-            <div class="ab-shop-hero__reg" aria-hidden="true"><span>ASSET BENCH · UK</span><span>CAMERA READY</span></div>
-            <div class="ab-shop-hero__scrim">
-              <div>
-                <small data-hero-cam-lbl>Featured 3D character</small>
-                <strong>BenchBot · Rigged &amp; Animated</strong>
-              </div>
-              <a class="ab-shop-hero__inspect" href="/shop/benchbot-mascot">Inspect 3D</a>
-            </div>
-          </div>
-        </div>
-      </div>
-    </section>
-
-    <!-- 2. Asset Bench Browser (Category Chooser + 3D Perspective Coverflow) -->
-    <section class="ab-browser ab-shop__bench-grid" aria-label="Asset Browser showcase" tabindex="0" data-browser>
-      <div class="ab-shop__rim-top" aria-hidden="true"></div>
-      <div class="container ab-browser__inner">
-        <div class="ab-browser__bar">
-          <div class="ab-browser__bar-head">
-            <div class="ab-browser__brand">
-              <img src="/branding/asset-bench-logo.png" alt="" width="20" height="20" decoding="async" />
-              Asset Bench Browser
-              <span>— pick a shop category to scroll those packs</span>
-            </div>
-            <span class="ab-browser__browsing" data-browsing-lbl>Browsing: Animations</span>
-          </div>
-          <div class="ab-browser__cats" role="tablist" aria-label="Shop categories" data-browser-cats>
-            ${SHOP_TABS.map((t) => `<button type="button" role="tab" class="ab-browser__cat" data-shop-tab="${esc(t.id)}" aria-selected="false"><span>${esc(t.label)}</span><small data-tab-count="${esc(t.id)}">0</small></button>`).join('')}
-          </div>
-        </div>
-
-        <div class="ab-browser__grid" data-browser-grid>
-          <div class="ab-coverflow">
-            <button type="button" class="ab-coverflow__nav" data-cf-prev aria-label="Previous item">‹</button>
-            <div class="ab-coverflow__stage" data-cf-stage></div>
-            <button type="button" class="ab-coverflow__nav" data-cf-next aria-label="Next item">›</button>
-          </div>
-          <div class="ab-spotlight" data-spotlight></div>
-        </div>
-      </div>
-    </section>
-
-    <!-- 3. Filter & Sort Bar (in-flow, no second sticky sub-nav) -->
-    <div id="shop-catalogue" class="ab-catalog-bar">
-      <div class="container ab-catalog-bar__inner">
-        <div class="ab-catalog-tabs" role="tablist" aria-label="Filter catalogue">
-          ${SHOP_TABS.map((t) => `<button type="button" role="tab" class="ab-catalog-tab" data-shop-tab="${esc(t.id)}" aria-selected="false">${esc(t.label)}</button>`).join('')}
-        </div>
-        <div class="ab-catalog-bar__right">
-          <select class="ab-catalog-sort" data-sort aria-label="Sort catalogue">
-            <option value="popular">Popular</option>
-            <option value="newest">Newest</option>
-            <option value="price-asc">Price: Low to High</option>
-            <option value="price-desc">Price: High to Low</option>
-          </select>
-          <button type="button" class="ab-basket-trigger" data-basket-open>
-            🛒 Basket <span class="ab-basket-trigger__badge" data-basket-count hidden>0</span>
-          </button>
-        </div>
-      </div>
-    </div>
-
-    <!-- 4. Responsive 3-4 Column Product Grid -->
-    <section class="container ab-grid-section" aria-label="Asset catalogue">
-      <div class="ab-grid-head">
-        <h2 data-grid-heading>All Assets &amp; Packs <span>(0)</span></h2>
-        <button type="button" class="ab-cam-chip" data-cam-clear hidden></button>
-      </div>
-      <div class="ab-prod-grid" data-prod-grid></div>
-    </section>
-
+/** The Shop's own sections under the grid. */
+function shopExtras() {
+  return `
     <!-- 5. Made to Order by Asset Bench Studio Strip -->
     <section id="studio-orders" class="ab-studio-strip ab-shop__bench-grid" aria-labelledby="studio-orders-heading">
       <div class="container">
@@ -679,11 +515,193 @@ export function render(container) {
       </aside>
     </section>
   `;
+}
+
+/** Returning Stripe Studio Order tracker banner (untouched /api/shop-orders/status flow). */
+function mountStripeReturnTracker(host) {
+  const sp = new URLSearchParams(window.location.search);
+  const orderId = sp.get('order');
+  const token = sp.get('token');
+  const sessionId = sp.get('session_id') || '';
+  if (!orderId || !token || !host) return () => {};
+
+  let timer = 0;
+  let dead = false;
+  host.hidden = false;
+  host.innerHTML = `<div class="shp-order-banner"><strong>Checking your Studio order <code>${esc(orderId)}</code>…</strong></div>`;
+
+  const poll = async () => {
+    if (dead) return;
+    try {
+      const qs = new URLSearchParams({ orderId, token });
+      if (sessionId) qs.set('session_id', sessionId);
+      const res = await fetch(`/api/shop-orders/status?${qs.toString()}`);
+      const data = await res.json().catch(() => ({}));
+      if (dead) return;
+      if (!res.ok || !data.ok || !data.order) throw new Error(data.error || 'Could not load order status.');
+      const o = data.order;
+      const statusTxt = STATUS_LABELS[o.status] || o.status;
+      host.innerHTML = `
+        <div class="shp-order-banner">
+          <div>
+            <p class="vlt-eyebrow">Studio Order · ${esc(statusTxt)}</p>
+            <strong>${esc(o.productName)}</strong> <code>${esc(o.orderId)}</code>
+            <p>${esc(o.stage || 'In progress…')}</p>
+          </div>
+          <div class="shp-order-banner__acts">
+            ${o.downloadUrl ? `<a class="ab-btn ab-btn--primary" href="${esc(o.downloadUrl)}">⬇ Download Package (.zip)</a>` : ''}
+            <button type="button" class="ab-btn ab-btn--surface" data-order-refresh>↻ Refresh</button>
+          </div>
+        </div>
+      `;
+      host.querySelector('[data-order-refresh]')?.addEventListener('click', poll);
+      if (['queued_for_habitat', 'in_production', 'quality_check', 'awaiting_payment'].includes(o.status)) {
+        timer = setTimeout(poll, 6000);
+      }
+    } catch (err) {
+      if (!dead) host.innerHTML = `<div class="shp-order-banner"><p>${esc(err.message)}</p></div>`;
+    }
+  };
+  poll();
+  return () => {
+    dead = true;
+    clearTimeout(timer);
+  };
+}
+
+/** shop: another catalogue to show in this layout (pages/assets/assetItems.js); without it, the Shop. */
+export function render(container, options) {
+  const shop = options?.items ? options : null; // the router passes its own second value to the Shop
+  container.innerHTML = '';
+  const tabs = shop?.tabs ?? SHOP_TABS;
+  const angles = shop?.angles ?? CAMERA_ANGLES;
+  const defaultTab = shop?.defaultTab ?? 'animations';
+  const [one, many] = shop?.noun ?? ['pack', 'packs'];
+  const links = (cls) => (shop?.links ?? []).map((l) => `<a class="${cls}" href="${esc(l.href)}">${cls === 'ab-browser__cat' ? `<span>${esc(l.label)}</span><small>${l.count}</small>` : esc(l.label)}</a>`).join('');
+
+  const studioLiveMap = Object.fromEntries(SHOP_PRODUCTS.map((p) => [p.id, Boolean(p.defaultLiveEnabled)]));
+  const urlTab = new URLSearchParams(window.location.search).get('tab');
+  let selectedTab = tabs.some((t) => t.id === urlTab) ? urlTab : defaultTab;
+  let selectedCamera = null;
+  let sortBy = 'popular';
+  let browserIndex = 0;
+  let disposed = false;
+  let cardViewerCleanups = [];
+
+  const root = document.createElement('div');
+  root.className = shop ? 'ab-shop ab-shop--assets' : 'ab-shop';
+
+  root.innerHTML = `
+    <div class="container" data-order-tracker hidden></div>
+
+    <!-- 1. Hero with Interactive Camera Filter & Framed BenchBot Showcase -->
+    <section class="ab-shop-hero ab-shop__bench-grid">
+      <div class="ab-shop__rim-top" aria-hidden="true"></div>
+      <div class="ab-shop-hero__glow" aria-hidden="true"></div>
+      <div class="container ab-shop-hero__inner">
+        <div>
+          <p class="ab-shop-hero__eyebrow">${esc(shop?.eyebrow ?? 'Asset Bench UK Studio · assetbench.co.uk · Includes AI generated content')}</p>
+          <h1>${esc(shop?.title ?? 'Pick your camera. Get assets drawn for it.')}</h1>
+          <p class="ab-shop-hero__lead">${esc(shop?.lead ?? 'Rigged 3D characters, static GLB props, printable colouring packs, Studio production orders and merch — crafted for real game cameras.')}</p>
+
+          <div class="ab-shop-cam">
+            <div class="ab-shop-cam__head">
+              <strong>📷 Filter catalogue by camera angle</strong>
+              <button type="button" class="ab-shop-cam__reset" data-cam-reset hidden>↺ Show all angles</button>
+            </div>
+            <div class="ab-shop-cam__pills" role="group" aria-label="Camera perspective filter">
+              ${angles.map((c) => `<button type="button" class="ab-shop-cam__pill" data-cam="${esc(c.id)}" aria-pressed="false">${esc(c.label)}</button>`).join('')}
+            </div>
+            <p class="ab-shop-cam__foot">
+              <span data-cam-hint>Click any camera view to filter matching packs in the grid below.</span>
+              <span class="ab-shop-cam__count" data-cam-count>0 packs</span>
+            </p>
+          </div>
+        </div>
+
+        <div class="ab-shop-hero__stage-wrap">
+          <div class="ab-shop-hero__frame">
+            <div class="ab-shop__rim-top" aria-hidden="true"></div>
+            <img data-hero-still src="${versionedUrl(angles[0].still)}" alt="${esc(angles[0].name ?? 'BenchBot — Asset Bench rigged 3D character')}" width="600" height="600" decoding="async" fetchpriority="high" />
+            <div class="ab-shop-hero__ticks" aria-hidden="true"><i></i><i></i><i></i><i></i></div>
+            <div class="ab-shop-hero__reg" aria-hidden="true"><span>ASSET BENCH · UK</span><span>CAMERA READY</span></div>
+            <div class="ab-shop-hero__scrim">
+              <div>
+                <small data-hero-cam-lbl>${shop ? 'Featured pack' : 'Featured 3D character'}</small>
+                <strong data-hero-name>${esc(shop ? angles[0].name : 'BenchBot · Rigged & Animated')}</strong>
+              </div>
+              <a class="ab-shop-hero__inspect" data-hero-link href="${esc(shop ? angles[0].href : '/shop/benchbot-mascot')}">${shop ? 'See the pack' : 'Inspect 3D'}</a>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- 2. Asset Bench Browser (Category Chooser + 3D Perspective Coverflow) -->
+    <section class="ab-browser ab-shop__bench-grid" aria-label="Asset Browser showcase" tabindex="0" data-browser>
+      <div class="ab-shop__rim-top" aria-hidden="true"></div>
+      <div class="container ab-browser__inner">
+        <div class="ab-browser__bar">
+          <div class="ab-browser__bar-head">
+            <div class="ab-browser__brand">
+              <img src="/branding/asset-bench-logo.png" alt="" width="20" height="20" decoding="async" />
+              Asset Bench Browser
+              <span>— pick a category to scroll through it</span>
+            </div>
+            <span class="ab-browser__browsing" data-browsing-lbl>Browsing</span>
+          </div>
+          <div class="ab-browser__cats" role="tablist" aria-label="Shop categories" data-browser-cats>
+            ${tabs.map((t) => `<button type="button" role="tab" class="ab-browser__cat" data-shop-tab="${esc(t.id)}" aria-selected="false"><span>${esc(t.label)}</span><small data-tab-count="${esc(t.id)}">0</small></button>`).join('')}${links('ab-browser__cat')}
+          </div>
+        </div>
+
+        <div class="ab-browser__grid" data-browser-grid>
+          <div class="ab-coverflow">
+            <button type="button" class="ab-coverflow__nav" data-cf-prev aria-label="Previous item">‹</button>
+            <div class="ab-coverflow__stage" data-cf-stage></div>
+            <button type="button" class="ab-coverflow__nav" data-cf-next aria-label="Next item">›</button>
+          </div>
+          <div class="ab-spotlight" data-spotlight></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- 3. Filter & Sort Bar (in-flow, no second sticky sub-nav) -->
+    <div id="shop-catalogue" class="ab-catalog-bar">
+      <div class="container ab-catalog-bar__inner">
+        <div class="ab-catalog-tabs" role="tablist" aria-label="Filter catalogue">
+          ${tabs.map((t) => `<button type="button" role="tab" class="ab-catalog-tab" data-shop-tab="${esc(t.id)}" aria-selected="false">${esc(t.label)}</button>`).join('')}${links('ab-catalog-tab')}
+        </div>
+        <div class="ab-catalog-bar__right">
+          <select class="ab-catalog-sort" data-sort aria-label="Sort catalogue">
+            <option value="popular">Popular</option>
+            <option value="newest">Newest</option>
+            <option value="price-asc">Price: Low to High</option>
+            <option value="price-desc">Price: High to Low</option>
+          </select>
+          <button type="button" class="ab-basket-trigger" data-basket-open>
+            🛒 Basket <span class="ab-basket-trigger__badge" data-basket-count hidden>0</span>
+          </button>
+        </div>
+      </div>
+    </div>
+
+    <!-- 4. Responsive 3-4 Column Product Grid -->
+    <section class="container ab-grid-section" aria-label="Asset catalogue">
+      <div class="ab-grid-head">
+        <h2 data-grid-heading>All Assets &amp; Packs <span>(0)</span></h2>
+        <button type="button" class="ab-cam-chip" data-cam-clear hidden></button>
+      </div>
+      <div class="ab-prod-grid" data-prod-grid></div>
+    </section>
+
+    ${shop ? '' : shopExtras()}
+  `;
 
   container.appendChild(root);
 
-  const basket = mountBasketDrawer(root);
-  const stopOrderTracker = mountStripeReturnTracker(root.querySelector('[data-order-tracker]'));
+  const basket = shop ? { open() {}, destroy() {} } : mountBasketDrawer(root);
+  const stopOrderTracker = shop ? () => {} : mountStripeReturnTracker(root.querySelector('[data-order-tracker]'));
 
   const heroStill = root.querySelector('[data-hero-still]');
   const heroCamLbl = root.querySelector('[data-hero-cam-lbl]');
@@ -730,7 +748,7 @@ export function render(container) {
 
   function renderBrowser() {
     const scoped = getScopedForBrowser();
-    const tabMeta = SHOP_TABS.find((t) => t.id === selectedTab) || SHOP_TABS[0];
+    const tabMeta = tabs.find((t) => t.id === selectedTab) || tabs[0];
     browsingLbl.textContent = `Browsing: ${tabMeta.label} (${scoped.length})`;
 
     if (!scoped.length) {
@@ -766,7 +784,10 @@ export function render(container) {
     `;
 
     const counter = `${String(browserIndex + 1).padStart(2, '0')} / ${String(total).padStart(2, '0')}`;
-    const primaryActionHtml = active.isDesktopApp
+    const primaryActionHtml = active.direct
+      ? `<a class="ab-btn ab-btn--primary" href="${esc(active.direct.href)}"${active.direct.file ? ' download' : ''}>⬇ ${esc(active.direct.label)}</a>
+         <a class="ab-btn ab-btn--surface" href="${esc(active.viewHref)}">Open ${esc(active.name)} →</a>`
+      : active.isDesktopApp
       ? `<a class="ab-btn ab-btn--primary" href="${esc(active.directCheckoutHref)}">⬇ Buy Windows Edition · ${esc(active.priceLabel)}</a>
          <a class="ab-btn ab-btn--surface" href="${esc(active.viewHref)}">View Desktop Details →</a>`
       : `<a class="ab-btn ab-btn--primary" href="${esc(active.viewHref)}">Open ${esc(active.name)} →</a>
@@ -779,6 +800,7 @@ export function render(container) {
       </div>
       <h2>${esc(active.name)}</h2>
       <p class="ab-spotlight__desc">${esc(active.longDesc)}</p>
+      ${active.sample ? `<audio class="ab-pcard__audio" controls preload="none" src="${esc(active.sample)}"></audio>` : ''}
       <div class="ab-spotlight__acts">
         ${primaryActionHtml}
         <button type="button" class="ab-btn ab-btn--gold-outline" data-cf-surprise ${total <= 1 ? 'disabled' : ''}>🔀 Surprise me</button>
@@ -791,6 +813,7 @@ export function render(container) {
   }
 
   function renderStudioStrip() {
+    if (!studioTrack) return;
     const studioItems = allItems.filter((x) => x.tab === 'studio');
     studioTrack.innerHTML = studioItems.map((s) => `
       <article class="ab-studio-card">
@@ -817,11 +840,11 @@ export function render(container) {
 
   function renderAll() {
     cleanupCardViewers();
-    allItems = buildAllCatalogItems(studioLiveMap);
+    allItems = shop ? shop.items() : buildAllCatalogItems(studioLiveMap);
     itemById = new Map(allItems.map((x) => [x.id, x]));
 
     // Tab counts & active states
-    for (const tab of SHOP_TABS) {
+    for (const tab of tabs) {
       const count = tab.id === 'all' ? allItems.length : allItems.filter((x) => x.tab === tab.id).length;
       root.querySelectorAll(`[data-tab-count="${tab.id}"]`).forEach((el) => { el.textContent = String(count); });
     }
@@ -832,7 +855,7 @@ export function render(container) {
     });
 
     // Camera filter UI & Hero BenchBot angle swap (static WebP, zero WebGL!)
-    const camMeta = CAMERA_ANGLES.find((c) => c.id === selectedCamera) || null;
+    const camMeta = angles.find((c) => c.id === selectedCamera) || null;
     root.querySelectorAll('[data-cam]').forEach((btn) => {
       const on = btn.dataset.cam === selectedCamera;
       btn.classList.toggle('is-active', on);
@@ -840,17 +863,22 @@ export function render(container) {
     });
     camResetBtn.hidden = !selectedCamera;
     const camMatches = selectedCamera ? allItems.filter((x) => x.cameras.includes(selectedCamera)).length : allItems.length;
-    camCountEl.textContent = `${camMatches} ${camMatches === 1 ? 'pack' : 'packs'}`;
+    camCountEl.textContent = `${camMatches} ${camMatches === 1 ? one : many}`;
     camHintEl.textContent = camMeta ? camMeta.hint : 'Click any camera view to filter matching packs in the grid below.';
-    if (heroStill) heroStill.src = versionedUrl((camMeta || CAMERA_ANGLES[0]).still);
-    if (heroCamLbl) heroCamLbl.textContent = camMeta ? `${camMeta.label} camera ready` : 'Featured 3D character';
+    if (heroStill) heroStill.src = versionedUrl((camMeta || angles[0]).still);
+    if (heroCamLbl) heroCamLbl.textContent = camMeta ? `${camMeta.label} camera ready` : (shop ? 'Featured pack' : 'Featured 3D character');
+    if (shop) {
+      const f = camMeta || angles[0];
+      root.querySelector('[data-hero-name]').textContent = f.name;
+      root.querySelector('[data-hero-link]').setAttribute('href', f.href);
+    }
 
     // Coverflow Browser
     renderBrowser();
 
     // Main Product Grid
     const gridItems = getFilteredGridItems();
-    const tabLabel = selectedTab === 'all' ? 'All Assets & Packs' : (SHOP_TABS.find((t) => t.id === selectedTab)?.label || 'Shop');
+    const tabLabel = selectedTab === 'all' ? 'All Assets & Packs' : (tabs.find((t) => t.id === selectedTab)?.label || 'Shop');
     gridHeading.innerHTML = `${esc(tabLabel)} <span>(${gridItems.length})</span>`;
     camClearBtn.hidden = !selectedCamera;
     if (selectedCamera) camClearBtn.textContent = `Camera: ${selectedCamera} ×`;
@@ -886,7 +914,7 @@ export function render(container) {
         browserIndex = 0;
         try {
           const u = new URL(window.location.href);
-          if (next === 'animations') u.searchParams.delete('tab');
+          if (next === defaultTab) u.searchParams.delete('tab');
           else u.searchParams.set('tab', next);
           window.history.replaceState(null, '', u.pathname + u.search);
         } catch {}
@@ -1004,7 +1032,7 @@ export function render(container) {
   root.querySelector('[data-tripo-banner]')?.addEventListener('click', () => trackApiEvent('tripo_banner_click'));
 
   renderAll();
-  if (urlTab && SHOP_TABS.some((t) => t.id === urlTab)) {
+  if (urlTab && tabs.some((t) => t.id === urlTab)) {
     requestAnimationFrame(() => {
       const target = root.querySelector('[data-browser]') || root.querySelector('[data-prod-grid]');
       target?.scrollIntoView({ behavior: 'smooth', block: 'start' });
@@ -1012,6 +1040,17 @@ export function render(container) {
   }
   if (new URLSearchParams(location.search).get('basket') === '1') {
     basket.open();
+  }
+
+  const done = () => {
+    disposed = true;
+    cleanupCardViewers();
+    stopOrderTracker();
+    basket.destroy();
+  };
+  if (shop) {
+    root.querySelector('[data-basket-open]')?.remove();
+    return done;
   }
 
   // Pull live Studio readiness so any product marked "Testing" (liveEnabled: false) is hidden from public view.
@@ -1030,10 +1069,5 @@ export function render(container) {
     })
     .catch(() => {});
 
-  return () => {
-    disposed = true;
-    cleanupCardViewers();
-    stopOrderTracker();
-    basket.destroy();
-  };
+  return done;
 }

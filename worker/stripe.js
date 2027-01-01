@@ -612,7 +612,7 @@ export async function handleStripeWebhook(request, env, deliver = {}) {
 }
 
 /** Does what one verified event asks for. Throws if it couldn't, and is safe to run again after that. */
-async function deliverStripeEvent(env, event, { onBasketPaid, isPackLink, onPackPaid, onShopRefund, onShopOrderPaid, onGameSubmissionPaid, onPipelinePassPaid }) {
+async function deliverStripeEvent(env, event, { onBasketPaid, isPackLink, onPackPaid, onShopRefund, onShopOrderPaid, onGameSubmissionPaid, onPipelinePassPaid, onFactoryPaid }) {
   if (/^checkout\.session\.(completed|async_payment_succeeded)$/.test(event.type) && paid(event.data?.object ?? {})) await saveConsent(env, event.data.object);
   if (await planEvent(env, event)) return { ok: true, action: 'account_plan' }; // passes and Pro belong to accounts, not keys
   const o = event.data?.object ?? {};
@@ -634,6 +634,10 @@ async function deliverStripeEvent(env, event, { onBasketPaid, isPackLink, onPack
       if (o.metadata?.kind === 'pipeline_pass' && onPipelinePassPaid) {
         await onPipelinePassPaid(env, o);
         return { ok: true, action: 'pipeline_pass' };
+      }
+      if (o.metadata?.kind === 'factory' && onFactoryPaid) {
+        await onFactoryPaid(env, o);
+        return { ok: true, action: 'factory' };
       }
       if (o.metadata?.kind === 'tip' || o.metadata?.plan === 'coffee') {
         if (o.livemode) {

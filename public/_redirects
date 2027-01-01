@@ -29,7 +29,3 @@
 /news/indie-dev/ /news/category/game-dev 301
 /news/browser-threejs /news/category/web-games 301
 /news/browser-threejs/ /news/category/web-games 301
-# 25 Dec 2026: Character Factory is off the site for now (temporary, so 302).
-/character-factory /tools 302
-/character-factory/ /tools 302
-/tools/character-factory/* /tools 302

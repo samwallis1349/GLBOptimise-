@@ -108,7 +108,7 @@ const iso = (ms) => (ms ? new Date(ms).toISOString() : null);
 /** A copy of what we hold about this account, in plain words. No keys, tokens or codes that could be used to get in. */
 export async function accountData(env, user, licences) {
   const all = async (sql) => (await env.DB.prepare(sql).bind(user.id).all()).results;
-  const [about, ways, signedIn, subs, passes, founder, exports, onList, bought] = await Promise.all([
+  const [about, ways, signedIn, subs, passes, founder, exports, onList, bought, made] = await Promise.all([
     env.DB.prepare('SELECT created_at, last_login_at FROM users WHERE id = ?1').bind(user.id).first(),
     all('SELECT provider, created_at FROM identities WHERE user_id = ?1'),
     all('SELECT created_at, expires_at FROM sessions WHERE user_id = ?1 ORDER BY created_at'),
@@ -117,6 +117,7 @@ export async function accountData(env, user, licences) {
     env.DB.prepare('SELECT place FROM founder_places WHERE user_id = ?1').bind(user.id).first('place'),
     all('SELECT tool, state, created_at FROM exports WHERE user_id = ?1 ORDER BY created_at'),
     marketing(env, user), purchases(env, user),
+    all('SELECT data FROM factory_jobs WHERE user_id = ?1 ORDER BY created_at'),
   ]);
   return {
     made: new Date().toISOString(),
@@ -129,6 +130,7 @@ export async function accountData(env, user, licences) {
     passes: passes.map((p) => ({ paid: iso(p.paid_at), refunded: iso(p.refunded_at) })),
     licenceKeys: licences.map((l) => ({ name: l.name, tool: l.tool, endsWith: l.last4, active: l.active })),
     purchases: bought.map((p) => ({ name: p.name, pricePence: p.pence, currency: p.currency, bought: iso(p.at), refunded: p.state === 'refunded' })),
+    ...(made.length ? { characterFactory: made.map((r) => { const j = JSON.parse(r.data); return { name: j.name, asked: j.prompt || 'a picture', made: iso(j.created), paidPence: j.orders.filter((o) => o.status === 'paid').reduce((n, o) => n + o.pence, 0) }; }) } : {}),
     exports: exports.map((e) => ({ tool: e.tool, at: iso(e.created_at), result: e.state })),
   };
 }

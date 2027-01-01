@@ -33,6 +33,7 @@ export async function cleanUpEnquiries(env, now = Date.now()) {
 // Not signed in anywhere, and nothing in our own records that was paid for.
 const UNUSED = `SELECT id, email, email_norm, last_login_at, warned_at FROM users u WHERE last_login_at < ?1
   AND NOT EXISTS (SELECT 1 FROM sessions WHERE user_id = u.id AND expires_at > ?2)
+  AND NOT EXISTS (SELECT 1 FROM factory_jobs WHERE user_id = u.id AND paid = 1)
   AND NOT EXISTS (SELECT 1 FROM passes WHERE user_id = u.id)
   AND NOT EXISTS (SELECT 1 FROM subscriptions WHERE user_id = u.id)
   AND NOT EXISTS (SELECT 1 FROM billing_customers WHERE user_id = u.id)

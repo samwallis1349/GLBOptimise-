@@ -59,7 +59,7 @@ export const MESHY_COST = { remake: 30, remesh: 5, rig: 5, anim: 3 };
 export const STEP_LABELS = { remake: 'Remake in T-pose', remesh: 'Clean topology (remesh)', rig: 'Auto-rig + walk & run', anim: 'Animation' };
 
 // Animation slots (Habitat's ACTION_SLOTS / PREFER / suits). Walk and run come with the rig, so they aren't offered.
-const SLOTS = {
+export const SLOTS = {
   idle: { label: 'Idle', re: /^idle\b|idle_?0?1|standing idle|breathing idle|\bidle\b/i, prefer: [/^idle$/i, /^idle \d+$/i] },
   attack: { label: 'Attack', re: /attack|punch|slash|sword|strike|combo/i },
   jump: { label: 'Jump', re: /jump/i },
@@ -94,7 +94,7 @@ function base64(bytes) {
   return btoa(out);
 }
 
-async function meshy(env, method, route, body) {
+export async function meshy(env, method, route, body) {
   let r;
   try {
     r = await (env.fetch ?? fetch)(`${MESHY}${route}`, {
@@ -115,10 +115,10 @@ async function meshy(env, method, route, body) {
 }
 
 /** Worth asking again: Meshy is down, slow or rate-limiting, not saying no. */
-const isTemporary = (e) => e.status >= 500 || e.status === 429 || e.status === 408;
+export const isTemporary = (e) => e.status >= 500 || e.status === 429 || e.status === 408;
 
 /** Meshy's credit balance, or null if it can't be read. */
-async function balance(env) {
+export async function balance(env) {
   try {
     const j = await meshy(env, 'GET', '/v1/balance');
     const n = Number(j.balance ?? j.result?.balance ?? j.credits);
@@ -129,7 +129,7 @@ async function balance(env) {
 }
 
 /** The animation library (cached a day), at whichever route answers; [] if none does. */
-async function library(env) {
+export async function library(env) {
   const cached = env.TRIALS ? await env.TRIALS.get('autorig:library', 'json') : null;
   if (Array.isArray(cached) && cached.length) return cached;
   for (const route of ['/v1/animations/library', '/v1/animation-library', '/v1/animations/actions']) {
@@ -296,7 +296,7 @@ async function startRemesh(env, job, src) {
   return r.result;
 }
 
-function rigFiles(res) {
+export function rigFiles(res) {
   const files = [];
   if (res.rigged_character_glb_url) files.push({ name: 'rigged', label: 'Rigged character', url: res.rigged_character_glb_url });
   for (const [k, url] of Object.entries(res.basic_animations ?? {})) {

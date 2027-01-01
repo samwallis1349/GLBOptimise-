@@ -496,16 +496,16 @@ export function renderPage(indexHtml, path, preRendered = null) {
     : null;
 
   const summary = ssrHtml
-    ? `<div id="app"><main>${ssrHtml}</main></div>`
+    ? `<div id="app"><main data-prerender>${ssrHtml}</main></div>`
     : path === '/guides' || path.startsWith('/guides/')
-      ? `<div id="app"><main>${renderGuidesHtml(path)}</main></div>`
+      ? `<div id="app"><main data-prerender>${renderGuidesHtml(path)}</main></div>`
     : path === '/vault' || path === '/shop'
-      ? `<div id="app"><main>${renderVaultIndexHtml()}</main></div>`
+      ? `<div id="app"><main data-prerender>${renderVaultIndexHtml()}</main></div>`
     : modelAsset
-      ? `<div id="app"><main>${renderVaultModelHtml(modelAsset)}</main></div>`
+      ? `<div id="app"><main data-prerender>${renderVaultModelHtml(modelAsset)}</main></div>`
     : path === '/'
       ? `<div id="app">
-        <main>
+        <main data-prerender>
           <h1>Asset Bench — browser tools for game-ready 2D and 3D assets</h1>
           <p>${esc(seo.description)}</p>
           <p>Optimise, convert, inspect and create: compress GLB and FBX models, reduce polygons, generate LODs, convert between 24 3D formats, pack PBR textures, animate models, render isometric sprite sheets and more. Every tool runs in your browser — your files are processed on your device and are never uploaded.</p>
@@ -527,7 +527,7 @@ export function renderPage(indexHtml, path, preRendered = null) {
         </main>
       </div>`
     : `<div id="app">
-        <main>
+        <main data-prerender>
           <h1>${esc(seo.name ?? SITE_NAME)}</h1>
           <p>${esc(seo.description)}</p>
           ${tool?.features?.length ? `<ul>${tool.features.map((f) => `<li>${esc(f.label)}</li>`).join('')}</ul>` : ''}

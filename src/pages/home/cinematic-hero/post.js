@@ -39,11 +39,11 @@ export function createPost(renderer, { samples = 4, levels = 5, focus = true } =
     }`);
   const finalMat = make({
     map: { value: scene.texture }, bloom: { value: up[0].texture }, soft: { value: down[0].texture }, softer: { value: down[1].texture }, depth: { value: scene.depthTexture },
-    toneMappingExposure: { value: 1 }, bloomPower: { value: 0.1 }, backlight: { value: 1 }, pool: { value: new THREE.Vector2(0.5, 0.54) }, aspect: { value: 1 }, texel: { value: new THREE.Vector2() }, focus: { value: 4 }, aperture: { value: 0 }, near: { value: 0.1 }, far: { value: 40 }, time: { value: 0 }, edge: { value: 0 },
+    toneMappingExposure: { value: 1 }, bloomPower: { value: 0.1 }, backlight: { value: 1 }, pool: { value: new THREE.Vector2(0.5, 0.54) }, aspect: { value: 1 }, texel: { value: new THREE.Vector2() }, focus: { value: 4 }, aperture: { value: 0 }, near: { value: 0.1 }, far: { value: 40 }, time: { value: 0 }, edge: { value: 0 }, wall: { value: new THREE.Vector3(0.092, 0.068, 0.038) },
   }, `
     varying vec2 vUv;
     ${EXPAND}
-    uniform float backlight, aspect; uniform vec2 pool; uniform vec2 texel;
+    uniform float backlight, aspect; uniform vec3 wall; uniform vec2 pool; uniform vec2 texel;
     #include <tonemapping_pars_fragment>
     uniform sampler2D map, bloom, soft, softer, depth;
     uniform float edge, bloomPower, focus, aperture, near, far, time;
@@ -61,10 +61,10 @@ export function createPost(renderer, { samples = 4, levels = 5, focus = true } =
       vec3 glow = texture2D(bloom, vUv).rgb * bloomPower;
       vec3 rgb = ACESFilmicToneMapping(c.rgb + glow);
       rgb = pow(rgb, vec3(1.0 / 2.2));
-      // a pool of warm light on the studio wall, drawn here so the dither below keeps it free of banding
+      // a pool of light in the theme's colour on the studio wall, drawn here so the dither below keeps it free of banding
       vec2 d = (vUv - pool) * vec2(max(aspect, 0.62), 1.0);
       float lit = exp(-dot(d, d) * 5.2) * backlight;
-      rgb += vec3(0.092, 0.068, 0.038) * lit * (1.0 - clamp(c.a, 0.0, 1.0));
+      rgb += wall * lit * (1.0 - clamp(c.a, 0.0, 1.0));
       float n = fract(sin(dot(gl_FragCoord.xy + fract(time) * 61.0, vec2(12.9898, 78.233))) * 43758.5453);
       rgb = max(vec3(0.0), rgb + (n - 0.5) * 0.013 * smoothstep(0.0, 0.03, max(rgb.r, max(rgb.g, rgb.b))));
       float light = max(rgb.r, max(rgb.g, rgb.b));

@@ -8,6 +8,7 @@
     "start": "node server.ts",
     "build": "vite build",
     "build:free": "vite build --config vite.free.config.ts",
+    "build:studio": "vite build --config vite.studio.config.ts",
     "preview": "vite preview",
     "clean": "rm -rf dist server.js",
     "lint": "tsc --noEmit"

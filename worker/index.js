@@ -34,6 +34,7 @@ import { fixPlan, optimiserAdvice, routeQuery, colouringPage, colouringPipeline,
 import { nameParts, writeListing } from './api/assetWriter.js'; // listing writer + part namer (23 Dec)
 import { assetIdentify } from './api/assetIdentify.js';
 import { autorigInfo, autorigStart, autorigStatus, autorigFile, pipelineCheckout, pipelinePass, refundPass, pipelinePaidPage, onPipelinePassPaid } from './api/autorig.js';
+import { handleFactory, onFactoryPaid, advanceFactoryJobs, cleanUpFactory } from './api/factory.js';
 import { handleApiV1 } from './api/index.js';
 import { checkoutRoute, handleCheckoutResult, handleStripeWebhook, handleLicenses, handleResendKeys, sha256 as sha256Hex2 } from './stripe.js';
 import { cleanUpAuth, handleAuth } from './auth.js';
@@ -1204,10 +1205,18 @@ export default {
     }
     return secured;
   },
-  async scheduled(_event, env, ctx) {
+  async scheduled(event, env, ctx) {
+    // the five-minute run only moves the Character Factory on; everything else stays daily
+    if (event?.cron === '*/5 * * * *') {
+      const step = advanceFactoryJobs(env).catch((err) => console.error('[factory] failed:', err));
+      if (ctx?.waitUntil) ctx.waitUntil(step);
+      else await step;
+      return;
+    }
     const run = Promise.all([
       backupCriticalKv(env).catch((err) => console.error('[backup] failed:', err)),
       cleanUpAuth(env).catch((err) => console.error('[accounts] clean-up failed:', err)),
+      cleanUpFactory(env).catch((err) => console.error('[factory] clean-up failed:', err)),
       cleanUpExports(env).catch((err) => console.error('[exports] clean-up failed:', err)),
       sendReminders(env, syncSubscription).catch((err) => console.error('[plans] reminders failed:', err)),
       cleanUpUnusedAccounts(env).catch((err) => console.error('[accounts] unused accounts failed:', err)),
@@ -1237,9 +1246,11 @@ async function route(request, env, ctx) {
         if (!await markGameSubmissionPaid(e, id, session)) throw new Error(`Paid game ${id} was not found`);
       },
       onPipelinePassPaid,
+      onFactoryPaid,
     });
   }
   if (pathname.startsWith('/api/auth/')) return handleAuth(request, env);
+  if (pathname === '/api/factory' || pathname.startsWith('/api/factory/')) return handleFactory(request, env);
   if (pathname === '/api/exports' || pathname.startsWith('/api/exports/')) return handleExports(request, env);
   if (pathname === '/api/account' || pathname.startsWith('/api/account/')) return handleAccount(request, env);
   if (pathname === '/api/licence/resend') return handleResendKeys(request, env, { orderLink: async (e, s) => await basketOrderLink(e, s) ?? await packOrderLink(e, s) ?? await shopOrderLink(e, s) });

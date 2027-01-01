@@ -5052,3 +5052,7 @@ html[data-scheme="light"] .shp-map-tool-ad {
 @media (max-width: 480px) {
   .shp-map-tool-ad__thumb { width: 68px; height: 68px; }
 }
+
+/* sound previews, and the Assets page (same layout, a few plain links among the tabs) */
+.ab-pcard__audio { width: 100%; height: 34px; }
+.ab-shop--assets a.ab-browser__cat, .ab-shop--assets a.ab-catalog-tab { text-decoration: none; }

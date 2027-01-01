@@ -308,7 +308,7 @@ async function renderLiveShopSeoHtml(env, request, slug, { title, description, k
   const ldJson = JSON.stringify(productLd).replace(/</g, '\\u003c');
   html = html.replace(/<script type="application\/ld\+json">[\s\S]*?<\/script>/i, () => `<script type="application/ld+json">${ldJson}</script>`);
 
-  const ssrMain = `<div id="app"><main>
+  const ssrMain = `<div id="app"><main data-prerender>
     <nav aria-label="Breadcrumb"><a href="/shop">Asset Bench Shop</a> &rsaquo; <a href="/shop?tab=${isMap ? 'maps' : 'images'}">${isMap ? 'Isometric Game Maps' : 'Asset Packs'}</a> &rsaquo; ${escHtml(title)}</nav>
     <h1>${escHtml(title.replace(/\s*·\s*Asset Bench.*$/i, ''))}</h1>
     <p><strong>${escHtml(priceLabel)}</strong> — ${escHtml(description)}</p>

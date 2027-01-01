@@ -51,17 +51,14 @@ export function createDefaultStages(now: string, preCompletedStarter = false): R
   };
 }
 
-/** The Asset Bench robot is the character loaded first (its GLB is served from public/models). */
-export const BENCHBOT_ID = 'char_benchbot';
-
 function createInitialStore(): PersistedStore {
   const now = new Date().toISOString();
-  const demoCharId = BENCHBOT_ID;
+  const demoCharId = 'char_rowan_ranger';
 
   const demoCharacter: CharacterProject = {
     id: demoCharId,
     customerId: 'cust_studio_01',
-    name: 'BenchBot',
+    name: 'Rowan_Adventurer',
     inputMethod: 'text',
     prompt: 'Stylised 3D fantasy adventurer hero with spiky brown hair, crimson neck scarf, charcoal leather tunic with brass belt buckle, steel shoulder pauldrons, gauntlets, and sturdy leather boots in neutral T-pose',
     appearance: 'Athletic stylised proportions, expressive eyes, tousled chestnut hair',
@@ -85,7 +82,7 @@ function createInitialStore(): PersistedStore {
     directionMode: '4-direction',
     spriteResolution: 64,
     physics: { enabled: false, engines: ['physx'] },
-    meshyRefs: { glbUrl: '/models/benchbot.glb' },
+    meshyRefs: {},
     stages: {
       generate: { status: 'completed', progress: 100, message: 'Studio preview mesh ready', updatedAt: now },
       validate: { status: 'completed', progress: 100, message: 'Watertight humanoid proportions', updatedAt: now },
@@ -204,9 +201,6 @@ export function loadStore(): PersistedStore {
             physics: ch.physics ?? { enabled: false, engines: ['physx'] },
           };
         });
-        if (!parsed.characters.some((c) => c.id === BENCHBOT_ID)) {
-          parsed.characters.unshift(createInitialStore().characters[0]);
-        }
         memoryStore = parsed;
         return memoryStore;
       }

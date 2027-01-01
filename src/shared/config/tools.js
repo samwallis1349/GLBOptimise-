@@ -50,6 +50,29 @@ export function getCategoryById(id) {
 
 export const TOOLS = [
   {
+    id: 'character-factory',
+    name: 'Character Factory',
+    route: '/character-factory',
+    description: 'Turn a picture or a description into a rigged, animated 3D game character. Starter £3 for a GLB, Game Ready £12 with eight animations, FBX, sprites and GIFs.',
+    keywords: ['character', 'character maker', 'character creator', 'rig', 'rigged', 'animate', 'sprites', 'sprite sheet', 'pixel art', 'isometric', 'gif', 'glb', 'npc', 'hero', 'ai', 'image to 3d', 'text to 3d'],
+    icon: 'bone',
+    thumbnail: '/thumbnails/character-factory.webp?v=4',
+    banner: '/thumbnails/character-factory-wide.webp?v=4',
+    seo: {
+      title: 'AI Game Character Maker — Rigged, Animated GLB & Sprites | Asset Bench',
+      description:
+        'Make a rigged, animated 3D game character from a picture or a description. From £3: idle, walk and run as GLB. £12 adds eight animations, FBX and sprites.',
+    },
+    features: [
+      { icon: 'bone', label: 'Rigged' },
+      { icon: 'play-circle', label: 'Up to 8 animations' },
+      { icon: 'package-open', label: 'GLB, FBX & sprites' },
+    ],
+    status: 'available',
+    category: 'animation',
+    bento: { order: 1 },
+  },
+  {
     id: 'app-icon-generator',
     name: 'Icon Generator',
     route: '/app-icon-generator',
@@ -1128,6 +1151,7 @@ export function getToolsByCategory(categoryId) {
  * every other tool ranks purely by live site-wide runs (UsageService.js).
  */
 export const PINNED_ORDER = [
+  'character-factory',
   'glb-builder',
   'character-equipment-animator',
   'optimise-glb',
@@ -1157,6 +1181,7 @@ export const HELD_BELOW = {};
  * site-wide runs (/api/usage).
  */
 export const POPULARITY_ORDER = [
+  'character-factory',
   'glb-builder',
   'fbx-retarget-animation',
   'rig-inspector',
@@ -1222,6 +1247,7 @@ export const NEW_TOOLS_ORDER = [
 export const VIEWS_ORDER = [
   'isometric-world-animator',
   'merch-studio',
+  'character-factory',
   'glb-builder',
   'model-splitter',
   'line-studio',

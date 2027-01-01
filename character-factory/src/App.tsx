@@ -5,10 +5,12 @@ import {
   Check,
   ChevronDown,
   ClipboardPaste,
+  Copy,
   Download,
   FileArchive,
   FileCode2,
   Film,
+  Gamepad2,
   Grid,
   Image as ImageIcon,
   Info,
@@ -133,6 +135,9 @@ export default function App() {
   const [characterType, setCharacterType] = useState<CharacterType>('Humanoid');
   const [physicsEnabled, setPhysicsEnabled] = useState<boolean>(false);
   const [selectedPhysicsEngines, setSelectedPhysicsEngines] = useState<PhysicsEngineId[]>(['physx']);
+  const [showTierDetails, setShowTierDetails] = useState<boolean>(false);
+  const [copiedImagePrompt, setCopiedImagePrompt] = useState<boolean>(false);
+  const [showPromptTip, setShowPromptTip] = useState<boolean>(false);
 
   // Active viewport & pipeline state
   const [activeAnimation, setActiveAnimation] = useState<AnimationName>('idle');
@@ -277,6 +282,19 @@ export default function App() {
       notify('error', 'No PNG, JPG, or WEBP image found in clipboard. Copy an image first or press Ctrl+V.');
     } catch {
       notify('info', 'Browser clipboard access requires keyboard paste — press Ctrl+V (or ⌘V) anywhere here.');
+    }
+  };
+
+  const recommendedImagePrompt = `Full-body front-facing game character, ${style} style, standing in a clean symmetrical T-pose or A-pose with arms away from body and legs slightly apart, fitted clothing, plain neutral background, even studio lighting, no weapons, no bags or backpacks, no large gowns or long capes.`;
+
+  const handleCopyImagePrompt = async () => {
+    try {
+      await navigator.clipboard.writeText(recommendedImagePrompt);
+      setCopiedImagePrompt(true);
+      notify('success', 'Best-results image prompt copied to clipboard.');
+      window.setTimeout(() => setCopiedImagePrompt(false), 2200);
+    } catch {
+      notify('info', 'Select the prompt text and press Ctrl+C to copy.');
     }
   };
 
@@ -688,79 +706,93 @@ export default function App() {
   const hasGameReady = activeCharacter.purchasedTier === 'game_ready';
 
   const outputTiles: Array<{ id: InspectorTab; label: string; icon: React.ReactNode; unlocked: boolean }> = [
-    { id: 'glb', label: 'GLB', icon: <Box className="w-3.5 h-3.5" />, unlocked: hasStarter },
-    { id: 'fbx', label: 'FBX', icon: <FileCode2 className="w-3.5 h-3.5" />, unlocked: hasGameReady },
-    { id: 'pixel', label: 'Pixel', icon: <Grid className="w-3.5 h-3.5" />, unlocked: hasGameReady },
-    { id: 'isometric', label: 'Iso', icon: <Layers className="w-3.5 h-3.5" />, unlocked: hasGameReady },
-    { id: 'gifs', label: 'GIFs', icon: <Film className="w-3.5 h-3.5" />, unlocked: hasGameReady },
-    { id: 'zip', label: 'ZIP', icon: <FileArchive className="w-3.5 h-3.5" />, unlocked: hasStarter },
+    { id: 'glb', label: 'GLB', icon: <Box className="w-4 h-4" />, unlocked: hasStarter },
+    { id: 'fbx', label: 'FBX', icon: <FileCode2 className="w-4 h-4" />, unlocked: hasGameReady },
+    { id: 'pixel', label: 'Pixel\nSprites', icon: <Grid className="w-4 h-4" />, unlocked: hasGameReady },
+    { id: 'isometric', label: 'Isometric\nFrames', icon: <Layers className="w-4 h-4" />, unlocked: hasGameReady },
+    { id: 'gifs', label: 'GIFs', icon: <Film className="w-4 h-4" />, unlocked: hasGameReady },
+    { id: 'zip', label: 'ZIP', icon: <FileArchive className="w-4 h-4" />, unlocked: hasStarter },
   ];
 
   return (
-    <div className="min-h-screen bg-[#0b0b09] px-2.5 py-2.5 sm:px-4 sm:py-3.5 flex items-start lg:items-center justify-center">
-      {/* Compact Above-the-Fold Site Hero Frame */}
-      <div className="w-full max-w-[1400px] rounded-[24px] ab-outer-frame px-3.5 py-3 sm:px-5 sm:py-3.5 flex flex-col gap-3">
+    <div className="min-h-screen bg-[#070706] text-stone-100 p-2 sm:p-3.5 lg:p-5 flex items-center justify-center">
+      {/* Main Luminous Gold-Framed AssetBench Tool Card */}
+      <div className="ab-outer-frame w-full max-w-[1440px] rounded-[30px] p-3.5 sm:p-4 lg:p-5 flex flex-col gap-3.5">
         {/* ================================================================
-            SLIM SITE HERO TOP BAR (3-Zone Contract)
+            TOP HEADER BAR (Exact Mockup Structure)
         ================================================================ */}
-        <header className="flex flex-wrap items-center justify-between gap-3 pb-2.5 border-b border-amber-300/16">
-          {/* Zone 1: Clean Single-Line Brand Mark */}
-          <div className="flex items-center shrink-0">
-            <AssetBenchLogo logoUrl={customer.brandLogoUrl} size="sm" showTagline={false} />
+        <header className="flex flex-wrap items-center justify-between gap-3 px-2 pt-0.5 pb-1">
+          {/* Left: AssetBench AB Logo + Divider + Gamepad + Game Character Factory */}
+          <div className="flex items-center gap-4 shrink-0">
+            <AssetBenchLogo logoUrl={customer.brandLogoUrl} size="md" showTagline />
+            <div className="hidden sm:block h-8 w-px bg-white/15" />
+            <div className="hidden sm:flex items-center gap-3">
+              <Gamepad2 className="w-7 h-7 text-[#ffc53d] drop-shadow-[0_0_10px_rgba(245,184,52,0.45)] shrink-0" />
+              <div className="leading-tight">
+                <h1 className="font-display text-[17px] font-bold text-stone-50 tracking-tight whitespace-nowrap">
+                  Game Character Factory
+                </h1>
+                <p className="text-[11.5px] text-stone-400 whitespace-nowrap">
+                  Create. Animate. Export.
+                </p>
+              </div>
+            </div>
           </div>
 
-          {/* Zone 2: Primary Mode Navigation */}
-          <nav className="flex items-center gap-1.5 sm:gap-2" aria-label="Workspace mode">
-            <button
-              type="button"
-              onClick={() => setActiveTab('character_factory')}
-              className={`px-3.5 py-1.5 rounded-full text-xs font-semibold inline-flex items-center gap-1.5 transition-all whitespace-nowrap shrink-0 cursor-pointer ${
-                activeTab === 'character_factory'
-                  ? 'ab-amber-btn'
-                  : 'bg-[#1a1916] border border-white/12 text-stone-300 hover:border-amber-400/40'
-              }`}
-            >
-              <User className="w-3.5 h-3.5" />
-              <span>Character Factory</span>
-            </button>
+          {/* Right: Character Factory Gold Pill + Standard Model Pill + Divider + Purchases + User Avatar */}
+          <div className="flex flex-wrap items-center gap-2.5 shrink-0">
+            <nav className="flex items-center gap-2.5" aria-label="Studio modes">
+              <button
+                type="button"
+                onClick={() => setActiveTab('character_factory')}
+                className={`px-4 py-2 rounded-full text-xs font-bold inline-flex items-center gap-2 transition-all whitespace-nowrap cursor-pointer ${
+                  activeTab === 'character_factory'
+                    ? 'ab-amber-btn'
+                    : 'bg-[#151412] border border-white/16 text-stone-200 hover:border-amber-400/55'
+                }`}
+              >
+                <User className="w-3.5 h-3.5" />
+                <span>Character Factory</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => setActiveTab('standard_model')}
+                className={`px-4 py-2 rounded-full text-xs font-semibold inline-flex items-center gap-2 transition-all whitespace-nowrap cursor-pointer ${
+                  activeTab === 'standard_model'
+                    ? 'ab-amber-btn font-bold'
+                    : 'bg-[#151412] border border-white/16 text-stone-200 hover:border-amber-400/55'
+                }`}
+              >
+                <Box className="w-3.5 h-3.5" />
+                <span>Standard Model</span>
+              </button>
+            </nav>
 
-            <button
-              type="button"
-              onClick={() => setActiveTab('standard_model')}
-              className={`px-3 py-1.5 rounded-full text-xs font-medium inline-flex items-center gap-1.5 transition-all whitespace-nowrap shrink-0 cursor-pointer ${
-                activeTab === 'standard_model'
-                  ? 'ab-amber-btn font-semibold'
-                  : 'bg-[#1a1916] border border-white/12 text-stone-300 hover:border-amber-400/40'
-              }`}
-            >
-              <Box className="w-3.5 h-3.5" />
-              <span>Standard Model</span>
-            </button>
-          </nav>
+            <div className="hidden md:block h-7 w-px bg-white/15 mx-0.5" />
 
-          {/* Zone 3: Purchases & Account Controls */}
-          <div className="flex items-center gap-2 shrink-0">
             <button
               type="button"
               onClick={() => setActiveDrawer('purchases')}
-              className="px-3 py-1.5 rounded-full bg-[#1a1916] border border-amber-300/25 hover:border-amber-400/60 text-xs font-medium text-stone-100 inline-flex items-center gap-1.5 whitespace-nowrap shrink-0 cursor-pointer transition-colors"
+              className="px-3.5 py-2 rounded-full bg-[#151412] border border-white/16 hover:border-amber-400/55 text-xs font-semibold text-stone-100 inline-flex items-center gap-2 whitespace-nowrap cursor-pointer transition-colors"
               title="View Purchase History"
             >
-              <Receipt className="w-3.5 h-3.5 text-amber-400" />
-              <span>Purchases</span>
-              {purchases.length > 0 && (
-                <span className="font-mono-tabular text-[11px] text-amber-300">({purchases.length})</span>
-              )}
+              <Receipt className="w-3.5 h-3.5 text-[#ffc53d]" />
+              <span>Purchases{purchases.length > 0 ? `: ${purchases.length}` : ''}</span>
             </button>
 
             <button
               type="button"
               onClick={() => setActiveDrawer('saved')}
-              className="w-8 h-8 rounded-full bg-[#1d1c19] border border-white/15 hover:border-amber-400/60 flex items-center justify-center text-stone-200 hover:text-amber-300 transition-colors shrink-0 cursor-pointer"
-              title="Account, Brand Logo & Saved Characters"
-              aria-label="Account and Saved Characters"
+              className="relative w-10 h-10 rounded-full bg-[#171614] border border-white/18 hover:border-amber-400/70 flex items-center justify-center text-stone-100 hover:text-amber-300 transition-colors cursor-pointer shrink-0"
+              title={`Studio Account, Brand Logo & Saved Characters (${characters.length})`}
+              aria-label="Open Studio Drawer"
             >
-              <User className="w-3.5 h-3.5" />
+              <User className="w-4 h-4 fill-current" />
+              {characters.length > 0 && (
+                <span className="absolute -top-1 -right-1 min-w-[18px] h-[18px] px-1 rounded-full bg-[#ffc53d] text-[#11100c] text-[10px] font-bold flex items-center justify-center font-mono-tabular">
+                  {characters.length}
+                </span>
+              )}
             </button>
           </div>
         </header>
@@ -768,12 +800,12 @@ export default function App() {
         {/* Optional Status Toast */}
         {statusToast && (
           <div
-            className={`px-3.5 py-2 rounded-full text-xs font-medium flex items-center justify-between gap-3 border ${
+            className={`px-4 py-2 rounded-xl text-xs font-medium flex items-center justify-between gap-3 border ${
               statusToast.kind === 'error'
-                ? 'bg-red-500/15 border-red-400/40 text-red-200'
+                ? 'bg-red-500/12 border-red-400/35 text-red-200'
                 : statusToast.kind === 'success'
-                  ? 'bg-emerald-500/15 border-emerald-400/40 text-emerald-200'
-                  : 'bg-amber-400/12 border-amber-400/35 text-amber-100'
+                  ? 'bg-emerald-500/12 border-emerald-400/35 text-emerald-200'
+                  : 'bg-amber-400/10 border-amber-400/35 text-amber-100'
             }`}
           >
             <span>{statusToast.text}</span>
@@ -788,9 +820,6 @@ export default function App() {
           </div>
         )}
 
-        {/* ================================================================
-            MAIN HERO STAGE (Character Factory OR Standard Model)
-        ================================================================ */}
         {activeTab === 'standard_model' ? (
           <StandardModelView
             models={standardModels}
@@ -800,184 +829,215 @@ export default function App() {
           />
         ) : (
           <>
-            <div className="grid grid-cols-1 lg:grid-cols-12 gap-3.5 items-stretch">
-              {/* ==========================================================
-                  LEFT HERO COLUMN – HEADLINE + COMPACT CREATION CONTROLS
-              ========================================================== */}
-              <section className="lg:col-span-4 ab-panel rounded-[20px] p-4 flex flex-col justify-between gap-3">
-                {/* Site Hero Proposition */}
-                <div className="space-y-1.5">
-                  <div className="text-[11px] font-medium text-amber-300/90 tracking-wide">
-                    Game Character Factory · Create · Animate · Export
-                  </div>
-                  <h1 className="font-display text-[22px] xl:text-[26px] font-bold leading-[1.12] tracking-tight text-stone-50 [text-wrap:balance]">
-                    Game-ready 3D characters from one prompt or sketch.
-                  </h1>
-                  <p className="text-xs text-stone-400 leading-relaxed">
-                    Auto-rigged GLB, FBX, pixel sprites &amp; isometric sheets from £3 per character.
-                  </p>
-                </div>
+            {/* ================================================================
+                INNER LUMINOUS GOLD-BORDERED MAIN TOOL CARD SHELL
+                Left (3 cols): Image/Text + Dropzone + Style/Type + Physics + Pill CTA
+                Center (5 cols): Full-Height Interactive 3D Character Stage
+                Right (4 cols): Upgrade Your Character Pack + 5 Pose Cards + Weapon Baker Pill
+            ================================================================ */}
+            <div className="ab-tool-shell rounded-[26px] p-3.5 sm:p-4">
+              <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 items-stretch">
+                {/* LEFT COLUMN – CLEAN CREATION CARD */}
+                <aside className="lg:col-span-3 ab-panel rounded-[22px] p-4 flex flex-col justify-between gap-4">
+                  <div className="space-y-4">
+                    {/* Rounded-Full Image / Text Pill Toggle */}
+                    <div className="grid grid-cols-2 p-1 rounded-full bg-[#100f0d] border border-white/14">
+                      <button
+                        type="button"
+                        onClick={() => setInputMethod('image')}
+                        className={`py-2.5 rounded-full text-xs font-bold inline-flex items-center justify-center gap-2 transition-all cursor-pointer ${
+                          inputMethod === 'image' ? 'ab-amber-btn' : 'text-stone-300 hover:text-stone-100'
+                        }`}
+                      >
+                        <ImageIcon className="w-4 h-4" />
+                        <span>Image</span>
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setInputMethod('text')}
+                        className={`py-2.5 rounded-full text-xs font-semibold inline-flex items-center justify-center gap-2 transition-all cursor-pointer ${
+                          inputMethod === 'text' ? 'ab-amber-btn font-bold' : 'text-stone-300 hover:text-stone-100'
+                        }`}
+                      >
+                        <Type className="w-4 h-4" />
+                        <span>Text</span>
+                      </button>
+                    </div>
 
-                {/* Compact Creation Inputs */}
-                <div className="space-y-2.5">
-                  {/* Segmented Pill: Image | Text */}
-                  <div className="grid grid-cols-2 p-0.5 rounded-full bg-[#11100e] border border-white/10">
-                    <button
-                      type="button"
-                      onClick={() => setInputMethod('image')}
-                      className={`py-1.5 rounded-full text-xs font-semibold flex items-center justify-center gap-1.5 transition-all cursor-pointer ${
-                        inputMethod === 'image' ? 'ab-amber-btn' : 'text-stone-400 hover:text-stone-200'
-                      }`}
-                    >
-                      <ImageIcon className="w-3.5 h-3.5" />
-                      <span>Image</span>
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => setInputMethod('text')}
-                      className={`py-1.5 rounded-full text-xs font-semibold flex items-center justify-center gap-1.5 transition-all cursor-pointer ${
-                        inputMethod === 'text' ? 'ab-amber-btn' : 'text-stone-400 hover:text-stone-200'
-                      }`}
-                    >
-                      <Type className="w-3.5 h-3.5" />
-                      <span>Text</span>
-                    </button>
-                  </div>
-
-                  {/* Compact Input Area */}
-                  {inputMethod === 'image' ? (
-                    <div
-                      onDragOver={(e) => {
-                        e.preventDefault();
-                        setIsDraggingFile(true);
-                      }}
-                      onDragLeave={() => setIsDraggingFile(false)}
-                      onDrop={(e) => {
-                        e.preventDefault();
-                        setIsDraggingFile(false);
-                        handleImageFile(e.dataTransfer.files?.[0]);
-                      }}
-                      className={`relative rounded-[16px] border border-dashed transition-colors min-h-[82px] flex items-center justify-center px-3.5 py-2.5 ${
-                        isDraggingFile
-                          ? 'border-amber-400 bg-amber-400/10'
-                          : 'border-white/20 bg-[#12110f] hover:border-amber-400/45'
-                      }`}
-                    >
-                      {uploadedImageDataUrl ? (
-                        <div className="w-full flex items-center justify-between gap-3">
-                          <div className="flex items-center gap-2.5 min-w-0">
-                            <img
-                              src={uploadedImageDataUrl}
-                              alt="Uploaded character reference"
-                              className="w-14 h-14 rounded-xl object-contain bg-black/40 border border-white/10 shrink-0"
-                            />
-                            <div className="min-w-0 text-left">
-                              <div className="text-xs font-medium text-stone-200 truncate">{uploadedFileName}</div>
-                              <div className="text-[11px] text-stone-400">Reference ready</div>
+                    {/* Image Upload / Clipboard Paste OR Text Prompt */}
+                    {inputMethod === 'image' ? (
+                      <div className="space-y-2">
+                        <div
+                          onDragOver={(e) => {
+                            e.preventDefault();
+                            setIsDraggingFile(true);
+                          }}
+                          onDragLeave={() => setIsDraggingFile(false)}
+                          onDrop={(e) => {
+                            e.preventDefault();
+                            setIsDraggingFile(false);
+                            handleImageFile(e.dataTransfer.files?.[0]);
+                          }}
+                          className={`relative rounded-2xl border border-dashed transition-colors min-h-[154px] flex flex-col items-center justify-center p-4 text-center ${
+                            isDraggingFile
+                              ? 'border-amber-400 bg-amber-400/10'
+                              : 'border-white/25 bg-[#161513] hover:border-amber-400/55'
+                          }`}
+                        >
+                          {uploadedImageDataUrl ? (
+                            <div className="w-full flex flex-col items-center gap-2">
+                              <img
+                                src={uploadedImageDataUrl}
+                                alt="Uploaded character reference"
+                                className="w-24 h-24 rounded-xl object-contain bg-black/40 border border-white/10"
+                              />
+                              <div className="w-full flex items-center justify-between gap-2 px-1">
+                                <span className="text-[11px] font-medium text-stone-200 truncate">
+                                  {uploadedFileName}
+                                </span>
+                                <button
+                                  type="button"
+                                  onClick={() => {
+                                    setUploadedImageDataUrl(null);
+                                    setUploadedServerUrl(null);
+                                    setUploadedFileName(null);
+                                  }}
+                                  className="text-[11px] text-amber-300 hover:text-amber-200 underline shrink-0 cursor-pointer"
+                                >
+                                  Remove
+                                </button>
+                              </div>
                             </div>
-                          </div>
-                          <button
-                            type="button"
-                            onClick={() => {
-                              setUploadedImageDataUrl(null);
-                              setUploadedServerUrl(null);
-                              setUploadedFileName(null);
-                            }}
-                            className="text-xs text-amber-300 hover:text-amber-200 underline shrink-0 cursor-pointer"
-                          >
-                            Remove
-                          </button>
+                          ) : (
+                            <label className="w-full flex flex-col items-center gap-2 cursor-pointer">
+                              <ImageIcon className="w-10 h-10 text-stone-100 stroke-[1.7]" />
+                              <div className="text-sm font-semibold text-stone-100 leading-snug">
+                                Drop your image here
+                              </div>
+                              <div className="text-xs text-stone-400">
+                                or click to browse
+                              </div>
+                              <input
+                                type="file"
+                                accept="image/png,image/jpeg,image/webp"
+                                className="hidden"
+                                onChange={(e) => handleImageFile(e.target.files?.[0])}
+                              />
+                            </label>
+                          )}
                         </div>
-                      ) : (
-                        <div className="w-full flex items-center justify-between gap-2.5">
-                          <label className="flex-1 min-w-0 flex items-center gap-2.5 cursor-pointer py-1">
-                            <div className="w-9 h-9 rounded-xl bg-white/5 border border-white/10 flex items-center justify-center shrink-0">
-                              <Upload className="w-4 h-4 text-amber-300" />
-                            </div>
-                            <div className="text-left min-w-0">
-                              <div className="text-xs font-semibold text-stone-200 truncate">
-                                Drop, browse, or paste (Ctrl+V)
-                              </div>
-                              <div className="text-[11px] text-stone-400 truncate">
-                                PNG, JPG, WEBP · T-pose ideal
-                              </div>
-                            </div>
-                            <input
-                              type="file"
-                              accept="image/png,image/jpeg,image/webp"
-                              className="hidden"
-                              onChange={(e) => handleImageFile(e.target.files?.[0])}
-                            />
-                          </label>
+
+                        {/* Slim Utility Row: Paste + Best-Results Image Prompt (T/A pose, no weapons/bags/gowns) */}
+                        <div className="flex items-center justify-between gap-1.5 px-0.5">
                           <button
                             type="button"
                             onClick={handlePasteFromClipboardButton}
-                            className="px-2.5 py-1.5 rounded-full bg-amber-400/14 border border-amber-400/45 hover:bg-amber-400/24 text-[11px] font-semibold text-amber-200 inline-flex items-center gap-1 shrink-0 cursor-pointer transition-colors"
+                            className="text-[11px] font-medium text-stone-300 hover:text-amber-200 inline-flex items-center gap-1 cursor-pointer transition-colors"
                             title="Paste image from clipboard (Ctrl+V / ⌘V)"
                           >
-                            <ClipboardPaste className="w-3.5 h-3.5" />
-                            <span>Paste</span>
+                            <ClipboardPaste className="w-3 h-3 text-amber-400" />
+                            <span>Paste (Ctrl+V)</span>
                           </button>
-                        </div>
-                      )}
-                    </div>
-                  ) : (
-                    <div className="space-y-1.5">
-                      <textarea
-                        value={promptText}
-                        onChange={(e) => setPromptText(e.target.value)}
-                        rows={2}
-                        placeholder="Describe your character (e.g., Agile elven ranger hero in neutral T-pose)…"
-                        className="w-full rounded-2xl bg-[#11100e] border border-white/12 px-3 py-2 text-xs text-stone-100 placeholder:text-stone-500 focus:outline-none focus:border-amber-400/70 resize-none"
-                      />
-                      <button
-                        type="button"
-                        onClick={() => setShowAdvancedText((v) => !v)}
-                        className="text-[11px] text-amber-300/90 hover:text-amber-200 cursor-pointer"
-                      >
-                        {showAdvancedText ? 'Hide appearance & clothing notes' : '+ Add appearance, clothing & reference notes'}
-                      </button>
-                      {showAdvancedText && (
-                        <div className="grid grid-cols-1 sm:grid-cols-2 gap-1.5 pt-0.5">
-                          <input
-                            type="text"
-                            value={appearanceText}
-                            onChange={(e) => setAppearanceText(e.target.value)}
-                            placeholder="Appearance (hair, build)…"
-                            className="w-full rounded-full bg-[#11100e] border border-white/12 px-3 py-1.5 text-[11px] text-stone-100 placeholder:text-stone-500 focus:outline-none focus:border-amber-400/70"
-                          />
-                          <input
-                            type="text"
-                            value={clothingText}
-                            onChange={(e) => setClothingText(e.target.value)}
-                            placeholder="Clothing & armour…"
-                            className="w-full rounded-full bg-[#11100e] border border-white/12 px-3 py-1.5 text-[11px] text-stone-100 placeholder:text-stone-500 focus:outline-none focus:border-amber-400/70"
-                          />
-                          <input
-                            type="text"
-                            value={referenceText}
-                            onChange={(e) => setReferenceText(e.target.value)}
-                            placeholder="Optional reference notes…"
-                            className="sm:col-span-2 w-full rounded-full bg-[#11100e] border border-white/12 px-3 py-1.5 text-[11px] text-stone-100 placeholder:text-stone-500 focus:outline-none focus:border-amber-400/70"
-                          />
-                        </div>
-                      )}
-                    </div>
-                  )}
 
-                  {/* Inline 2-Column Style + Type Selectors */}
-                  <div className="grid grid-cols-2 gap-2">
-                    <div className="space-y-1">
-                      <label className="text-[11px] font-medium text-stone-400 flex items-center gap-1">
-                        <Palette className="w-3 h-3 text-amber-400" />
-                        <span>Style</span>
+                          <div className="flex items-center gap-1.5">
+                            <button
+                              type="button"
+                              onClick={() => setShowPromptTip((v) => !v)}
+                              className="text-[11px] font-medium text-stone-400 hover:text-amber-200 cursor-pointer transition-colors"
+                            >
+                              {showPromptTip ? 'Hide prompt' : 'Image prompt'}
+                            </button>
+                            <button
+                              type="button"
+                              onClick={handleCopyImagePrompt}
+                              className="px-2 py-0.5 rounded-full bg-amber-400/14 border border-amber-400/40 hover:bg-amber-400/24 text-[10.5px] font-semibold text-amber-200 inline-flex items-center gap-1 cursor-pointer transition-colors"
+                              title="Copy best-results image prompt (T/A pose, no weapons, bags, or large gowns)"
+                            >
+                              {copiedImagePrompt ? (
+                                <>
+                                  <Check className="w-3 h-3 text-emerald-300" />
+                                  <span className="text-emerald-300">Copied</span>
+                                </>
+                              ) : (
+                                <>
+                                  <Copy className="w-3 h-3" />
+                                  <span>Copy</span>
+                                </>
+                              )}
+                            </button>
+                          </div>
+                        </div>
+
+                        {showPromptTip && (
+                          <div className="rounded-xl bg-[#100f0d] border border-amber-300/25 p-2.5 space-y-1">
+                            <p className="text-[10.5px] font-semibold text-amber-200">
+                              T-pose or A-pose preferred · No weapons, bags, or large gowns
+                            </p>
+                            <p className="text-[10.5px] text-stone-400 leading-relaxed select-all">
+                              {recommendedImagePrompt}
+                            </p>
+                          </div>
+                        )}
+                      </div>
+                    ) : (
+                      <div className="space-y-2">
+                        <textarea
+                          value={promptText}
+                          onChange={(e) => setPromptText(e.target.value)}
+                          rows={4}
+                          placeholder="Describe your character (T-pose or A-pose preferred, no weapons, bags, or large gowns)…"
+                          className="w-full rounded-2xl bg-[#11100e] border border-white/14 px-3.5 py-2.5 text-xs text-stone-100 placeholder:text-stone-500 focus:outline-none focus:border-amber-400/70 resize-none"
+                        />
+                        <p className="text-[10.5px] text-stone-400 leading-snug px-0.5">
+                          T-pose or A-pose preferred · No weapons, no bags, no large gowns.
+                        </p>
+                        <button
+                          type="button"
+                          onClick={() => setShowAdvancedText((v) => !v)}
+                          className="text-[11px] text-amber-300/90 hover:text-amber-200 cursor-pointer"
+                        >
+                          {showAdvancedText ? 'Hide appearance & clothing notes' : '+ Appearance, clothing & notes'}
+                        </button>
+                        {showAdvancedText && (
+                          <div className="space-y-1.5">
+                            <input
+                              type="text"
+                              value={appearanceText}
+                              onChange={(e) => setAppearanceText(e.target.value)}
+                              placeholder="Appearance (hair, build)…"
+                              className="w-full rounded-xl bg-[#11100e] border border-white/14 px-3 py-1.5 text-xs text-stone-100 placeholder:text-stone-500 focus:outline-none focus:border-amber-400/70"
+                            />
+                            <input
+                              type="text"
+                              value={clothingText}
+                              onChange={(e) => setClothingText(e.target.value)}
+                              placeholder="Clothing & armour…"
+                              className="w-full rounded-xl bg-[#11100e] border border-white/14 px-3 py-1.5 text-xs text-stone-100 placeholder:text-stone-500 focus:outline-none focus:border-amber-400/70"
+                            />
+                            <input
+                              type="text"
+                              value={referenceText}
+                              onChange={(e) => setReferenceText(e.target.value)}
+                              placeholder="Optional reference notes…"
+                              className="w-full rounded-xl bg-[#11100e] border border-white/14 px-3 py-1.5 text-xs text-stone-100 placeholder:text-stone-500 focus:outline-none focus:border-amber-400/70"
+                            />
+                          </div>
+                        )}
+                      </div>
+                    )}
+
+                    {/* Character Style Select (Exact Mockup Pill Styling) */}
+                    <div className="space-y-1.5">
+                      <label className="text-xs font-semibold text-stone-100 flex items-center gap-2">
+                        <Palette className="w-4 h-4 text-[#ffc53d]" />
+                        <span>Character Style</span>
                       </label>
                       <div className="relative">
-                        <Sparkles className="w-3 h-3 text-amber-300 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
+                        <Sparkles className="w-4 h-4 text-stone-100 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
                         <select
                           value={style}
                           onChange={(e) => setStyle(e.target.value as CharacterStyle)}
-                          className="w-full appearance-none rounded-full bg-[#12110f] border border-white/15 pl-8 pr-7 py-2 text-xs font-medium text-stone-100 focus:outline-none focus:border-amber-400/70 cursor-pointer"
+                          className="w-full appearance-none rounded-full bg-[#100f0d] border border-white/18 pl-10 pr-9 py-2.5 text-sm font-medium text-stone-100 focus:outline-none focus:border-amber-400/70 cursor-pointer"
                         >
                           {STYLES.map((s) => (
                             <option key={s} value={s} className="bg-[#161512]">
@@ -985,20 +1045,22 @@ export default function App() {
                             </option>
                           ))}
                         </select>
-                        <ChevronDown className="w-3.5 h-3.5 text-stone-400 absolute right-2.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+                        <ChevronDown className="w-4 h-4 text-stone-200 absolute right-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
                       </div>
                     </div>
 
-                    <div className="space-y-1">
-                      <label className="text-[11px] font-medium text-stone-400 flex items-center gap-1">
-                        <User className="w-3 h-3 text-amber-400" />
-                        <span>Rig Type</span>
+                    {/* Character Type Select (Exact Mockup Pill Styling) */}
+                    <div className="space-y-1.5">
+                      <label className="text-xs font-semibold text-stone-100 flex items-center gap-2">
+                        <User className="w-4 h-4 text-[#ffc53d] fill-current" />
+                        <span>Character Type</span>
                       </label>
                       <div className="relative">
+                        <User className="w-4 h-4 text-stone-100 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
                         <select
                           value={characterType}
                           onChange={(e) => setCharacterType(e.target.value as CharacterType)}
-                          className="w-full appearance-none rounded-full bg-[#12110f] border border-white/15 pl-3 pr-7 py-2 text-xs font-medium text-stone-100 focus:outline-none focus:border-amber-400/70 cursor-pointer"
+                          className="w-full appearance-none rounded-full bg-[#100f0d] border border-white/18 pl-10 pr-9 py-2.5 text-sm font-medium text-stone-100 focus:outline-none focus:border-amber-400/70 cursor-pointer"
                         >
                           <option value="Humanoid" className="bg-[#161512]">
                             Humanoid
@@ -1007,46 +1069,41 @@ export default function App() {
                             Quadruped (Soon)
                           </option>
                         </select>
-                        <ChevronDown className="w-3.5 h-3.5 text-stone-400 absolute right-2.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+                        <ChevronDown className="w-4 h-4 text-stone-200 absolute right-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
                       </div>
                     </div>
-                  </div>
 
-                  {/* Add Physics (FREE) Checkbox & Physics Engine Selector */}
-                  <div className="rounded-2xl bg-[#12110f] border border-white/12 px-3 py-2 space-y-2">
-                    <label className="flex items-center justify-between gap-2 cursor-pointer select-none">
-                      <span className="flex items-center gap-2">
-                        <input
-                          type="checkbox"
-                          checked={physicsEnabled}
-                          onChange={(e) =>
-                            persistActivePhysics(
-                              e.target.checked,
-                              selectedPhysicsEngines.length > 0 ? selectedPhysicsEngines : ['physx'],
-                            )
-                          }
-                          className="w-3.5 h-3.5 rounded accent-amber-400 cursor-pointer"
-                        />
-                        <span className="text-xs font-semibold text-stone-100">Add Physics</span>
-                        <span className="text-[10px] font-bold uppercase tracking-wider text-emerald-300 bg-emerald-500/15 border border-emerald-400/35 px-1.5 py-0.5 rounded-md">
+                    {/* Slim Add Physics (FREE) Pill + Expandable Engine Selector */}
+                    <div className="rounded-2xl bg-[#100f0d] border border-white/12 px-3.5 py-2 space-y-2">
+                      <label className="flex items-center justify-between gap-2 cursor-pointer select-none">
+                        <span className="flex items-center gap-2">
+                          <input
+                            type="checkbox"
+                            checked={physicsEnabled}
+                            onChange={(e) =>
+                              persistActivePhysics(
+                                e.target.checked,
+                                selectedPhysicsEngines.length > 0 ? selectedPhysicsEngines : ['physx'],
+                              )
+                            }
+                            className="w-3.5 h-3.5 rounded accent-amber-400 cursor-pointer"
+                          />
+                          <span className="text-xs font-semibold text-stone-200">Add Physics</span>
+                        </span>
+                        <span className="px-2 py-0.5 rounded-full bg-emerald-500/15 border border-emerald-400/35 text-[10px] font-bold text-emerald-300 uppercase">
                           Free
                         </span>
-                      </span>
-                      <span className="text-[10px] text-amber-200/80">
-                        You only need one engine
-                      </span>
-                    </label>
+                      </label>
 
-                    {physicsEnabled && (
-                      <div className="space-y-1.5 pt-1 border-t border-white/8">
-                        <div className="grid grid-cols-3 gap-1.5">
+                      {physicsEnabled && (
+                        <div className="grid grid-cols-2 gap-1.5 pt-2 border-t border-white/8">
                           {PHYSICS_ENGINES.map((eng) => {
                             const checked = selectedPhysicsEngines.includes(eng.id);
                             return (
                               <label
                                 key={eng.id}
                                 title={`${eng.name} (${eng.engineHint})`}
-                                className={`flex items-center gap-1.5 px-2 py-1 rounded-lg border text-[11px] transition-colors cursor-pointer select-none ${
+                                className={`flex items-center gap-1.5 px-2.5 py-1 rounded-xl border text-[11px] transition-colors cursor-pointer select-none ${
                                   checked
                                     ? 'bg-amber-400/15 border-amber-400/60 text-amber-100'
                                     : 'bg-[#171613] border-white/8 text-stone-400 hover:border-white/20 hover:text-stone-200'
@@ -1063,257 +1120,256 @@ export default function App() {
                             );
                           })}
                         </div>
-                      </div>
-                    )}
+                      )}
+                    </div>
                   </div>
-                </div>
 
-                {/* Primary Hero CTA: Chamfered Metallic Gold GENERATE Button */}
-                <div className="space-y-1.5 pt-0.5">
-                  <GenerateButton
-                    title="GENERATE"
-                    subtitle={
-                      inputMethod === 'text' && promptText.trim().length >= 3
-                        ? 'FROM TEXT PROMPT — £3'
-                        : inputMethod === 'image' && uploadedImageDataUrl
-                          ? 'FROM IMAGE — £3'
-                          : activeCharacter.purchasedTier === 'none'
-                            ? 'CREATE STARTER — £3'
-                            : 'NEW CHARACTER'
-                    }
-                    isLoading={isGenerating}
-                    disabled={isGenerating || isPipelineRunning}
-                    onClick={handleGenerateNewCharacter}
+                  {/* Sleek Satin-Gold Rounded-Full Primary CTA Pill (Exact Mockup) */}
+                  <div className="pt-1">
+                    <GenerateButton
+                      subtitle={
+                        inputMethod === 'text' && promptText.trim().length >= 3
+                          ? 'Create From Text – £3'
+                          : inputMethod === 'image' && uploadedImageDataUrl
+                            ? 'Create From Image – £3'
+                            : activeCharacter.purchasedTier === 'none'
+                              ? 'Create Starter – £3'
+                              : 'Create New Character'
+                      }
+                      isLoading={isGenerating}
+                      disabled={isGenerating || isPipelineRunning}
+                      onClick={handleGenerateNewCharacter}
+                    />
+                  </div>
+                </aside>
+
+                {/* CENTER COLUMN – FULL-HEIGHT 3D CHARACTER VIEWPORT */}
+                <section className="lg:col-span-5 flex flex-col">
+                  <CharacterViewport
+                    character={activeCharacter}
+                    activeAnimation={activeAnimation}
+                    onCharacterHandleReady={handleCharacterHandleReady}
+                    isGenerating={isGenerating}
                   />
+                </section>
 
-                  {characters.length > 1 && (
-                    <button
-                      type="button"
-                      onClick={() => setActiveDrawer('saved')}
-                      className="w-full text-center text-[11px] text-stone-400 hover:text-amber-300 transition-colors cursor-pointer"
-                    >
-                      Switch Saved Character ({characters.length})
-                    </button>
-                  )}
-                </div>
-              </section>
-
-              {/* ==========================================================
-                  CENTRE HERO SPOTLIGHT – 3D CHARACTER VIEWPORT
-              ========================================================== */}
-              <section className="lg:col-span-4 flex flex-col">
-                <CharacterViewport
-                  character={activeCharacter}
-                  activeAnimation={activeAnimation}
-                  onCharacterHandleReady={handleCharacterHandleReady}
-                  isGenerating={isGenerating}
-                />
-              </section>
-
-              {/* ==========================================================
-                  RIGHT HERO COLUMN – COMPACT UPGRADE PACKS & POSE STRIP
-              ========================================================== */}
-              <section className="lg:col-span-4 ab-panel rounded-[20px] p-4 flex flex-col justify-between gap-2.5">
-                <div className="flex items-center justify-between gap-2">
-                  <h2 className="font-upgrade text-sm font-bold tracking-wide text-amber-100 flex items-center gap-1.5">
-                    <Star className="w-3.5 h-3.5 text-amber-400 fill-amber-400" />
-                    <span>Upgrade Your Character Pack</span>
-                  </h2>
-                  {activeCharacter.totalSpentGbp > 0 && (
-                    <span className="font-upgrade text-[11px] font-semibold font-mono-tabular text-amber-300">
-                      Spent: £{activeCharacter.totalSpentGbp}
-                    </span>
-                  )}
-                </div>
-
-                {/* TWO CLEAR PRODUCT TIER CARDS: STARTER (£3) & GAME READY (+£9 / £12) */}
-                <div className="space-y-2">
-                  {PRODUCT_TIERS.map((tier) => {
-                    const owned = isTierPurchased(activeCharacter.purchasedTier, tier.id);
-                    const quote = canPurchaseTier(activeCharacter.purchasedTier, tier.id);
-                    const isHighlighted =
-                      (activeCharacter.purchasedTier === 'none' && tier.id === 'starter') ||
-                      (activeCharacter.purchasedTier === 'starter' && tier.id === 'game_ready') ||
-                      (activeCharacter.purchasedTier === 'game_ready' && tier.id === 'game_ready');
-
-                    return (
+                {/* RIGHT COLUMN – UPGRADE YOUR CHARACTER PACK + 5 ANIMATION POSE CARDS + WEAPON BAKER */}
+                <aside className="lg:col-span-4 ab-panel rounded-[22px] p-4 flex flex-col justify-between gap-4">
+                  <div className="space-y-3.5">
+                    {/* Right Panel Header (Exact Mockup) */}
+                    <div className="flex items-center justify-between gap-2">
+                      <h2 className="font-upgrade text-[17px] font-bold text-stone-50 flex items-center gap-2">
+                        <Star className="w-4 h-4 text-[#ffc53d] fill-[#ffc53d] shrink-0" />
+                        <span>Upgrade Your Character Pack</span>
+                      </h2>
                       <button
-                        key={tier.id}
-                        type="button"
-                        onClick={() => openUpgradeCheckout(tier.id)}
-                        className={`w-full rounded-[15px] px-2.5 py-2 flex items-center justify-between gap-2.5 text-left transition-all cursor-pointer ${
-                          isHighlighted
-                            ? 'ab-tier-active'
-                            : 'bg-[#171613] border border-white/10 hover:border-amber-400/40'
-                        }`}
-                      >
-                        <div className="flex items-center gap-2.5 min-w-0">
-                          <div className="w-9 h-9 rounded-lg bg-black/45 border border-white/10 overflow-hidden shrink-0 flex items-center justify-center">
-                            {heroMiniThumb ? (
-                              <img
-                                src={heroMiniThumb}
-                                alt={`${activeCharacter.name} thumbnail`}
-                                className="w-full h-full object-contain"
-                              />
-                            ) : (
-                              <User className="w-4 h-4 text-amber-400/70" />
-                            )}
-                          </div>
-                          <div className="min-w-0">
-                            <div className="font-upgrade text-sm font-bold tracking-wide text-stone-100 flex items-center gap-1.5 leading-tight">
-                              <span>{tier.name}</span>
-                              {owned && <Check className="w-3.5 h-3.5 text-emerald-400 shrink-0" />}
-                            </div>
-                            <div className="font-upgrade text-[11px] text-stone-300/90 truncate mt-0.5">
-                              {owned ? 'Unlocked · Ready to export' : tier.subtitle}
-                            </div>
-                          </div>
-                        </div>
-
-                        <div className="shrink-0 flex items-center gap-1.5">
-                          {!owned && tier.id !== 'starter' && (
-                            <span className="font-upgrade text-[10px] text-stone-400 font-mono-tabular whitespace-nowrap">
-                              +£{tier.incrementalGbp}
-                            </span>
-                          )}
-                          <span
-                            className={`font-upgrade px-3 py-1 rounded-full text-xs font-bold font-mono-tabular whitespace-nowrap ${
-                              owned
-                                ? 'bg-emerald-500/20 text-emerald-300 border border-emerald-400/40'
-                                : quote.canBuy
-                                  ? 'ab-amber-btn'
-                                  : 'bg-[#2a2720] text-amber-200/80 border border-amber-300/20'
-                            }`}
-                          >
-                            {owned ? 'Owned' : tier.badgeText}
-                          </span>
-                        </div>
-                      </button>
-                    );
-                  })}
-                </div>
-
-                {/* Compact Five Animation Preview Strip */}
-                <div className="grid grid-cols-5 gap-1.5">
-                  {FIVE_ANIM_CARDS.map((card) => {
-                    const isActive = activeAnimation === card.id;
-                    const locked = card.requiresGameReady && !hasGameReady;
-                    const thumb = activeThumbs?.cards[card.id];
-                    return (
-                      <button
-                        key={card.id}
                         type="button"
                         onClick={() => {
-                          setActiveAnimation(card.id);
-                          if (locked) {
-                            notify('info', `Previewing ${card.label} clip. Upgrade to Game Ready (+£9) to include in export.`);
-                          }
+                          setInspectorTab('zip');
+                          setInspectorOpen(true);
                         }}
-                        className={`relative rounded-xl p-1 flex flex-col items-center gap-0.5 border transition-all cursor-pointer ${
-                          isActive
-                            ? 'bg-amber-400/15 border-amber-400/80 shadow-[0_0_12px_rgba(245,184,52,0.22)]'
-                            : 'bg-[#141310] border-white/10 hover:border-amber-300/40'
-                        }`}
+                        className="px-2.5 py-1 rounded-full bg-[#1a1916] border border-white/14 hover:border-amber-400/60 text-[11px] font-semibold text-stone-200 hover:text-amber-200 inline-flex items-center gap-1 cursor-pointer shrink-0 transition-colors"
+                        title="Inspect or Download Export Pack"
                       >
-                        {locked && (
-                          <span
-                            className="absolute top-1 right-1 w-3.5 h-3.5 rounded-full bg-black/75 flex items-center justify-center text-amber-300/85"
-                            title="Included in Game Ready (+£9)"
-                          >
-                            <Lock className="w-2 h-2" />
-                          </span>
-                        )}
-                        <div className="w-full aspect-square rounded-lg bg-black/35 overflow-hidden flex items-center justify-center">
-                          {thumb ? (
-                            <img src={thumb} alt={`${card.label} pose`} className="w-full h-full object-contain" />
-                          ) : (
-                            <User className="w-4 h-4 text-stone-500" />
-                          )}
-                        </div>
-                        <span className={`text-[10px] font-medium ${isActive ? 'text-amber-200' : 'text-stone-300'}`}>
-                          {card.label}
-                        </span>
+                        <Download className="w-3 h-3 text-[#ffc53d]" />
+                        <span>{hasStarter ? 'Export' : 'ZIP'}</span>
                       </button>
-                    );
-                  })}
-                </div>
+                    </div>
 
-                {/* Extra Game Ready Animation Previews (always clickable to preview live in 3D) */}
-                <div className="flex items-center justify-between gap-1.5 text-[11px]">
-                  <span className="text-stone-400 shrink-0">More clips:</span>
-                  <div className="flex items-center gap-1.5 flex-wrap justify-end">
-                    {(['jump', 'victory', 'dodge'] as AnimationName[]).map((extra) => {
-                      const isActive = activeAnimation === extra;
-                      return (
-                        <button
-                          key={extra}
-                          type="button"
-                          onClick={() => {
-                            setActiveAnimation(extra);
-                            if (!hasGameReady) {
-                              notify('info', `Previewing ${extra} clip. Upgrade to Game Ready (+£9) to include in export.`);
-                            }
-                          }}
-                          className={`px-2.5 py-1 rounded-full capitalize inline-flex items-center gap-1 transition-colors cursor-pointer ${
-                            isActive
-                              ? 'bg-amber-400 text-[#12100b] font-semibold'
-                              : 'bg-white/6 border border-white/10 text-stone-300 hover:border-amber-400/45 hover:text-amber-200'
-                          }`}
-                        >
-                          {!hasGameReady && <Lock className="w-2.5 h-2.5 opacity-75" />}
-                          <span>{extra}</span>
-                        </button>
-                      );
-                    })}
+                    {/* 2 Radiant Capsule Upgrade Rows (Starter £3 & Game Ready +£9 / £12) */}
+                    <div className="space-y-3">
+                      {PRODUCT_TIERS.map((tier) => {
+                        const owned = isTierPurchased(activeCharacter.purchasedTier, tier.id);
+                        const quote = canPurchaseTier(activeCharacter.purchasedTier, tier.id);
+                        const isHighlighted =
+                          (activeCharacter.purchasedTier === 'none' && tier.id === 'starter') ||
+                          (activeCharacter.purchasedTier === 'starter' && tier.id === 'game_ready') ||
+                          (activeCharacter.purchasedTier === 'game_ready' && tier.id === 'game_ready');
+
+                        return (
+                          <div
+                            key={tier.id}
+                            className={`rounded-2xl px-3.5 py-3 transition-all ${
+                              isHighlighted
+                                ? 'ab-tier-active'
+                                : 'bg-[#161513] border border-white/14 hover:border-amber-400/45'
+                            }`}
+                          >
+                            <div className="flex items-center justify-between gap-3">
+                              <div className="flex items-center gap-3 min-w-0">
+                                <div className="w-12 h-12 rounded-xl bg-black/50 border border-white/10 overflow-hidden shrink-0 flex items-center justify-center">
+                                  {heroMiniThumb ? (
+                                    <img
+                                      src={heroMiniThumb}
+                                      alt={`${activeCharacter.name} thumbnail`}
+                                      className="w-full h-full object-contain"
+                                    />
+                                  ) : (
+                                    <User className="w-5 h-5 text-amber-400/70" />
+                                  )}
+                                </div>
+
+                                <div className="min-w-0">
+                                  <div className="font-upgrade text-[17px] font-bold text-stone-50 flex items-center gap-1.5 leading-tight">
+                                    <span>{tier.name}</span>
+                                    {owned && <Check className="w-4 h-4 text-emerald-400 shrink-0" />}
+                                  </div>
+                                  <div className="text-xs text-stone-300 mt-0.5 leading-snug">
+                                    {owned ? 'Unlocked for this character' : tier.subtitle}
+                                  </div>
+                                </div>
+                              </div>
+
+                              <button
+                                type="button"
+                                onClick={() => openUpgradeCheckout(tier.id)}
+                                className={`font-upgrade font-mono-tabular px-5 py-2.5 rounded-full text-base font-bold shrink-0 transition-all cursor-pointer ${
+                                  owned
+                                    ? 'bg-emerald-500/18 border border-emerald-400/45 text-emerald-300 hover:bg-emerald-500/25'
+                                    : quote.canBuy
+                                      ? 'ab-amber-btn min-w-[78px]'
+                                      : 'ab-amber-btn opacity-85 hover:opacity-100 min-w-[78px]'
+                                }`}
+                              >
+                                {owned
+                                  ? 'Open'
+                                  : tier.id === 'starter'
+                                    ? '£3'
+                                    : quote.canBuy
+                                      ? '+£9'
+                                      : '£12'}
+                              </button>
+                            </div>
+
+                            {showTierDetails && (
+                              <ul className="mt-2.5 pt-2.5 border-t border-white/10 space-y-1">
+                                {tier.deliverables.map((item) => (
+                                  <li
+                                    key={item}
+                                    className="flex items-start gap-1.5 text-[11px] text-stone-300/90 leading-snug"
+                                  >
+                                    <Check className="w-3 h-3 text-[#ffc53d] shrink-0 mt-0.5" />
+                                    <span>{item}</span>
+                                  </li>
+                                ))}
+                              </ul>
+                            )}
+                          </div>
+                        );
+                      })}
+                    </div>
+
+                    <div className="flex items-center justify-between px-1">
+                      <button
+                        type="button"
+                        onClick={() => setShowTierDetails((v) => !v)}
+                        className="text-[11px] font-medium text-amber-300/90 hover:text-amber-200 cursor-pointer"
+                      >
+                        {showTierDetails ? 'Hide package contents' : 'View what’s included in each pack'}
+                      </button>
+                      <span className="text-[11px] text-stone-400">Starter £3 · Game Ready +£9</span>
+                    </div>
                   </div>
-                </div>
 
-                {/* Compact Bottom Row: Deliverables + Weapon Baker */}
-                <div className="grid grid-cols-2 gap-2">
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setInspectorTab('zip');
-                      setInspectorOpen(true);
-                    }}
-                    className={`py-2 px-3 rounded-full text-xs font-semibold flex items-center justify-center gap-1.5 transition-colors cursor-pointer whitespace-nowrap ${
-                      hasStarter
-                        ? 'bg-amber-400/18 border border-amber-400/65 text-amber-200 hover:bg-amber-400/28'
-                        : 'bg-[#1c1b18] border border-white/12 text-stone-200 hover:border-amber-400/45'
-                    }`}
-                  >
-                    <Download className="w-3.5 h-3.5 shrink-0" />
-                    <span className="truncate">{hasStarter ? 'Download Pack' : 'Preview ZIP'}</span>
-                  </button>
+                  {/* 5 Tall Dark Animation Pose Cards + Extra Clips + Weapon Baker Pill (Exact Mockup) */}
+                  <div className="space-y-3">
+                    <div className="grid grid-cols-5 gap-2">
+                      {FIVE_ANIM_CARDS.map((card) => {
+                        const isActive = activeAnimation === card.id;
+                        const locked = card.requiresGameReady && !hasGameReady;
+                        const thumb = activeThumbs?.cards[card.id];
+                        return (
+                          <button
+                            key={card.id}
+                            type="button"
+                            onClick={() => {
+                              setActiveAnimation(card.id);
+                              if (locked) {
+                                notify('info', `Previewing ${card.label} clip. Upgrade to Game Ready (+£9) to include in export.`);
+                              }
+                            }}
+                            className={`relative rounded-2xl p-1.5 pb-2 flex flex-col items-center gap-1.5 border transition-all cursor-pointer ${
+                              isActive
+                                ? 'bg-amber-400/14 border-[#ffc53d] text-amber-100 shadow-[0_0_16px_rgba(245,180,42,0.2)]'
+                                : 'bg-[#171614] border-white/12 text-stone-200 hover:border-amber-300/45'
+                            }`}
+                          >
+                            <div className="w-full aspect-[3/4] rounded-xl bg-black/40 overflow-hidden flex items-center justify-center">
+                              {thumb ? (
+                                <img src={thumb} alt={`${card.label} pose`} className="w-full h-full object-contain" />
+                              ) : (
+                                <User className="w-5 h-5 text-stone-500" />
+                              )}
+                            </div>
+                            <div className="flex items-center gap-0.5 text-xs font-semibold">
+                              {locked && <Lock className="w-2.5 h-2.5 text-amber-300/80 shrink-0" />}
+                              <span className="truncate">{card.label}</span>
+                            </div>
+                          </button>
+                        );
+                      })}
+                    </div>
 
-                  <button
-                    type="button"
-                    onClick={() => setActiveDrawer('weapon_baker')}
-                    className="py-2 px-3 rounded-full bg-[#151412] border border-white/12 hover:border-amber-400/50 text-xs text-stone-300 hover:text-amber-200 flex items-center justify-center gap-1.5 transition-colors cursor-pointer whitespace-nowrap"
-                    title="Attach weapons & shields in AssetBench Weapon Baker"
-                  >
-                    <Info className="w-3.5 h-3.5 text-amber-400 shrink-0" />
-                    <span className="truncate">Weapon Baker</span>
-                  </button>
-                </div>
-              </section>
+                    {/* Slim Extra Game Ready Clips Row */}
+                    <div className="flex items-center justify-between gap-2 px-0.5">
+                      <span className="text-[11px] text-stone-400">More clips:</span>
+                      <div className="flex items-center gap-1.5">
+                        {(['jump', 'victory', 'dodge'] as AnimationName[]).map((extra) => {
+                          const isActive = activeAnimation === extra;
+                          return (
+                            <button
+                              key={extra}
+                              type="button"
+                              onClick={() => {
+                                setActiveAnimation(extra);
+                                if (!hasGameReady) {
+                                  notify('info', `Previewing ${extra} clip. Upgrade to Game Ready (+£9) to include in export.`);
+                                }
+                              }}
+                              className={`px-2.5 py-0.5 rounded-full text-[11px] font-medium capitalize inline-flex items-center gap-1 transition-colors cursor-pointer ${
+                                isActive
+                                  ? 'bg-[#ffc53d] text-[#12100b] font-semibold'
+                                  : 'bg-[#161513] border border-white/12 text-stone-300 hover:border-amber-400/50 hover:text-amber-200'
+                              }`}
+                            >
+                              {!hasGameReady && <Lock className="w-2.5 h-2.5 opacity-70" />}
+                              <span>{extra}</span>
+                            </button>
+                          );
+                        })}
+                      </div>
+                    </div>
+
+                    {/* Exact Bottom Info Pill: Weapons & equipment: use AssetBench Weapon Baker */}
+                    <button
+                      type="button"
+                      onClick={() => setActiveDrawer('weapon_baker')}
+                      className="w-full px-4 py-2.5 rounded-full bg-[#161513] border border-white/14 hover:border-amber-400/55 text-xs text-stone-200 hover:text-amber-200 flex items-center justify-center gap-2 transition-colors cursor-pointer"
+                    >
+                      <Info className="w-4 h-4 text-stone-200 shrink-0" />
+                      <span className="truncate">Weapons &amp; equipment: use AssetBench Weapon Baker</span>
+                    </button>
+                  </div>
+                </aside>
+              </div>
             </div>
 
             {/* ================================================================
-                SLIM HERO BOTTOM DOCK – 7 GOLDEN PROGRESS ORBS + OUTPUT FORMATS
+                BOTTOM PRODUCTION PIPELINE & YOUR OUTPUT INCLUDES BAR (Exact Mockup)
             ================================================================ */}
-            <section className="ab-panel rounded-[18px] px-3.5 py-2.5 flex flex-col xl:flex-row items-stretch xl:items-center justify-between gap-3">
-              {/* Left: Production Pipeline 7 Connected Glowing Orbs */}
-              <div className="flex-1 flex flex-col sm:flex-row items-start sm:items-center gap-3 min-w-0">
-                <div className="flex items-center gap-2 shrink-0">
-                  <div className="w-7 h-7 rounded-full bg-amber-400/15 border border-amber-400/40 flex items-center justify-center text-amber-400">
-                    <Settings className={`w-3.5 h-3.5 ${isPipelineRunning ? 'animate-spin' : ''}`} />
+            <div className="ab-pipeline-shell rounded-[24px] px-5 py-3.5 flex flex-col xl:flex-row items-stretch xl:items-center justify-between gap-4">
+              {/* Left: Gear + Production Pipeline + 7 Connected Gold Check Orbs */}
+              <div className="flex-1 flex flex-col sm:flex-row items-start sm:items-center gap-4 min-w-0">
+                <div className="flex items-center gap-3 shrink-0">
+                  <Settings className={`w-6 h-6 text-[#ffc53d] ${isPipelineRunning ? 'animate-spin' : ''}`} />
+                  <div className="leading-tight">
+                    <div className="text-xs font-bold text-stone-100 whitespace-nowrap">Production</div>
+                    <div className="text-xs font-bold text-stone-100 whitespace-nowrap">Pipeline</div>
                   </div>
-                  <div className="text-xs font-semibold text-stone-200 whitespace-nowrap">Pipeline</div>
                 </div>
 
                 <div className="w-full overflow-x-auto pb-0.5 sm:pb-0">
-                  <div className="flex items-start min-w-[580px] pt-0.5">
+                  <div className="flex items-start min-w-[590px] pt-0.5">
                     {PIPELINE_STEPS.map((step, idx) => {
                       const st = activeCharacter.stages[step.id];
                       const completed = st?.status === 'completed';
@@ -1344,32 +1400,18 @@ export default function App() {
                             title={st?.message || step.label}
                             className="flex flex-col items-center gap-1.5 group shrink-0 cursor-pointer"
                           >
-                            {/* Double-ringed glowing golden orb */}
                             <span
                               className={`relative inline-flex items-center justify-center transition-transform duration-150 group-hover:scale-105 ${
                                 completed || running
                                   ? 'ab-step-ring'
                                   : errored
-                                    ? 'p-[2.5px] rounded-full bg-gradient-to-br from-red-400 to-red-600 shadow-[0_0_12px_rgba(239,68,68,0.45)]'
+                                    ? 'p-[2px] rounded-full bg-gradient-to-br from-red-400 to-red-600 shadow-[0_0_12px_rgba(239,68,68,0.45)]'
                                     : 'ab-step-ring-incomplete'
                               }`}
                             >
-                              {completed && (
-                                <svg
-                                  viewBox="0 0 18 18"
-                                  className="pointer-events-none absolute -top-1 -left-1 w-3.5 h-3.5 z-10 drop-shadow-[0_0_4px_#fff7cc]"
-                                  fill="none"
-                                  aria-hidden="true"
-                                >
-                                  <path
-                                    d="M9 0.5L10.4 7.6L17.5 9L10.4 10.4L9 17.5L7.6 10.4L0.5 9L7.6 7.6L9 0.5Z"
-                                    fill="#FFFDF0"
-                                  />
-                                </svg>
-                              )}
                               <span className="p-[2px] rounded-full bg-[#13110d] flex items-center justify-center">
                                 <span
-                                  className={`w-7 h-7 rounded-full flex items-center justify-center ${
+                                  className={`w-6 h-6 rounded-full flex items-center justify-center ${
                                     completed
                                       ? 'ab-step-core-complete text-[#1a1308]'
                                       : running
@@ -1380,28 +1422,27 @@ export default function App() {
                                   }`}
                                 >
                                   {completed ? (
-                                    <Check className="w-4 h-4 stroke-[3.2]" />
+                                    <Check className="w-3.5 h-3.5 stroke-[3.2]" />
                                   ) : running ? (
-                                    <RefreshCw className="w-3.5 h-3.5 animate-spin" />
+                                    <RefreshCw className="w-3 h-3 animate-spin" />
                                   ) : errored ? (
-                                    <AlertCircle className="w-3.5 h-3.5" />
+                                    <AlertCircle className="w-3 h-3" />
                                   ) : (
-                                    <span className="w-[14px] h-[14px] rounded-full border-[2px] border-[#f2efe8]" />
+                                    <span className="w-3 h-3 rounded-full border-[1.8px] border-[#f2efe8]" />
                                   )}
                                 </span>
                               </span>
                             </span>
 
-                            {/* Compact dark pill label capsule */}
                             <span
-                              className={`px-2 py-0.5 rounded-full text-[10px] font-medium whitespace-nowrap transition-colors ${
+                              className={`text-xs font-medium whitespace-nowrap transition-colors ${
                                 completed
-                                  ? 'bg-[#12110e] border border-[#f6b834]/80 text-stone-100 shadow-[0_0_8px_rgba(245,184,52,0.18)]'
+                                  ? 'text-stone-100'
                                   : running
-                                    ? 'bg-[#171510] border border-amber-400 text-amber-200'
+                                    ? 'text-amber-200'
                                     : errored
-                                      ? 'bg-[#1d1111] border border-red-400/70 text-red-200'
-                                      : 'bg-[#12110e] border border-white/18 text-stone-300 group-hover:border-amber-400/50'
+                                      ? 'text-red-300'
+                                      : 'text-stone-400 group-hover:text-stone-200'
                               }`}
                             >
                               {step.label}
@@ -1410,7 +1451,7 @@ export default function App() {
 
                           {idx < PIPELINE_STEPS.length - 1 && (
                             <div
-                              className={`flex-1 min-w-[14px] -mx-1 mt-[17px] rounded-full ${
+                              className={`flex-1 min-w-[16px] -mx-1 mt-[15px] rounded-full ${
                                 completed
                                   ? 'ab-step-connector-complete'
                                   : 'ab-step-connector-incomplete'
@@ -1424,30 +1465,35 @@ export default function App() {
                 </div>
               </div>
 
-              <div className="hidden xl:block w-px h-10 bg-white/10 shrink-0" />
+              <div className="hidden xl:block w-px h-14 bg-white/14 shrink-0" />
 
-              {/* Right: Compact 6 Interactive Format Tiles */}
-              <div className="shrink-0 flex items-center gap-1.5 overflow-x-auto">
-                {outputTiles.map((tile) => (
-                  <button
-                    key={tile.id}
-                    type="button"
-                    onClick={() => {
-                      setInspectorTab(tile.id);
-                      setInspectorOpen(true);
-                    }}
-                    className={`px-2.5 py-1.5 rounded-xl border flex flex-col items-center justify-center gap-0.5 min-w-[54px] transition-colors cursor-pointer shrink-0 ${
-                      tile.unlocked
-                        ? 'bg-[#201e19] border-amber-300/35 text-amber-200 hover:border-amber-400'
-                        : 'bg-[#141311] border-white/10 text-stone-400 hover:border-amber-300/35 hover:text-stone-200'
-                    }`}
-                  >
-                    {tile.icon}
-                    <span className="text-[10px] leading-tight font-medium">{tile.label}</span>
-                  </button>
-                ))}
+              {/* Right: Your Output Includes + 6 Exact Labeled Format Tiles */}
+              <div className="shrink-0 flex flex-col gap-1.5">
+                <div className="text-xs font-semibold text-stone-100">Your Output Includes:</div>
+                <div className="flex items-center gap-1.5 overflow-x-auto">
+                  {outputTiles.map((tile) => (
+                    <button
+                      key={tile.id}
+                      type="button"
+                      onClick={() => {
+                        setInspectorTab(tile.id);
+                        setInspectorOpen(true);
+                      }}
+                      className={`px-2 py-2 rounded-xl border flex flex-col items-center justify-center gap-1 min-w-[58px] min-h-[54px] transition-colors cursor-pointer shrink-0 ${
+                        tile.unlocked
+                          ? 'bg-[#1a1916] border-white/18 text-stone-100 hover:border-[#ffc53d]'
+                          : 'bg-[#131210] border-white/10 text-stone-300 hover:border-amber-300/45 hover:text-stone-100'
+                      }`}
+                    >
+                      {tile.icon}
+                      <span className="text-[10px] leading-[1.15] font-medium text-center whitespace-pre-line">
+                        {tile.label}
+                      </span>
+                    </button>
+                  ))}
+                </div>
               </div>
-            </section>
+            </div>
           </>
         )}
       </div>
